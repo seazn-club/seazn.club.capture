@@ -1,0 +1,160 @@
+# Who draws the score: server or phone
+
+Date: 2026-11-27. Status: **draft, not approved. Nothing is built.**
+Repos: capture app (this one) and web (`seazn-club/seazn.club`). Web facts below were read from web `origin/main`
+`7dbf63488e`; they are read from code, not run. Spike evidence is finding N54.
+
+## 1. Intent
+
+The owner wants to stream with the phone drawing the scoreboard, to YouTube and to Seazn Hosted, with no compositor in
+between, and to choose from the web whether a match uses the compositor. The reason, in the owner's words: "reduce the
+latency and improve the perfomance, no blurs and we can move the camera withuot shuttering".
+
+Measure, do not assume, whether this meets that. Removing the compositor removes one decode and encode. It does not
+change the camera, so it is not expected to fix stutter on a pan. The phone does more work, not less.
+
+## 2. Owner's decisions
+
+- The phone may draw our web scoreboard into its video; test it to YouTube and Seazn Hosted with no compositor.
+- The web controls whether a match uses the compositor.
+- Approach A (section 4), with **two** choices. "Camera only" is dropped.
+- Local testing of web changes goes over USB, not a public link.
+
+Everything else in this document is the controller's proposal until approved.
+
+## 3. Today
+
+- `stream_mode` is `composed` or `passthrough`, stored per fixture (`fixture_stream_settings`) and copied to each
+  session (`fixture_stream_sessions.mode`). Null means composed when the deployment can run it, else passthrough.
+- The web labels passthrough "Camera only. The score won't be on the stream."
+- YouTube and pasted destinations already work without a compositor: Cloudflare forwards the camera input to the
+  destination. The stream key never reaches the phone.
+- A Seazn destination is forced to composed (`stream-sessions/start.ts`). Its live page, replays, recordings, the move
+  to Bunny and cost tracking all use the compositor's second Cloudflare input (`role = 'programme'`).
+- Programme phase, the reconnecting screen and sponsor airing proof come only from the compositor. Billing already
+  works without it: the server's ingest poll sees the camera, then takes the credit.
+- The phone's descriptor already carries `overlayUrl` (the public overlay page, with an optional key that only grants
+  realtime). The phone ignores it (AGENTS §7).
+- The public overlay page draws the score bar, match cards, moments and sponsor breaks. It does not draw the starting,
+  reconnecting or final scenes, or send proof. A private fixture is not served to it (inferred from code).
+
+## 4. Approaches
+
+- **A. A web choice of who draws the score; the server tells the phone. Picked by the owner.** One authority, so two
+  scoreboards cannot be chosen. Costs web and phone work.
+- **B. Phone draws whenever the web says "Camera only".** Less work. Rejected: the web could not tell whether a score
+  is being drawn.
+- **C. A switch on the phone only.** Rejected: the owner wants web control, and the server could draw a second score.
+
+## 5. Goals, non-goals, anti-goals
+
+**Goals:** one scoreboard source per broadcast; YouTube and Seazn Hosted both work with Phone; same web scoreboard
+design either way.
+
+**Not in the first version:** iOS; a reconnecting screen made without the compositor; sponsor proof from the phone;
+Take photo including the score; 60 fps or 1080p; any change to the encode ceiling or the degradation ladder.
+
+**It has failed if:** viewers ever see two scoreboards; a scoreboard fault stops or degrades the camera broadcast; the
+phone draws a score in a second way of its own; a key or token reaches a log or the session record.
+
+## 6. Architecture
+
+```
+SERVER
+  web ──score──▶ compositor
+  phone camera ──SRT/RTMPS──▶ CF input 1 ──▶ compositor (draws) ──▶ CF input 2 ──▶ Seazn page + replay
+                                                                              └──▶ YouTube
+
+PHONE
+  web ──"phone" + scoreboard link──▶ phone;   web ──score──▶ scoreboard page inside the phone
+  phone: camera + page ──▶ preview
+                       └──SRT/RTMPS──▶ CF input 1 ──▶ Seazn page + replay
+                                                  └──▶ YouTube
+```
+
+## 7. Web
+
+1. **The choice.** Per match, "Who draws the score?": **Server** or **Phone**. Stored values stay `composed` and
+   `passthrough`; only their meaning and labels change, so there is no data migration (there are no users to carry
+   over). A court's matches each use their own setting. Overlay style stays for both. Overlay delay shows for Server
+   only: on the phone the score arrives after the live picture it belongs to, so it is not delayed.
+2. **Default:** Server. If this deployment cannot run the compositor, Phone, and the page says why.
+3. **Fixed for a broadcast.** As today, the session copies the choice. Changing it during a broadcast affects the next.
+4. **Beside Phone, say plainly:** needs the Seazn app (a camera or encoder without it shows no score); no server
+   reconnecting screen; no sponsor proof.
+5. **Telling the phone.** A new field `scoreSource`: `"server"` or `"phone"`, in the descriptor and in the waiting
+   answers, with `overlayUrl` beside it in both, so the preview is right before Go live. The descriptor decides for
+   its broadcast. The contracts change in the web repo first and are vendored (`pnpm contracts:vendor`).
+6. **Overlay page, phone mode** (`host=phone`): tells its host when it is ready, alive, and when its score is stale;
+   no delay; serves a private fixture when the URL carries a valid key. The key grants reading that one fixture's
+   overlay and nothing else.
+7. **Seazn Hosted with Phone:** stop forcing composed. Everything that picks the `programme` input picks by session
+   mode: the signed live player, replays, recordings, the Bunny move, cost tracking and the sweep. The camera input
+   gets signed playback and allowed origins. The compositor's path is unchanged.
+8. **The phone's own viewer check.** Red LIVE needs the viewers' picture confirmed. With Phone there is no programme
+   phase, and signing the camera input would break the phone's unsigned `playbackUrl`. For a Phone session the server
+   sends a `playbackUrl` the phone can read: signed, and valid for the longest broadcast.
+
+## 8. Phone
+
+1. **When to draw:** only when `scoreSource` is `"phone"` and `overlayUrl` is present. Missing, unknown or `"server"`
+   draws nothing. The answer is read by the one Kotlin parser; no choice or switch is added to the app.
+2. **How:** native, as in the spike: the app's own copy of StreamPack's surface processor draws the web page into the
+   encoder's frames and the preview. StreamPack stays pinned. No React Native scoreboard, ever.
+3. **The web view lives for the whole pairing**, so Go live, backgrounding before air, camera rebuilds and reconnects
+   do not reload it. A court's pairing loads each match's page as that match arrives.
+4. **Failure:** a page that fails or a draw that throws leaves a plain camera and a streaming phone; a fault on the
+   preview does not remove the score from the broadcast. The page is reloaded with a backoff.
+5. **Stale or missing score:** the status line says so, as an urgent line in all four languages. If the page reports
+   its score stale for 60 s, the phone removes it from the picture until it is fresh again: no score is better than a
+   wrong one.
+6. **Cost:** draw only when the page changes, at most 30 a second. The spike measured 10–36 ms of main-thread time per
+   draw, so the app's touch response must be checked with the largest card up. The degradation ladder is unchanged and
+   the score is never shed; heat is recorded.
+7. **The slate** (camera taken or app in the background) carries no score.
+8. **Sound and notifications:** starting the camera early for the preview must not mute the phone for the whole wait
+   before air.
+9. **Safety:** the page loads only from the build's Seazn host, cannot navigate away, shows no dialogs and has no
+   bridge to the app. `overlayUrl` never reaches a log line, an error or the record.
+10. **Record:** lines for source chosen, page ready, page failed, stale and fresh, and the overlay removed after an
+    error. New keys go through the record contract.
+11. **Rules to amend with this design:** AGENTS §7 (the phone draws no score) becomes: when the web chose Phone, the
+    phone draws the web's own scoreboard page into its video, and still never draws a score of its own. §6's "nothing
+    is drawn over the camera box" gains the same exception, since the preview shows what is sent.
+
+## 9. Constraints
+
+- One scoreboard source per broadcast, decided by the server.
+- 720p30, 3000k ceiling. StreamPack strictly 3.2.1. Android only.
+- Copied files keep their Apache 2.0 headers with a line saying what changed.
+- The spike is throwaway: its branch is not merged. Code taken from it is rebuilt to this repo's rules and reviewed.
+- The Cloudflare account is shared and prepaid. A YouTube test is one run of at least 10 minutes, asked for first.
+
+## 10. Order and testing
+
+1. **Part 1, YouTube:** the web choice and labels, `scoreSource`, phone mode on the overlay page, and the phone's
+   production overlay.
+2. **Part 2, Seazn Hosted:** section 7, items 7 and 8.
+
+- **USB:** a debug build may open `http://localhost` through `adb reverse`, for the overlay page only. It checks
+  drawing and score changes against a local match. It does not test pairing or the stream, and a release build never
+  allows it.
+- **The full flow** runs on staging.
+- **Against the intent**, same scene, light and network, Server then Phone: delay (film a clock), sharpness of small
+  text and movement on a good and a weak network, phone frame rate, heat. Report each, better or worse.
+- **Before release:** one full-length match on a phone with heat recorded; either landscape side; background, lock,
+  camera switch, reconnect and slate; a private fixture.
+
+## 11. Known risks, unproven
+
+- **Delay on Seazn Hosted may not improve.** The web asks for low-delay playback only on the compositor's input. Its
+  code comment says that option does not take B-frames, wants a 2–4 s keyframe gap and prefers RTMP to SRT. Whether
+  our phone's SRT input can use it is unknown; test it early in Part 2.
+- Weak network: the score is part of the phone's video, so it loses quality with it.
+- With Phone, what YouTube or Seazn viewers see during a dropout is unmeasured.
+- The spike's 29 fps limit was not met throughout the real-scoreboard run; the cause is unknown.
+
+## 12. Left to the builder
+
+How the page's changes are detected; the exact page-to-host signals; where the web view's owner sits in the engine;
+record kinds' names; the web's query and UI code layout; the reload backoff.

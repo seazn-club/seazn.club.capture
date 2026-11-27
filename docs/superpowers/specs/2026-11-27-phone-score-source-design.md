@@ -122,6 +122,25 @@ PHONE
     phone draws the web's own scoreboard page into its video, and still never draws a score of its own. §6's "nothing
     is drawn over the camera box" gains the same exception, since the preview shows what is sent.
 
+## 8a. Settled after the builder check (controller's calls unless marked)
+
+- **Plans and credits** (from the web code): both streaming entitlements are on for every plan, and a broadcast takes
+  one credit either way. Phone changes neither. If the overlay entitlement is ever off for an organisation, Phone is
+  not offered to it.
+- **Part 1 and Seazn:** until Part 2 lands, a Seazn destination is still composed. `scoreSource` always reports what
+  the broadcast will really do: `"server"` for a Seazn destination, and `"server"` while no destination is known. The
+  web shows Phone as unavailable for Seazn, with the reason.
+- **The overlay key** in phone mode reads one fixture's overlay, private or not, and nothing else. It stays the same
+  for as long as the pairing and the fixture do, so answers never force a reload. Replacing the match's stream code
+  revokes it. Realtime-only keys already issued gain nothing.
+- **Signed `playbackUrl`:** the token sits where the current contract's bare manifest form allows it (no query),
+  if Cloudflare's signed form permits; otherwise the contract changes in the web repo first. The phone treats the
+  whole URL as a secret: masked in the record and logs. It lasts the longest broadcast plus rejoins. To be proved
+  early in Part 2.
+- **A locked phone** (remote or automatic Go live) is Part 1's first task: a device check that the page loads and
+  keeps updating with the screen off and with the app not showing. A failure comes back to the owner before more is
+  built.
+
 ## 9. Constraints
 
 - One scoreboard source per broadcast, decided by the server.

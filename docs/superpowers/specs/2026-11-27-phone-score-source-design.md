@@ -176,6 +176,18 @@ PHONE
 1. **Part 1, YouTube:** the web choice and labels, `scoreSource`, phone mode on the overlay page, and the phone's
    production overlay.
 2. **Part 2, Seazn Hosted:** section 7, items 7 and 8.
+3. **Part 3, later: a lightweight server** for Phone matches (owner: "2 OK", 2026-11-27). It forwards the phone's
+   video without drawing on it or re-encoding it. It needs its own design before it is built.
+   - **First, a separate throwaway test:** switch from the phone's video to a prepared reconnect video and back, to
+     YouTube and to the Seazn player, without breaking playback. If this fails, the main reason to build it weakens,
+     and the result comes back to the owner.
+   - **Then, in scope for its design:** the reconnect video made before the match, with that match's sponsors; input
+     from Cloudflare input 1 (unproven for an SRT input); output to input 2 for Seazn, which may reuse today's live
+     playback and replays; sponsor proof from the phone's report of what it showed, checked against a still from the
+     video (needs new proof rules); telling the app video is going out.
+   - **It assumes** the phone draws the starting and finishing screens, which Parts 1 and 2 do not include. That
+     comes into Part 3's design.
+   - It never adds graphics to camera video. Cameras without our app still need Server.
 
 - **USB:** a debug build may open `http://localhost` through `adb reverse`, for the overlay page only. It checks
   drawing and score changes against a local match. It does not test pairing or the stream, and a release build never

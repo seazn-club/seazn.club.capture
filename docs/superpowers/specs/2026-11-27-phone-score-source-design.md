@@ -1,6 +1,7 @@
 # Who draws the score: server or phone
 
-Date: 2026-11-27. Status: **draft, not approved. Nothing is built.**
+Date: 2026-11-27. Status: **approved by the owner ("approve", 2026-11-27), Part 3 included as a later stage. Nothing is
+built.**
 Repos: capture app (this one) and web (`seazn-club/seazn.club`). Web facts below were read from web `origin/main`
 `7dbf63488e`; they are read from code, not run. Spike evidence is finding N54.
 
@@ -37,7 +38,7 @@ change the camera, so it is not expected to fix stutter on a pan. The phone does
 | Server | scoreboard      | camera only           | compositor                    |
 | Phone  | scoreboard      | camera + scoreboard   | phone                         |
 
-Everything else in this document is the controller's proposal until approved.
+Everything else in this document was the controller's proposal; the owner approved the document as a whole.
 
 ## 3. Today
 

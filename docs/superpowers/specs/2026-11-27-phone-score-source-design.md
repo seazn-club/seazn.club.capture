@@ -19,6 +19,13 @@ change the camera, so it is not expected to fix stutter on a pan. The phone does
 - The web controls whether a match uses the compositor.
 - Approach A (section 4), with **two** choices. "Camera only" is dropped.
 - Local testing of web changes goes over USB, not a public link.
+- The phone shows the scoreboard with **Server** too ("in server also, we need to draw the scoring in phone",
+  2026-11-27). The controller's reading, to be confirmed: on the phone's screen only, never in the video it sends.
+
+| Choice | Phone's preview | Video the phone sends | Who viewers' score comes from |
+| ------ | --------------- | --------------------- | ----------------------------- |
+| Server | scoreboard      | camera only           | compositor                    |
+| Phone  | scoreboard      | camera + scoreboard   | phone                         |
 
 Everything else in this document is the controller's proposal until approved.
 
@@ -97,8 +104,12 @@ PHONE
 
 ## 8. Phone
 
-1. **When to draw:** only when `scoreSource` is `"phone"` and `overlayUrl` is present. Missing, unknown or `"server"`
-   draws nothing. The answer is read by the one Kotlin parser; no choice or switch is added to the app.
+1. **When to draw, with `overlayUrl` present:** `"phone"` draws on the preview and into the encoder's frames;
+   `"server"` draws on the preview only; a missing or unknown `scoreSource` draws nothing. Without `overlayUrl`,
+   nothing. The answer is read by the one Kotlin parser; no choice or switch is added to the app.
+   With Server, the preview is the scoreboard as the phone loads it, **not** what viewers see: their score is delayed
+   to match the video, and the server's reconnecting screen is not shown. The web view's cost (item 6) is paid in
+   both choices, and everything below about failure, stale scores and safety applies to both.
 2. **How:** native, as in the spike: the app's own copy of StreamPack's surface processor draws the web page into the
    encoder's frames and the preview. StreamPack stays pinned. No React Native scoreboard, ever.
 3. **The web view lives for the whole pairing**, so Go live, backgrounding before air, camera rebuilds and reconnects
@@ -118,9 +129,9 @@ PHONE
    bridge to the app. `overlayUrl` never reaches a log line, an error or the record.
 10. **Record:** lines for source chosen, page ready, page failed, stale and fresh, and the overlay removed after an
     error. New keys go through the record contract.
-11. **Rules to amend with this design:** AGENTS §7 (the phone draws no score) becomes: when the web chose Phone, the
-    phone draws the web's own scoreboard page into its video, and still never draws a score of its own. §6's "nothing
-    is drawn over the camera box" gains the same exception, since the preview shows what is sent.
+11. **Rules to amend with this design:** AGENTS §7 (the phone draws no score) becomes: the phone may show the web's
+    own scoreboard page on its preview, and may put it into its video only when the web chose Phone; it still never
+    draws a score of its own. §6's "nothing is drawn over the camera box" gains the same exception.
 
 ## 8a. Settled after the builder check (controller's calls unless marked)
 
@@ -143,7 +154,8 @@ PHONE
 
 ## 9. Constraints
 
-- One scoreboard source per broadcast, decided by the server.
+- One scoreboard source in the viewers' video per broadcast, decided by the server. With Server, the phone's preview
+  scoreboard never reaches the encoder: this needs its own test.
 - 720p30, 3000k ceiling. StreamPack strictly 3.2.1. Android only.
 - Copied files keep their Apache 2.0 headers with a line saying what changed.
 - The spike is throwaway: its branch is not merged. Code taken from it is rebuilt to this repo's rules and reviewed.

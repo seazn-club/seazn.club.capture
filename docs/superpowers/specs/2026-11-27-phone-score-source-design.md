@@ -20,7 +20,17 @@ change the camera, so it is not expected to fix stutter on a pan. The phone does
 - Approach A (section 4), with **two** choices. "Camera only" is dropped.
 - Local testing of web changes goes over USB, not a public link.
 - The phone shows the scoreboard with **Server** too ("in server also, we need to draw the scoring in phone",
-  2026-11-27). The controller's reading, to be confirmed: on the phone's screen only, never in the video it sends.
+  2026-11-27), on the phone's screen only, never in the video it sends.
+- The filming screen **shows** the score and takes no score taps ("We don; want to score in same live screen",
+  2026-11-27). Entering points stays on a second phone (Remote scoring) or the web.
+- **Sponsors** (the controller's proposal; the owner answered "Yes", 2026-11-27): Phone is allowed with a warning for
+  testing; a real sponsored match needs Server until the phone can record proof. How this is enforced, the
+  controller's call: on production the web does not offer Phone for a match with sponsors; on staging it offers it
+  with the warning.
+- **Release targets** (the same answer), over a full-length match: preview and outgoing video at 29 fps or more in
+  normal streaming; on a good network, delay and sharpness no worse than Server; a scoreboard fault never stops or
+  damages the camera stream; heat recorded and reviewed, and the score never removed because of heat. Missing a
+  target keeps Phone test-only while the cause is found.
 
 | Choice | Phone's preview | Video the phone sends | Who viewers' score comes from |
 | ------ | --------------- | --------------------- | ----------------------------- |
@@ -58,7 +68,7 @@ Everything else in this document is the controller's proposal until approved.
 **Goals:** one scoreboard source per broadcast; YouTube and Seazn Hosted both work with Phone; same web scoreboard
 design either way.
 
-**Not in the first version:** iOS; a reconnecting screen made without the compositor; sponsor proof from the phone;
+**Not in the first version:** entering points on the filming screen (decided against); iOS; a reconnecting screen made without the compositor; sponsor proof from the phone;
 Take photo including the score; 60 fps or 1080p; any change to the encode ceiling or the degradation ladder.
 
 **It has failed if:** viewers ever see two scoreboards; a scoreboard fault stops or degrades the camera broadcast; the

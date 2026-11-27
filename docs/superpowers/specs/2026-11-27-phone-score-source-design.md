@@ -1,7 +1,23 @@
 # Who draws the score: server or phone
 
-Date: 2026-11-27. Status: **approved by the owner ("approve", 2026-11-27), Part 3 included as a later stage. Nothing is
-built.**
+Date: 2026-11-27. Status: **draft, held. Nothing is built.** The owner replied "approve", then, before any plan was
+written: "don't do end designe yet. just do spike or brainstorm design only" (both 2026-11-27). Brainstorming and
+throwaway tests only; no build plan.
+
+## 0. Gaps found after the draft (web code read at `7dbf63488e` by a helper; not run, not checked again)
+
+- **Overlay key:** today's key is one fixed value per fixture and is the same one in the OBS link. It cannot be
+  cancelled alone, so letting it open a private match would widen every key already handed out. A phone needs its own
+  key that can be cancelled. What cancelling does to a broadcast already running is open. A court's code is not tied
+  to one fixture.
+- **Private match:** refused in three places (page, score poll, realtime token), not one.
+- **Sponsors:** hiding Phone on screen is not enough. Sponsors can be added after Phone is stored, the API accepts it,
+  and with no compositor available the match falls back to Phone. There is no single "this match has sponsors" check.
+- **Sponsor records:** the page's score poll writes sponsor assignments, even for a preview, with no proof of airing.
+- **Page signals:** ready, alive and stale exist only inside the compositor path, which also turns on proof.
+- **`scoreSource`:** needs the broadcast's own stored mode, the destination, and a court's own destination.
+- **Contracts:** the schemas are closed, so the phone's parser must be checked before the web sends a new field. The
+  next re-vendor also brings the encoder-format record keys.
 Repos: capture app (this one) and web (`seazn-club/seazn.club`). Web facts below were read from web `origin/main`
 `7dbf63488e`; they are read from code, not run. Spike evidence is finding N54.
 

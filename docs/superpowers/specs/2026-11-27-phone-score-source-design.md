@@ -56,6 +56,26 @@ change the camera, so it is not expected to fix stutter on a pan. The phone does
 
 Everything else in this document was the controller's proposal; the owner approved the document as a whole.
 
+- **Multiple camera views are parked** (2026-11-28: "LEt's park this later, but whatever we design now , that should be
+  extendble later on"). None is built or designed here, but nothing designed now may block it.
+
+### 2a. What keeps it extendable (controller's proposal, not approved)
+
+Build one camera. Do not bake "one camera" into anything that would then have to be broken:
+
+1. **A camera is not the broadcast.** A match's broadcast has camera sources, one today. Whatever stores, names or
+   reports a phone's feed can name which camera it is.
+2. **The destination belongs to the broadcast, not to a phone.** YouTube, the Seazn player and replays follow the
+   broadcast's one output, so a switcher can later sit between cameras and that output.
+3. **The server step stays optional and replaceable.** Today it may be nothing (Cloudflare forwards), a forwarder or the
+   compositor. Viewers' pages do not depend on which.
+4. **Start and stop of the broadcast stay separate from a camera joining, dropping or leaving,** wherever the wire or
+   the stored state has to say either.
+5. **`scoreSource` is the broadcast's choice** and every camera of it follows it. If cameras draw the score, each draws
+   it from the same score feed.
+6. **No multi-camera field, screen or setting is added now.** Contract schemas are closed, so a later camera field is
+   a contract change made in the web repo first.
+
 ## 3. Today
 
 - `stream_mode` is `composed` or `passthrough`, stored per fixture (`fixture_stream_settings`) and copied to each

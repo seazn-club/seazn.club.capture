@@ -59,6 +59,14 @@ Everything else in this document was the controller's proposal; the owner approv
 - **Multiple camera views are parked** (2026-11-28: "LEt's park this later, but whatever we design now , that should be
   extendble later on"). None is built or designed here, but nothing designed now may block it.
 
+- **Realtime, not polling** (2026-11-28: "Ok , make sure that don't use x seconds polling and make sure that all we have
+  to do with realtime communication."). Nothing in this draft may learn of a change by asking on a timer. **This is not
+  yet worked through.** It conflicts with what exists or was agreed before: the phone's regular beat (kept as truth and
+  fallback in the 2026-11-24 nudge design), the phone's 2 s viewer playlist check, Match Day's 15 s poll (AGENTS §8) and
+  the overlay page's score poll without realtime. Open, to settle before any plan: whether connection keepalives and
+  silence timeouts are allowed (a dropped phone cannot send a message saying so), how a lost message is made good on
+  reconnect, how a locked phone is reached, and how the viewers' picture is confirmed without the playlist check.
+
 ### 2a. What keeps it extendable (controller's proposal, not approved)
 
 Build one camera. Do not bake "one camera" into anything that would then have to be broken:

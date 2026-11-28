@@ -67,6 +67,12 @@ Everything else in this document was the controller's proposal; the owner approv
   silence timeouts are allowed (a dropped phone cannot send a message saying so), how a lost message is made good on
   reconnect, how a locked phone is reached, and how the viewers' picture is confirmed without the playlist check.
 
+- **Great animations** (2026-11-28, on a suggestion to use fewer, simpler animations to reduce heat: "don't do thos,
+  make sure that we can use great and good animation"). Heat is not to be reduced by cutting animation. **Not yet
+  met:** the spike's off-screen web view drew some CSS animations at the wrong shape (an animated strip squeezed the
+  word on it; an animated block squashed strip and word; cause unknown), and the demo's strip wipe and fade were
+  removed to get round it. Any way of drawing the page must show ordinary web animations correctly on the phone.
+
 ### 2a. What keeps it extendable (controller's proposal, not approved)
 
 Build one camera. Do not bake "one camera" into anything that would then have to be broken:

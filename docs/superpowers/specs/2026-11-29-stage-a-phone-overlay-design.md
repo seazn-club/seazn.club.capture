@@ -1,4 +1,4 @@
-# Stage A: the phone draws the score (Android, YouTube)
+# Stage A: the phone draws the score (Android; YouTube and Seazn-hosted)
 
 Date: 2026-11-29. Status: **draft for the owner's review. Nothing is built.** It replaces the held draft
 `2026-11-27-phone-score-source-design.md` (kept for its record of decisions). No build plan until the owner approves this.
@@ -47,6 +47,7 @@ Quoted and dated. Everything not listed here is the controller's proposal, marke
 | 19  | Today's page gets realtime updates and health signals **in phone mode only**; the compositor, OBS and YoloBox keep today's page until the overlay redesign                                                                                                                                                                                                   | "2B", 2026-11-29                                                                                                                             |
 | 20  | If the source is Phone and the device cannot draw the score (iOS, a refused display, an encoder), viewers get no score; the phone does not report whether it can draw                                                                                                                                                                                        | "3B", 2026-11-29                                                                                                                             |
 | 21  | **Phone is the default and the only choice offered in Stage A.** No per-match choice on the web; nobody picks the compositor. The compositor code is kept unchanged, to be offered later if a phone or HDMI setup cannot draw the score. No customers yet, so no older app versions to support. Supersedes the per-match choice of decisions 1-2 for Stage A | "We will build a Stage A with Phone Overlay and use this default and nobody choose the Compositor, we will keep the old code...", 2026-11-29 |
+| 22  | **Seazn-hosted matches use the phone overlay too.** Supersedes decision 10: the compositor is used by no destination in Stage A                                                                                                                                                                                                                              | "No Seazn Hosted also using the Phone Overlay", 2026-11-29                                                                                   |
 
 Decision 15 is its **own project** in the web repo (controller's split). Stage A sets only the rules every overlay page
 must follow (§7), so any sport's design works on the phone, the compositor, OBS and YoloBox without an app change.
@@ -56,7 +57,7 @@ must follow (§7), so any sport's design works on the phone, the compositor, OBS
 **Goals:** one score source in the viewers' video per broadcast, decided by the server; Phone works to YouTube; the same web
 score page on every host; a score-page fault never touches the camera stream.
 
-**Not in Stage A:** Seazn-hosted with Phone; a reconnect, starting or finishing screen without the compositor; sponsor
+**Not in Stage A:** a reconnect, starting or finishing screen without the compositor; sponsor
 proof from the phone; replacing existing timed checks; the overlay redesign itself; score taps on the filming screen;
 iOS; 1080p or 60 fps; HDMI-camera support; any change to the encode ceiling or the degradation ladder.
 
@@ -108,9 +109,8 @@ reaches a log, an error or the session record; the phone's preview with the comp
 
 ### 6.1 Web
 
-1. **No choice on the web in Stage A** (decision 21). The server decides each broadcast's score source from its
-   destination: a YouTube or pasted destination is **Phone**; a Seazn destination stays on the compositor (decision
-   10). The compositor's code is kept unchanged so a per-match choice can be offered later. How today's `stream_mode`
+1. **No choice on the web in Stage A** (decisions 21, 22). Every broadcast's score source is **Phone**, whatever its
+   destination: YouTube, pasted or Seazn. The compositor's code is kept unchanged so a per-match choice can be offered later. How today's `stream_mode`
    setting and its "Camera only" label are hidden or retired is left to the builder; nothing is migrated.
 2. **Fixed for a broadcast.** The session records the source it started with.
 3. **Sponsors:** a match with sponsors uses Phone too (decision 5); no airing proof is recorded.
@@ -120,8 +120,8 @@ reaches a log, an error or the session record; the phone's preview with the comp
 5. _(Reserved: the per-match choice, when the compositor is offered again.)_
 6. **Telling the phone.** A new field `scoreSource`: `"server"` or `"phone"`, in the descriptor and in the waiting
    answers, with `overlayUrl` beside it in both, so the preview is right before Go live. The descriptor decides for its
-   broadcast. `scoreSource` always says what the broadcast will really do: `"server"` for a Seazn destination, and
-   while no destination is known. Contracts change in the web repo first and are vendored.
+   broadcast. In Stage A it is always `"phone"`; `"server"` stays in the contract for when the compositor is offered
+   again. Contracts change in the web repo first and are vendored.
 7. **The phone's own overlay key.** Reads one fixture's overlay, private or not, and nothing else. It stays the same
    for the pairing and fixture, so answers never force a reload. Replacing the match's stream code revokes it.
    Realtime-only keys already issued gain nothing. What revoking does to a broadcast already running: the page goes
@@ -129,6 +129,16 @@ reaches a log, an error or the session record; the phone's preview with the comp
    pairing, reading whichever fixture the court is streaming; replacing or withdrawing the court code revokes it. The
    page reloads as each match arrives (§6.2 item 3), not because of the key.
 8. **Score page** follows §7. In phone mode it writes no sponsor records (today's poll writes them even for a preview).
+9. **Seazn-hosted without the compositor** (decision 22; from the held draft's Part 2). Stop forcing composed for a
+   Seazn destination. Everything that today picks the compositor's `programme` input picks the camera input for a Phone
+   session: the signed live player, replays, recordings, the move to Bunny, cost tracking and the sweep. The camera
+   input gets signed playback and allowed origins. The compositor's path stays in the code, unused.
+10. **The phone's viewer check with Seazn-hosted.** Red LIVE needs the viewers' picture confirmed, and with no
+    compositor there is no programme phase. Signing the camera input would break the phone's unsigned `playbackUrl`,
+    so for a Phone session the server sends a `playbackUrl` the phone can read: signed, valid for the longest broadcast
+    plus rejoins, with the token where the contract's bare manifest form allows it (no query) if Cloudflare's signed
+    form permits; otherwise the contract changes in the web repo first. The phone treats the whole URL as a secret.
+11. **Rework later (accepted):** stage D moves Seazn-hosted onto the relay, which reworks items 9 and 10 again.
 
 ### 6.2 Phone
 
@@ -220,6 +230,10 @@ phone model; an outdoor warm-day run.
 - With Phone, a dropout shows YouTube viewers loading or "stream will end shortly" (accepted, decision 12).
 - Weak network: the score is part of the phone's video and loses quality with it.
 - The hidden display was proven on one phone (NE2211, Android 16).
+- **Seazn-hosted delay may not improve.** The web asks Cloudflare for low-delay playback only on the compositor's input;
+  its code comment says that option does not take B-frames, wants a 2-4 s keyframe gap and prefers RTMP to SRT.
+  Whether the phone's SRT camera input can use it is unknown: test early.
+- Seazn-hosted viewers also get no reconnect screen (decision 12), and replays carry whatever the phone sent.
 - Decision 20: a broadcast set to Phone from a device that cannot draw has no score, and nobody is told. The web's text
   beside Phone says it needs the Seazn Android app.
 - Decision 19: until the redesign, today's page keeps polling for the compositor, OBS and YoloBox (an accepted

@@ -4,6 +4,7 @@ import {
   type BroadcastInfo,
   type Cause,
   type LastEnd,
+  type OverlayWord,
   type PairingInfo,
   type Readiness,
   type Transport,
@@ -121,6 +122,8 @@ export type FakeCaptureEngine = CaptureEnginePort & {
    * as a beat would bring it, and so is a `court` a descriptor names.
    */
   setPairing(pairing: Partial<PairingInfo>): void;
+  /** The score overlay's word, as native's policy reports it (Stage A task 3); held for every pairing, like `setPairing`. */
+  setOverlay(word: OverlayWord): void;
   /**
    * R6 of the D3 findings design: the notification's Forget, as native hears it (`Pairings.forget`): it acts only
    * while paired and waiting, leaving for Idle naming the code and `forgotten`; any other state ignores it, and so
@@ -248,6 +251,7 @@ export const FAKE_PAIRING: PairingInfo = {
   next: null,
   autoRefusal: null,
   starting: false,
+  overlay: 'off',
 };
 
 const broadcastFor = (pairing: PairingInfo, cause: Cause): BroadcastInfo => ({
@@ -887,6 +891,11 @@ export function createFakeCaptureEngine(now: () => number = Date.now): FakeCaptu
       waiting = { ...waiting, ...change };
       for (const key of Object.keys(change)) delete sceneUndo[key as keyof PairingInfo];
       if (snapshot.pairing !== null) publish({ pairing: { ...snapshot.pairing, ...change } });
+    },
+    setOverlay: (word) => {
+      waiting = { ...waiting, overlay: word };
+      delete sceneUndo['overlay' as keyof PairingInfo];
+      if (snapshot.pairing !== null) publish({ pairing: { ...snapshot.pairing, overlay: word } });
     },
     // Native's Forget acts only while paired and waiting: never on a court (O12), nor with the hold's start in flight.
     notificationForget: () => {

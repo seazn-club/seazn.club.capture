@@ -161,6 +161,8 @@ data class PairingView(
   val starting: Boolean = false,
   /** Spec 2026-11-24-capture-tuning §2: the pairing's capture choices, which JS reconciles its stored ones against. */
   val tuning: Tuning = Tuning.DEFAULT,
+  /** Stage A task 3: the overlay policy's word for the score page. Only the word crosses; the URL is native's. OFF while no policy runs (task 7 wires it). */
+  val overlay: OverlayWord = OverlayWord.OFF,
 )
 
 /** The broadcast's non-secret fields: no ingest URL, stream id, key or passphrase. */

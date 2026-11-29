@@ -22,6 +22,7 @@ const namedBy = (intent: PairIntent): PairingInfo => ({
   next: null,
   autoRefusal: null,
   starting: false,
+  overlay: 'off',
 });
 
 /**

@@ -466,6 +466,23 @@ describe('the paired phase', () => {
     expect(snapshot().pairing?.label).toBe('Changed');
   });
 
+  // Stage A task 3: the overlay word, as native's policy would report it.
+  it('reports the overlay word off by default, and the one setOverlay names', () => {
+    engine.setOverlay('stale'); // before any pairing: nothing to publish, and it is held for the pairing
+    expect(snapshot().pairing).toBeNull();
+    pair();
+    expect(snapshot().pairing?.overlay).toBe('stale');
+    engine.setOverlay('ready');
+    expect(snapshot().pairing?.overlay).toBe('ready');
+    engine.setOverlay('off');
+    expect(snapshot().pairing?.overlay).toBe('off');
+  });
+
+  it('reports off for a fresh fake that never set an overlay', () => {
+    pair();
+    expect(snapshot().pairing?.overlay).toBe('off');
+  });
+
   // W28: native seeds the scan's round line from the pair (both keys or neither); the fake does the same,
   // and a round line set by setPairing is the fake's own when the pair carries none.
   it('seeds the round line from a pair that carries one, and has none otherwise', () => {

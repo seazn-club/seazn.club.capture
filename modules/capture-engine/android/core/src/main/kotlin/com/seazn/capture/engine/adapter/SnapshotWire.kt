@@ -65,6 +65,8 @@ object SnapshotWire {
       "autoRefusal" to w.autoRefusal?.wire,
       // Court stream Task 13 (P2): the operator's Go live waiting for POST start's answer.
       "starting" to view.starting,
+      // Stage A task 3: the score overlay's word, never its URL (a credential).
+      "overlay" to view.overlay.wire,
     )
   }
 

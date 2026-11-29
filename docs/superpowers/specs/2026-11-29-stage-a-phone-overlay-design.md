@@ -48,6 +48,7 @@ Quoted and dated. Everything not listed here is the controller's proposal, marke
 | 20  | If the source is Phone and the device cannot draw the score (iOS, a refused display, an encoder), viewers get no score; the phone does not report whether it can draw                                                                                                                                                                                        | "3B", 2026-11-29                                                                                                                             |
 | 21  | **Phone is the default and the only choice offered in Stage A.** No per-match choice on the web; nobody picks the compositor. The compositor code is kept unchanged, to be offered later if a phone or HDMI setup cannot draw the score. No customers yet, so no older app versions to support. Supersedes the per-match choice of decisions 1-2 for Stage A | "We will build a Stage A with Phone Overlay and use this default and nobody choose the Compositor, we will keep the old code...", 2026-11-29 |
 | 22  | **Seazn-hosted matches use the phone overlay too.** Supersedes decision 10: the compositor is used by no destination in Stage A                                                                                                                                                                                                                              | "No Seazn Hosted also using the Phone Overlay", 2026-11-29                                                                                   |
+| 23  | **One replay per match on Seazn-hosted**, however long the phone was away: the web joins the recording parts before the move to Bunny                                                                                                                                                                                                                        | "A, add it and start the plan", 2026-11-29                                                                                                   |
 
 Decision 15 is its **own project** in the web repo (controller's split). Stage A sets only the rules every overlay page
 must follow (§7), so any sport's design works on the phone, the compositor, OBS and YoloBox without an app change.
@@ -136,6 +137,12 @@ reaches a log, an error or the session record; the phone's preview with the comp
    up the `programme` input at input 1 instead: the signed live player, the recording and its move to Bunny, cost
    tracking and the sweep. Input 1 gets the signed playback and allowed origins input 2 has today. The compositor's path
    stays in the code, unused.
+   9a. **One replay per match** (decision 23). Cloudflare's live input records automatically with `timeoutSeconds: 180`
+   (web `relay/config.ts`, read at `7dbf63488e`): a phone away longer than 3 minutes ends that recording and the next
+   connect starts another. With the compositor gone, every long drop now splits the recording. Before the move to
+   Bunny, the web joins a match's parts, in order, into one video, and Bunny gets that one. A match with one part is
+   unchanged. How they are joined (Cloudflare, Bunny or a job of our own) is left to the builder, checked against cost
+   and the shared prepaid account. YouTube is not affected: Seazn's broadcast has auto-stop off, so a drop never ends it.
 10. **The phone's viewer check with Seazn-hosted.** Red LIVE needs the viewers' picture confirmed, and with no
     compositor there is no programme phase. Signing the camera input would break the phone's unsigned `playbackUrl`,
     so for a Phone session the server sends a `playbackUrl` the phone can read: signed, valid for the longest broadcast

@@ -12,6 +12,7 @@
         "autoAllowed": false,
         "destinationName": null,
         "overlayUrl": null,
+        "scoreSource": "server",
         "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/pr0bec0de7k2/beats",
         "startUrl": "https://stg.seazn.club/api/v1/capture/codes/pr0bec0de7k2/start"
       }
@@ -27,6 +28,7 @@
         "autoAllowed": false,
         "destinationName": null,
         "overlayUrl": null,
+        "scoreSource": "server",
         "pollSeconds": 60
       }
     }

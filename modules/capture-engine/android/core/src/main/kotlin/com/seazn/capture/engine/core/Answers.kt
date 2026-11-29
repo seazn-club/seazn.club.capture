@@ -38,6 +38,8 @@ class BroadcastDescriptor(
   val label: String,
   val maxDurationMinutes: Int,
   val scoreUpdates: String,
+  /** Stage A: the session shape's `scoreSource` with its `overlayUrl`; null when either is absent or unreadable. A credential: [ScoreOverlay] prints no URL. */
+  val scoreOverlay: ScoreOverlay? = null,
 ) {
   /** A18: false when the server sent no SRT, so the engine publishes RTMPS with no fallback. */
   val srtOffered: Boolean
@@ -59,7 +61,7 @@ class BroadcastDescriptor(
 
   /** Plan B's publish plan for broadcast [sid], with the pairing's token and beat URL. */
   fun config(sid: String, pairing: PairingState): SessionConfig =
-    SessionConfig(sid, pairing.token, primary, fallback, holdWindowSeconds, playbackUrl, pairing.request.heartbeatUrl, pairing.phone.appVersion)
+    SessionConfig(sid, pairing.token, primary, fallback, holdWindowSeconds, playbackUrl, pairing.request.heartbeatUrl, pairing.phone.appVersion, scoreOverlay)
 
   override fun toString(): String = "BroadcastDescriptor(primary=$primary, fallback=$fallback, label=$label)"
 }

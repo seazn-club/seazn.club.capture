@@ -35,6 +35,8 @@ class SessionConfig(
   val playbackUrl: String,
   val heartbeatUrl: String,
   val appVersion: String,
+  /** Stage A: the broadcast's score page, from the descriptor; null when the server named none. A credential: [ScoreOverlay] prints no URL. */
+  val scoreOverlay: ScoreOverlay? = null,
 ) {
   fun target(transport: Transport): IngestTarget? =
     listOfNotNull(primary, fallback).firstOrNull { it.transport == transport }

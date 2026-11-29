@@ -181,6 +181,8 @@ data class WaitingFields(
   val next: NextMatch? = null,
   /** The answer's `autoRefusal` (E2): why the server's automatic start of the court's match was refused. Display only; null when none or unknown. */
   val autoRefusal: AutoRefusal? = null,
+  /** The answer's `scoreSource` with its `overlayUrl` (Stage A); null when either is absent or unreadable. The newest answer's, so a beat replaces the held one and silence clears it. A credential: [ScoreOverlay] prints no URL. */
+  val scoreOverlay: ScoreOverlay? = null,
 ) {
   /**
    * These fields over the ones [held], as a descriptor lands: the venue's zone is the engine's to keep. A beat's answer

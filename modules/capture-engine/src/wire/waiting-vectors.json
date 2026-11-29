@@ -1,5 +1,5 @@
 {
-  "about": "The waiting fields (amendment, Contract shapes), read by Bodies.waiting (Kotlin) and parseWaitingFields (TS). env is the build's. expected null means unreadable. Kotlin reads label..pollSeconds and skips jsOnly rows; TS also reads code, heartbeatUrl and startUrl, which only it keeps, and skips kotlinOnly rows, which are shaped as a beat's answer (capture-beat.v1 $defs.answer): only Kotlin reads those. Every other row is shaped as capture-descriptor.v1's waiting branch. A field absent or null where the schema allows it is null; a field of the wrong type, or outside the schema's bounds, makes the whole unreadable (a length counts characters, that is code points, as JSON Schema counts them); overlayUrl is the descriptor's and neither reader returns it, whatever its value (D2 §4.1). A descriptor may carry an optional stage (capture-descriptor.v1, W28): expected.stageLabel is its label, shown verbatim, only when its role.kind is one of wire/stage-kinds.json and the label is 1 to 40 characters (code points); any other stage, or none, is null, and never makes the row unreadable. A beat has no stage. A court code's descriptor carries an optional court (capture-descriptor.v1, court stream spec 2026-11-14 §6.1): expected.court is its name, 1 to 80 characters (code points); court absent or null is null; any other court (an empty or over-long name, a name that is not a string, a court that is not an object) makes the whole unreadable, never no court; a key inside the court the phone does not use is ignored. A beat has no court. Change only with both.",
+  "about": "The waiting fields (amendment, Contract shapes), read by Bodies.waiting (Kotlin) and parseWaitingFields (TS). env is the build's. expected null means unreadable. Kotlin reads label..pollSeconds and skips jsOnly rows; TS also reads code, heartbeatUrl and startUrl, which only it keeps, and skips kotlinOnly rows, which are shaped as a beat's answer (capture-beat.v1 $defs.answer): only Kotlin reads those. Every other row is shaped as capture-descriptor.v1's waiting branch. A field absent or null where the schema allows it is null; a field of the wrong type, or outside the schema's bounds, makes the whole unreadable (a length counts characters, that is code points, as JSON Schema counts them); TS reads neither scoreSource nor overlayUrl and never refuses for them, whatever their values. Kotlin reads them together (Stage A): a row's optional `overlay` {source, url} is the ScoreOverlay it returns, present only when scoreSource is `phone` or `server` and overlayUrl is a string, and null when absent; it sits beside expected so TS's reading, which has no overlay, is unchanged. overlayUrl is a credential: made-up values only. A descriptor may carry an optional stage (capture-descriptor.v1, W28): expected.stageLabel is its label, shown verbatim, only when its role.kind is one of wire/stage-kinds.json and the label is 1 to 40 characters (code points); any other stage, or none, is null, and never makes the row unreadable. A beat has no stage. A court code's descriptor carries an optional court (capture-descriptor.v1, court stream spec 2026-11-14 §6.1): expected.court is its name, 1 to 80 characters (code points); court absent or null is null; any other court (an empty or over-long name, a name that is not a string, a court that is not an object) makes the whole unreadable, never no court; a key inside the court the phone does not use is ignored. A beat has no court. Change only with both.",
   "cases": [
     {
       "why": "every field",
@@ -1291,6 +1291,193 @@
         "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": "Court 2",
         "stageLabel": null
+      }
+    },
+    {
+      "why": "Stage A: scoreSource phone with overlayUrl: Kotlin reads the overlay, TS still returns neither",
+      "env": "staging",
+      "fields": {
+        "code": "fx42hmnp7k2q",
+        "label": "Example Town v Sample CC",
+        "venueTimezone": "Europe/London",
+        "scheduledStart": 1790003600,
+        "autoAllowed": true,
+        "destinationName": "YouTube · Example Town CC",
+        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "pollSeconds": 60,
+        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "scoreSource": "phone"
+      },
+      "expected": {
+        "code": "fx42hmnp7k2q",
+        "label": "Example Town v Sample CC",
+        "venueTimezone": "Europe/London",
+        "scheduledStart": 1790003600,
+        "autoAllowed": true,
+        "destinationName": "YouTube · Example Town CC",
+        "pollSeconds": 60,
+        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "court": null,
+        "stageLabel": null
+      },
+      "overlay": {
+        "source": "phone",
+        "url": "https://stg.seazn.club/overlay/fixtures/f1"
+      }
+    },
+    {
+      "why": "Stage A: scoreSource server with overlayUrl reads server",
+      "env": "staging",
+      "fields": {
+        "code": "fx42hmnp7k2q",
+        "label": "Example Town v Sample CC",
+        "venueTimezone": "Europe/London",
+        "scheduledStart": 1790003600,
+        "autoAllowed": true,
+        "destinationName": "YouTube · Example Town CC",
+        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "pollSeconds": 60,
+        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "scoreSource": "server"
+      },
+      "expected": {
+        "code": "fx42hmnp7k2q",
+        "label": "Example Town v Sample CC",
+        "venueTimezone": "Europe/London",
+        "scheduledStart": 1790003600,
+        "autoAllowed": true,
+        "destinationName": "YouTube · Example Town CC",
+        "pollSeconds": 60,
+        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "court": null,
+        "stageLabel": null
+      },
+      "overlay": {
+        "source": "server",
+        "url": "https://stg.seazn.club/overlay/fixtures/f1"
+      }
+    },
+    {
+      "why": "Stage A: an unknown scoreSource reads no overlay and never makes the fields unreadable",
+      "env": "staging",
+      "fields": {
+        "code": "fx42hmnp7k2q",
+        "label": "Example Town v Sample CC",
+        "venueTimezone": "Europe/London",
+        "scheduledStart": 1790003600,
+        "autoAllowed": true,
+        "destinationName": "YouTube · Example Town CC",
+        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "pollSeconds": 60,
+        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "scoreSource": "camera"
+      },
+      "expected": {
+        "code": "fx42hmnp7k2q",
+        "label": "Example Town v Sample CC",
+        "venueTimezone": "Europe/London",
+        "scheduledStart": 1790003600,
+        "autoAllowed": true,
+        "destinationName": "YouTube · Example Town CC",
+        "pollSeconds": 60,
+        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "court": null,
+        "stageLabel": null
+      },
+      "overlay": null
+    },
+    {
+      "why": "Stage A: scoreSource without overlayUrl reads no overlay",
+      "env": "staging",
+      "fields": {
+        "code": "fx42hmnp7k2q",
+        "label": "Example Town v Sample CC",
+        "venueTimezone": "Europe/London",
+        "scheduledStart": 1790003600,
+        "autoAllowed": true,
+        "destinationName": "YouTube · Example Town CC",
+        "pollSeconds": 60,
+        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "scoreSource": "phone"
+      },
+      "expected": {
+        "code": "fx42hmnp7k2q",
+        "label": "Example Town v Sample CC",
+        "venueTimezone": "Europe/London",
+        "scheduledStart": 1790003600,
+        "autoAllowed": true,
+        "destinationName": "YouTube · Example Town CC",
+        "pollSeconds": 60,
+        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "court": null,
+        "stageLabel": null
+      },
+      "overlay": null
+    },
+    {
+      "why": "Stage A: overlayUrl without scoreSource reads no overlay",
+      "env": "staging",
+      "fields": {
+        "code": "fx42hmnp7k2q",
+        "label": "Example Town v Sample CC",
+        "venueTimezone": "Europe/London",
+        "scheduledStart": 1790003600,
+        "autoAllowed": true,
+        "destinationName": "YouTube · Example Town CC",
+        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "pollSeconds": 60,
+        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start"
+      },
+      "expected": {
+        "code": "fx42hmnp7k2q",
+        "label": "Example Town v Sample CC",
+        "venueTimezone": "Europe/London",
+        "scheduledStart": 1790003600,
+        "autoAllowed": true,
+        "destinationName": "YouTube · Example Town CC",
+        "pollSeconds": 60,
+        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "court": null,
+        "stageLabel": null
+      },
+      "overlay": null
+    },
+    {
+      "why": "Stage A: a beat's answer carries the overlay too",
+      "kotlinOnly": true,
+      "env": "staging",
+      "fields": {
+        "label": "L",
+        "scheduledStart": null,
+        "autoAllowed": false,
+        "destinationName": null,
+        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "scoreSource": "phone",
+        "pollSeconds": 5
+      },
+      "expected": {
+        "label": "L",
+        "venueTimezone": "",
+        "scheduledStart": null,
+        "autoAllowed": false,
+        "destinationName": null,
+        "pollSeconds": 5,
+        "court": null,
+        "stageLabel": null
+      },
+      "overlay": {
+        "source": "phone",
+        "url": "https://stg.seazn.club/overlay/fixtures/f1"
       }
     }
   ]

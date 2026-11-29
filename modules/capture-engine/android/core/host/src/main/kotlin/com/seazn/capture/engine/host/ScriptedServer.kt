@@ -149,6 +149,7 @@ class ScriptedServer {
         .put("autoAllowed", true)
         .put("destinationName", "YouTube · Host")
         .put("overlayUrl", JSONObject.NULL)
+        .put("scoreSource", "server")
         // BeatCadence's floor, so a say is heard within 5 s (Task 27).
         .put("pollSeconds", 5)
 

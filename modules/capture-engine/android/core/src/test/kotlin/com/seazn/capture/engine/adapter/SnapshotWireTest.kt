@@ -643,6 +643,8 @@ class SnapshotWireTest {
       "language" to ("the notification's: JS already holds it" to { s -> s.snap { copy(language = "nl") } }),
       "device.charging" to ("a copy: the projection sets the snapshot's charging from it, and that crosses" to { s -> s.device { copy(charging = false) } }),
       "device.shed" to ("a copy: the projection sets the snapshot's shed from it, and that crosses" to { s -> s.device { copy(shed = ShedStep.ENCODE) } }),
+      "pairing.waiting.scoreOverlay.source" to ("Stage A task 1 reads it only: the overlay policy (task 2) decides what, if anything, crosses" to { s -> s.waiting { copy(scoreOverlay = ScoreOverlay(ScoreSource.PHONE, "https://stg.seazn.club/overlay/made-up")) } }),
+      "pairing.waiting.scoreOverlay.url" to ("a credential: it never crosses the bridge" to { s -> s.waiting { copy(scoreOverlay = ScoreOverlay(ScoreSource.SERVER, "https://stg.seazn.club/overlay/made-up-2")) } }),
       "pairing.waiting.stageFor" to ("the match the stage was read with: the engine's own check against a beat's label, never shown" to { s -> s.waiting { copy(stageFor = "Sample CC v Example Town") } }),
     )
 

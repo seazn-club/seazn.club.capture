@@ -43,6 +43,7 @@ object PairWire {
       "autoAllowed" to true,
       "destinationName" to "YouTube · Example Town CC",
       "overlayUrl" to null,
+      "scoreSource" to "server",
       "pollSeconds" to 10,
     )
 

@@ -356,6 +356,70 @@ class OverlayPolicyTest {
   }
 
   @Test
+  fun `a null answer that opens a new broadcast clears the last broadcast's backoff`() {
+    val sid2 = OverlayFrom.Descriptor("sid-2")
+    val (loading, _) = OverlayPolicy.initial().config(phone, 0, from = match1)
+    val (failed, f) = loading.signal(PageSignal.Failed, 100)
+    assertEquals(2_100L, f.reloadAtMs)
+    // The null answer is the first thing sid-2 says, while the old page is still the current one.
+    val (off, _) = failed.config(null, 200, from = sid2)
+    val (again, out) = off.config(phone, 500, from = sid2)
+    assertEquals(OverlayWord.LOADING, out.word)
+    assertEquals(url, out.load)
+    assertNull(out.reloadAtMs)
+    val (_, f2) = again.signal(PageSignal.Failed, 600)
+    assertEquals(2_600L, f2.reloadAtMs)
+    assertEquals(1, f2.field("overlay-failed", "attempt"))
+    assertNoUrl()
+  }
+
+  @Test
+  fun `a new broadcast with the same url keeps a healthy page without reloading`() {
+    val sid2 = OverlayFrom.Descriptor("sid-2")
+    // A ready page: a rejoin of the same match must not reload or hide it.
+    val readyOnSid1 = OverlayPolicy.initial().config(phone, 0, from = match1).first.signal(PageSignal.Ready, 0).first
+    val (readyAgain, r) = readyOnSid1.config(phone, 9_000, from = sid2)
+    assertNull(r.load)
+    assertEquals(OverlayWord.READY, r.word)
+    assertTrue(r.drawEncoder && r.drawPreview)
+    assertEquals(emptyList(), r.lines)
+    // A page loading after a failure keeps loading, and its failure count is the new broadcast's own.
+    val (loading, _) = OverlayPolicy.initial().config(phone, 0, from = match1)
+    val (failed, _) = loading.signal(PageSignal.Failed, 100)
+    val (reloading, _) = failed.tick(2_100)
+    val (kept, k) = reloading.config(phone, 2_200, from = sid2)
+    assertNull(k.load)
+    assertEquals(OverlayWord.LOADING, k.word)
+    val (_, f) = kept.signal(PageSignal.Failed, 2_300)
+    assertEquals(2_300L + 2_000L, f.reloadAtMs)
+    assertEquals(1, f.field("overlay-failed", "attempt"))
+    // And the ready one's next failure is attempt 1 as well.
+    assertEquals(9_100L + 2_000L, readyAgain.signal(PageSignal.Failed, 9_100).second.reloadAtMs)
+    assertNoUrl()
+  }
+
+  @Test
+  fun `a new broadcast with the same url reloads a failed page at once`() {
+    val sid2 = OverlayFrom.Descriptor("sid-2")
+    val (loading, _) = OverlayPolicy.initial().config(phone, 0, from = match1)
+    val (failed, f) = loading.signal(PageSignal.Failed, 100)
+    assertEquals(2_100L, f.reloadAtMs)
+    // Well before the old broadcast's wait is up.
+    val (reloading, out) = failed.config(phone, 500, from = sid2)
+    assertEquals(OverlayWord.LOADING, out.word)
+    assertEquals(url, out.load)
+    assertNull(out.reloadAtMs)
+    val (_, f2) = reloading.signal(PageSignal.Failed, 600)
+    assertEquals(2_600L, f2.reloadAtMs)
+    assertEquals(1, f2.field("overlay-failed", "attempt"))
+    // The same broadcast's descriptor, again, still waits its turn.
+    val (_, same) = failed.config(phone, 500, from = match1)
+    assertNull(same.load)
+    assertEquals(OverlayWord.FAILED, same.word)
+    assertNoUrl()
+  }
+
+  @Test
   fun `no ready within 30 s fails and reloads with backoff`() {
     val (loading, _) = OverlayPolicy.initial().config(phone, 0)
     val (waiting, w) = loading.tick(29_999)

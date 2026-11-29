@@ -61,7 +61,25 @@ const READY = { camera: true, sound: true, network: true, held: true };
 const NOT_READY = { camera: false, sound: false, network: false, held: false };
 const REST = { refusal: null, lastEnd: null, unpaired: null, codeEndedPending: false } as const;
 
+// Stage A task 3: a paired snapshot whose overlay word is the one given, as native sent it (by hand: the word and
+// the clock are written out per case below, never read from the vectors).
+const overlayCase = (word: OverlayWord, reportedAtMs: number): Expected => ({
+  ...REST,
+  state: { kind: 'paired' },
+  pairing: { ...PAIRING, overlay: word },
+  broadcast: null,
+  ready: READY,
+  camera: 'own',
+  reportedAtMs,
+  survivesBackground: true,
+});
+
 const EXPECTED: Readonly<Record<string, Expected>> = {
+  'paired-overlay-loading': overlayCase('loading', 1_790_000_020_000),
+  'paired-overlay-ready': overlayCase('ready', 1_790_000_021_000),
+  'paired-overlay-stale': overlayCase('stale', 1_790_000_022_000),
+  'paired-overlay-failed': overlayCase('failed', 1_790_000_023_000),
+  'paired-overlay-refused': overlayCase('refused', 1_790_000_024_000),
   idle: {
     ...REST,
     state: { kind: 'idle' },
@@ -310,61 +328,6 @@ const EXPECTED: Readonly<Record<string, Expected>> = {
     ready: READY,
     camera: 'own',
     reportedAtMs: 1_790_000_010_000,
-    survivesBackground: true,
-  },
-  // Stage A task 3: the overlay policy's word, as native sent it.
-  'paired-overlay-loading': {
-    ...REST,
-    state: { kind: 'paired' },
-    pairing: { ...PAIRING, overlay: 'loading' },
-    broadcast: null,
-    ready: READY,
-    camera: 'own',
-    reportedAtMs: 1790000020000,
-    survivesBackground: true,
-  },
-  // Stage A task 3: the overlay policy's word, as native sent it.
-  'paired-overlay-ready': {
-    ...REST,
-    state: { kind: 'paired' },
-    pairing: { ...PAIRING, overlay: 'ready' },
-    broadcast: null,
-    ready: READY,
-    camera: 'own',
-    reportedAtMs: 1790000021000,
-    survivesBackground: true,
-  },
-  // Stage A task 3: the overlay policy's word, as native sent it.
-  'paired-overlay-stale': {
-    ...REST,
-    state: { kind: 'paired' },
-    pairing: { ...PAIRING, overlay: 'stale' },
-    broadcast: null,
-    ready: READY,
-    camera: 'own',
-    reportedAtMs: 1790000022000,
-    survivesBackground: true,
-  },
-  // Stage A task 3: the overlay policy's word, as native sent it.
-  'paired-overlay-failed': {
-    ...REST,
-    state: { kind: 'paired' },
-    pairing: { ...PAIRING, overlay: 'failed' },
-    broadcast: null,
-    ready: READY,
-    camera: 'own',
-    reportedAtMs: 1790000023000,
-    survivesBackground: true,
-  },
-  // Stage A task 3: the overlay policy's word, as native sent it.
-  'paired-overlay-refused': {
-    ...REST,
-    state: { kind: 'paired' },
-    pairing: { ...PAIRING, overlay: 'refused' },
-    broadcast: null,
-    ready: READY,
-    camera: 'own',
-    reportedAtMs: 1790000024000,
     survivesBackground: true,
   },
   // Spec 2026-11-24-capture-tuning §2: the operator's capture choices, each off its default.

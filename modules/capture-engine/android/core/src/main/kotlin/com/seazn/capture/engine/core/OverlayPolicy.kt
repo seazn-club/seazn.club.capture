@@ -135,13 +135,23 @@ object OverlayPolicy {
         val next = if (sid != s.heldSid) s.copy(heldSid = sid, last = null, failures = 0, reloadAtMs = null) else s.copy(heldSid = sid)
         return next to out(next)
       }
-      val off = OverlayState(heldSid = sid, last = current, failures = s.failures, reloadAtMs = s.reloadAtMs)
+      // A URL's backoff belongs to one broadcast: an answer that opens a new sid does not hand it on.
+      val off =
+        if (sid != s.heldSid) OverlayState(heldSid = sid)
+        else OverlayState(heldSid = sid, last = current, failures = s.failures, reloadAtMs = s.reloadAtMs)
       return off to out(off, lines = listOf(source(NONE)))
+    }
+    if (current != null && overlay.url == current.url && sid != s.heldSid) {
+      // The same page under a new broadcast inherits no backoff. A failed page reloads at once; any other is kept as
+      // it is, so a rejoin of the same match never reloads a healthy page.
+      val fresh = s.copy(overlay = overlay, heldSid = sid, failures = 0, reloadAtMs = null)
+      if (s.word != OverlayWord.FAILED) return fresh to out(fresh, lines = sourceChange(s, overlay))
+      val reloading = fresh.copy(word = OverlayWord.LOADING, loadingSinceMs = nowMs)
+      return reloading to out(reloading, load = overlay.url, lines = listOf(source(overlay.source.wire)))
     }
     if (current != null && overlay.url == current.url) {
       val same = s.copy(overlay = overlay, heldSid = sid)
-      val said = overlay.source != current.source && s.word != OverlayWord.REFUSED
-      return same to out(same, lines = if (said) listOf(source(overlay.source.wire)) else emptyList())
+      return same to out(same, lines = sourceChange(s, overlay))
     }
     if (!Hosts.onSeazn(overlay.url, env)) {
       val refused = OverlayState(overlay = overlay, heldSid = sid, word = OverlayWord.REFUSED)
@@ -271,6 +281,12 @@ object OverlayPolicy {
       reloadAtMs = s.reloadAtMs.takeIf { s.word == OverlayWord.FAILED },
       lines = lines,
     )
+  }
+
+  /** The source line, when the same page now names another source; a refused page says nothing new. */
+  private fun sourceChange(s: OverlayState, overlay: ScoreOverlay): List<RecordEntry> {
+    val said = s.overlay != null && overlay.source != s.overlay.source && s.word != OverlayWord.REFUSED
+    return if (said) listOf(source(overlay.source.wire)) else emptyList()
   }
 
   private fun source(word: String) = RecordEntry("overlay-source", listOf("source" to word))

@@ -602,8 +602,8 @@ describe('Back’s line on air (ruling I2)', () => {
   });
 
   // N2: built from the dictionary, so a status line added later is covered
-  // without anyone remembering this list. Only the eight calm lines yield: the five, a court's two Next lines on air,
-  // and Going live's (owner, 2026-11-26).
+  // without anyone remembering this list. Only the calm lines yield: the five, a court's two Next lines on air,
+  // Going live's (owner, 2026-11-26), and the two score lines.
   it('is outranked by every other status line in the dictionary', () => {
     const calm = [
       'stream.status.viewersPending',
@@ -614,6 +614,9 @@ describe('Back’s line on air (ruling I2)', () => {
       'stream.status.rejoining',
       'stream.status.courtNextAt',
       'stream.status.courtNext',
+      // Stage A task 4: Back's refusal is the operator's own action, so it yields over a score line.
+      'stream.status.scoreStale',
+      'stream.status.scoreUnavailable',
     ];
     const others = Object.keys(en).filter(
       (key) => key.startsWith('stream.status.') && !calm.includes(key),
@@ -753,7 +756,19 @@ describe('the score overlay’s line', () => {
       );
     }
   });
-  it('keeps a score line through Back’s refusal (a failure, not a calm line)', () => {
-    expect(columnLineKey('stream.status.scoreStale', true)).toBe('stream.status.scoreStale');
+  it('back on air shows hold stop over a stale score', () => {
+    expect(columnLineKey(selectStatusKey(onAir('stale')), true)).toBe('stream.leaveOnAir');
+    expect(columnLineKey('stream.status.scoreStale', true)).toBe('stream.leaveOnAir');
+    expect(columnLineKey('stream.status.scoreUnavailable', true)).toBe('stream.leaveOnAir');
+    expect(columnLineKey('stream.status.scoreStale', false)).toBe('stream.status.scoreStale');
+  });
+  it('viewers unconfirmed beats a stale score', () => {
+    for (const word of ['stale', 'failed'] as const) {
+      const key = selectStatusKey(onAir(word));
+      expect(airLineKey(key, 'unconfirmed')).toBe('stream.status.viewersUnconfirmed');
+      // Still within the first 60 s the score line is the more urgent of the two.
+      expect(airLineKey(key, 'goingLive')).toBe(key);
+      expect(airLineKey(key, 'live')).toBe(key);
+    }
   });
 });

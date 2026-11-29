@@ -182,7 +182,10 @@ const OVERLAY_LINES: Readonly<Partial<Record<OverlayWord, StatusKey>>> = {
 
 /**
  * The calm lines a score line may replace: waiting for Go live, the court's Next lines and nothing-next, and Live.
- * Anything else (trouble, a hold, a refusal, a stop, the camera) is the machinery's own and outranks the score.
+ * Anything else (trouble, a hold, a refusal, a stop, the camera) is the machinery's own and outranks the score. It
+ * omits Connecting, Going live and Rejoining on purpose: there the score is not yet on the picture viewers see, so
+ * its staleness is not news until the broadcast is up. A hand-kept list, not derived from `LINE_TIER`: the routine
+ * tier also holds the pairing and starting lines, which are no place for a score.
  */
 const OVERLAY_YIELDS: ReadonlySet<StatusKey> = new Set<StatusKey>([
   'stream.status.waitingGoLive',
@@ -191,6 +194,8 @@ const OVERLAY_YIELDS: ReadonlySet<StatusKey> = new Set<StatusKey>([
   'stream.status.courtNone',
   'stream.status.live',
 ]);
+
+const OVERLAY_LINES_SET: ReadonlySet<StatusKey> = new Set(Object.values(OVERLAY_LINES));
 
 const overlayKey = (snapshot: EngineSnapshot): StatusKey | null => {
   const word = snapshot.pairing?.overlay;
@@ -292,6 +297,9 @@ const CALM_ON_AIR: ReadonlySet<StatusKey> = new Set<StatusKey>([
   // A court's live line names the next match (court stream §6.2); Back's "hold Stop" stands in for it as for Live.
   'stream.status.courtNextAt',
   'stream.status.courtNext',
+  // Stage A task 4: Back's refusal is the operator's own action and always shows, over a score line too.
+  'stream.status.scoreStale',
+  'stream.status.scoreUnavailable',
 ]);
 
 /** Every sentence the strip's one message line can say as its status: a status key, or Back's refusal. */
@@ -402,6 +410,9 @@ const CONFIRMABLE: ReadonlySet<StatusKey> = new Set<StatusKey>([
  * once confirmed. A display rule over native's line; native's state is untouched (AGENTS §2).
  */
 export function airLineKey(key: StatusKey, stage: AirStage): StatusKey {
+  // Stage A task 4: no confirmed picture matters more than a stale score, but a score line still beats Going live.
+  if (stage === 'unconfirmed' && OVERLAY_LINES_SET.has(key))
+    return 'stream.status.viewersUnconfirmed';
   if (stage === 'live' || !CONFIRMABLE.has(key)) return key;
   return stage === 'goingLive'
     ? 'stream.status.viewersPending'

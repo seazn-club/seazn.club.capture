@@ -33,6 +33,7 @@ import com.seazn.capture.engine.core.CameraTouch
 import com.seazn.capture.engine.core.Command
 import com.seazn.capture.engine.core.Encode
 import com.seazn.capture.engine.core.MeterPoint
+import com.seazn.capture.engine.core.OverlayTargets
 import com.seazn.capture.engine.core.PanCentre
 import com.seazn.capture.engine.core.PairRequest
 import com.seazn.capture.engine.core.RecordEntry
@@ -48,6 +49,8 @@ import com.seazn.capture.engine.endpoints.CaptureEndpointFactory
 import com.seazn.capture.engine.endpoints.EncoderDump
 import com.seazn.capture.engine.endpoints.EncoderTap
 import com.seazn.capture.engine.endpoints.RtmpDispatcher
+import com.seazn.capture.engine.overlay.NoOverlaySource
+import com.seazn.capture.engine.overlay.OverlayProcessorFactory
 import com.seazn.capture.engine.preview.PreviewSizes
 import com.seazn.capture.engine.srt.SeaznSrtSink
 import io.github.thibaultbee.streampack.core.elements.encoders.AudioCodecConfig
@@ -120,6 +123,13 @@ class StreamerAdapter(
   private val dump = if (EncoderDumpRules.allowed(context.packageName)) EncoderDump(context.filesDir, calls.line) else null
   private val encoder = EncoderTap(format, dump, { lastMode }, { current.value?.videoEncoder?.info?.name }, calls.line)
   private val endpoints = CaptureEndpointFactory(tally, sink, RtmpDispatcher.create(), clock, SERVICE, encoder)
+
+  /**
+   * Stage A: our copy of StreamPack's surface processor, which draws the score page's picture into the outputs the
+   * targets name. Until the pairing's page host and the policy are wired (Tasks 6 and 7), its source never draws and
+   * its targets are none: the camera alone, as with StreamPack's own.
+   */
+  private val overlayFactory = OverlayProcessorFactory(NoOverlaySource) { OverlayTargets.NONE }
 
   /** Session 7, item 2: RTMPS's link reading, for the RTMPS attempt begun at its start. */
   private val rtmps = RtmpsLink()
@@ -275,6 +285,7 @@ class StreamerAdapter(
             audioSourceFactory = MicrophoneSourceFactory(MediaRecorder.AudioSource.CAMCORDER, emptySet()),
             endpointFactory = endpoints,
             defaultRotation = rotation,
+            surfaceProcessorFactory = overlayFactory,
           )
         } catch (e: CancellationException) {
           throw e

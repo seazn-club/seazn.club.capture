@@ -62,6 +62,10 @@ dependencies {
   // runs on Ktor 3.5.1 (its Gradle module), so the TLS pin moves with it: 3.3.3 under 3.5.1's network would mix.
   implementation('io.github.komedia.komuxer:rtmp') { version { strictly '0.5.0' } }
   implementation('io.ktor:ktor-network-tls') { version { strictly '3.5.1' } }
+  // Stage A: our copy of StreamPack's surface processor (overlay/OverlayProcessor.kt) uses CallbackToFutureAdapter, as
+  // StreamPack's does. streampack-core 3.2.1 declares it `implementation`, so it is in the app at runtime at 1.3.0 but
+  // not on this module's compile classpath; pinned to that same version, so nothing the app ships moves.
+  implementation('androidx.concurrent:concurrent-futures') { version { strictly '1.3.0' } }
   // C7u: StreamPack 3.2.1 asks for androidx.core 1.19.0 and lifecycle 2.11.0, whose AARs (core 1.19.0, and the
   // lifecycle compose artifacts it lifts to 2.11.0) demand AGP 9.1; Expo 57's AGP was 8.12, so the app's
   // checkDebugAarMetadata refused them. Held at what the rest of the app asks for. javap: each of the 14

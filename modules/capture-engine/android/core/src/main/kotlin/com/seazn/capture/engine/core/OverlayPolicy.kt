@@ -36,14 +36,23 @@ sealed interface PageSignal {
   data object DisplayRefused : PageSignal
 }
 
+/** Where a config's overlay came from: a held broadcast's descriptor, or the waiting fields. */
+sealed interface OverlayFrom {
+  data class Descriptor(val sid: String) : OverlayFrom
+
+  data class Waiting(val heldSid: String?) : OverlayFrom
+}
+
 /**
  * The policy's memory, opaque to callers: hand back what the last call returned. It holds the page's URL inside
  * [ScoreOverlay], whose `toString` masks it, so printing a state never prints the credential.
  */
 data class OverlayState(
   internal val overlay: ScoreOverlay? = null,
-  /** The overlay came from a held broadcast's descriptor: waiting answers are not read until the caller starts again. */
-  internal val held: Boolean = false,
+  /** The broadcast whose descriptor the overlay came from: waiting answers are not read while that one is held. */
+  internal val heldSid: String? = null,
+  /** The page an answer with none took away, kept so the same page coming back keeps its backoff ([failures]). */
+  internal val last: ScoreOverlay? = null,
   internal val word: OverlayWord = OverlayWord.OFF,
   internal val loadingSinceMs: Long = 0,
   /** The last ready, alive or fresh: the page's proof of life. */
@@ -82,16 +91,19 @@ data class OverlayOut(
  *
  * - **Who draws.** Only [ScoreSource.PHONE] draws into the encoder; [ScoreSource.SERVER] draws the preview alone. Every
  *   answer is honoured: a later `server`, or none, takes the score out of the encoder.
- * - **Descriptor wins.** Once a config comes with `broadcast = true` (the held descriptor's), configs with
- *   `broadcast = false` (the waiting fields') are ignored. When the broadcast ends the caller starts again from
- *   [initial]; a rebuild after process death does the same and loads afresh.
+ * - **Descriptor wins.** A config from a broadcast's descriptor ([OverlayFrom.Descriptor]) latches its sid: a waiting
+ *   answer ([OverlayFrom.Waiting]) naming that sid as held is ignored. A waiting answer with no broadcast held, or
+ *   another one, ends the latch by itself and is read; a new sid's descriptor replaces the last one's. [initial] is for
+ *   a cold start: a rebuild after process death loads afresh.
  * - **Host.** A URL is loaded only when https on the build's Seazn host ([Hosts.onSeazn]); an empty, blank or foreign
  *   one is [OverlayWord.REFUSED] and said once.
  * - **Same page.** The same URL again never reloads, whatever its source: a court code repeats it every beat.
  * - **Drawn after ready.** Nothing is drawn until the page says ready; no ready within [READY_WITHIN_MS] is a failure.
  * - **Stale.** The page saying stale, or [SILENT_MS] without an alive, is stale. It stays drawn until stale for
  *   [REMOVE_AFTER_MS] continuously, then is removed from both outputs until fresh, which restores it at once.
- * - **Failure.** Nothing drawn; a reload after [BACKOFF_MS] by attempt, the last for every later one; ready resets it.
+ * - **Failure.** Nothing drawn; a reload after [BACKOFF_MS] by attempt, the last for every later one. Ready, fresh or
+ *   a different URL resets it; the same URL taken away by an answer with none and named again in the same broadcast
+ *   keeps its count, and waits for a reload still due.
  *
  * A transition table, exempt from the function-length rule (AGENTS §12).
  */
@@ -110,26 +122,39 @@ object OverlayPolicy {
 
   fun initial(): OverlayState = OverlayState()
 
-  fun onConfig(s: OverlayState, overlay: ScoreOverlay?, broadcast: Boolean, env: Environment, nowMs: Long): Pair<OverlayState, OverlayOut> {
-    if (s.held && !broadcast) return s to out(s)
-    val held = s.held || broadcast
+  fun onConfig(s: OverlayState, overlay: ScoreOverlay?, from: OverlayFrom, env: Environment, nowMs: Long): Pair<OverlayState, OverlayOut> {
+    val sid =
+      when (from) {
+        is OverlayFrom.Descriptor -> from.sid
+        is OverlayFrom.Waiting -> if (s.heldSid != null && from.heldSid == s.heldSid) return s to out(s) else null
+      }
     val current = s.overlay
     if (overlay == null) {
-      if (current == null) return s.copy(held = held) to out(s)
-      val off = OverlayState(held = held)
+      if (current == null) return s.copy(heldSid = sid).let { it to out(it) }
+      val off = OverlayState(heldSid = sid, last = current, failures = s.failures, reloadAtMs = s.reloadAtMs)
       return off to out(off, lines = listOf(source(NONE)))
     }
     if (current != null && overlay.url == current.url) {
-      val same = s.copy(overlay = overlay, held = held)
+      val same = s.copy(overlay = overlay, heldSid = sid)
       val said = overlay.source != current.source && s.word != OverlayWord.REFUSED
       return same to out(same, lines = if (said) listOf(source(overlay.source.wire)) else emptyList())
     }
     if (!Hosts.onSeazn(overlay.url, env)) {
-      val refused = OverlayState(overlay = overlay, held = held, word = OverlayWord.REFUSED)
+      val refused = OverlayState(overlay = overlay, heldSid = sid, word = OverlayWord.REFUSED)
       return refused to out(refused, lines = listOf(refused(HOST)))
     }
-    val loading = OverlayState(overlay = overlay, held = held, word = OverlayWord.LOADING, loadingSinceMs = nowMs)
-    return loading to out(loading, load = overlay.url, lines = listOf(source(overlay.source.wire)))
+    val said = listOf(source(overlay.source.wire))
+    if (sid == s.heldSid && overlay.url == s.last?.url && s.failures > 0) {
+      val due = s.reloadAtMs
+      if (due != null && nowMs < due) {
+        val waiting = OverlayState(overlay = overlay, heldSid = sid, word = OverlayWord.FAILED, failures = s.failures, reloadAtMs = due)
+        return waiting to out(waiting, lines = said)
+      }
+      val reloading = OverlayState(overlay = overlay, heldSid = sid, word = OverlayWord.LOADING, loadingSinceMs = nowMs, failures = s.failures)
+      return reloading to out(reloading, load = overlay.url, lines = said)
+    }
+    val loading = OverlayState(overlay = overlay, heldSid = sid, word = OverlayWord.LOADING, loadingSinceMs = nowMs)
+    return loading to out(loading, load = overlay.url, lines = said)
   }
 
   fun onSignal(s: OverlayState, signal: PageSignal, nowMs: Long): Pair<OverlayState, OverlayOut> {
@@ -152,7 +177,13 @@ object OverlayPolicy {
           s.word == OverlayWord.STALE && s.staleBySilence -> fresh(s, nowMs)
           else -> s to out(s)
         }
-      PageSignal.Stale -> if (s.word == OverlayWord.READY) stale(s, nowMs, bySilence = false) else s to out(s)
+      PageSignal.Stale ->
+        when (s.word) {
+          OverlayWord.READY -> stale(s, nowMs, bySilence = false)
+          // Already stale from silence: the page's own word now holds it, so only fresh ends it; the 60 s run on.
+          OverlayWord.STALE -> s.copy(staleBySilence = false).let { it to out(it) }
+          else -> s to out(s)
+        }
       PageSignal.Fresh ->
         when (s.word) {
           OverlayWord.STALE -> fresh(s, nowMs)

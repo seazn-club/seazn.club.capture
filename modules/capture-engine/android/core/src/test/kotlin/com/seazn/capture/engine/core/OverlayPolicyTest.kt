@@ -20,16 +20,23 @@ class OverlayPolicyTest {
 
   /** Every line and every printed value a run produced: the URL must be in none of them. */
   private val seen = mutableListOf<String>()
+  private var lineCount = 0
 
   private fun keep(step: Pair<OverlayState, OverlayOut>): Pair<OverlayState, OverlayOut> {
+    lineCount += step.second.lines.size
     seen += step.second.lines.map { it.toString() }
     seen += step.first.toString()
     seen += step.second.toString()
     return step
   }
 
-  private fun OverlayState.config(overlay: ScoreOverlay?, now: Long, broadcast: Boolean = false, at: Environment = env) =
-    keep(OverlayPolicy.onConfig(this, overlay, broadcast, at, now))
+  /** The held broadcast's descriptor, a waiting answer while it is held, and one with no broadcast held. */
+  private val match1 = OverlayFrom.Descriptor("sid-1")
+  private val waitingWhileHeld = OverlayFrom.Waiting(heldSid = "sid-1")
+  private val waitingAlone = OverlayFrom.Waiting(heldSid = null)
+
+  private fun OverlayState.config(overlay: ScoreOverlay?, now: Long, from: OverlayFrom = waitingAlone, at: Environment = env) =
+    keep(OverlayPolicy.onConfig(this, overlay, from, at, now))
 
   private fun OverlayState.signal(signal: PageSignal, now: Long) = keep(OverlayPolicy.onSignal(this, signal, now))
 
@@ -166,37 +173,37 @@ class OverlayPolicyTest {
   @Test
   fun `descriptor wins over waiting`() {
     val (waiting, _) = OverlayPolicy.initial().config(phone, 0)
-    val (held, out) = waiting.config(server, 100, broadcast = true)
+    val (held, out) = waiting.config(server, 100, from = match1)
     assertFalse(out.drawEncoder)
     assertNull(out.load, "the same page, no reload")
     assertEquals("server", out.field("overlay-source", "source"))
     val (ready, r) = held.signal(PageSignal.Ready, 200)
     assertTrue(r.drawPreview)
     assertFalse(r.drawEncoder)
-    val (still, later) = ready.config(phone, 300, broadcast = false)
+    val (still, later) = ready.config(phone, 300, from = waitingWhileHeld)
     assertFalse(later.drawEncoder)
     assertEquals(OverlayWord.READY, later.word)
     assertEquals(emptyList(), later.lines)
     assertFalse(still.signal(PageSignal.Alive(1), 400).second.drawEncoder)
     // A waiting answer with no overlay changes nothing either while the broadcast is held.
-    assertEquals(OverlayWord.READY, ready.config(null, 500, broadcast = false).second.word)
+    assertEquals(OverlayWord.READY, ready.config(null, 500, from = waitingWhileHeld).second.word)
     assertNoUrl()
   }
 
   @Test
   fun `a later answer that says server or has none removes the overlay`() {
     val drawing = ready()
-    val (byServer, s) = drawing.config(server, 1_000, broadcast = true)
+    val (byServer, s) = drawing.config(server, 1_000, from = match1)
     assertFalse(s.drawEncoder)
     assertTrue(s.drawPreview)
     assertNull(s.load)
-    val (_, none) = byServer.config(null, 2_000, broadcast = true)
+    val (_, none) = byServer.config(null, 2_000, from = match1)
     assertEquals(OverlayWord.OFF, none.word)
     assertFalse(none.drawPreview || none.drawEncoder)
     assertEquals("none", none.field("overlay-source", "source"))
     // Back to phone on the same url: drawn again only after the page is ready.
-    val (gone, _) = drawing.config(null, 3_000, broadcast = true)
-    val (back, b) = gone.config(phone, 4_000, broadcast = true)
+    val (gone, _) = drawing.config(null, 3_000, from = match1)
+    val (back, b) = gone.config(phone, 4_000, from = match1)
     assertEquals(url, b.load)
     assertFalse(b.drawEncoder)
     assertTrue(back.signal(PageSignal.Ready, 5_000).second.drawEncoder)
@@ -207,18 +214,18 @@ class OverlayPolicyTest {
   fun `same url again does not reload`() {
     var state = ready()
     for (beat in 1..5) {
-      val (next, out) = state.config(phone, beat * 5_000L, broadcast = true)
+      val (next, out) = state.config(phone, beat * 5_000L, from = match1)
       assertNull(out.load, "beat $beat")
       assertEquals(OverlayWord.READY, out.word)
       assertEquals(emptyList(), out.lines)
       state = next
     }
     val next = ScoreOverlay(ScoreSource.PHONE, other)
-    val (loading, out) = state.config(next, 30_000, broadcast = true)
+    val (loading, out) = state.config(next, 30_000, from = match1)
     assertEquals(other, out.load)
     assertEquals(OverlayWord.LOADING, out.word)
     assertFalse(out.drawEncoder || out.drawPreview)
-    val (_, again) = loading.config(next, 31_000, broadcast = true)
+    val (_, again) = loading.config(next, 31_000, from = match1)
     assertNull(again.load)
     assertEquals(OverlayWord.LOADING, again.word)
     assertNoUrl()
@@ -370,7 +377,7 @@ class OverlayPolicyTest {
 
   @Test
   fun `rebuilt after process death starts loading`() {
-    val (state, out) = OverlayPolicy.initial().config(phone, 7_000, broadcast = true)
+    val (state, out) = OverlayPolicy.initial().config(phone, 7_000, from = match1)
     assertEquals(OverlayWord.LOADING, out.word)
     assertFalse(out.drawEncoder)
     assertEquals(url, out.load)
@@ -414,7 +421,113 @@ class OverlayPolicyTest {
     `failed page draws nothing`()
     `rebuilt after process death starts loading`()
     `an empty overlay url is never drawn`()
-    assertTrue(seen.isNotEmpty())
+    `silence stale then page stale then alive stays stale`()
+    `a waiting answer after the broadcast ends is honoured without initial()`()
+    `a new broadcast's descriptor replaces the last one's`()
+    `a url that returns after a null answer keeps its backoff`()
+    `a url that returns in another broadcast starts its own count`()
+    // Anti-vacuity (AGENTS §10): the sweep read at least this many record lines, so an emptied run cannot pass.
+    assertTrue(lineCount >= LINE_FLOOR, "only $lineCount lines swept")
     assertNoUrl()
+  }
+
+  @Test
+  fun `silence stale then page stale then alive stays stale`() {
+    val (silent, _) = ready().tick(30_000)
+    val (said, s) = silent.signal(PageSignal.Stale, 40_000)
+    assertEquals(OverlayWord.STALE, s.word)
+    assertEquals(emptyList(), s.lines, "already stale: no second line")
+    val (still, a) = said.signal(PageSignal.Alive(5), 50_000)
+    assertEquals(OverlayWord.STALE, a.word, "only fresh ends a stale the page said")
+    // The 60 s still run from when the silence reached 30 s.
+    assertTrue(still.tick(89_999).second.drawEncoder)
+    assertFalse(still.tick(90_000).second.drawEncoder)
+    assertEquals(OverlayWord.READY, still.signal(PageSignal.Fresh, 60_000).second.word)
+    assertNoUrl()
+  }
+
+  @Test
+  fun `a waiting answer after the broadcast ends is honoured without initial()`() {
+    val (held, _) = OverlayPolicy.initial().config(server, 0, from = match1)
+    // While the broadcast is held the waiting answer is not read.
+    val (ignored, i) = held.config(phone, 100, from = waitingWhileHeld)
+    assertEquals(emptyList(), i.lines)
+    val (ready, r) = ignored.signal(PageSignal.Ready, 200)
+    assertFalse(r.drawEncoder)
+    // The broadcast ended: the next waiting answer, with no broadcast held, is the one read.
+    val (after, a) = ready.config(phone, 300, from = waitingAlone)
+    assertEquals("phone", a.field("overlay-source", "source"))
+    assertNull(a.load, "the same page, no reload")
+    assertTrue(a.drawEncoder)
+    // And it stays read: a later waiting answer with no overlay takes it off.
+    assertEquals(OverlayWord.OFF, after.config(null, 400).second.word)
+    assertNoUrl()
+  }
+
+  @Test
+  fun `a new broadcast's descriptor replaces the last one's`() {
+    val (held, _) = ready().config(phone, 0, from = match1)
+    val match2 = OverlayFrom.Descriptor("sid-2")
+    val next = ScoreOverlay(ScoreSource.PHONE, other)
+    val (second, s) = held.config(next, 1_000, from = match2)
+    assertEquals(other, s.load, "the court's next match loads its own page")
+    // A waiting answer while the first broadcast's sid is named is no longer ignored as held: that one is gone.
+    val (_, w) = second.config(phone, 2_000, from = waitingWhileHeld)
+    assertEquals(url, w.load)
+    // A waiting answer while the new broadcast is held is ignored.
+    val (_, ignored) = second.config(phone, 2_000, from = OverlayFrom.Waiting(heldSid = "sid-2"))
+    assertNull(ignored.load)
+    assertEquals(emptyList(), ignored.lines)
+    assertNoUrl()
+  }
+
+  @Test
+  fun `a url that returns after a null answer keeps its backoff`() {
+    val (loading, _) = OverlayPolicy.initial().config(phone, 0, from = match1)
+    val (failed, _) = loading.signal(PageSignal.Failed, 0)
+    val (off, _) = failed.config(null, 500, from = match1)
+    // Back before its reload is due: it waits for it, no load now.
+    val (back, b) = off.config(phone, 1_000, from = match1)
+    assertEquals(OverlayWord.FAILED, b.word)
+    assertNull(b.load)
+    assertEquals(2_000L, b.reloadAtMs)
+    val (reloading, r) = back.tick(2_000)
+    assertEquals(url, r.load)
+    // The next failure is the second attempt.
+    val (again, f) = reloading.signal(PageSignal.Failed, 2_500)
+    assertEquals(2, f.field("overlay-failed", "attempt"))
+    assertEquals(6_500L, f.reloadAtMs)
+    // Back after its reload was due: loads now, and still counts on.
+    val (off2, _) = again.config(null, 3_000, from = match1)
+    val (late, l) = off2.config(phone, 10_000, from = match1)
+    assertEquals(url, l.load)
+    assertEquals(3, late.signal(PageSignal.Failed, 10_500).second.field("overlay-failed", "attempt"))
+    // A different url starts its own count.
+    val (fresh, _) = off2.config(ScoreOverlay(ScoreSource.PHONE, other), 10_000, from = match1)
+    assertEquals(1, fresh.signal(PageSignal.Failed, 10_500).second.field("overlay-failed", "attempt"))
+    // So does a ready page.
+    val (fine, _) = late.signal(PageSignal.Ready, 11_000)
+    assertEquals(1, fine.signal(PageSignal.Failed, 12_000).second.field("overlay-failed", "attempt"))
+    assertNoUrl()
+  }
+
+  @Test
+  fun `a url that returns in another broadcast starts its own count`() {
+    val (loading, _) = OverlayPolicy.initial().config(phone, 0, from = match1)
+    val (failed, _) = loading.signal(PageSignal.Failed, 0)
+    val (off, _) = failed.config(null, 500, from = match1)
+    // The broadcast ended: a waiting answer with none held names the page again, before the old reload was due.
+    val (waiting, w) = off.config(phone, 1_000, from = waitingAlone)
+    assertEquals(url, w.load)
+    assertEquals(1, waiting.signal(PageSignal.Failed, 1_500).second.field("overlay-failed", "attempt"))
+    // The next broadcast's descriptor too.
+    val (next, n) = off.config(phone, 1_000, from = OverlayFrom.Descriptor("sid-2"))
+    assertEquals(url, n.load)
+    assertEquals(1, next.signal(PageSignal.Failed, 1_500).second.field("overlay-failed", "attempt"))
+    assertNoUrl()
+  }
+
+  private companion object {
+    const val LINE_FLOOR = 80
   }
 }

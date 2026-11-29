@@ -38,7 +38,7 @@ class BroadcastDescriptor(
   val label: String,
   val maxDurationMinutes: Int,
   val scoreUpdates: String,
-  /** Stage A: the session shape's `scoreSource` with its `overlayUrl`; null when either is absent or unreadable. A credential: [ScoreOverlay] prints no URL. */
+  /** Stage A: the session shape's `scoreSource` with its `overlayUrl`; null when either is absent or unreadable. Read by the broadcast (arm onward): for a session the descriptor's overlay wins, and [CodeAnswer.Open.waiting]'s copy serves the waiting phase only. A credential: [ScoreOverlay] prints no URL. */
   val scoreOverlay: ScoreOverlay? = null,
 ) {
   /** A18: false when the server sent no SRT, so the engine publishes RTMPS with no fallback. */

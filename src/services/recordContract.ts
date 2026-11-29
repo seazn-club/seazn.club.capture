@@ -56,7 +56,7 @@ export const RECORD_LEVELS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Every key a line may carry, by the contract's class: 104 since web f0feab16 (#1037), which took the regulator's
+ * Every key a line may carry, by the contract's class: 107 since web e3515ef967b8 (T50's profile, codecLevel and entropy, listed so the schema admits them; the phone does not write them yet), 104 since web f0feab16 (#1037), which took the regulator's
  * seven from the allow-list at capture 2b4df80 (R-990P, N41), so every key the app writes
  * (`recordContract.test.ts` holds the two lists equal).
  */
@@ -72,9 +72,11 @@ export const RECORD_LINE_KEYS: ReadonlySet<string> = new Set([
   'attempt',
   'cause',
   'claim',
+  'codecLevel',
   'count',
   'delivery',
   'endReason',
+  'entropy',
   'error',
   'exit',
   'failure',
@@ -93,6 +95,7 @@ export const RECORD_LINE_KEYS: ReadonlySet<string> = new Set([
   'phase',
   'pickSource',
   'problem',
+  'profile',
   'reason',
   'refusal',
   'result',

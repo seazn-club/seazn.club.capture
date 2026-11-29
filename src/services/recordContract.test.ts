@@ -136,9 +136,9 @@ describe('the record contract’s line: at and level', () => {
 });
 
 describe('the record contract’s keys', () => {
-  it('lists the contract’s 104 keys, no more and no fewer', () => {
+  it('lists the contract’s 107 keys, no more and no fewer', () => {
     expect([...RECORD_LINE_KEYS].sort()).toEqual(Object.keys(contract.properties).sort());
-    expect(RECORD_LINE_KEYS.size).toBe(104);
+    expect(RECORD_LINE_KEYS.size).toBe(107);
   });
 
   // The one never key the contract still lists: the web admits a stream's watch URL on a line, the app never

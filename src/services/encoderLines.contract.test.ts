@@ -39,10 +39,20 @@ describe('the encoder diagnostics lines against the record contract', () => {
     );
   });
 
-  // The web's own fixture (line-invalid-unlisted-scalar): a key the contract does not list fails the line. A profile
-  // key, the obvious one to add, is such a key today, which is why the format rides `state` as one word.
-  it('refuses the same line with a profile key the contract does not list', () => {
-    const line = JSON.parse(vectors.lines[0]?.line ?? '{}') as Record<string, unknown>;
-    expect(admitsLine({ ...line, profile: 'high' })).toBe(false);
+  // T50 (web e3515ef967b8) lists `profile`, `codecLevel` and `entropy`, and the phone's schema now admits them. The phone
+  // keeps writing `state` as one word until seaznstream confirms prod has T50: a prod server without the keys would
+  // refuse the line and drop the broadcast's later lines. The vectors are pinned to SessionRecord's output
+  // (EncoderLinesVectorsTest), so this reads the keys native emits.
+  it("the phone's encoder line carries no profile, codecLevel or entropy key until prod has T50", () => {
+    const formats = vectors.lines
+      .map(({ line }) => JSON.parse(line) as Record<string, unknown>)
+      .filter((line) => line.kind === 'encoder-format');
+    expect(formats.length).toBeGreaterThan(0);
+    for (const line of formats) {
+      expect(
+        Object.keys(line).filter((key) => ['profile', 'codecLevel', 'entropy'].includes(key)),
+      ).toEqual([]);
+      expect(Object.keys(line).sort()).toEqual(['at', 'kind', 'mode', 'source', 'state']);
+    }
   });
 });

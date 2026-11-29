@@ -687,6 +687,11 @@ describe('every line fixture of the contract, through the upload', () => {
     'line-invalid-plain-url': 'refused-local',
     // An object under an unlisted key: the scrub masks an object, so the line would arrive changed (as `nested`).
     'line-invalid-proto-key': 'refused-local',
+    // T50's three keys, with a word or level outside the contract's list: plain words to the scrub, which does not
+    // narrow them (no writer of ours writes any of the three yet). Sent as written; the server drops the line (RL).
+    'line-invalid-profile': 'shape-gap',
+    'line-invalid-codecLevel': 'shape-gap',
+    'line-invalid-entropy': 'shape-gap',
     'line-invalid-retryMs-negative': 'shape-gap',
     // Class narrowings the app does not apply: no writer of ours puts a number or a boolean under `sid`, or more than
     // eight hex digits under `tokenTag` (batch 11's answers, Q4). Such a line is sent as written, and the server
@@ -727,9 +732,9 @@ describe('every line fixture of the contract, through the upload', () => {
       ? fixtureText(name).replace(/\n\s*/g, '')
       : JSON.stringify(fixture(name));
 
-  it('has 49 line fixtures, 25 of them valid, and one the server judges by its text', () => {
-    expect(LINE_FIXTURES).toHaveLength(49);
-    expect(LINE_FIXTURES.filter((name) => name.startsWith('line-valid'))).toHaveLength(25);
+  it('has 54 line fixtures, 27 of them valid, and one the server judges by its text', () => {
+    expect(LINE_FIXTURES).toHaveLength(54);
+    expect(LINE_FIXTURES.filter((name) => name.startsWith('line-valid'))).toHaveLength(27);
     expect(LINE_FIXTURES.filter((name) => name.startsWith('line-server'))).toEqual([
       'line-server-duplicate-key',
     ]);
@@ -775,7 +780,7 @@ describe('every line fixture of the contract, through the upload', () => {
       count('shape-gap'),
       count('secret-gap'),
       count('text-gap'),
-    ]).toEqual([25, 2, 10, 6, 5, 1]);
+    ]).toEqual([27, 2, 10, 9, 5, 1]);
   });
 
   it('a playbackUrl the scrub masked is sent as written, the contract listing the key', async () => {

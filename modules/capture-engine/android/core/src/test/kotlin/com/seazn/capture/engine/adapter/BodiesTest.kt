@@ -419,6 +419,15 @@ class BodiesTest {
   }
 
   @Test
+  fun `an open answer's descriptor and waiting overlay agree`() {
+    // One body, two copies: the descriptor's is the broadcast's, the waiting fields' serves the waiting phase (Stage A).
+    for ((source, url) in listOf<Pair<Any?, Any?>>("phone" to overlayUrl, "server" to overlayUrl, "camera" to overlayUrl, "phone" to null, null to overlayUrl, "phone" to "")) {
+      val open = descriptor(source, url)
+      assertEquals(open.descriptor.scoreOverlay, open.waiting?.scoreOverlay, "$source $url")
+    }
+  }
+
+  @Test
   fun `descriptor with scoreSource server reads server`() {
     assertEquals(ScoreOverlay(ScoreSource.SERVER, overlayUrl), descriptor("server", overlayUrl).descriptor.scoreOverlay)
   }

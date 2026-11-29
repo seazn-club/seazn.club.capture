@@ -282,9 +282,9 @@ class SessionRecord(
     /** Closed words: each side's vocabulary, measurements' labels and tags that name no secret. */
     val PLAIN_KEYS =
       setOf(
-        "action", "answer", "appVersion", "attempt", "cause", "claim", "count", "delivery", "endReason", "error", "exit",
+        "action", "answer", "appVersion", "attempt", "cause", "claim", "codecLevel", "count", "delivery", "endReason", "entropy", "error", "exit",
         "failure", "field", "from", "host", "intent", "key", "kind", "lastEnd", "lock", "mode", "ms", "notReady", "op",
-        "phase", "pickSource", "problem", "reason", "refusal", "result", "retryAfterS", "rootError", "route", "scene",
+        "phase", "pickSource", "problem", "profile", "reason", "refusal", "result", "retryAfterS", "rootError", "route", "scene",
         "shed", "side", "sid", "site", "slot", "source", "startFailed", "state", "status", "tag", "to", "tokenTag",
         "transport", "word",
       )

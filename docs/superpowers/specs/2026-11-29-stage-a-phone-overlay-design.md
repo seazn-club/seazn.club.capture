@@ -1,6 +1,6 @@
 # Stage A: the phone draws the score (Android; YouTube and Seazn-hosted)
 
-Date: 2026-11-29. Status: **draft for the owner's review. Nothing is built.** It replaces the held draft
+Date: 2026-11-29. Status: **approved by the owner** ("reword it and approve", 2026-11-29, after the Seazn-hosted wording in §6.1 item 9). Nothing is built. It replaces the held draft
 `2026-11-27-phone-score-source-design.md` (kept for its record of decisions). No build plan until the owner approves this.
 
 Repos: the capture app (this one) and the web (`seazn-club/seazn.club`). Web facts in §4 were read from web
@@ -129,10 +129,13 @@ reaches a log, an error or the session record; the phone's preview with the comp
    pairing, reading whichever fixture the court is streaming; replacing or withdrawing the court code revokes it. The
    page reloads as each match arrives (§6.2 item 3), not because of the key.
 8. **Score page** follows §7. In phone mode it writes no sponsor records (today's poll writes them even for a preview).
-9. **Seazn-hosted without the compositor** (decision 22; from the held draft's Part 2). Stop forcing composed for a
-   Seazn destination. Everything that today picks the compositor's `programme` input picks the camera input for a Phone
-   session: the signed live player, replays, recordings, the move to Bunny, cost tracking and the sweep. The camera
-   input gets signed playback and allowed origins. The compositor's path stays in the code, unused.
+9. **Seazn-hosted: the camera input becomes the output** (decision 22). Today a Seazn match goes phone → Cloudflare
+   input 1 → compositor → input 2 (`programme`) → Seazn player and recording → Bunny. In Stage A it goes phone → input
+   1 → Seazn player and recording → Bunny: one Cloudflare input per match and no compositor machine. The Bunny step is
+   unchanged. The web change is to stop forcing composed for a Seazn destination, and to point every place that looks
+   up the `programme` input at input 1 instead: the signed live player, the recording and its move to Bunny, cost
+   tracking and the sweep. Input 1 gets the signed playback and allowed origins input 2 has today. The compositor's path
+   stays in the code, unused.
 10. **The phone's viewer check with Seazn-hosted.** Red LIVE needs the viewers' picture confirmed, and with no
     compositor there is no programme phase. Signing the camera input would break the phone's unsigned `playbackUrl`,
     so for a Phone session the server sends a `playbackUrl` the phone can read: signed, valid for the longest broadcast

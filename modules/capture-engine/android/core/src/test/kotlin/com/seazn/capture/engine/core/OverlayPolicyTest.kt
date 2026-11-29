@@ -337,6 +337,25 @@ class OverlayPolicyTest {
   }
 
   @Test
+  fun `a failure count never carries into another broadcast through a null answer`() {
+    val (loading, _) = OverlayPolicy.initial().config(phone, 0, from = match1)
+    val (failed, f) = loading.signal(PageSignal.Failed, 100)
+    assertEquals(2_100L, f.reloadAtMs)
+    val (off1, _) = failed.config(null, 200, from = match1)
+    val (off2, _) = off1.config(null, 300, from = OverlayFrom.Descriptor("sid-2"))
+    // The same URL in the next broadcast loads at once: the old attempt's wait is not its own.
+    val (again, out) = off2.config(phone, 500, from = OverlayFrom.Descriptor("sid-2"))
+    assertEquals(OverlayWord.LOADING, out.word)
+    assertEquals(url, out.load)
+    assertNull(out.reloadAtMs)
+    // And its first failure is attempt 1, the 2 s wait.
+    val (_, f2) = again.signal(PageSignal.Failed, 600)
+    assertEquals(2_600L, f2.reloadAtMs)
+    assertEquals(1, f2.field("overlay-failed", "attempt"))
+    assertNoUrl()
+  }
+
+  @Test
   fun `no ready within 30 s fails and reloads with backoff`() {
     val (loading, _) = OverlayPolicy.initial().config(phone, 0)
     val (waiting, w) = loading.tick(29_999)

@@ -130,7 +130,11 @@ object OverlayPolicy {
       }
     val current = s.overlay
     if (overlay == null) {
-      if (current == null) return s.copy(heldSid = sid).let { it to out(it) }
+      if (current == null) {
+        // A URL's backoff belongs to one broadcast: a new sid starts clean.
+        val next = if (sid != s.heldSid) s.copy(heldSid = sid, last = null, failures = 0, reloadAtMs = null) else s.copy(heldSid = sid)
+        return next to out(next)
+      }
       val off = OverlayState(heldSid = sid, last = current, failures = s.failures, reloadAtMs = s.reloadAtMs)
       return off to out(off, lines = listOf(source(NONE)))
     }

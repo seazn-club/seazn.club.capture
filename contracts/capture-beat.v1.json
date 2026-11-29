@@ -319,7 +319,7 @@
   "additionalProperties": false,
   "$defs": {
     "answer": {
-      "description": "The 200 answer to a beat (§6.3.3; amended §17.5, R5 final): a union on `state`. The first precedence row that applies wins: taken, replaced, over, waiting, go-live, live. The common fields (label, scheduledStart, autoAllowed, destinationName, overlayUrl, pollSeconds) are required on waiting, go-live, live and over, and optional on replaced and taken; PR-1's server still sends them on every 2xx (ask 1). sid, startedBy and endReason are omitted where they do not apply, never null.",
+      "description": "The 200 answer to a beat (§6.3.3; amended §17.5, R5 final): a union on `state`. The first precedence row that applies wins: taken, replaced, over, waiting, go-live, live. The common fields (label, scheduledStart, autoAllowed, destinationName, overlayUrl, scoreSource, pollSeconds) are required on waiting, go-live, live and over, and optional on replaced and taken; PR-1's server still sends them on every 2xx (ask 1). sid, startedBy and endReason are omitted where they do not apply, never null.",
       "oneOf": [
         {
           "description": "The slot is empty, paired or starting; while starting, pollSeconds is 5 (§6.3.3 rows 4 and 5).",
@@ -362,7 +362,7 @@
               ]
             },
             "overlayUrl": {
-              "description": "The scorebug overlay page, or null when the org lacks streaming.overlay (§6.4.1, W11, W18).",
+              "description": "The scorebug overlay page, or null when the org lacks streaming.overlay (§6.4.1, W11, W18). With scoreSource \"phone\" it is the page the phone draws into its own video: {origin}/overlay/fixtures/{fixture}?style={theme}&host=phone&key={key}, the key the phone's own (it reads this match's overlay only while the code the phone holds is active; a court code's key reads the match the court streams); null too when the server has no key to give or a court has no match to stream, and the phone then draws nothing. The url is a credential: never log it. With scoreSource \"server\" the compositor draws the score and the phone draws nothing.",
               "anyOf": [
                 {
                   "type": "string",
@@ -371,6 +371,14 @@
                 {
                   "type": "null"
                 }
+              ]
+            },
+            "scoreSource": {
+              "description": "Who draws the score into the viewers' picture (Stage A): \"phone\" (the phone draws overlayUrl into its video) or \"server\" (a composed session's compositor does; the phone draws nothing). Required wherever overlayUrl is; a new word is a contract bump.",
+              "type": "string",
+              "enum": [
+                "phone",
+                "server"
               ]
             },
             "pollSeconds": {
@@ -475,6 +483,7 @@
             "autoAllowed",
             "destinationName",
             "overlayUrl",
+            "scoreSource",
             "pollSeconds",
             "state"
           ],
@@ -521,7 +530,7 @@
               ]
             },
             "overlayUrl": {
-              "description": "The scorebug overlay page, or null when the org lacks streaming.overlay (§6.4.1, W11, W18).",
+              "description": "The scorebug overlay page, or null when the org lacks streaming.overlay (§6.4.1, W11, W18). With scoreSource \"phone\" it is the page the phone draws into its own video: {origin}/overlay/fixtures/{fixture}?style={theme}&host=phone&key={key}, the key the phone's own (it reads this match's overlay only while the code the phone holds is active; a court code's key reads the match the court streams); null too when the server has no key to give or a court has no match to stream, and the phone then draws nothing. The url is a credential: never log it. With scoreSource \"server\" the compositor draws the score and the phone draws nothing.",
               "anyOf": [
                 {
                   "type": "string",
@@ -530,6 +539,14 @@
                 {
                   "type": "null"
                 }
+              ]
+            },
+            "scoreSource": {
+              "description": "Who draws the score into the viewers' picture (Stage A): \"phone\" (the phone draws overlayUrl into its video) or \"server\" (a composed session's compositor does; the phone draws nothing). Required wherever overlayUrl is; a new word is a contract bump.",
+              "type": "string",
+              "enum": [
+                "phone",
+                "server"
               ]
             },
             "pollSeconds": {
@@ -666,7 +683,7 @@
                   "maximum": 9007199254740991
                 },
                 "cameraIngest": {
-                  "description": "The phone's camera feed at Cloudflare, from the latest live-input notification Cloudflare sent for it: connected, disconnected or errored. Omitted when Cloudflare has sent none.",
+                  "description": "The phone's camera feed at Cloudflare: connected, disconnected or errored. It follows the latest live-input notification Cloudflare sent for it, EXCEPT that a disconnected is told connected while the relay's own fresh beat, stored after that notification, shows the camera live (a late notification for a dead connection leg must not hide a camera that is on air). Omitted when Cloudflare has sent none.",
                   "type": "string",
                   "enum": [
                     "connected",
@@ -675,7 +692,7 @@
                   ]
                 },
                 "programmeIngest": {
-                  "description": "The programme feed at Cloudflare (a composed session's only), from the latest live-input notification Cloudflare sent for it: connected, disconnected or errored. Omitted when Cloudflare has sent none.",
+                  "description": "The programme feed at Cloudflare (a composed session's only), exactly as the latest live-input notification Cloudflare sent for it says: connected, disconnected or errored; never overridden by the relay's beat. Omitted when Cloudflare has sent none.",
                   "type": "string",
                   "enum": [
                     "connected",
@@ -693,6 +710,7 @@
             "autoAllowed",
             "destinationName",
             "overlayUrl",
+            "scoreSource",
             "pollSeconds",
             "state",
             "sid",
@@ -741,7 +759,7 @@
               ]
             },
             "overlayUrl": {
-              "description": "The scorebug overlay page, or null when the org lacks streaming.overlay (§6.4.1, W11, W18).",
+              "description": "The scorebug overlay page, or null when the org lacks streaming.overlay (§6.4.1, W11, W18). With scoreSource \"phone\" it is the page the phone draws into its own video: {origin}/overlay/fixtures/{fixture}?style={theme}&host=phone&key={key}, the key the phone's own (it reads this match's overlay only while the code the phone holds is active; a court code's key reads the match the court streams); null too when the server has no key to give or a court has no match to stream, and the phone then draws nothing. The url is a credential: never log it. With scoreSource \"server\" the compositor draws the score and the phone draws nothing.",
               "anyOf": [
                 {
                   "type": "string",
@@ -750,6 +768,14 @@
                 {
                   "type": "null"
                 }
+              ]
+            },
+            "scoreSource": {
+              "description": "Who draws the score into the viewers' picture (Stage A): \"phone\" (the phone draws overlayUrl into its video) or \"server\" (a composed session's compositor does; the phone draws nothing). Required wherever overlayUrl is; a new word is a contract bump.",
+              "type": "string",
+              "enum": [
+                "phone",
+                "server"
               ]
             },
             "pollSeconds": {
@@ -877,7 +903,7 @@
                   "maximum": 9007199254740991
                 },
                 "cameraIngest": {
-                  "description": "The phone's camera feed at Cloudflare, from the latest live-input notification Cloudflare sent for it: connected, disconnected or errored. Omitted when Cloudflare has sent none.",
+                  "description": "The phone's camera feed at Cloudflare: connected, disconnected or errored. It follows the latest live-input notification Cloudflare sent for it, EXCEPT that a disconnected is told connected while the relay's own fresh beat, stored after that notification, shows the camera live (a late notification for a dead connection leg must not hide a camera that is on air). Omitted when Cloudflare has sent none.",
                   "type": "string",
                   "enum": [
                     "connected",
@@ -886,7 +912,7 @@
                   ]
                 },
                 "programmeIngest": {
-                  "description": "The programme feed at Cloudflare (a composed session's only), from the latest live-input notification Cloudflare sent for it: connected, disconnected or errored. Omitted when Cloudflare has sent none.",
+                  "description": "The programme feed at Cloudflare (a composed session's only), exactly as the latest live-input notification Cloudflare sent for it says: connected, disconnected or errored; never overridden by the relay's beat. Omitted when Cloudflare has sent none.",
                   "type": "string",
                   "enum": [
                     "connected",
@@ -904,6 +930,7 @@
             "autoAllowed",
             "destinationName",
             "overlayUrl",
+            "scoreSource",
             "pollSeconds",
             "state",
             "sid"
@@ -951,7 +978,7 @@
               ]
             },
             "overlayUrl": {
-              "description": "The scorebug overlay page, or null when the org lacks streaming.overlay (§6.4.1, W11, W18).",
+              "description": "The scorebug overlay page, or null when the org lacks streaming.overlay (§6.4.1, W11, W18). With scoreSource \"phone\" it is the page the phone draws into its own video: {origin}/overlay/fixtures/{fixture}?style={theme}&host=phone&key={key}, the key the phone's own (it reads this match's overlay only while the code the phone holds is active; a court code's key reads the match the court streams); null too when the server has no key to give or a court has no match to stream, and the phone then draws nothing. The url is a credential: never log it. With scoreSource \"server\" the compositor draws the score and the phone draws nothing.",
               "anyOf": [
                 {
                   "type": "string",
@@ -960,6 +987,14 @@
                 {
                   "type": "null"
                 }
+              ]
+            },
+            "scoreSource": {
+              "description": "Who draws the score into the viewers' picture (Stage A): \"phone\" (the phone draws overlayUrl into its video) or \"server\" (a composed session's compositor does; the phone draws nothing). Required wherever overlayUrl is; a new word is a contract bump.",
+              "type": "string",
+              "enum": [
+                "phone",
+                "server"
               ]
             },
             "pollSeconds": {
@@ -1070,6 +1105,7 @@
             "autoAllowed",
             "destinationName",
             "overlayUrl",
+            "scoreSource",
             "pollSeconds",
             "state",
             "sid",
@@ -1118,7 +1154,7 @@
               ]
             },
             "overlayUrl": {
-              "description": "The scorebug overlay page, or null when the org lacks streaming.overlay (§6.4.1, W11, W18).",
+              "description": "The scorebug overlay page, or null when the org lacks streaming.overlay (§6.4.1, W11, W18). With scoreSource \"phone\" it is the page the phone draws into its own video: {origin}/overlay/fixtures/{fixture}?style={theme}&host=phone&key={key}, the key the phone's own (it reads this match's overlay only while the code the phone holds is active; a court code's key reads the match the court streams); null too when the server has no key to give or a court has no match to stream, and the phone then draws nothing. The url is a credential: never log it. With scoreSource \"server\" the compositor draws the score and the phone draws nothing.",
               "anyOf": [
                 {
                   "type": "string",
@@ -1127,6 +1163,14 @@
                 {
                   "type": "null"
                 }
+              ]
+            },
+            "scoreSource": {
+              "description": "Who draws the score into the viewers' picture (Stage A): \"phone\" (the phone draws overlayUrl into its video) or \"server\" (a composed session's compositor does; the phone draws nothing). Required wherever overlayUrl is; a new word is a contract bump.",
+              "type": "string",
+              "enum": [
+                "phone",
+                "server"
               ]
             },
             "pollSeconds": {
@@ -1231,7 +1275,7 @@
               ]
             },
             "overlayUrl": {
-              "description": "The scorebug overlay page, or null when the org lacks streaming.overlay (§6.4.1, W11, W18).",
+              "description": "The scorebug overlay page, or null when the org lacks streaming.overlay (§6.4.1, W11, W18). With scoreSource \"phone\" it is the page the phone draws into its own video: {origin}/overlay/fixtures/{fixture}?style={theme}&host=phone&key={key}, the key the phone's own (it reads this match's overlay only while the code the phone holds is active; a court code's key reads the match the court streams); null too when the server has no key to give or a court has no match to stream, and the phone then draws nothing. The url is a credential: never log it. With scoreSource \"server\" the compositor draws the score and the phone draws nothing.",
               "anyOf": [
                 {
                   "type": "string",
@@ -1240,6 +1284,14 @@
                 {
                   "type": "null"
                 }
+              ]
+            },
+            "scoreSource": {
+              "description": "Who draws the score into the viewers' picture (Stage A): \"phone\" (the phone draws overlayUrl into its video) or \"server\" (a composed session's compositor does; the phone draws nothing). Required wherever overlayUrl is; a new word is a contract bump.",
+              "type": "string",
+              "enum": [
+                "phone",
+                "server"
               ]
             },
             "pollSeconds": {

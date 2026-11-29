@@ -36,15 +36,15 @@ import { listFiles, OURS } from '../scripts/vendor-contracts.mjs';
  *
  * relay-job.v1 sits beside them and is not the phone's: the script takes only the capture contracts.
  */
-const WEB_COMMIT = '55d5bcc87dfb54fea5d96a774787ebe9eda37471';
+const WEB_COMMIT = 'e3515ef967b8b89c4ec45e06d16c485cab004957';
 const WEB_PINS: Readonly<Record<string, string>> = {
   'capture-qr.v2.json': '0943072e30489dad04822cf266cc62d4e004e3a2ef46fe20e712a274ae272fbe',
-  'capture-descriptor.v1.json': '308d58807d3b3754ccf5b400c18827d09ffb5dd0177aaed7d10b31b307c027f4',
-  'capture-beat.v1.json': '2696d9d899c3870b86b50d1e90c6e760c26cb61e902ce092a79754c25400afdb',
+  'capture-descriptor.v1.json': '222ef3744e27d5a60117a54b74a5fb6abec6b4cbf87daf25b5b0289e616351a9',
+  'capture-beat.v1.json': '3035c47ba70f98edbdad99b86736a03f5cc3393310d443d5ea262dd1f540e798',
   'capture-start.v1.json': 'daf6383be934c600c6dbd439e8596f9af01f3d655578fa8b0b771d695672ad64',
   'capture-scoring-link.v1.json':
     'daa81ed4f907545f0fb1a8265d11011fab3b90a52d880dda8e3839f7651b5032',
-  'capture-record.v1.json': '213f766043b7682f198cc98da13e93995b6602e46533ecf60c78bf562aebd6f8',
+  'capture-record.v1.json': '9c51829e4d1e9156cdf8ac19f1335476aa128bab62eaf126b1783fa182da8405',
   'capture-matchday-day.v1.json':
     'e1cf16d557bfb7b8a90497df22c2c4e44172ba0f555d91b592a8463b2dc60330',
   'capture-matchday-open.v1.json':
@@ -70,9 +70,9 @@ const vendored = JSON.parse(readFileSync(new URL('VENDORED.json', root), 'utf8')
 const onDisk = listFiles(fileURLToPath(root)).filter((path) => !OURS.includes(path));
 
 describe('the vendored contracts, pinned (plan D spec §3.1, R7)', () => {
-  it('pins 332 files: the eleven schemas and 321 fixtures (moves only with a re-vendor)', () => {
+  it('pins 342 files: the eleven schemas and 331 fixtures (moves only with a re-vendor)', () => {
     const pinned = Object.keys(vendored.files);
-    expect(pinned).toHaveLength(332);
+    expect(pinned).toHaveLength(342);
     expect(pinned.filter((path) => !path.includes('/'))).toHaveLength(11);
   });
 

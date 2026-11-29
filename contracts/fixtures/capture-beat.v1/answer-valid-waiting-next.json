@@ -5,6 +5,7 @@
   "autoAllowed": false,
   "destinationName": null,
   "overlayUrl": null,
+  "scoreSource": "phone",
   "pollSeconds": 5,
   "next": {
     "label": "Northside Hawks v Riverside Rovers",

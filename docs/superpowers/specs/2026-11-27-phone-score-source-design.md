@@ -1,6 +1,6 @@
 # Who draws the score: server or phone
 
-Date: 2026-11-27. Status: **draft, held. Nothing is built.** The owner replied "approve", then, before any plan was
+Date: 2026-11-27. Status: **superseded by `2026-11-29-stage-a-phone-overlay-design.md`; kept for its record.** Was: **draft, held. Nothing is built.** The owner replied "approve", then, before any plan was
 written: "don't do end designe yet. just do spike or brainstorm design only" (both 2026-11-27). Brainstorming and
 throwaway tests only; no build plan.
 
@@ -18,8 +18,8 @@ throwaway tests only; no build plan.
 - **`scoreSource`:** needs the broadcast's own stored mode, the destination, and a court's own destination.
 - **Contracts:** the schemas are closed, so the phone's parser must be checked before the web sends a new field. The
   next re-vendor also brings the encoder-format record keys.
-Repos: capture app (this one) and web (`seazn-club/seazn.club`). Web facts below were read from web `origin/main`
-`7dbf63488e`; they are read from code, not run. Spike evidence is finding N54.
+  Repos: capture app (this one) and web (`seazn-club/seazn.club`). Web facts below were read from web `origin/main`
+  `7dbf63488e`; they are read from code, not run. Spike evidence is finding N54.
 
 ## 1. Intent
 

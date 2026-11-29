@@ -1,4 +1,11 @@
-import type { AutoRefusal, Cause, LastEnd, NotReady, Refusal } from '@/domain/session/Pairing';
+import type {
+  AutoRefusal,
+  Cause,
+  LastEnd,
+  NotReady,
+  OverlayWord,
+  Refusal,
+} from '@/domain/session/Pairing';
 import type {
   DegradeReason,
   EndReason,
@@ -158,8 +165,37 @@ const CAMERA_LINES: Readonly<Record<Kind, CameraLines | null>> = {
 export function selectStatusKey(snapshot: EngineSnapshot): StatusKey {
   const lines = CAMERA_LINES[snapshot.state.kind];
   const camera = lines === null || snapshot.camera === null ? null : lines[snapshot.camera];
-  return camera ?? stateKey(snapshot);
+  if (camera !== null) return camera;
+  const key = stateKey(snapshot);
+  return OVERLAY_YIELDS.has(key) ? (overlayKey(snapshot) ?? key) : key;
 }
+
+/**
+ * Stage A task 4: native's score overlay word, as a line. A score that is stale, or that the phone cannot draw, is
+ * said in plain words (orange, `CAUTION_LINES`); `off`, `loading` and `ready` say nothing.
+ */
+const OVERLAY_LINES: Readonly<Partial<Record<OverlayWord, StatusKey>>> = {
+  stale: 'stream.status.scoreStale',
+  failed: 'stream.status.scoreUnavailable',
+  refused: 'stream.status.scoreUnavailable',
+};
+
+/**
+ * The calm lines a score line may replace: waiting for Go live, the court's Next lines and nothing-next, and Live.
+ * Anything else (trouble, a hold, a refusal, a stop, the camera) is the machinery's own and outranks the score.
+ */
+const OVERLAY_YIELDS: ReadonlySet<StatusKey> = new Set<StatusKey>([
+  'stream.status.waitingGoLive',
+  'stream.status.courtNext',
+  'stream.status.courtNextAt',
+  'stream.status.courtNone',
+  'stream.status.live',
+]);
+
+const overlayKey = (snapshot: EngineSnapshot): StatusKey | null => {
+  const word = snapshot.pairing?.overlay;
+  return word === undefined ? null : (OVERLAY_LINES[word] ?? null);
+};
 
 /** Each state's own line. A table, exempt from the line count (AGENTS §12). */
 function stateKey(snapshot: EngineSnapshot): StatusKey {
@@ -343,6 +379,8 @@ export const LINE_TIER: Readonly<Record<LineKey, LineTier>> = {
   'stream.status.endedOperator': 'urgent',
   'stream.status.endedFatal': 'urgent',
   'stream.status.engineSilent': 'urgent',
+  'stream.status.scoreStale': 'urgent',
+  'stream.status.scoreUnavailable': 'urgent',
   'stream.leaveOnAir': 'urgent',
 };
 
@@ -373,6 +411,9 @@ export function airLineKey(key: StatusKey, stage: AirStage): StatusKey {
 /** The lines the strip draws in caution orange (owner's mock, 2026-11-26): the 60 s warning alone. */
 export const CAUTION_LINES: ReadonlySet<LineKey> = new Set<LineKey>([
   'stream.status.viewersUnconfirmed',
+  // Stage A task 4: a score that is stale or cannot be drawn is a fault, orange and never red.
+  'stream.status.scoreStale',
+  'stream.status.scoreUnavailable',
 ]);
 
 /** The column's sentence: the status line, or Back's refusal over a calm one. */

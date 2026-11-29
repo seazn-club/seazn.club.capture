@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { Cause, LastEnd, NotReady, Readiness, Refusal } from '@/domain/session/Pairing';
+import type {
+  Cause,
+  LastEnd,
+  NotReady,
+  OverlayWord,
+  Readiness,
+  Refusal,
+} from '@/domain/session/Pairing';
 import type { DegradeReason, ReconnectCause, SessionState } from '@/domain/session/SessionState';
 import type { CameraState, EngineSnapshot, Telemetry } from '@/engine/CaptureEnginePort';
 import { createFakeCaptureEngine } from '@/engine/FakeCaptureEngine';
@@ -671,7 +678,82 @@ describe('the viewers’ picture line (owner, 2026-11-26)', () => {
     expect(en['stream.status.viewersUnconfirmed']).toBe("Viewers' picture not confirmed yet");
   });
 
-  it('colours only the 60 s warning as a caution', () => {
-    expect([...CAUTION_LINES]).toEqual(['stream.status.viewersUnconfirmed']);
+  it('colours only the 60 s warning and the two score lines as cautions', () => {
+    expect([...CAUTION_LINES].sort()).toEqual([
+      'stream.status.scoreStale',
+      'stream.status.scoreUnavailable',
+      'stream.status.viewersUnconfirmed',
+    ]);
+  });
+});
+
+/** Stage A task 4: the score the phone draws into its video, said in the strip's one line. */
+describe('the score overlay’s line', () => {
+  const withOverlay = (base: EngineSnapshot, overlay: OverlayWord): EngineSnapshot => ({
+    ...base,
+    pairing: base.pairing === null ? null : { ...base.pairing, overlay },
+  });
+  const onAir = (overlay: OverlayWord) =>
+    withOverlay({ ...snap(LIVE), pairing: PAIRED_READY.pairing }, overlay);
+  const beforeAir = (overlay: OverlayWord) => withOverlay(PAIRED_READY, overlay);
+
+  it('overlay stale on air shows scoreStale', () => {
+    expect(selectStatusKey(onAir('stale'))).toBe('stream.status.scoreStale');
+  });
+  it('overlay refused before air shows scoreUnavailable', () => {
+    expect(selectStatusKey(beforeAir('refused'))).toBe('stream.status.scoreUnavailable');
+  });
+  it('failed reads as unavailable, on air too', () => {
+    expect(selectStatusKey(onAir('failed'))).toBe('stream.status.scoreUnavailable');
+  });
+  it.each(['off', 'loading', 'ready'] as const)('%s shows no score line', (word) => {
+    expect(selectStatusKey(onAir(word))).toBe('stream.status.live');
+    expect(selectStatusKey(beforeAir(word))).toBe(selectStatusKey(PAIRED_READY));
+  });
+  it('no pairing, no score line', () => {
+    expect(selectStatusKey(snap(LIVE))).toBe('stream.status.live');
+  });
+  it('trouble beats scoreStale', () => {
+    const degraded: SessionState = { kind: 'degraded', reason: 'poor-uplink' } as SessionState;
+    expect(
+      selectStatusKey(withOverlay({ ...snap(degraded), pairing: PAIRED_READY.pairing }, 'stale')),
+    ).toBe('stream.status.weakSignal');
+    const reconnecting = snap({
+      kind: 'reconnecting',
+      cause: 'uplink-lost',
+      holdRemainingSeconds: 10,
+      holdWindowSeconds: 60,
+    } as SessionState);
+    expect(
+      selectStatusKey(withOverlay({ ...reconnecting, pairing: PAIRED_READY.pairing }, 'stale')),
+    ).toBe('stream.status.holding');
+  });
+  it('a refusal beats scoreUnavailable, and a taken camera beats scoreStale', () => {
+    expect(selectStatusKey({ ...beforeAir('failed'), refusal: 'no_credit' })).toBe(
+      'stream.status.refusedCredit',
+    );
+    expect(selectStatusKey({ ...onAir('stale'), camera: 'taken' })).toBe(
+      'stream.status.cameraTaken',
+    );
+  });
+  it('is orange, urgent, and says itself in every language from the dictionary', () => {
+    expect(CAUTION_LINES.has('stream.status.scoreStale')).toBe(true);
+    expect(CAUTION_LINES.has('stream.status.scoreUnavailable')).toBe(true);
+    expect(en['stream.status.scoreStale']).toBe('Score not updating · check the match page');
+    expect(en['stream.status.scoreUnavailable']).toBe(
+      "Score can't be shown · streaming without it",
+    );
+    for (const lang of ['es', 'fr', 'nl'] as const) {
+      const { t } = createTranslator(lang);
+      const dictionary = { es, fr, nl }[lang];
+      expect(t('stream.status.scoreStale')).toBe(dictionary['stream.status.scoreStale']);
+      expect(dictionary['stream.status.scoreStale']).not.toBe(en['stream.status.scoreStale']);
+      expect(dictionary['stream.status.scoreUnavailable']).not.toBe(
+        en['stream.status.scoreUnavailable'],
+      );
+    }
+  });
+  it('keeps a score line through Back’s refusal (a failure, not a calm line)', () => {
+    expect(columnLineKey('stream.status.scoreStale', true)).toBe('stream.status.scoreStale');
   });
 });

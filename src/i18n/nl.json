@@ -148,6 +148,8 @@
   "stream.status.endedOperator": "Je hebt de stream gestopt.",
   "stream.status.endedFatal": "Er ging iets mis. Je code blijft bewaard.",
   "stream.status.engineSilent": "Engine reageert niet: controleer de telefoon",
+  "stream.status.scoreStale": "Score niet actueel · check de wedstrijdpagina",
+  "stream.status.scoreUnavailable": "Score niet te tonen · uitzending zonder score",
   "stream.dev.title": "Nep-engine (alleen ontwikkeling)",
   "stream.dev.scene": "Scène: {scene}",
   "stream.dev.probe": "Enginecontract uitvoeren",

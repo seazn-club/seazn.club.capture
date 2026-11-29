@@ -70,6 +70,9 @@ const URGENT: readonly LineKey[] = [
   'stream.status.holdingNotDelivered',
   'stream.status.rejoinRetrying',
   'stream.status.engineSilent',
+  // Stage A task 4: the score drawn into the video is stale or cannot be drawn; the operator should know.
+  'stream.status.scoreStale',
+  'stream.status.scoreUnavailable',
   // Owner, 2026-11-26: 60 s on air and nothing confirms the viewers' picture: the operator should check the match page.
   'stream.status.viewersUnconfirmed',
   // A stopped or ended stream: stopped, and how it ended.
@@ -105,10 +108,10 @@ describe('the strip’s two tiers of line (owner ruling, 2026-10-08)', () => {
     ] as const) {
       expect(dictionaryKeys(dictionary), lang).toEqual(chosen);
     }
-    // Anti-vacuity: the lists are the whole copy, 55 status keys and Back's line.
-    expect(chosen).toHaveLength(56);
+    // Anti-vacuity: the lists are the whole copy, 57 status keys and Back's line.
+    expect(chosen).toHaveLength(58);
     expect(ROUTINE).toHaveLength(15);
-    expect(URGENT).toHaveLength(41);
+    expect(URGENT).toHaveLength(43);
     // And the table has an entry for exactly those keys.
     expect(Object.keys(LINE_TIER).sort()).toEqual(chosen);
   });

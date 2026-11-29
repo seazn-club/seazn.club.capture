@@ -148,6 +148,8 @@
   "stream.status.endedOperator": "Has detenido la emisión.",
   "stream.status.endedFatal": "Algo falló. Tu código sigue guardado.",
   "stream.status.engineSilent": "El motor no responde: revisa el móvil",
+  "stream.status.scoreStale": "Marcador parado · revisa la página del partido",
+  "stream.status.scoreUnavailable": "Marcador no visible · se emite sin él",
   "stream.dev.title": "Motor simulado (solo desarrollo)",
   "stream.dev.scene": "Escena: {scene}",
   "stream.dev.probe": "Ejecutar contrato del motor",

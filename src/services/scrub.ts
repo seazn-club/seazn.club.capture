@@ -87,8 +87,8 @@ export const PLAIN_KEYS: ReadonlySet<string> = new Set([
   'word',
 ]);
 
-/** Public by construction: every viewer's player and every overlay browser source holds them. */
-export const PUBLIC_URL_KEYS: ReadonlySet<string> = new Set(['url', 'overlayUrl']);
+/** Public by construction: every viewer's player holds them. */
+export const PUBLIC_URL_KEYS: ReadonlySet<string> = new Set(['url']);
 
 /** Free text from a library or the platform, which can quote a URL or a key. */
 export const TEXT_KEYS: ReadonlySet<string> = new Set(['message', 'problems']);
@@ -105,6 +105,8 @@ export const NEVER_KEYS: ReadonlySet<string> = new Set([
   'authorization',
   // A stream's watch URL: whether it plays bare is the web's signed-URL setting, which the phone cannot see.
   'playbackUrl',
+  // The score page's URL carries a credential from Stage A on (the plan's Global Constraints).
+  'overlayUrl',
 ]);
 
 /**

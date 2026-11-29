@@ -273,8 +273,8 @@ class SessionRecord(
     // The key sets are `scrub/allow-list.json`'s, each key with its reason there; ScrubParityTest
     // holds these to it, and scrub.ts keeps the same sets. Add a key there, here and in JS.
 
-    /** Public by construction: every viewer's player and every overlay browser source holds them. */
-    val PUBLIC_URL_KEYS = setOf("url", "overlayUrl")
+    /** Public by construction: every viewer's player holds them. */
+    val PUBLIC_URL_KEYS = setOf("url")
 
     /** Free text from a library or the platform, which can quote a URL or a key. Masked by value. */
     val TEXT_KEYS = setOf("message", "problems")
@@ -289,8 +289,11 @@ class SessionRecord(
         "transport", "word",
       )
 
-    /** Never written, whatever the value, and never allowed onto the lists above. A line never carries a code. */
-    val NEVER = setOf("tok", "token", "code", "passphrase", "streamKey", "streamId", "bearer", "authorization", "playbackUrl")
+    /**
+     * Never written, whatever the value, and never allowed onto the lists above. A line never carries a code. The score
+     * page's `overlayUrl` carries a credential from Stage A on, so it is here, not with the public URLs.
+     */
+    val NEVER = setOf("tok", "token", "code", "passphrase", "streamKey", "streamId", "bearer", "authorization", "playbackUrl", "overlayUrl")
 
     /** Keys every line starts with. A field under one of them is written as `field_<key>` (CD7). */
     val RESERVED_KEYS = setOf("at", "kind", "level")

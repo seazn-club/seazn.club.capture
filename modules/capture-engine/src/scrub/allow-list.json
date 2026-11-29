@@ -56,7 +56,7 @@
     "transport",
     "word"
   ],
-  "publicUrl": ["url", "overlayUrl"],
+  "publicUrl": ["url"],
   "text": ["message", "problems"],
   "never": [
     "tok",
@@ -67,7 +67,8 @@
     "streamId",
     "bearer",
     "authorization",
-    "playbackUrl"
+    "playbackUrl",
+    "overlayUrl"
   ],
   "reasons": {
     "action": "JS: a UI action word; JS: scoring.football.clock / scoring.football.period; native: srt-bind's fresh-socket, a failed acquire's socket closed and a fresh one connected unbound (N49); native: camera-touch's gesture, zoom or meter",
@@ -252,6 +253,13 @@
     "zoom": "native: the pinch zoom in use as a broadcast's first attempt starts, its ratio to a tenth under state (spec 2026-11-25-zoom-and-metering); once a broadcast",
     "camera-touch": "native: a pinch or a tap on the preview the capture did not carry out, at most once an opening for each: action zoom or meter, reason closed (no camera open, or its open not accepted) or broadcast (a pinch while a broadcast is held, Arming on) (spec 2026-11-25-zoom-and-metering)",
     "stabilisation": "native: a camera StreamPack reported open (never a busy open's false report) and its OIS, source optical, state on (turned on) or unavailable (the camera has none), when the camera or its state changes in an opening: OIS wherever the camera has it, no setting (owner, 2026-11-24; spec 2026-11-24-camera-stabilisation)",
+    "overlay-source": "native: who draws the score the phone hosts, as the overlay policy honours it, under source: phone (into the video), server (the preview only) or none (no page named), when it changes (Stage A, OverlayPolicy); never the page's URL",
+    "overlay-ready": "native: the score page said ready, with ms since its load began (Stage A, OverlayPolicy)",
+    "overlay-failed": "native: the score page failed, or said nothing ready within 30 s of a load, with attempt, its count since the page was last ready; a reload waits 2, 4, 8, 16, then 30 s (Stage A, OverlayPolicy)",
+    "overlay-stale": "native: the score page said stale, or no alive came for 30 s (Stage A, OverlayPolicy)",
+    "overlay-fresh": "native: a stale score page recovered, and is drawn again (Stage A, OverlayPolicy)",
+    "overlay-removed": "native: the score was taken out of the outputs, reason stale (stale 60 s continuously) or error (the first failure since the page was ready) (Stage A, OverlayPolicy)",
+    "overlay-refused": "native: the score page may not be shown, reason host (not https on the build's Seazn host, empty or blank) or display (its private display could not be made); said once per page (Stage A, OverlayPolicy); never the URL",
     "previous-session-lost": "native: the previous run held a session and its process died, with the exit reason (F-P5-3, CD22)",
     "readiness": "native: a readiness check changed, with each check, the side and the lines held back (A11, review C4a I-1)",
     "ready": "native: every readiness check passed, with the side held",

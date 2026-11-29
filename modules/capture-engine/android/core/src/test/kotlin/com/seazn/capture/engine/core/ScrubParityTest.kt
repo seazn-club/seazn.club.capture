@@ -31,7 +31,7 @@ class ScrubParityTest {
     val cases = vectors.getJSONArray("cases")
     val reserved = list.getJSONArray("reserved").strings()
     // The file's row count, so an emptied or truncated file cannot pass by sweeping nothing (PV12).
-    assertEquals(49, cases.length())
+    assertEquals(50, cases.length())
     // Every row is checked and every wrong one named, as JS's it.each reports them.
     val wrong =
       (0 until cases.length()).mapNotNull { i ->
@@ -75,7 +75,7 @@ class ScrubParityTest {
   @Test
   fun `every record kind the core writes passes the kind rule as itself, while a session is held`() {
     val kinds = list.getJSONObject("kinds").keySet()
-    assertEquals(115, kinds.size)
+    assertEquals(122, kinds.size)
     for (kind in kinds) assertEquals(kind, JSONObject(written(RecordEntry(kind))).getString("kind"), kind)
   }
 

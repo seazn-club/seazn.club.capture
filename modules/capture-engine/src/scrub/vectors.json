@@ -71,6 +71,12 @@
       "expected": "***"
     },
     {
+      "why": "an overlay URL is masked whole under its own name, however clean: it carries a credential from Stage A on",
+      "key": "overlayUrl",
+      "value": "https://stg.seazn.club/overlay/fixtures/f1",
+      "expected": "***"
+    },
+    {
       "why": "a URL with a query is masked whole",
       "key": "overlayUrl",
       "value": "https://stg.seazn.club/overlay/fixtures/f1?tok=tok-9f3c2a7e5b1d4680ab",

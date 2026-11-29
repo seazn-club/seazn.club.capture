@@ -518,9 +518,9 @@ describe('every line the scrub writes passes the upload’s check (N18)', () => 
   const token = vectors.held.secrets[0] ?? '';
   let swept = 0;
 
-  it('holds the vectors’ token, and the file has its 49 rows', () => {
+  it('holds the vectors’ token, and the file has its 50 rows', () => {
     expect(token).toBe('tok-9f3c2a7e5b1d4680ab');
-    expect(vectors.cases).toHaveLength(49);
+    expect(vectors.cases).toHaveLength(50);
   });
 
   it.each(vectors.cases.map((c) => [c.why, c] as const))('%s', (_why, c) => {
@@ -552,7 +552,7 @@ describe('every line the scrub writes passes the upload’s check (N18)', () => 
   });
 
   it('swept every row (anti-vacuity)', () => {
-    expect(swept).toBe(49);
+    expect(swept).toBe(50);
   });
 });
 

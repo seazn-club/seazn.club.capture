@@ -1,0 +1,420 @@
+package com.seazn.capture.engine.core
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * Stage A: the overlay policy decides when the score page is loaded, drawn, held stale, removed and reloaded. Times
+ * are ms, read from the test's own clock; every expected value is the plan's (Global Constraints, Review Focus 1–5) or
+ * the controller's rulings for Task 2, never the policy's.
+ */
+class OverlayPolicyTest {
+  private val env = Environment.STAGING
+  private val url = "https://stg.seazn.club/overlay/fixtures/f1?k=ovl-7c1e9a2b4d"
+  private val other = "https://stg.seazn.club/overlay/fixtures/f2?k=ovl-3f8d6b0a1e"
+  private val phone = ScoreOverlay(ScoreSource.PHONE, url)
+  private val server = ScoreOverlay(ScoreSource.SERVER, url)
+
+  /** Every line and every printed value a run produced: the URL must be in none of them. */
+  private val seen = mutableListOf<String>()
+
+  private fun keep(step: Pair<OverlayState, OverlayOut>): Pair<OverlayState, OverlayOut> {
+    seen += step.second.lines.map { it.toString() }
+    seen += step.first.toString()
+    seen += step.second.toString()
+    return step
+  }
+
+  private fun OverlayState.config(overlay: ScoreOverlay?, now: Long, broadcast: Boolean = false, at: Environment = env) =
+    keep(OverlayPolicy.onConfig(this, overlay, broadcast, at, now))
+
+  private fun OverlayState.signal(signal: PageSignal, now: Long) = keep(OverlayPolicy.onSignal(this, signal, now))
+
+  private fun OverlayState.tick(now: Long) = keep(OverlayPolicy.onTick(this, now))
+
+  private fun ready(overlay: ScoreOverlay = phone, now: Long = 0): OverlayState =
+    OverlayPolicy.initial().config(overlay, now).first.signal(PageSignal.Ready, now).first
+
+  private fun OverlayOut.kinds(): List<String> = lines.map { it.kind }
+
+  private fun OverlayOut.field(kind: String, key: String): Any? = lines.single { it.kind == kind }.fields.toMap()[key]
+
+  private fun assertNoUrl() {
+    for (text in seen) {
+      assertFalse(url in text, "the url leaked: $text")
+      assertFalse(other in text, "the url leaked: $text")
+    }
+  }
+
+  @Test
+  fun `phone source draws preview and encoder only after ready`() {
+    val (loading, out) = OverlayPolicy.initial().config(phone, 0)
+    assertEquals(OverlayWord.LOADING, out.word)
+    assertFalse(out.drawEncoder)
+    assertFalse(out.drawPreview)
+    assertEquals(url, out.load)
+    assertEquals("phone", out.field("overlay-source", "source"))
+    val (_, ready) = loading.signal(PageSignal.Ready, 1_250)
+    assertEquals(OverlayWord.READY, ready.word)
+    assertTrue(ready.drawPreview && ready.drawEncoder)
+    assertNull(ready.load)
+    assertEquals(1_250L, ready.field("overlay-ready", "ms"))
+    assertNoUrl()
+  }
+
+  @Test
+  fun `server source never draws into the encoder`() {
+    val (loading, first) = OverlayPolicy.initial().config(server, 0)
+    assertEquals(url, first.load)
+    val (ready, r) = loading.signal(PageSignal.Ready, 500)
+    assertTrue(r.drawPreview)
+    assertFalse(r.drawEncoder)
+    val (stale, s) = ready.signal(PageSignal.Stale, 1_000)
+    assertEquals(OverlayWord.STALE, s.word)
+    assertTrue(s.drawPreview)
+    assertFalse(s.drawEncoder)
+    val (_, f) = stale.signal(PageSignal.Fresh, 2_000)
+    assertEquals(OverlayWord.READY, f.word)
+    assertTrue(f.drawPreview)
+    assertFalse(f.drawEncoder)
+    assertNoUrl()
+  }
+
+  @Test
+  fun `no overlay draws nothing`() {
+    val (_, out) = OverlayPolicy.initial().config(null, 0)
+    assertEquals(OverlayWord.OFF, out.word)
+    assertFalse(out.drawPreview || out.drawEncoder)
+    assertNull(out.load)
+    assertEquals(emptyList(), out.lines)
+  }
+
+  @Test
+  fun `url off the Seazn host is refused`() {
+    val refused =
+      listOf(
+        "http://stg.seazn.club/overlay/fixtures/f1",
+        "https://evil.example/overlay/fixtures/f1",
+        "https://stg.seazn.club.evil.example/overlay",
+        // The production host on a staging build: the build's own host only.
+        "https://seazn.club/overlay/fixtures/f1",
+        "   ",
+      )
+    for (bad in refused) {
+      val (_, out) = OverlayPolicy.initial().config(ScoreOverlay(ScoreSource.PHONE, bad), 0)
+      assertEquals(OverlayWord.REFUSED, out.word, bad)
+      assertNull(out.load, bad)
+      assertFalse(out.drawPreview || out.drawEncoder, bad)
+      assertEquals(listOf("overlay-refused"), out.kinds(), bad)
+      assertEquals("host", out.field("overlay-refused", "reason"), bad)
+      for (line in out.lines) assertFalse(bad.isNotBlank() && bad in line.toString(), bad)
+    }
+    // A staging page on a production build.
+    val staging = OverlayPolicy.initial().config(phone, 0, at = Environment.PRODUCTION).second
+    assertEquals(OverlayWord.REFUSED, staging.word)
+    assertNull(staging.load)
+    assertNoUrl()
+  }
+
+  @Test
+  fun `a refused url is said once while it repeats`() {
+    val bad = ScoreOverlay(ScoreSource.PHONE, "http://stg.seazn.club/overlay/fixtures/f1")
+    val (refused, _) = OverlayPolicy.initial().config(bad, 0)
+    val (_, again) = refused.config(bad, 5_000)
+    assertEquals(OverlayWord.REFUSED, again.word)
+    assertEquals(emptyList(), again.lines)
+  }
+
+  @Test
+  fun `an empty overlay url is never drawn`() {
+    val empty = ScoreOverlay(ScoreSource.PHONE, "")
+    val (state, out) = OverlayPolicy.initial().config(empty, 0)
+    assertEquals(OverlayWord.REFUSED, out.word)
+    assertNull(out.load)
+    assertEquals("host", out.field("overlay-refused", "reason"))
+    // Nothing the page could say draws it, nor gets it a reload.
+    for (signal in listOf(PageSignal.Ready, PageSignal.Alive(1), PageSignal.Fresh, PageSignal.Failed)) {
+      val (after, out) = state.signal(signal, 1_000)
+      assertEquals(OverlayWord.REFUSED, out.word, "$signal")
+      assertFalse(out.drawPreview || out.drawEncoder, "$signal")
+      assertNull(out.load)
+      assertNull(after.tick(120_000).second.load, "$signal")
+    }
+    assertFalse(state.tick(120_000).second.let { it.drawPreview || it.drawEncoder || it.load != null })
+  }
+
+  @Test
+  fun `display refused is refused with reason display`() {
+    val (loading, _) = OverlayPolicy.initial().config(phone, 0)
+    val (refused, out) = loading.signal(PageSignal.DisplayRefused, 100)
+    assertEquals(OverlayWord.REFUSED, out.word)
+    assertFalse(out.drawPreview || out.drawEncoder)
+    assertNull(out.load)
+    assertEquals(listOf("overlay-refused"), out.kinds())
+    assertEquals("display", out.field("overlay-refused", "reason"))
+    // The same url again tries nothing; a ready that comes late draws nothing.
+    assertNull(refused.config(phone, 200).second.load)
+    assertFalse(refused.signal(PageSignal.Ready, 300).second.drawPreview)
+    // A new url is tried.
+    assertEquals(other, refused.config(ScoreOverlay(ScoreSource.PHONE, other), 400).second.load)
+    assertNoUrl()
+  }
+
+  @Test
+  fun `descriptor wins over waiting`() {
+    val (waiting, _) = OverlayPolicy.initial().config(phone, 0)
+    val (held, out) = waiting.config(server, 100, broadcast = true)
+    assertFalse(out.drawEncoder)
+    assertNull(out.load, "the same page, no reload")
+    assertEquals("server", out.field("overlay-source", "source"))
+    val (ready, r) = held.signal(PageSignal.Ready, 200)
+    assertTrue(r.drawPreview)
+    assertFalse(r.drawEncoder)
+    val (still, later) = ready.config(phone, 300, broadcast = false)
+    assertFalse(later.drawEncoder)
+    assertEquals(OverlayWord.READY, later.word)
+    assertEquals(emptyList(), later.lines)
+    assertFalse(still.signal(PageSignal.Alive(1), 400).second.drawEncoder)
+    // A waiting answer with no overlay changes nothing either while the broadcast is held.
+    assertEquals(OverlayWord.READY, ready.config(null, 500, broadcast = false).second.word)
+    assertNoUrl()
+  }
+
+  @Test
+  fun `a later answer that says server or has none removes the overlay`() {
+    val drawing = ready()
+    val (byServer, s) = drawing.config(server, 1_000, broadcast = true)
+    assertFalse(s.drawEncoder)
+    assertTrue(s.drawPreview)
+    assertNull(s.load)
+    val (_, none) = byServer.config(null, 2_000, broadcast = true)
+    assertEquals(OverlayWord.OFF, none.word)
+    assertFalse(none.drawPreview || none.drawEncoder)
+    assertEquals("none", none.field("overlay-source", "source"))
+    // Back to phone on the same url: drawn again only after the page is ready.
+    val (gone, _) = drawing.config(null, 3_000, broadcast = true)
+    val (back, b) = gone.config(phone, 4_000, broadcast = true)
+    assertEquals(url, b.load)
+    assertFalse(b.drawEncoder)
+    assertTrue(back.signal(PageSignal.Ready, 5_000).second.drawEncoder)
+    assertNoUrl()
+  }
+
+  @Test
+  fun `same url again does not reload`() {
+    var state = ready()
+    for (beat in 1..5) {
+      val (next, out) = state.config(phone, beat * 5_000L, broadcast = true)
+      assertNull(out.load, "beat $beat")
+      assertEquals(OverlayWord.READY, out.word)
+      assertEquals(emptyList(), out.lines)
+      state = next
+    }
+    val next = ScoreOverlay(ScoreSource.PHONE, other)
+    val (loading, out) = state.config(next, 30_000, broadcast = true)
+    assertEquals(other, out.load)
+    assertEquals(OverlayWord.LOADING, out.word)
+    assertFalse(out.drawEncoder || out.drawPreview)
+    val (_, again) = loading.config(next, 31_000, broadcast = true)
+    assertNull(again.load)
+    assertEquals(OverlayWord.LOADING, again.word)
+    assertNoUrl()
+  }
+
+  @Test
+  fun `stale removes the score only after 60 s continuous`() {
+    val (stale, s) = ready().signal(PageSignal.Stale, 0)
+    assertEquals(listOf("overlay-stale"), s.kinds())
+    assertTrue(s.drawEncoder)
+    val (stillStale, t) = stale.tick(59_999)
+    assertEquals(OverlayWord.STALE, t.word)
+    assertTrue(t.drawPreview && t.drawEncoder)
+    val (fresh, f) = stillStale.signal(PageSignal.Fresh, 59_999)
+    assertEquals(listOf("overlay-fresh"), f.kinds())
+    val (again, _) = fresh.signal(PageSignal.Stale, 60_000)
+    val (held, h) = again.tick(119_999)
+    assertTrue(h.drawPreview && h.drawEncoder)
+    assertEquals(emptyList(), h.lines)
+    val (removed, r) = held.tick(120_000)
+    assertEquals(OverlayWord.STALE, r.word)
+    assertFalse(r.drawPreview || r.drawEncoder)
+    assertEquals(listOf("overlay-removed"), r.kinds())
+    assertEquals("stale", r.field("overlay-removed", "reason"))
+    // Once: a later tick says nothing more.
+    val (stillRemoved, later) = removed.tick(180_000)
+    assertEquals(emptyList(), later.lines)
+    assertFalse(later.drawEncoder)
+    // Fresh restores at once.
+    val (_, back) = stillRemoved.signal(PageSignal.Fresh, 181_000)
+    assertEquals(OverlayWord.READY, back.word)
+    assertTrue(back.drawPreview && back.drawEncoder)
+    assertEquals(listOf("overlay-fresh"), back.kinds())
+    assertNoUrl()
+  }
+
+  @Test
+  fun `a second stale while stale does not restart the 60 s`() {
+    val (stale, _) = ready().signal(PageSignal.Stale, 0)
+    val (again, a) = stale.signal(PageSignal.Stale, 30_000)
+    assertEquals(emptyList(), a.lines)
+    assertFalse(again.tick(60_000).second.drawEncoder)
+  }
+
+  @Test
+  fun `no alive for 30 s counts as stale`() {
+    val start = ready()
+    val (early, e) = start.tick(29_999)
+    assertEquals(OverlayWord.READY, e.word)
+    val (stale, s) = early.tick(30_000)
+    assertEquals(OverlayWord.STALE, s.word)
+    assertEquals(listOf("overlay-stale"), s.kinds())
+    assertTrue(s.drawEncoder, "stale is still drawn until 60 s")
+    // The 60 s count from the moment silence became stale.
+    assertTrue(stale.tick(89_999).second.drawEncoder)
+    assertFalse(stale.tick(90_000).second.drawEncoder)
+    // An alive within 30 s keeps it ready, and resets the count.
+    val (alive, _) = start.signal(PageSignal.Alive(1), 20_000)
+    assertEquals(OverlayWord.READY, alive.tick(49_999).second.word)
+    assertEquals(OverlayWord.STALE, alive.tick(50_000).second.word)
+    // An alive after silence made it stale brings it back.
+    val (_, back) = stale.signal(PageSignal.Alive(4), 40_000)
+    assertEquals(OverlayWord.READY, back.word)
+    assertEquals(listOf("overlay-fresh"), back.kinds())
+  }
+
+  @Test
+  fun `a late tick counts stale from when the silence reached 30 s`() {
+    val (stale, s) = ready().tick(45_000)
+    assertEquals(OverlayWord.STALE, s.word)
+    assertTrue(stale.tick(89_999).second.drawEncoder)
+    assertFalse(stale.tick(90_000).second.drawEncoder)
+    // A tick already past both says both, in order.
+    assertEquals(listOf("overlay-stale", "overlay-removed"), ready().tick(90_000).second.kinds())
+  }
+
+  @Test
+  fun `an alive does not undo a stale the page said`() {
+    val (stale, _) = ready().signal(PageSignal.Stale, 1_000)
+    val (still, a) = stale.signal(PageSignal.Alive(2), 10_000)
+    assertEquals(OverlayWord.STALE, a.word)
+    assertEquals(emptyList(), a.lines)
+    assertFalse(still.tick(61_000).second.drawEncoder, "the 60 s ran from the page's stale")
+  }
+
+  @Test
+  fun `failure reloads with backoff 2 4 8 16 30 30`() {
+    var (state, _) = OverlayPolicy.initial().config(phone, 0)
+    var now = 0L
+    for ((attempt, wait) in listOf(2_000L, 4_000L, 8_000L, 16_000L, 30_000L, 30_000L).withIndex()) {
+      val (failed, out) = state.signal(PageSignal.Failed, now)
+      assertEquals(OverlayWord.FAILED, out.word)
+      assertEquals(now + wait, out.reloadAtMs, "attempt ${attempt + 1}")
+      assertNull(out.load)
+      assertEquals(attempt + 1, out.field("overlay-failed", "attempt"))
+      // Not before its time.
+      assertNull(failed.tick(now + wait - 1).second.load)
+      val (reloading, r) = failed.tick(now + wait)
+      assertEquals(url, r.load)
+      assertEquals(OverlayWord.LOADING, r.word)
+      assertNull(r.reloadAtMs)
+      now += wait
+      state = reloading
+    }
+    // A ready page resets the backoff.
+    val (fine, _) = state.signal(PageSignal.Ready, now)
+    assertEquals(now + 1 + 2_000L, fine.signal(PageSignal.Failed, now + 1).second.reloadAtMs)
+    assertNoUrl()
+  }
+
+  @Test
+  fun `no ready within 30 s fails and reloads with backoff`() {
+    val (loading, _) = OverlayPolicy.initial().config(phone, 0)
+    val (waiting, w) = loading.tick(29_999)
+    assertEquals(OverlayWord.LOADING, w.word)
+    val (failed, f) = waiting.tick(30_000)
+    assertEquals(OverlayWord.FAILED, f.word)
+    assertEquals(32_000L, f.reloadAtMs)
+    assertEquals(1, f.field("overlay-failed", "attempt"))
+    val (reloading, r) = failed.tick(32_000)
+    assertEquals(url, r.load)
+    // The reload's own 30 s, then the next backoff.
+    assertNull(reloading.tick(61_999).second.reloadAtMs)
+    assertEquals(62_000L + 4_000L, reloading.tick(62_000).second.reloadAtMs)
+    assertNoUrl()
+  }
+
+  @Test
+  fun `failed page draws nothing`() {
+    val (failed, out) = ready().signal(PageSignal.Failed, 1_000)
+    assertEquals(OverlayWord.FAILED, out.word)
+    assertFalse(out.drawPreview || out.drawEncoder)
+    assertEquals(listOf("overlay-failed", "overlay-removed"), out.kinds())
+    assertEquals("error", out.field("overlay-removed", "reason"))
+    // Once a run of failures: the reload failing again says failed, not removed.
+    val (reloading, _) = failed.tick(3_000)
+    val (_, again) = reloading.signal(PageSignal.Failed, 4_000)
+    assertEquals(listOf("overlay-failed"), again.kinds())
+    // A signal while failed draws nothing and moves nothing: a second failure report is not a second attempt.
+    for (signal in listOf(PageSignal.Fresh, PageSignal.Ready, PageSignal.Alive(9), PageSignal.Failed)) {
+      val (_, late) = failed.signal(signal, 1_500)
+      assertEquals(OverlayWord.FAILED, late.word, "$signal")
+      assertFalse(late.drawPreview || late.drawEncoder, "$signal")
+      assertEquals(3_000L, late.reloadAtMs, "$signal")
+      assertEquals(emptyList(), late.lines, "$signal")
+    }
+    assertNoUrl()
+  }
+
+  @Test
+  fun `rebuilt after process death starts loading`() {
+    val (state, out) = OverlayPolicy.initial().config(phone, 7_000, broadcast = true)
+    assertEquals(OverlayWord.LOADING, out.word)
+    assertFalse(out.drawEncoder)
+    assertEquals(url, out.load)
+    // Nothing but ready draws it: an alive or a fresh from a page that has not said ready is not one.
+    assertFalse(state.signal(PageSignal.Alive(3), 8_000).second.drawEncoder)
+    assertFalse(state.signal(PageSignal.Fresh, 8_000).second.drawEncoder)
+    assertTrue(state.signal(PageSignal.Ready, 9_000).second.drawEncoder)
+  }
+
+  @Test
+  fun `initial is off and a tick there does nothing`() {
+    val (_, out) = OverlayPolicy.initial().tick(1_000_000)
+    assertEquals(OverlayWord.OFF, out.word)
+    assertNull(out.load)
+    assertNull(out.reloadAtMs)
+    assertEquals(emptyList(), out.lines)
+  }
+
+  @Test
+  fun `the words are the wire's`() {
+    assertEquals(
+      listOf("off", "loading", "ready", "stale", "failed", "refused"),
+      OverlayWord.entries.map { it.wire },
+    )
+  }
+
+  @Test
+  fun `no line ever carries the url`() {
+    // Every case above collects what it saw and asserts it; this runs them all into one collector.
+    `phone source draws preview and encoder only after ready`()
+    `server source never draws into the encoder`()
+    `url off the Seazn host is refused`()
+    `display refused is refused with reason display`()
+    `descriptor wins over waiting`()
+    `a later answer that says server or has none removes the overlay`()
+    `same url again does not reload`()
+    `stale removes the score only after 60 s continuous`()
+    `no alive for 30 s counts as stale`()
+    `failure reloads with backoff 2 4 8 16 30 30`()
+    `no ready within 30 s fails and reloads with backoff`()
+    `failed page draws nothing`()
+    `rebuilt after process death starts loading`()
+    `an empty overlay url is never drawn`()
+    assertTrue(seen.isNotEmpty())
+    assertNoUrl()
+  }
+}

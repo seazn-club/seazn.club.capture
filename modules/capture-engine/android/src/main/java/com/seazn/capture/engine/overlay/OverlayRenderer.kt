@@ -17,7 +17,8 @@
 // Changed by Seazn: draws one overlay quad into the outputs `targets()` names. StreamPack 3.2.1's OpenGlRenderer.kt,
 // renamed OverlayRenderer and made internal; render() takes the quad to draw over the camera (null: none), draws it
 // after the camera and before the timestamp and swap, catches its throw and puts back the camera's GL state;
-// its two console debug lines go through StreamPack's Logger.
+// its two console debug lines go through StreamPack's Logger. An output may be the viewfinder, swapped without
+// blocking and with no presentation time.
 package com.seazn.capture.engine.overlay
 
 import android.graphics.Bitmap
@@ -94,6 +95,9 @@ internal class OverlayRenderer(private val onQuadFault: (Throwable) -> Unit) {
 
     // Changed by Seazn: GL_MAX_VERTEX_ATTRIBS, read once, for the restore after a quad.
     private var mMaxVertexAttribs = -1
+
+    // Changed by Seazn: the viewfinder's surface, on screen, never an encoder's.
+    private val mViewfinderSurfaces: MutableSet<Surface> = HashSet()
 
     /**
      * Initializes the OpenGLRenderer
@@ -182,13 +186,20 @@ internal class OverlayRenderer(private val onQuadFault: (Throwable) -> Unit) {
      * @throws IllegalStateException if the renderer is not initialized or the caller doesn't run
      * on the GL thread.
      */
-    fun registerOutputSurface(surface: Surface) {
+    fun registerOutputSurface(surface: Surface, isViewfinder: Boolean = false) {
         checkInitializedOrThrow(mInitialized, true)
         checkGlThreadOrThrow(mGlThread)
 
         if (!mOutputSurfaceMap.containsKey(surface)) {
             mOutputSurfaceMap[surface] = NO_OUTPUT_SURFACE
         }
+        if (isViewfinder) mViewfinderSurfaces += surface // Changed by Seazn
+    }
+
+    /** Changed by Seazn: [surface] is registered and has an EGL surface now (not failed or awaiting creation). */
+    fun hasOutputSurface(surface: Surface): Boolean {
+        val outputSurface = mOutputSurfaceMap[surface]
+        return outputSurface != null && outputSurface !== NO_OUTPUT_SURFACE
     }
 
     /**
@@ -202,6 +213,7 @@ internal class OverlayRenderer(private val onQuadFault: (Throwable) -> Unit) {
         checkGlThreadOrThrow(mGlThread)
 
         removeOutputSurfaceInternal(surface, true)
+        mViewfinderSurfaces -= surface // Changed by Seazn
     }
 
     val textureName: Int
@@ -327,6 +339,13 @@ internal class OverlayRenderer(private val onQuadFault: (Throwable) -> Unit) {
             }
 
             mOutputSurfaceMap[surface] = outputSurface
+            // Changed by Seazn: the viewfinder swaps without waiting for a free buffer (async mode), so a screen the
+            // compositor is slow to take never holds the GL thread the encoder's frames are drawn on.
+            if (surface in mViewfinderSurfaces) {
+                makeCurrent(outputSurface.eglSurface)
+                EGL14.eglSwapInterval(mEglDisplay, 0)
+                mCurrentSurface = null // the viewport and scissor below are set for it
+            }
         }
 
         requireNotNull(outputSurface)
@@ -371,8 +390,10 @@ internal class OverlayRenderer(private val onQuadFault: (Throwable) -> Unit) {
             }
         }
 
-        // Set timestamp
-        EGLExt.eglPresentationTimeANDROID(mEglDisplay, outputSurface.eglSurface, timestampNs)
+        // Set timestamp. Changed by Seazn: not on the viewfinder, which is shown as soon as it is drawn.
+        if (surface !in mViewfinderSurfaces) {
+            EGLExt.eglPresentationTimeANDROID(mEglDisplay, outputSurface.eglSurface, timestampNs)
+        }
 
         // Swap buffer
         if (!EGL14.eglSwapBuffers(mEglDisplay, outputSurface.eglSurface)) {
@@ -645,6 +666,7 @@ internal class OverlayRenderer(private val onQuadFault: (Throwable) -> Unit) {
                 }
             }
             mOutputSurfaceMap.clear()
+            mViewfinderSurfaces.clear() // Changed by Seazn
 
             // Destroy temp surface
             if (mTempSurface != EGL14.EGL_NO_SURFACE) {

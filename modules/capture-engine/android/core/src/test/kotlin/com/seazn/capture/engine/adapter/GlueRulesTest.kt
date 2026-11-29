@@ -813,9 +813,13 @@ class GlueRulesTest {
   fun `N30 the preview sees the camera through the 16 by 9 rule, and nothing else changes`() {
     val glue = code(glue("SixteenNinePreview.kt"))
     val camera = body(glue, "class SixteenNineCamera(")
-    assertTrue(Regex("""class SixteenNineCamera\(private val real: ICameraSource, private val sizes: ListedSizes\) : ICameraSource by real \{""").containsMatchIn(glue), "the real camera, by delegation")
+    assertTrue(Regex("""class SixteenNineCamera\(private val real: ICameraSource, private val sizes: ListedSizes, private val viewfinder: \(\) -> ViewfinderOutput\?\) : ICameraSource by real \{""").containsMatchIn(glue), "the real camera, by delegation")
     assertTrue(Regex("""@OptIn\(InternalStreamPackApi::class\)[^\n]*\n\s*class SixteenNineCamera\(""").containsMatchIn(glue), "3.2.1 marks ICameraSource opt-in to implement (spike §3)")
-    assertEquals(1, uses(camera, "override"), "one member replaced: $camera")
+    // Task 5b: the size, and the preview's five calls, which route the view's surface through our processor.
+    assertEquals(6, uses(camera, "override"), "the size and the preview's calls replaced, nothing else: $camera")
+    for (call in listOf("setPreview(surface: Surface)", "startPreview(surface: Surface)", "startPreview()", "stopPreview()", "resetPreview()")) {
+      assertTrue("override suspend fun $call" in camera, "Task 5b: $call goes through ViewfinderSurfaces: $camera")
+    }
     assertTrue(Regex("""override fun <T> getPreviewSize\(targetSize: Size, targetClass: Class<T>\): Size \{""").containsMatchIn(camera), "the preview's size: $camera")
     assertTrue(Regex("""PreviewSizes\.answer\(sizes\(real\.cameraId, targetClass\)\) \{ real\.getPreviewSize\(targetSize, targetClass\)""").containsMatchIn(camera), "answered by the tested seam, StreamPack's own answer the fallback: $camera")
     val provider = body(glue, "class SixteenNineProvider(")
@@ -824,7 +828,8 @@ class GlueRulesTest {
     assertEquals(2, uses(provider, "override"), "videoInput and its sourceFlow, nothing else: $provider")
     assertTrue("SharingStarted.WhileSubscribed()" in provider, "the mirror runs only while the PreviewView collects it: $provider")
     // Fix round 1 (review I1, M1): the identity rules are the tested seams OneFor and ScopedOneFor (OneForTest).
-    assertTrue(Regex("""private val cameras = OneFor<ICameraSource, SixteenNineCamera>\(\{ SixteenNineCamera\(it, sizes\) \}\) \{\}""").containsMatchIn(provider), "one decorator per real camera, so an unchanged camera reads as unchanged: $provider")
+    assertTrue(Regex("""private val cameras = OneFor<ICameraSource, SixteenNineCamera>\(\{ SixteenNineCamera\(it, sizes, ::viewfinder\) \}\) \{\}""").containsMatchIn(provider), "one decorator per real camera, so an unchanged camera reads as unchanged: $provider")
+    assertTrue(Regex("""private fun viewfinder\(\): ViewfinderOutput\? = real\.videoInput\.processor as\? ViewfinderOutput""").containsMatchIn(provider), "Task 5b: the streamer's own processor, read at each call: $provider")
     assertTrue(Regex("""if \(source is ICameraSource\) cameras\.of\(source\) else source""").containsMatchIn(provider), "every camera through the cache, anything else as it is: $provider")
     assertEquals(1, Regex("""\.stateIn\(""").findAll(glue).count(), "one mirror, on the scope the binding gives the provider")
     val binding = body(glue, "class SixteenNineBinding(")

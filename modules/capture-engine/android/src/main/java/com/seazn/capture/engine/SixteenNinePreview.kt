@@ -4,19 +4,28 @@ import android.content.Context
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.util.Size
+import android.view.Surface
+import com.seazn.capture.engine.core.Shift
+import com.seazn.capture.engine.core.ViewfinderSurfaces
+import com.seazn.capture.engine.overlay.ViewfinderOutput
 import com.seazn.capture.engine.preview.OneFor
 import com.seazn.capture.engine.preview.PreviewSizes
 import com.seazn.capture.engine.preview.ScopedOneFor
 import io.github.thibaultbee.streampack.core.elements.sources.video.IVideoSource
 import io.github.thibaultbee.streampack.core.elements.sources.video.camera.ICameraSource
 import io.github.thibaultbee.streampack.core.interfaces.IWithVideoSource
+import io.github.thibaultbee.streampack.core.logger.Logger
 import io.github.thibaultbee.streampack.core.pipelines.inputs.IVideoInput
 import io.github.thibaultbee.streampack.core.utils.InternalStreamPackApi
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.withContext
 
 /** The sizes a camera lists for the class a preview asks about, as (width, height). */
 typealias ListedSizes = (cameraId: String, targetClass: Class<*>) -> List<Pair<Int, Int>>
@@ -32,15 +41,82 @@ fun listedSizes(context: Context, cameraId: String, targetClass: Class<*>): List
  * N30 (D3 findings design §4): StreamPack 3.2.1's PreviewView takes its viewfinder's size from the camera source's
  * `getPreviewSize`, which picks by area alone, so a 960 x 960 square ties 1280 x 720 and can win. This is the camera
  * with that one answer given by [PreviewSizes.answer] (the 16:9 rule, StreamPack's own answer when no 16:9 size is
- * listed); every other member is the real source's, by delegation (spike notes,
+ * listed), and its preview calls route the view's surface through our processor (Task 5b, below); every other member
+ * is the real source's, by delegation (spike notes,
  * `docs/specs/2026-10-12-s1-a1-preview-spike.md`). The answer sizes the viewfinder's surface, which the camera session
  * takes as the preview's output (spike §4).
  */
 @OptIn(InternalStreamPackApi::class) // 3.2.1: ICameraSource and IPreviewableSource are opt-in to implement (javap), as IEndpointInternal is
-class SixteenNineCamera(private val real: ICameraSource, private val sizes: ListedSizes) : ICameraSource by real {
+class SixteenNineCamera(private val real: ICameraSource, private val sizes: ListedSizes, private val viewfinder: () -> ViewfinderOutput?) : ICameraSource by real {
+  private val surfaces = ViewfinderSurfaces<Surface>()
+
   override fun <T> getPreviewSize(targetSize: Size, targetClass: Class<T>): Size {
     val (width, height) = PreviewSizes.answer(sizes(real.cameraId, targetClass)) { real.getPreviewSize(targetSize, targetClass).let { it.width to it.height } }
     return Size(width, height)
+  }
+
+  /**
+   * Task 5b (spec §6.1): the view's surface becomes our processor's viewfinder, and the camera previews into the
+   * processor's preview input, so the score is drawn on the viewfinder. Without our processor, or when it cannot give
+   * its input in time, the camera previews into the view's surface as before: a viewfinder with no score, never none.
+   */
+  override suspend fun setPreview(surface: Surface) {
+    val out = viewfinder()
+    val input = out?.let { routed(it) }
+    if (out == null || input == null) {
+      shift(out, surfaces.reset())
+      real.setPreview(surface)
+      return
+    }
+    shift(out, surfaces.set(surface))
+    real.setPreview(input)
+  }
+
+  // The interface's default calls setPreview then startPreview on the delegate, which would skip ours.
+  override suspend fun startPreview(surface: Surface) {
+    setPreview(surface)
+    try {
+      startPreview()
+    } catch (t: Throwable) {
+      withContext(NonCancellable) { resetPreview() }
+      throw t
+    }
+  }
+
+  override suspend fun startPreview() {
+    shift(viewfinder(), surfaces.start())
+    real.startPreview()
+  }
+
+  override suspend fun stopPreview() {
+    real.stopPreview()
+    shift(viewfinder(), surfaces.stop())
+  }
+
+  override suspend fun resetPreview() {
+    real.resetPreview()
+    shift(viewfinder(), surfaces.reset())
+  }
+
+  private suspend fun routed(out: ViewfinderOutput): Surface? =
+    try {
+      withContext(Dispatchers.IO) { out.previewInput() }
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      Logger.w(TAG, "Viewfinder input failed", e)
+      null
+    }
+
+  /** The hide first, off the main thread (it waits for the GL thread, bounded), then the show. */
+  private suspend fun shift(out: ViewfinderOutput?, shift: Shift<Surface>) {
+    if (out == null) return
+    shift.hide?.let { withContext(Dispatchers.IO) { out.hideViewfinder(it) } }
+    shift.show?.let(out::showViewfinder)
+  }
+
+  private companion object {
+    const val TAG = "SixteenNineCamera"
   }
 }
 
@@ -53,7 +129,10 @@ class SixteenNineCamera(private val real: ICameraSource, private val sizes: List
  * alone and cancels when the streamer is replaced or unbound (review I1).
  */
 class SixteenNineProvider(private val real: IWithVideoSource, scope: CoroutineScope, private val sizes: ListedSizes) : IWithVideoSource by real {
-  private val cameras = OneFor<ICameraSource, SixteenNineCamera>({ SixteenNineCamera(it, sizes) }) {}
+  private val cameras = OneFor<ICameraSource, SixteenNineCamera>({ SixteenNineCamera(it, sizes, ::viewfinder) }) {}
+
+  /** Task 5b: the processor that draws the viewfinder, read at each preview call: ours, or null for StreamPack's own. */
+  private fun viewfinder(): ViewfinderOutput? = real.videoInput.processor as? ViewfinderOutput
 
   private fun through(source: IVideoSource?): IVideoSource? = if (source is ICameraSource) cameras.of(source) else source
 

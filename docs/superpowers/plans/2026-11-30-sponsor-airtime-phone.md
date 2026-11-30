@@ -23,8 +23,8 @@ overlay session's plan, in the web repo, not this one, delivered in two parts (�
 **Waits for (execution does not start until all three hold):**
 
 1. Stage A, capture PR #81 (`feat/stage-a-phone-overlay`), merged to main. Every file below exists there.
-2. **The web's early server PR merged to web main** (spec §6.7, part 1; the overlay team's recommendation, pending
-   their owner's ruling, so re-read §6.7's status before starting). This plan depends on that PR's two contracts and
+2. **The web's early server PR merged to web main** (spec §6.7, part 1; owner ruling R61, 2026-11-30: the server half ships
+   early as its own PR; web plan `docs/superpowers/plans/2026-11-30-sponsor-airtime-web.md`). This plan depends on that PR's two contracts and
    nothing else of the web: `docs/contracts/capture-sponsor-proof.v1.json` and its fixtures under
    `docs/contracts/fixtures/capture-sponsor-proof.v1/` (names as the spec gives them, §7.2: **confirm at vendor time**),
    and `docs/contracts/capture-overlay-title.v1.json`, the web-owned contract for the whole title channel (Stage A's
@@ -311,7 +311,7 @@ restarts no times` (on at 1,000, repeat at 5,000, off at 9,000: one `capture`, `
       stale (cross-check I4): `a stale period closes nothing` (card-on, 40 s with no word, the card still open, no
       proof ready); `card-off lost while stale: the card closes at 60 s` (`onAirMs` 60,000, `inVideoMs` the total's
       growth, which stopped at the removal); `the resync card-on for the open id is one card`; `the resync card-on for
-  a new id closes the old under its own times and opens the new with its own capture`; order (cross-check I3):
+a new id closes the old under its own times and opens the new with its own capture`; order (cross-check I3):
       `a card-off for a card never opened changes nothing`, `a card-on with no card-off before it closes the open card
 first`.
 - [ ] **Step 3: Run** `./gradlew test --tests '*ProofPolicyTest*' --tests '*ScoreLayerPictureTest*'` — FAIL.

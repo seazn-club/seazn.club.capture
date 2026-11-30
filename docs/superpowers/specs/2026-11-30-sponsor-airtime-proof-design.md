@@ -433,7 +433,8 @@ Facts about their plan, not owner rulings:
 
 ### 6.7 Order of delivery (cross-check I1)
 
-**The overlay team's recommendation, pending their owner's ruling** (not an owner ruling of either repo). Their plan is
+**Owner ruling R61 (2026-11-30, the overlay team's Q14):** the server half ships early as its own PR on web main; the
+page's `card-on`/`card-off` emitter is task T4b inside the overlay branch, after T4. Their plan is
 one branch and one PR, so their T2 never reaches web main alone, and the page emitter wires into targets their T1-T4
 rewrite (`PhoneOverlayStage` folds into `OverlayCore`, T3 rewrites the queue, T4 edits the carousel tracker). So this
 design ships in two web parts and the phone builds against the first:
@@ -681,28 +682,28 @@ decides whether reconnect time counts against `inVideoMs` (device-checked, item 
 Read 2026-11-30 (`.superpowers/sdd/per-sport-overlay/airtime-spec-crosscheck.md` in the web repo); every item was
 checked against web `origin/main` `0db0ff570c` or PR #81 before it was adopted.
 
-| Item | Verified                                                                                                                            | Folded into                                      |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| C1   | `assign.ts:117-121`, `:181-189` read any row; `report.ts:107`, `:315` `count(*)` counts open rows; `greatest` of a null end is null | §6.5 open rows, aired vs credited; §8; §10       |
-| C2   | V410:12-23 sealed; `withTenant` sets `app.current_org` then `app_user` (`db.ts`); `report.ts:94`, `:307`                            | §6.5 the live window; §14; §10                   |
-| I1   | their plan's shape, as they report it                                                                                               | §6.7 (their recommendation, pending their owner) |
-| I2   | follows from §6.1.4's `no_session`                                                                                                  | §6.6                                             |
-| I3   | `overlay-health.ts` writes one title per event today                                                                                | §6.3, §7.3, §10                                  |
-| I4   | `OverlayPolicy.SILENT_MS` drives stale and the 60 s removal (PR #81); their T2's Reconnecting carries the carousel                  | §6.3, §6.4.1, §6.6, §8, §10                      |
-| I5   | `RelayAiring.style` is `lower_third \| banner` on main (`streaming.ts:604`)                                                         | §7.1, §6.6                                       |
-| I6   | main ends at V564                                                                                                                   | §14                                              |
-| m1   | R58 at their `7b130f36e9`; round 15 committed (`7fc43beff1`), settled                                                               | §6.6, §6.7, §10                                  |
-| m2   | `overlay-stage.tsx:302-309`, `sponsor-card.tsx:275-283`                                                                             | §6.6                                             |
-| m3   | their mount baseline, as they report it                                                                                             | §8, §10                                          |
-| m4   | their T2 line                                                                                                                       | §6.6                                             |
-| m5   | §6.1.2 named no statuses                                                                                                            | §6.1.2                                           |
-| m6   | `ACTIVE_STATES` in `relay/domain/session.ts`                                                                                        | §6.1.4                                           |
-| m7   | their T2 lands before the cap                                                                                                       | §6.6                                             |
-| m8   | the overlay's name rules                                                                                                            | §9                                               |
-| m9   | generated files                                                                                                                     | §6.6                                             |
-| m10  | order against R55 and `correctionRootOf`                                                                                            | §6.7                                             |
-| m11  | `storeAiringFrame` verifies the relay token inside (`airings.ts:346-352`)                                                           | §6.2.3                                           |
-| m12  | PR #81's `TitleSignal.parse` returns null for `card-on:…` and past 64; `ScoreOverlayHost` acts on non-null only; no gate needed     | §6.3                                             |
+| Item | Verified                                                                                                                            | Folded into                                |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| C1   | `assign.ts:117-121`, `:181-189` read any row; `report.ts:107`, `:315` `count(*)` counts open rows; `greatest` of a null end is null | §6.5 open rows, aired vs credited; §8; §10 |
+| C2   | V410:12-23 sealed; `withTenant` sets `app.current_org` then `app_user` (`db.ts`); `report.ts:94`, `:307`                            | §6.5 the live window; §14; §10             |
+| I1   | their plan's shape, as they report it                                                                                               | §6.7 (owner ruling R61, 2026-11-30)        |
+| I2   | follows from §6.1.4's `no_session`                                                                                                  | §6.6                                       |
+| I3   | `overlay-health.ts` writes one title per event today                                                                                | §6.3, §7.3, §10                            |
+| I4   | `OverlayPolicy.SILENT_MS` drives stale and the 60 s removal (PR #81); their T2's Reconnecting carries the carousel                  | §6.3, §6.4.1, §6.6, §8, §10                |
+| I5   | `RelayAiring.style` is `lower_third \| banner` on main (`streaming.ts:604`)                                                         | §7.1, §6.6                                 |
+| I6   | main ends at V564                                                                                                                   | §14                                        |
+| m1   | R58 at their `7b130f36e9`; round 15 committed (`7fc43beff1`), settled                                                               | §6.6, §6.7, §10                            |
+| m2   | `overlay-stage.tsx:302-309`, `sponsor-card.tsx:275-283`                                                                             | §6.6                                       |
+| m3   | their mount baseline, as they report it                                                                                             | §8, §10                                    |
+| m4   | their T2 line                                                                                                                       | §6.6                                       |
+| m5   | §6.1.2 named no statuses                                                                                                            | §6.1.2                                     |
+| m6   | `ACTIVE_STATES` in `relay/domain/session.ts`                                                                                        | §6.1.4                                     |
+| m7   | their T2 lands before the cap                                                                                                       | §6.6                                       |
+| m8   | the overlay's name rules                                                                                                            | §9                                         |
+| m9   | generated files                                                                                                                     | §6.6                                       |
+| m10  | order against R55 and `correctionRootOf`                                                                                            | §6.7                                       |
+| m11  | `storeAiringFrame` verifies the relay token inside (`airings.ts:346-352`)                                                           | §6.2.3                                     |
+| m12  | PR #81's `TitleSignal.parse` returns null for `card-on:…` and past 64; `ScoreOverlayHost` acts on non-null only; no gate needed     | §6.3                                       |
 
 Rejected in part: m12's suggested opt-in gate (the old parser already ignores the words, read in PR #81, so a gate
 would be dead code); I6's "reserve V568 now" (a number reserved in a spec is exactly what collides; §14 fixes none).

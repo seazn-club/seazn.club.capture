@@ -147,7 +147,8 @@ status, body?, retryAfter?, expected}]}`; `expected` is `stored`, `resent`, `ref
       `numFailedTests` 0.
 - [ ] **Step 3: Write the vectors and the failing TS test.** Request rows: a full proof with an image (valid); `image:
 null` with times (valid); `inVideoMs` greater than `onAirMs`, `onAirMs` 60,001, a 81-character `momentId`, an
-      extra key (each `contractValid: false`). Answer rows: 201 stored, 200 resent, 400 `invalid_moment`, 401, 404
+      extra key (each `contractValid: false`). Answer rows: 201 stored, 200 resent, 400 `invalid_moment`, 400 `invalid_item` (the web refuses a
+      contract-invalid proof per item, e.g. `inVideoMs` > `onAirMs`; final, never retried), 401, 404
       `no_session`, 410 `too_late`, 413, 415, 422, 429 with `Retry-After: 30`, 503, a 200 with an HTML body, a 200
       `{"result":"other"}`. `sponsorProofBodies.test.ts` holds each request row to the contract's request schema and
       each JSON answer body to its answer or refusal `$defs`, as `scoringLinkBodies.test.ts` does, and pins the row

@@ -135,7 +135,7 @@ Paths: `CORE` = `modules/capture-engine/android/core/src/main/kotlin/com/seazn/c
   // HttpAnswers
   fun sponsorProof(outcome: HttpOutcome): ProofAnswer
   ```
-- Produces (vectors): `sponsor-proof-vectors.json` `{about, requests: [{why, body, contractValid?}], answers: [{why,
+- Produces (vectors): `sponsor-proof-vectors.json` `{about, requests: [{why, body, contractValid?, schemaValid?, serverAnswer?}], answers: [{why,
 status, body?, retryAfter?, expected}]}`; `expected` is `stored`, `resent`, `refused` or `retry`. Task 4 reads
   `requests`.
 
@@ -146,8 +146,10 @@ status, body?, retryAfter?, expected}]}`; `expected` is `stored`, `resent`, `ref
 - [ ] **Step 2: Run** `pnpm vitest run test/contractPins.test.ts --reporter=json --outputFile=$SCRATCH/r.json` —
       `numFailedTests` 0.
 - [ ] **Step 3: Write the vectors and the failing TS test.** Request rows: a full proof with an image (valid); `image:
-null` with times (valid); `inVideoMs` greater than `onAirMs`, `onAirMs` 60,001, a 81-character `momentId`, an
-      extra key (each `contractValid: false`). Answer rows: 201 stored, 200 resent, 400 `invalid_moment`, 400 `invalid_item` (the web refuses a
+null` with times (valid); `onAirMs` 60,001, a 81-character `momentId`, an extra key (each `contractValid: false`); and
+      `inVideoMs` greater than `onAirMs` as `schemaValid: true` with `serverAnswer: 400 invalid_item` (JSON Schema
+      cannot compare two fields: the rule is the contract's prose and the server's check, so the schema admits
+      it; the phone sends it as built and treats the 400 as final, never retried). Answer rows: 201 stored, 200 resent, 400 `invalid_moment`, 400 `invalid_item` (the web refuses a
       contract-invalid proof per item, e.g. `inVideoMs` > `onAirMs`; final, never retried), 401, 404
       `no_session`, 410 `too_late`, 413, 415, 422, 429 with `Retry-After: 30`, 503, a 200 with an HTML body, a 200
       `{"result":"other"}`. `sponsorProofBodies.test.ts` holds each request row to the contract's request schema and

@@ -4,6 +4,7 @@ package com.seazn.capture.engine.overlay
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.webkit.ConsoleMessage
 import android.webkit.JsPromptResult
@@ -23,8 +24,11 @@ import android.webkit.WebViewClient
  * console line or a dialog's text.
  */
 internal interface OverlayWebEvents {
-  /** May the main frame go to a new address? Asked for every navigation the page or the server starts. */
-  fun follows(view: WebView, mainFrame: Boolean, redirect: Boolean): Boolean
+  /** May a frame go to [url]? Asked for every navigation the page or a server redirect starts. */
+  fun follows(view: WebView, mainFrame: Boolean, redirect: Boolean, url: String): Boolean
+
+  /** A main frame started at [url], by any way (a form post, a reload, history included). */
+  fun started(view: WebView, url: String)
 
   fun finished(view: WebView)
 
@@ -69,6 +73,9 @@ internal fun overlayWebView(context: Context, events: OverlayWebEvents): WebView
 }
 
 private class OverlayWebClient(private val events: OverlayWebEvents) : WebViewClient() {
+  /** Main frame only (WebView calls it for no other): the host checks the address it landed on. */
+  override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) = events.started(view, url.orEmpty())
+
   override fun onPageFinished(view: WebView, url: String?) = events.finished(view)
 
   override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -80,9 +87,9 @@ private class OverlayWebClient(private val events: OverlayWebEvents) : WebViewCl
     if (request.isForMainFrame) events.failed(view)
   }
 
-  /** True refuses: the page never navigates away (spec §6.2.9); only the load's own server redirect is followed. */
+  /** True refuses: the page never navigates away (spec §6.2.9); only the load's own redirect on Seazn is followed. */
   override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-    !events.follows(view, request.isForMainFrame, request.isRedirect)
+    !events.follows(view, request.isForMainFrame, request.isRedirect, request.url.toString())
 
   /** Without this a crashed or killed renderer kills the app, and the stream with it. True: handled. */
   override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {

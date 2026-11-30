@@ -20,9 +20,10 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.WebView
 import android.widget.FrameLayout
-import com.seazn.capture.engine.core.AttachedTexture
 import com.seazn.capture.engine.core.OverlayPageRules
 import com.seazn.capture.engine.core.PageHost
+import com.seazn.capture.engine.core.PageLoad
+import com.seazn.capture.engine.core.PageNavigation
 import com.seazn.capture.engine.core.PageSignal
 import com.seazn.capture.engine.core.TitleSignal
 
@@ -46,9 +47,12 @@ interface ScorePage {
  *
  * - Nothing is made until the first [load]: a pairing whose page is never loaded costs no display and no web view,
  *   and [hasPage] is false, so the viewfinder stays the camera's own (controller's ruling 3).
- * - [attach] and [detach] run on GL threads and never block them: they post to the main thread in the order the
- *   texture rule ([AttachedTexture]) decided them. Everything else
- *   runs on the main thread.
+ * - [attach] and [detach] run on GL threads and never block them: they post to the main thread in call order. The
+ *   texture rule (`AttachedTexture`) is applied once, by the pairing's `PairingPage`, which calls these under its
+ *   lock; here a detach is honoured only for the texture the display shows, so a stray one changes nothing.
+ *   Everything else runs on the main thread.
+ * - The page stays on the Seazn host it was loaded from ([OverlayPageRules]): an off-host redirect, or a main frame
+ *   that starts off it, is stopped, blanked and said as [PageSignal.Failed].
  * - [onSignal], on the main thread: the title's word ([TitleSignal]), [PageSignal.Failed] for a main-frame error or a
  *   renderer gone (the web view is then replaced, never the app ended), [PageSignal.DisplayRefused] when the display
  *   or its window is refused. Neither failure throws, and the host holds no streamer or encoder to touch.
@@ -60,7 +64,6 @@ class ScoreOverlayHost(context: Context, private val onSignal: (PageSignal) -> U
   private val app = context.applicationContext
   private val main = Handler(Looper.getMainLooper())
   private val lock = Any()
-  private val textures = AttachedTexture<SurfaceTexture>()
 
   /** Under [lock]: once set, no attach posts and nothing is made. */
   private var released = false
@@ -83,16 +86,15 @@ class ScoreOverlayHost(context: Context, private val onSignal: (PageSignal) -> U
   override fun attach(texture: SurfaceTexture) {
     synchronized(lock) {
       if (released) return
-      textures.attach(texture)
       val made = runCatching { Surface(texture) }.getOrNull() ?: return
       main.post { show(texture, made) }
     }
   }
 
-  /** GL thread. Only the texture held is let go; an older processor's late release is ignored (ruling 1). */
+  /** GL thread. [hide] lets go only of the texture shown; any other is ignored (ruling 1). */
   override fun detach(texture: SurfaceTexture) {
     synchronized(lock) {
-      if (released || !textures.detach(texture)) return
+      if (released) return
       main.post { hide(texture) }
     }
   }
@@ -134,7 +136,14 @@ class ScoreOverlayHost(context: Context, private val onSignal: (PageSignal) -> U
   }
 
   private fun loadNow(url: String) {
-    if (!page.load()) return
+    when (page.load(url)) {
+      PageLoad.RELEASED -> return
+      PageLoad.OFF_SEAZN -> {
+        say(PageSignal.Failed)
+        return
+      }
+      PageLoad.GO -> Unit
+    }
     val view = web ?: open()
     if (view == null) {
       page.refused()
@@ -215,9 +224,12 @@ class ScoreOverlayHost(context: Context, private val onSignal: (PageSignal) -> U
       shown.setContentView(fresh, FILL)
       web = fresh
     } catch (t: Throwable) {
-      // No web view: the next load opens one again, or says the display is refused.
+      // No web view and no display: no page (fix round 1, item 4). The next load opens them again, or says the
+      // display is refused.
       view?.let(::destroy)
       close()
+      page.refused()
+      shows = false
     }
   }
 
@@ -234,16 +246,40 @@ class ScoreOverlayHost(context: Context, private val onSignal: (PageSignal) -> U
     quietly { onSignal(signal) }
   }
 
+  /** The page tried to leave the Seazn host: stopped, blanked, and its load's failure said once. */
+  private fun offSeazn(view: WebView) {
+    quietly {
+      view.stopLoading()
+      view.loadUrl(BLANK)
+    }
+    if (page.failed()) say(PageSignal.Failed)
+  }
+
   private inner class Events : OverlayWebEvents {
-    override fun follows(view: WebView, mainFrame: Boolean, redirect: Boolean): Boolean =
-      view === web && page.follows(mainFrame, redirect)
+    override fun follows(view: WebView, mainFrame: Boolean, redirect: Boolean, url: String): Boolean {
+      if (view !== web) return false
+      return when (page.navigate(mainFrame, redirect, url)) {
+        PageNavigation.FOLLOW -> true
+        PageNavigation.REFUSE -> false
+        PageNavigation.FAIL -> {
+          // Refused now (false: the client returns true); the blank and the failure follow once this callback has
+          // returned, since loading a page from inside shouldOverrideUrlLoading is not safe.
+          main.post { if (view === web) offSeazn(view) }
+          false
+        }
+      }
+    }
+
+    override fun started(view: WebView, url: String) {
+      if (view === web && !page.started(url)) offSeazn(view)
+    }
 
     override fun finished(view: WebView) {
       if (view === web) page.finished()
     }
 
     override fun title(view: WebView, title: String?) {
-      if (view !== web || !page.shows) return
+      if (view !== web || !page.hears) return
       TitleSignal.parse(title)?.let(::say)
     }
 
@@ -256,8 +292,10 @@ class ScoreOverlayHost(context: Context, private val onSignal: (PageSignal) -> U
         destroy(view)
         return
       }
+      // Said before the replace, which may find no page left to fail (item 4).
+      val failed = page.failed()
       replace(view)
-      if (page.failed()) say(PageSignal.Failed)
+      if (failed) say(PageSignal.Failed)
     }
   }
 

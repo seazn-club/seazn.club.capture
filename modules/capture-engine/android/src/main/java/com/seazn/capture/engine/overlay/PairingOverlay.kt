@@ -9,6 +9,9 @@ import com.seazn.capture.engine.core.PairingPage
  * Release (unpair, a court's exit) releases it, and a processor coming and going in between only moves the texture
  * ([PairingPage]'s rules, tested in core). With no pairing, or no page loaded, [hasPage] is false and the camera
  * previews straight into the view (controller's ruling 3).
+ *
+ * Why a class (fix round 1, 5b): core cannot name `SurfaceTexture` or the factory's `OverlaySurfaceSource`, so this is
+ * the one adapter from the pure `PairingPage` to the seam the processor factory takes.
  */
 class PairingOverlay(make: () -> ScoreOverlayHost) : OverlaySurfaceSource {
   private val slot = PairingPage(make)

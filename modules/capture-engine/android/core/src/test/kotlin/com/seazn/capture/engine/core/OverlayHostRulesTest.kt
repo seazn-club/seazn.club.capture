@@ -179,6 +179,17 @@ class OverlayHostRulesTest {
 
   // ---- OverlayPageRules: ruling 3 and spec §6.2.9 ----
 
+  // Made-up page addresses: the build's staging Seazn host, and others.
+  private val page1 = "https://stg.seazn.club/overlay/fixtures/f1?k=ovl-made-up-1"
+  private val page2 = "https://stg.seazn.club/overlay/fixtures/f2?k=ovl-made-up-2"
+  private val moved = "https://stg.seazn.club/overlay/v2/fixtures/f1?k=ovl-made-up-1"
+  private val foreign = "https://evil.example/overlay"
+  private val plain = "http://stg.seazn.club/overlay/fixtures/f1"
+  private val lookalike = "https://stg.seazn.club.evil.example/overlay"
+  private val production = "https://seazn.club/overlay/fixtures/f1?k=ovl-made-up-3"
+
+  private fun loading(url: String = page1) = OverlayPageRules().also { assertEquals(PageLoad.GO, it.load(url)) }
+
   @Test
   fun `no page until one is loaded, so the viewfinder stays direct`() {
     val page = OverlayPageRules()
@@ -188,8 +199,7 @@ class OverlayHostRulesTest {
 
   @Test
   fun `a loaded page shows, and the route may follow it`() {
-    val page = OverlayPageRules()
-    assertTrue(page.load())
+    val page = loading()
     page.loaded()
     assertTrue(page.shows)
     assertTrue(ViewfinderRoute.routes(page = page.shows, mayDrawOnPreview = true))
@@ -197,99 +207,184 @@ class OverlayHostRulesTest {
 
   @Test
   fun `a load the display refused shows nothing`() {
-    val page = OverlayPageRules()
-    assertTrue(page.load())
+    val page = loading()
     page.refused()
     assertFalse(page.shows)
     assertFalse(page.failed(), "no page, so nothing to fail")
-    assertFalse(page.follows(mainFrame = true, redirect = true))
+    assertEquals(PageNavigation.REFUSE, page.navigate(mainFrame = true, redirect = true, url = moved))
   }
 
   @Test
   fun `a load asked for shows nothing until it is on the display`() {
-    val page = OverlayPageRules()
-    page.load()
+    val page = loading()
     assertFalse(page.shows)
   }
 
   @Test
   fun `a cleared page shows nothing, and a later load shows again`() {
-    val page = OverlayPageRules()
-    page.load()
+    val page = loading()
     page.loaded()
     page.clear()
     assertFalse(page.shows)
-    assertTrue(page.load())
+    assertEquals(PageLoad.GO, page.load(page2))
     page.loaded()
     assertTrue(page.shows)
   }
 
   @Test
   fun `after release nothing loads or shows`() {
-    val page = OverlayPageRules()
-    page.load()
+    val page = loading()
     page.loaded()
     page.release()
     assertFalse(page.shows)
-    assertFalse(page.load())
+    assertEquals(PageLoad.RELEASED, page.load(page1))
     page.loaded()
     assertFalse(page.shows)
   }
 
   @Test
+  fun `a load off the seazn host is never made`() {
+    for (url in listOf(foreign, plain, lookalike, "", "about:blank")) {
+      val page = OverlayPageRules()
+      assertEquals(PageLoad.OFF_SEAZN, page.load(url), url)
+      page.loaded()
+      assertFalse(page.shows, url)
+    }
+  }
+
+  @Test
   fun `a failure is said once per load`() {
-    val page = OverlayPageRules()
-    page.load()
+    val page = loading()
     assertTrue(page.failed())
     assertFalse(page.failed(), "a second main-frame error of the same load says nothing more")
-    page.load()
+    page.load(page1)
     assertTrue(page.failed(), "a new load can fail again")
   }
 
   @Test
   fun `a failure after release says nothing`() {
-    val page = OverlayPageRules()
-    page.load()
+    val page = loading()
     page.release()
     assertFalse(page.failed())
   }
 
   @Test
   fun `only a main-frame server redirect of the load is followed, until the page first finishes`() {
-    val page = OverlayPageRules()
-    page.load()
-    assertTrue(page.follows(mainFrame = true, redirect = true))
-    assertFalse(page.follows(mainFrame = true, redirect = false), "a script's or a link's navigation")
-    assertFalse(page.follows(mainFrame = false, redirect = true), "a frame's")
-    assertFalse(page.follows(mainFrame = false, redirect = false))
+    val page = loading()
+    assertEquals(PageNavigation.FOLLOW, page.navigate(mainFrame = true, redirect = true, url = moved))
+    assertEquals(PageNavigation.REFUSE, page.navigate(mainFrame = true, redirect = false, url = moved), "a script's or a link's navigation")
+    assertEquals(PageNavigation.REFUSE, page.navigate(mainFrame = false, redirect = true, url = moved), "a frame's")
+    assertEquals(PageNavigation.REFUSE, page.navigate(mainFrame = false, redirect = false, url = moved))
+    assertTrue(page.started(moved))
     page.finished()
-    assertFalse(page.follows(mainFrame = true, redirect = true), "after the first load, nothing")
+    assertEquals(PageNavigation.REFUSE, page.navigate(mainFrame = true, redirect = true, url = moved), "after the first load, nothing")
+  }
+
+  @Test
+  fun `a redirect within the seazn host is followed`() {
+    val page = loading()
+    assertEquals(PageNavigation.FOLLOW, page.navigate(mainFrame = true, redirect = true, url = moved))
+    assertEquals(PageNavigation.FOLLOW, page.navigate(mainFrame = true, redirect = true, url = page2))
+  }
+
+  @Test
+  fun `a redirect off the seazn host is refused`() {
+    for (url in listOf(foreign, plain, lookalike, production)) {
+      val page = loading()
+      assertEquals(PageNavigation.FAIL, page.navigate(mainFrame = true, redirect = true, url = url), url)
+    }
+  }
+
+  @Test
+  fun `a production page's redirect to staging is refused`() {
+    val page = loading(production)
+    assertEquals(PageNavigation.FAIL, page.navigate(mainFrame = true, redirect = true, url = page1))
+    assertEquals(PageNavigation.FOLLOW, page.navigate(mainFrame = true, redirect = true, url = "https://seazn.club/overlay/v2"))
   }
 
   @Test
   fun `nothing is followed before any load or after release`() {
     val page = OverlayPageRules()
-    assertFalse(page.follows(mainFrame = true, redirect = true))
-    page.load()
+    assertEquals(PageNavigation.REFUSE, page.navigate(mainFrame = true, redirect = true, url = moved))
+    page.load(page1)
     page.release()
-    assertFalse(page.follows(mainFrame = true, redirect = true))
+    assertEquals(PageNavigation.REFUSE, page.navigate(mainFrame = true, redirect = true, url = moved))
   }
 
   @Test
   fun `a new load allows its own redirect again`() {
-    val page = OverlayPageRules()
-    page.load()
+    val page = loading()
+    page.started(page1)
     page.finished()
-    page.load()
-    assertTrue(page.follows(mainFrame = true, redirect = true))
+    page.load(page2)
+    assertEquals(PageNavigation.FOLLOW, page.navigate(mainFrame = true, redirect = true, url = moved))
+  }
+
+  @Test
+  fun `a late finish from the previous load leaves the new load's redirect allowed`() {
+    val page = loading()
+    page.started(page1)
+    page.load(page2)
+    page.finished() // the first load's, landing after the second was asked for
+    assertEquals(PageNavigation.FOLLOW, page.navigate(mainFrame = true, redirect = true, url = moved))
+    assertTrue(page.started(page2))
+    page.finished()
+    assertEquals(PageNavigation.REFUSE, page.navigate(mainFrame = true, redirect = true, url = moved), "the new load's own finish counts")
   }
 
   @Test
   fun `a clear allows no redirect`() {
-    val page = OverlayPageRules()
-    page.load()
+    val page = loading()
     page.clear()
-    assertFalse(page.follows(mainFrame = true, redirect = true))
+    assertEquals(PageNavigation.REFUSE, page.navigate(mainFrame = true, redirect = true, url = moved))
     assertEquals(false, page.shows)
+  }
+
+  @Test
+  fun `a page that starts off the seazn host fails`() {
+    for (url in listOf(foreign, plain, lookalike, production)) {
+      val page = loading()
+      assertFalse(page.started(url), url)
+    }
+  }
+
+  @Test
+  fun `a page that starts on the seazn host is kept, a reload or a form post included`() {
+    val page = loading()
+    assertTrue(page.started(page1))
+    assertTrue(page.started(page2), "a same-host navigation shouldOverrideUrlLoading never saw stays on Seazn")
+  }
+
+  @Test
+  fun `the blank page the host loads itself always starts`() {
+    val page = loading()
+    assertTrue(page.started("about:blank"))
+    page.clear()
+    assertTrue(page.started("about:blank"))
+    assertTrue(OverlayPageRules().started("about:blank"))
+  }
+
+  @Test
+  fun `with nothing asked, only the blank page starts`() {
+    val page = OverlayPageRules()
+    assertFalse(page.started(page1))
+    val cleared = loading()
+    cleared.clear()
+    assertFalse(cleared.started(page1))
+  }
+
+  @Test
+  fun `the page is heard only once this load has started`() {
+    val page = loading()
+    page.loaded()
+    assertFalse(page.hears, "a title before the load starts is the old page's")
+    page.started(page1)
+    assertTrue(page.hears)
+    page.load(page2)
+    page.loaded()
+    assertFalse(page.hears, "the previous page's late title")
+    page.clear()
+    page.started("about:blank")
+    assertFalse(page.hears, "a cleared page says nothing")
   }
 }

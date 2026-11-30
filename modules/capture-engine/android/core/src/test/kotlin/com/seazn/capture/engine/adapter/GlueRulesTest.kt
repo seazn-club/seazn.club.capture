@@ -1359,7 +1359,8 @@ class GlueRulesTest {
       assertTrue(setting in web, "spec §6.2.9: $setting")
     }
     assertFalse("addJavascriptInterface" in web, "no bridge object")
-    assertTrue(Regex("""override fun shouldOverrideUrlLoading\(view: WebView, request: WebResourceRequest\): Boolean =\s+!events\.follows\(view, request\.isForMainFrame, request\.isRedirect\)""").containsMatchIn(web), "refused unless the tested rule follows it")
+    assertTrue(Regex("""override fun shouldOverrideUrlLoading\(view: WebView, request: WebResourceRequest\): Boolean =\s+!events\.follows\(view, request\.isForMainFrame, request\.isRedirect, request\.url\.toString\(\)\)""").containsMatchIn(web), "refused unless the tested rule follows it, which sees where it goes (fix round 1)")
+    assertTrue(Regex("""override fun onPageStarted\(view: WebView, url: String\?, favicon: Bitmap\?\) = events\.started\(view, url\.orEmpty\(\)\)""").containsMatchIn(web), "every main frame's start is checked, the ways shouldOverrideUrlLoading never sees included")
     assertTrue(Regex("""override fun onRenderProcessGone\(view: WebView, detail: RenderProcessGoneDetail\): Boolean \{\s+events\.rendererGone\(view\)\s+return true""").containsMatchIn(web), "a renderer gone never ends the app")
     assertTrue(Regex("""if \(request\.isForMainFrame\) events\.failed\(view\)""").findAll(web).count() == 2, "an error counts for the main frame only")
     for (dialog in listOf("onJsAlert", "onJsConfirm", "onJsPrompt", "onJsBeforeUnload")) {
@@ -1374,6 +1375,11 @@ class GlueRulesTest {
     assertTrue("const val DENSITY_DPI = 160" in host, "the spike's density")
     assertFalse(Regex("""VIRTUAL_DISPLAY_FLAG_""").containsMatchIn(host), "no display flag at all")
     assertTrue(Regex("""TitleSignal\.parse\(title\)\?\.let\(::say\)""").containsMatchIn(host), "the title's one channel, parsed in core")
+    assertTrue(Regex("""if \(view !== web \|\| !page\.hears\) return""").containsMatchIn(host), "only the current load's page is heard")
+    assertTrue(Regex("""when \(page\.navigate\(mainFrame, redirect, url\)\)""").containsMatchIn(host), "the core rule decides every navigation, on its target")
+    assertTrue(Regex("""if \(view === web && !page\.started\(url\)\) offSeazn\(view\)""").containsMatchIn(host), "a start off the Seazn host is stopped and fails")
+    assertTrue(Regex("""PageNavigation\.FAIL -> \{\s+main\.post \{ if \(view === web\) offSeazn\(view\) \}\s+false""").containsMatchIn(host), "an off-host redirect is refused and fails")
+    assertFalse("AttachedTexture" in host, "one texture filter, the pairing's PairingPage (fix round 1, 5a)")
     for (banned in listOf("Logger.", "toString", "message")) assertFalse(banned in host, "the URL never reaches a line or a string: $banned")
 
     val platform = code(glue("AndroidPlatform.kt"))

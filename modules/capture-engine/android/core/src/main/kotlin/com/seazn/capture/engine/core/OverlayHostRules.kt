@@ -88,16 +88,29 @@ class PairingPage<T : Any, H : PageHost<T>>(private val make: () -> H) {
   fun hasPage(): Boolean = host?.hasPage() == true
 }
 
+/** What [OverlayPageRules.load] allows: the load, nothing (off the Seazn host: a failure), or nothing (released). */
+enum class PageLoad { GO, OFF_SEAZN, RELEASED }
+
+/** What a navigation the page or a server starts gets: followed, refused, or refused as the page's failure. */
+enum class PageNavigation { FOLLOW, REFUSE, FAIL }
+
 /**
  * Stage A, Task 6: the score page host's own rules, which its Android host (ScoreOverlayHost) follows on the main
  * thread. Not thread-safe.
  *
+ * - **The Seazn host.** A [load] is made only for https on a Seazn host ([Hosts.onSeazn], for the environment whose
+ *   host the URL names: the policy has already held it to the build's own). The page never leaves that host (spec
+ *   §6.2.9; fix round 1): a redirect off it is [PageNavigation.FAIL], and a main frame that [started] off it, by a way
+ *   `shouldOverrideUrlLoading` never sees (a form post, a reload, history), is refused too. The host's own blank page
+ *   always starts. A same-host post or reload is accepted: it stays on Seazn.
+ * - **Navigation.** Only a main-frame server redirect of the current load, on the host, before that load first
+ *   finishes, is followed: the page may sit behind one. Anything else, ever, is refused.
+ * - **Generations.** A WebView callback names no load, so each [load] is a new generation, and the page's events
+ *   count for it only once its own main frame has [started]: a late [finished] or title of the previous load,
+ *   landing after the new one was asked for, is ignored ([hears]).
  * - [shows]: a page was asked for and loaded on a display ([load], then [loaded]), and not since cleared, refused or
- *   released. The viewfinder routes through the processor only while it holds (controller's ruling 3), so with no
- *   page the camera previews straight into the view.
- * - [follows]: the page never navigates away (spec §6.2.9). Only a main-frame server redirect of the current load,
- *   before that load first finishes, is followed: the page may sit behind one. Anything else, ever, is refused.
- * - [failed]: a load's failure is said once (true), however many main-frame errors it has; a new load may fail again.
+ *   released. The viewfinder routes through the processor only while it holds (controller's ruling 3).
+ * - [failed]: a load's failure is said once (true), however many errors it has; a new load may fail again.
  * - [release] is for good: nothing loads, shows, follows or fails after it.
  */
 class OverlayPageRules {
@@ -107,17 +120,28 @@ class OverlayPageRules {
   private var redirectable = false
   private var failSaid = false
 
+  /** The environment whose Seazn host the asked page is on; null when nothing is asked. */
+  private var env: Environment? = null
+  private var generation = 0
+  private var startedGeneration = -1
+
   val shows: Boolean
     get() = asked && onDisplay
 
-  /** A load is asked for: false after [release], when the host does nothing. */
-  fun load(): Boolean {
-    if (released) return false
+  /** The current load has started, so what the page says (its title) is its own. */
+  val hears: Boolean
+    get() = shows && startedGeneration == generation
+
+  fun load(url: String): PageLoad {
+    if (released) return PageLoad.RELEASED
+    val on = Environment.entries.firstOrNull { Hosts.onSeazn(url, it) } ?: return PageLoad.OFF_SEAZN
+    env = on
     asked = true
     onDisplay = false
     redirectable = true
     failSaid = false
-    return true
+    generation++
+    return PageLoad.GO
   }
 
   /** The asked page went to the web view, on a display. */
@@ -125,9 +149,25 @@ class OverlayPageRules {
     onDisplay = true
   }
 
-  /** The current load's main frame finished: from now on no navigation is followed. */
+  /** A main frame started at [url]: false refuses it (the host stops it and blanks the page). */
+  fun started(url: String): Boolean {
+    if (url == BLANK) return true
+    val on = env ?: return false
+    if (!Hosts.onSeazn(url, on)) return false
+    startedGeneration = generation
+    return true
+  }
+
+  /** A main frame finished: the current load's, once it started, ends its redirects. An older one's is ignored. */
   fun finished() {
-    redirectable = false
+    if (startedGeneration == generation) redirectable = false
+  }
+
+  fun navigate(mainFrame: Boolean, redirect: Boolean, url: String): PageNavigation {
+    if (!mainFrame || !redirect) return PageNavigation.REFUSE
+    val on = env ?: return PageNavigation.REFUSE
+    if (!Hosts.onSeazn(url, on)) return PageNavigation.FAIL
+    return if (redirectable) PageNavigation.FOLLOW else PageNavigation.REFUSE
   }
 
   /** The display could not be made: no page. */
@@ -137,6 +177,7 @@ class OverlayPageRules {
     asked = false
     onDisplay = false
     redirectable = false
+    env = null
   }
 
   fun release() {
@@ -150,5 +191,7 @@ class OverlayPageRules {
     return true
   }
 
-  fun follows(mainFrame: Boolean, redirect: Boolean): Boolean = redirectable && mainFrame && redirect
+  private companion object {
+    const val BLANK = "about:blank"
+  }
 }

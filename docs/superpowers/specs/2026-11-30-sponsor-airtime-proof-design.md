@@ -1,0 +1,362 @@
+# Sponsor airtime for phone streams, with an overlay-only proof picture (Android)
+
+Date: 2026-11-30. Status: **design, approved in outline by the owner** (2026-11-30, the three decisions in §2). Nothing is
+built and there is no plan yet. It supersedes Stage A decision 5 ("the phone shows sponsors but records no airing
+proof") and Stage A §7's "host mode: no sponsor records" for the airing log only: the phone page still writes no
+assignment it does not write today.
+
+Repos: the capture app (this one) and the web (`seazn-club/seazn.club`). Web facts in §3 were read from web `origin/main`
+`cb03490fcc` (Stage A merged) on 2026-11-30, from code, not run. Phone facts were read from `feat/stage-a-phone-overlay`
+(PR #81), not yet on main. Re-read both before planning.
+
+## 1. Intent
+
+Since Stage A every stream is passthrough and the compositor never runs. The only writer of `sponsor_airings` is the
+compositor's heartbeat, which carries the overlay page's `seazn:sponsor:start|end` console lines. Phone streams still
+get a sponsor pick (`sponsor_assignments`, written by the page's read), so cards show on air, but no airtime is ever
+recorded. A sponsor report cannot prove a phone stream showed anyone's card.
+
+This design gives phone streams an airing log that is as honest as the compositor's, and a proof picture that shows
+what the card looked like on air without ever holding a camera pixel.
+
+## 2. Owner's decisions
+
+Quoted and dated. Everything else is the controller's proposal, marked where it matters.
+
+| #   | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Source                |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| 1   | **"Page reports, server trims."** The overlay page reports each sponsor card's show and hide, authenticated by the phone key it already holds. The server writes `sponsor_airings` clipped to the session's live window. Chosen over phone-only reporting and over deferring                                                                                                                                                                                                                                                                                                                                  | 2026-11-30            |
+| 2   | **A proof picture**, with phone changes allowed "but without affecting privacy like create a image without screenshot or something". The phone captures the score layer only, never camera pixels: the overlay texture as composited into the encoder, about 320 × 180, once per card on air, with whether the score was in the outgoing video, the time and the card id. It uploads to a new web endpoint under the pairing's stream-code credential. The server keeps the airing and marks it proven or unproven; a "not in video" proof removes that span; with no proof the page's time is kept, unproven | 2026-11-30            |
+| 3   | Binding rules: never cut animation for heat; the page and its URL are credentials, never in a record line, log or URL query; Android only; no backfill (no customers yet); provider-neutral ports and adapters; the score page is the web's, unchanged in what it draws                                                                                                                                                                                                                                                                                                                                       | 2026-11-30 (restated) |
+| 4   | **Privacy, explicitly:** the proof picture can never contain the phone's screen, the status bar or notifications, other apps, the keyboard, system dialogs, or this app's own UI ("including notification, etc., right?")                                                                                                                                                                                                                                                                                                                                                                                     | 2026-11-30            |
+
+## 3. Today (web `cb03490fcc`, phone PR #81; read, not run)
+
+- **The page knows when a card is on air.** The moment queue (`components/overlay/moment-queue.ts`) holds a sponsor
+  moment through `in`, `hold`, `out`. `sponsorQueueLines` (`lib/overlay-compositor.ts`) is a pure tracker: a sponsor
+  moment entering `hold` is one `start {momentId, cardId, style, source, breakKind, at}`, its leaving one
+  `end {momentId, at, cutShort}`. The carousel (`sponsor-card.tsx`) logs scene showings the same way. Both emit only at
+  `host=compositor`; `PhoneOverlayStage` passes `sponsorLines: false`.
+- **The airing writer is deep and reusable.** `recordAirings(tx, session, items, now)` (`server/sponsors/airings.ts`)
+  takes `RelayAiring` items and applies rules 0-5: NUL refusal, 10 min clock skew, scene vs break sponsor resolution,
+  first-row-stands on `(session_id, moment_id)`, end closes the open row. `closeOpenAirings` closes leftovers at the
+  session's end with an estimated end. The compositor's heartbeat is its only caller.
+- **Proof stills already exist for the compositor.** `sponsor_airing_frames (session_id, moment_id, org_id, path)`, a
+  private bucket at `<orgId>/<sessionId>/<base64url(momentId)>.jpg`, at most 256 KiB, JPEG only, with no foreign key to
+  the airing (the frame often lands first), orphans purged 24 h after the session ends, every removed object
+  tombstoned and swept. The organiser's report (`report.ts`) left-joins it and hands out one-hour signed URLs; the
+  sponsor's token report (`/r/sponsor/[token]`) shows the same frames.
+- **The phone key** (`server/overlay/phone-overlay-key.ts`): HMAC of `overlay-phone:code:{id}` or `court:{id}`, valid
+  while its code is active. `phoneKeyReadsFixture` answers yes or no. Today the page sends it as a URL query on its
+  read (`overlayPollPath`, `?host=phone&key=…`).
+- **Session window:** `fixture_stream_sessions.live_at` (state → live) and `ended_at`; states
+  `requested … live, ending, completed, failed`.
+- **The phone-authenticated upload model:** `POST /api/v1/capture/codes/{code}/records`, `Bearer tok`, behind
+  `capturePhoneRoute` (rate bucket per code), `private, no-store`.
+- **Phone:** `OverlayProcessor` (a copy of StreamPack 3.2.1's surface processor) latches the overlay's external
+  texture (`OverlayLayer`, 1280 × 720, unit 1) once per camera frame on StreamPack's GL thread and draws it as one
+  premultiplied quad (`OverlayQuad`) into each encoder output only when `targets()` names `ENCODER`. The quad uses the
+  overlay's own `SurfaceTexture` transform, never the camera's matrix. `OverlayPolicy` (pure, core) decides
+  `drawEncoder`: phone source, page ready, not removed after 60 s stale. `TitleSignal` (pure, core) parses exactly
+  four title words, `MAX_LENGTH` 64. The page lives on a private `VirtualDisplay` (flags 0: not public, no
+  presentation flag) in a `Presentation` window that is `FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCHABLE`; the web view has no
+  JavaScript bridge, no dialogs, no navigation. `BridgeCore` already posts natively under `pairing.token` (beats,
+  `scoringLink`). The processor's `takeSnapshot` reads the composed camera frame with a synchronous `glReadPixels`.
+
+## 4. Approaches
+
+**How the phone learns which card is on air, and when** (the join's hard half)
+
+- **A. The page also says it through its title. Picked.** Two new title words, `card-on:<momentId>` and
+  `card-off:<momentId>`, written by the same pure health module that writes `ready` and `alive`. The phone parses them
+  as it parses the others, on the main thread, with no new channel, no bridge, and no network. It keeps no copy of the
+  page's queue: the page says "on" and "off", and the phone reacts to each word, so there is still one state machine,
+  the page's (AGENTS §2). Cost: a change to a pinned channel, made in the web first (§6.3).
+- B. The server tells the phone after the page reports (a realtime nudge or a beat answer). Rejected: the nudge lands
+  seconds late, a lower third holds 8 s, so the phone would often capture after the card left; it fails with no
+  network, when the capture itself needs none; and it couples the beat contract to sponsors.
+- C. The phone samples the score layer on a timer, or detects cards by pixels. Rejected: no card id to join on, many
+  more pictures than "once per card", and a second guess at the page's state.
+- D. A JavaScript bridge (`addJavascriptInterface`). Rejected: Stage A §6.2.9 allows no bridge beyond the title, and a
+  bridge is attack surface for a page that loads from the network.
+- E. The phone uploads untagged pictures and the server joins by time. Rejected: back-to-back carousel cards make the
+  join ambiguous.
+
+**How the GL capture reads back without stalling** (controller's call)
+
+- **1. A small `ImageReader` output of the overlay alone. Picked.** A 320 × 180 `ImageReader` (RGBA_8888, two images)
+  made into an EGL window surface on the processor's context. On a capture frame the GL thread makes it current,
+  clears it to transparent, draws the latched `OverlayLayer` with its own transform, and swaps. The swap returns at
+  once; the pixels arrive on the reader's own handler thread. No `glReadPixels` on the GL thread, no GLES 3 needed.
+- 2. A pixel-pack buffer (PBO) with a fence. Rejected as the default: needs a GLES 3 context, and StreamPack's context
+     version is not ours to choose; mapping still runs on the GL thread. Kept as the builder's fallback only if (1) fails
+     a device check.
+- 3. StreamPack's `takeSnapshot`. Rejected outright: it reads the composed camera frame, synchronously.
+
+## 5. The two signal paths and the join
+
+```
+page (host=phone) ── report start/end, Bearer phoneKey ──▶ web: airing row  (session_id, moment_id)
+      │                                                                          ▲
+      └── title card-on/off:<momentId> ─▶ phone: capture score layer ─ Bearer tok ┘ proof row (session_id, moment_id)
+```
+
+The join key is the one the compositor path already uses: **`(session_id, moment_id)`**. The page knows the moment id
+but not the session; the server resolves it (§6.1). The phone knows the moment id from the title and the session from
+the broadcast it holds (the descriptor's `sid`). Each half lands in its own row, in either order; the report joins
+them at read time, as it joins compositor frames today. Neither path waits for the other.
+
+## 6. Design
+
+### 6.1 Web: the page's report (decision 1)
+
+1. **The page emits.** `PhoneOverlayStage` turns on the same tracker the compositor uses (`sponsorQueueLines`, and the
+   carousel's showing tracker) with a different sink. **Strategy pattern:** the tracker takes a `SponsorAiringSink`;
+   `consoleSink` (compositor, unchanged) and `phoneSink` (new). The phone sink does two things per item: hands it to
+   the report queue, and writes the title word (§6.3). The tracker, its rules (start on entering `hold`, end on
+   leaving, `cutShort`) and its tests are shared, so both hosts count a showing the same way.
+2. **The report queue** (`components/overlay/live/overlay-airing-report.ts`): a pure reducer plus a transport port.
+   Items go out as they happen, batched to at most 16 per request, `fetch` with `keepalive`. A failure retries with
+   backoff (2, 4, 8, 16, 30 s) while the page lives; that is a retry, not a timer read (Stage A decisions 8, 9). At
+   most 64 items held; past that the oldest go, and the server's end-of-session close estimates what is missing.
+3. **The route:** `POST /api/v1/public/fixtures/{id}/overlay/airings`, body `overlay-airing.v1` (§7.1), key in
+   `Authorization: Bearer`, **never a query** (decision 3). Answers `private, no-store`. Rate bucket per key.
+4. **Session resolution** (`server/sponsors/phone-airings.ts`, an adapter in front of `recordAirings`): the key must
+   read the fixture, and the server must know _which_ scope matched (a `phoneKeyScopeFor` beside
+   `phoneKeyReadsFixture`, same constant-time compare). The session is the fixture's one session that is `live` or
+   `ending`, or ended within the skew window, **and was paired through that scope's code**. Anything else is refused
+   `no_session` and counted: a page with no phone broadcasting, a page left open after the match, a copied URL on
+   another device while nobody streams.
+5. **Writing:** the adapter turns each item into a `RelayAiring` and calls `recordAirings` inside a transaction holding
+   the session row's lock, exactly as the heartbeat does. Rules 0-5 apply unchanged: one writer of airing semantics,
+   two callers. **Adapter pattern;** `recordAirings` stays the deep module. Rows carry a new `writer` column
+   (`compositor` default, `phone`) so a report can tell them apart.
+6. **The trim** (decision 1, "server trims"). A pure function `creditedSpan(reported, liveWindow)` in
+   `lib/sponsor-airtime.ts`: the airing's window intersected with `[live_at, ended_at]`. Applied at write where the
+   bound is known (a start while live takes `greatest(at, live_at)`), and once more in the transition that ends the
+   session, beside `closeOpenAirings`: started before `live_at` → moved to `live_at`; ended after `ended_at` → moved
+   back; nothing left → the row is deleted (no airtime happened in the broadcast) and counted in the log. The page's
+   own times are kept in `reported_started_at` and `reported_ended_at`, for forensics. Deleting a row leaves its proof
+   (if any) an orphan, which the existing 24 h purge removes.
+
+### 6.2 Web: the proof (decision 2)
+
+1. **The route:** `POST /api/v1/capture/codes/{code}/sponsor-proofs`, `Bearer tok`, through `capturePhoneRoute` like
+   `records`. Body `capture-sponsor-proof.v1` (§7.2). Rate: 240 an hour per code, its own bucket.
+2. **Checks, in order, before anything is stored:** the tok is current for the code (401); the `sid` is a session
+   paired through that code (404 `no_session`, never another code's: 404, not 403, so nothing is learned); the session
+   is not terminal past `PROOF_LATE_MS` = 30 min after `ended_at` (410 `too_late`); the moment id passes
+   `isFrameMomentId` (400); the image decodes as base64 to at most 64 KiB (413), starts with the JPEG SOI (415), and its
+   SOF says at most 640 × 360 (422). The tok and the image are never logged.
+3. **Storage reuses the compositor's frame store.** Same bucket, same `airingFramePath`, same tombstones and sweep.
+   `sponsor_airing_frames` gains `kind` (`compositor`, `phone`), `captured_at`, `in_video_at_capture`, `on_air_ms` and
+   `in_video_ms` (null for compositor rows). **First proof stands:** a second proof for the same `(session, moment)` is
+   answered 200 `resent` and stored nowhere, so a re-send after a lost answer is harmless and a second phone cannot
+   overwrite the first.
+4. **The verdict is computed when read**, never stored, so a late proof needs no rewrite (pure
+   `airingVerdict(airing, proof)` in `lib/sponsor-airtime.ts`):
+   - `in_video_ms = 0` → **not in video**; credited = 0, image or not (decision 2: the span is removed, which fixes the
+     over-count when the phone took a stale score out of the video after 60 s);
+   - an image and `in_video_ms > 0` → **proven**; credited = min(trimmed span, `in_video_ms`);
+   - anything else (no proof, or a proof whose capture failed) → **unproven**; credited = the trimmed span, or
+     min(trimmed span, `in_video_ms`) when a proof without an image carries its times.
+     Compositor rows keep today's meaning: proven by their frame, credited as today.
+5. **Retention:** a proof lives exactly as long as its session row, like compositor frames (cascade, tombstone, daily
+   sweep); a proof no airing claims goes 24 h after its session ends.
+6. **Who sees it:** the organiser's sponsor report only (org-scoped RLS select, one-hour signed URL, as today), with a
+   proven / unproven / not-in-video label and the image. The sponsor's token report shows the label and the credited
+   time but **not the phone image** until the owner says otherwise (§12, Q1).
+7. **No backfill:** existing rows get `writer = 'compositor'` by default and nothing else (decision 3).
+
+### 6.3 The title channel (contract change, web first)
+
+`overlay-health.ts` gains two events, `cardOn(momentId)` and `cardOff(momentId)`, and two words:
+`seazn-overlay:card-on:<momentId>` and `seazn-overlay:card-off:<momentId>`. The title is one value, so writes are queued
+in the reducer and each is held for at least one animation frame before the next replaces it; the phone treats the
+words as **events with state-like recovery**: a `card-on` closes any open card first, so a lost `card-off` costs
+nothing, and a lost `card-on` costs that card its proof (it stays unproven, the page's report is unaffected). A card
+word counts as hearing the page (it resets `SILENT_MS`), and alive keeps its count. `TitleSignal.MAX_LENGTH` rises
+from 64 to 128 (moment ids are at most 80, `RelayAiring`); a moment id with anything outside `[A-Za-z0-9:._-]` is no
+signal. Nothing else enters the title: no card name, no sponsor, no URL.
+
+### 6.4 Phone: capture and upload (all native, AGENTS §2)
+
+**Who owns it: native, and it is not a fourth exception.** The trigger (the page's title), the score layer (the GL
+thread), the credential (`pairing.token`) and the session (`sid`) are all native's already. JavaScript never asks for a
+proof, never sees one, and the snapshot carries nothing of it. It is native talking to the web on its own, like the
+beat (P2), not a request with an answer across the bridge, so §2's "only three such calls" is untouched.
+
+Modules (codebase-design vocabulary):
+
+1. **`ProofPolicy`** (core, pure; a transition table like `OverlayPolicy`). Inputs: `CardOn(momentId)`,
+   `CardOff(momentId)`, `Frame(nowMs, drawnIntoEncoder)`, `Picture(ticket, bytes?)`, `Tick(nowMs)`, `Sent`/`Refused`,
+   the session phase. Outputs: "capture on the next frame", "post this proof", record lines. It holds at most one open
+   card. It keeps `on_air_ms` (monotonic, card-on to card-off) and `in_video_ms` (the sum of camera-frame intervals in
+   which the quad was drawn into at least one encoder output that was streaming). A card with no `card-off` closes at
+   60 s. Its interface is small and its body deep: everything about timing lives here and is tested without a device.
+2. **`ScoreLayerReader`** (a port in core; `OverlayProofReader` the Android adapter; a fake in core tests). One method:
+   `read(ticket)`; one callback: `picture(ticket, ScoreLayerPicture?)`. **Ports and adapters:** core never names GL.
+3. **`OverlayProofReader`** (android, `overlay/`): owns the 320 × 180 `ImageReader` and its EGL surface. On the GL
+   thread, after `latchedOverlay()` and only on a frame the policy asked for: make the proof surface current, clear to
+   (0,0,0,0), `layer.draw()`, swap, restore the encoder's surface. On the reader's thread: copy the RGBA plane,
+   composite over a flat grey ground (JPEG has no alpha), encode JPEG quality 80, no EXIF (`Bitmap.compress` writes
+   none). Measured target: under 1 ms on the GL thread per capture, 0 on every other frame; the policy's frame facts are
+   one boolean add per frame.
+4. **Upload:** `HttpRequests.sponsorProof` and `Bodies.sponsorProof` (one parser for the answer, Kotlin, as for every
+   server answer, AGENTS §4). A bounded **in-memory** queue of 16 proofs (about 1 MiB worst case), one in flight. Never
+   written to disk: an image on disk is a file another backup or tool could read, and a lost proof only means
+   unproven. Sent while the session is live and not degraded or reconnecting, or after the broadcast while the pairing
+   holds; held while degraded so a 64 KiB post never competes with a struggling uplink. Retries: the backoff of
+   `OverlayPolicy.BACKOFF_MS`. Dropped, with a record line, on 4xx other than 429, at unpair, or when 30 min past the
+   broadcast's end.
+5. **Front camera:** nothing to do. The quad is drawn with the overlay's own transform and never the camera matrix, so
+   the score is never mirrored in the encoder, and the proof draws the same texture with the same transform. A device
+   check proves the proof and the delivered picture read the same way round with the front camera (§10).
+6. **Heat:** one small draw and one JPEG per card on air, a few a minute at the busiest setting. No animation is cut,
+   no frame is skipped, the ladder is unchanged (AGENTS §8; Stage A decision 7). A capture that cannot finish within
+   500 ms is dropped (unproven), never retried on the GL thread.
+7. **Record lines** (new kinds through the record contract): `sponsor-proof {result: captured|sent|resent|refused|
+dropped|no-picture, status?}`. No moment id needed, no URL, no tok, no image, no byte count of the image.
+
+## 7. Contracts
+
+### 7.1 `overlay-airing.v1` (web only; the page and the server, not vendored into capture)
+
+`POST /api/v1/public/fixtures/{id}/overlay/airings`, `Authorization: Bearer <phone key>`, JSON
+`{ "items": RelayAiring[1..16] }`, each item exactly `RelayAiring`'s shape (strict). Answer 200
+`{ written, refused, why[] }` (the `AiringsRecorded` shape). Refusals in the capture envelope `{code, message}`:
+401 `unauthorized`, 404 `no_session`, 413 `too_large` (body over 16 KiB), 422 `invalid`, 429 `rate_limited`.
+
+### 7.2 `capture-sponsor-proof.v1` (web first, vendored into capture by `pnpm contracts:vendor`, pinned)
+
+`POST /api/v1/capture/codes/{code}/sponsor-proofs`, `Authorization: Bearer <tok>`, JSON, strict:
+
+| Field              | Type                                               | Meaning                                                  |
+| ------------------ | -------------------------------------------------- | -------------------------------------------------------- |
+| `sid`              | uuid                                               | The broadcast the phone held                             |
+| `momentId`         | string ≤ 80, `isFrameMomentId`                     | The card's moment, from the title word                   |
+| `capturedAt`       | ISO datetime                                       | Phone wall clock at the captured frame; 10 min skew rule |
+| `inVideoAtCapture` | boolean                                            | That frame's quad went into a streaming encoder output   |
+| `onAirMs`          | int ≥ 0, ≤ 60 000                                  | card-on to card-off, monotonic                           |
+| `inVideoMs`        | int ≥ 0, ≤ `onAirMs`                               | of which the quad was in the encoder                     |
+| `image`            | base64 JPEG ≤ 64 KiB decoded, ≤ 640 × 360, or null | The score layer; null when the capture failed            |
+
+Answer 201 `{ "result": "stored" }`, 200 `{ "result": "resent" }`; refusals 400 `invalid_moment`, 401, 404
+`no_session`, 410 `too_late`, 413, 415, 422 `invalid`, 429 (with `Retry-After`). A proof with `image: null` still
+carries the times, so "not in video" is never lost to a failed capture.
+
+### 7.3 Title words (the page's health contract, web `overlay-health.ts` and capture `TitleSignal`)
+
+Adds `seazn-overlay:card-on:<id>` and `seazn-overlay:card-off:<id>`; `MAX_LENGTH` 128. Both repos' tests list every word
+by hand.
+
+## 8. Failure modes
+
+| Case                                 | What happens                                                                                                                                                                       |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No proof ever arrives                | The airing stands, **unproven**, credited the trimmed span (decision 2)                                                                                                            |
+| A late proof                         | Accepted until 30 min after the session's end; the verdict is computed at read, so the report changes on its next visit                                                            |
+| A duplicate proof                    | 200 `resent`, the first stands. A duplicate page item: `recordAirings` rule 4 (re-send neither written nor refused)                                                                |
+| A rejected upload                    | 4xx except 429: dropped with a record line, airing unproven. 429/5xx: retried with backoff                                                                                         |
+| Phone with no network                | Captures still happen (they need none); held in memory up to 16, sent when the network returns, lost at process death (unproven)                                                   |
+| A page reporting with no phone       | No live session paired through its key's code: `no_session`, nothing written. A copied URL during a live match can write a span but never a proof, so it reads unproven            |
+| The page reloads mid-card            | Its tracker starts again: a second `start` for the moment is a re-send; the phone's `card-on` for an already open id is ignored                                                    |
+| The page dies mid-card               | The phone closes the card at 60 s; the server's `closeOpenAirings` estimates the end at the session's close, as today                                                              |
+| Score removed after 60 s stale       | `inVideoMs` stops growing; a card wholly inside the removal is **not in video**, credited 0                                                                                        |
+| Capture fails (reader error, 500 ms) | Proof sent with `image: null` and its times: **unproven** (or not in video when `inVideoMs = 0`); its times still bound the credit                                                 |
+| Process death or unpair mid-card     | No proof; unproven                                                                                                                                                                 |
+| The compositor path                  | Unchanged, its own writer through the heartbeat; `writer = 'compositor'`. A session is composed or passthrough, never both, and `(session, moment)` is unique if that ever changes |
+
+## 9. Privacy
+
+**What the picture is.** The proof is a 320 × 180 copy of one texture: the overlay layer the score page draws into, on
+the private virtual display, the same texture the encoder blends over the camera. It is the web's score page and
+nothing else. It holds what that page shows the public on the stream already: team and player names as the organiser
+entered them, the score, and the sponsor's card. It holds **no camera pixel**, so no face, no bystander, no child, no
+place. No EXIF, no location, no device id; the request carries the session id and moment id only.
+
+**What it can never contain** (decision 4): the phone's screen; the status bar or notifications; other apps, the
+keyboard, or system dialogs; this app's own UI (the viewfinder, the controls, the scoring panel, a toast).
+
+**Why, structurally, not by convention:**
+
+1. **The source is not a screen.** The page's window lives on a `VirtualDisplay` created with flags 0: not public, no
+   presentation flag, no system decorations. Android puts no status bar, notification shade, IME, toast or other app's
+   window on a private display; only this app's `Presentation` window is on it. That window is not focusable and not
+   touchable, so no keyboard is ever raised for it.
+2. **The page can draw only itself.** Stage A's host rules hold: https on the build's Seazn host only, no navigation
+   away, no dialogs (every `WebChromeClient` dialog refused), no second window, no JavaScript bridge.
+3. **No screen capture API exists in the app.** No `MediaProjection`, no `FOREGROUND_SERVICE_MEDIA_PROJECTION`
+   permission, no `PixelCopy` of a window, no read of the preview surface or of the encoder's composed output, no use
+   of `takeSnapshot`. A source test in the capture repo fails the build if any of them appears in the manifest or in
+   `overlay/`.
+4. **A type that can hold only the overlay.** `ScoreLayerPicture` has a private constructor; its only factory is inside
+   `OverlayProofReader`, whose only input is an `OverlayLayer`. The reader never holds the camera's `SurfaceTexture`, a
+   `SurfaceOutput`, the viewfinder slot or the renderer. Its surface is its own `ImageReader`, never in
+   `surfaceOutputs`, so StreamPack's render loop cannot draw the camera into it. Its draw clears to transparent and
+   runs the quad program, whose only sampler is the overlay's external texture on unit 1.
+5. **Nowhere to leak afterwards.** Memory only, never disk; never in a record line, log, snapshot or the JS layer; read
+   back only by the organiser through a one-hour signed URL.
+
+## 10. Testing
+
+**Domain (no device, every push).** Web: `creditedSpan` and `airingVerdict` over a table from §6.1-6.2 written by
+hand; the phone-airings adapter against a real database (session resolution: no session, another code's session,
+ended inside and outside the window); the proof route's refusals in §6.2.2's order; the strategy sink (the compositor's
+lines byte-identical before and after); `overlay-health` card words, queueing and the length bound. Capture core:
+`ProofPolicy` transitions (on, off, on-without-off, off-without-on, 60 s close, frame accounting, the degraded hold,
+drop rules); `TitleSignal` new words, length 128, bad characters; `Bodies.sponsorProof` against the vendored fixtures;
+a fake `ScoreLayerReader` that answers, answers null, and never answers. The JS fake engine is unchanged, because
+nothing crosses the bridge, and a test says so (the snapshot has no proof field).
+
+**Mutation.** Each guard once: the scope check in session resolution, first-proof-stands, `inVideoMs = 0` → credited 0,
+the trim's both bounds, the 30 min late bound, the title character set, the source test for `MediaProjection`.
+
+**The four questions (AGENTS §10).** (1) A second call: two `card-on`s, two proofs, a page reload re-sending its
+items, two phones on one court code. (2) An empty input: no `sid` held, a null image, a title word with an empty id,
+no live session. (3) After an interruption: background before air, reconnect during a card, process death with a
+queued proof, session ended with proofs in flight. (4) Another mode or orientation: a court code's next match (a new
+`sid`, the old card closed), either landscape side, the front camera; a proof is language-free.
+
+**Device checks** (the owner's hands where marked; Android, at least two models):
+
+1. A card's proof matches what YouTube showed: same card, same way round, with the back and the **front** camera.
+2. **A notification arriving** during the card (owner sends a message to the phone): absent from the proof.
+3. **The keyboard up** in another app over the stream (owner's hands): absent from the proof.
+4. **The app's own toast** (Take photo's confirmation) during the card: absent from the proof; and the viewfinder,
+   controls and the Remote scoring panel open at capture time: absent.
+5. A 60 s stale removal with a card on air: the report reads not in video, credited 0.
+6. Airplane mode for two cards, then back: both proofs arrive and read proven.
+7. Title coalescing: a carousel of back-to-back cards for 10 minutes; every showing has its proof.
+8. GL thread cost and heat: encoder at 29 fps or more through a full match with the busiest sponsor setting, capture
+   time per card recorded; no animation changed.
+
+## 11. Out of scope
+
+iOS; any change to the compositor path or its writer; the sponsor report UI beyond the proven / unproven / not-in-video
+label, the credited time and the image; a proof for the scoreboard itself (only sponsor cards); backfill of earlier
+sessions; moving Stage A's existing key-in-query read (§12, Q2).
+
+## 12. Owner questions (kept few)
+
+1. **The sponsor's shared report** (`/r/sponsor/{token}`) shows compositor stills today. Should it show the phone's
+   score-layer proof too, or the organiser only (this design's default)?
+2. **The key in a query.** Decision 3 says the page URL and key never travel in a URL query. Stage A's read already
+   sends the phone key as `?key=` (`overlayPollPath`) and `overlayUrl` carries it. This design keeps the new route's key
+   in a header. Move Stage A's read to a header too, as a follow-up?
+
+## 13. Left to the builder
+
+Rate numbers; the batch and queue sizes; the trim's place in the end transition; the JPEG quality and the flat ground's
+grey; the record kinds' names; how the title queue holds a word (one frame or a fixed few ms); the proof reader's
+`ImageReader` format if a phone refuses RGBA_8888 (then PBO, §4); what `isStreaming()` reads during a reconnect, which
+decides whether reconnect time counts against `inVideoMs` (device-checked, item 6).
+
+## 14. Rules to amend with this design
+
+- Capture AGENTS §7: the phone may read back **only the score layer** for a sponsor proof, in native, never a camera
+  pixel; the proof is a credential-free image but goes only to its route.
+- Capture AGENTS §2: native owns the sponsor proof upload, as it owns the beat; it is not a bridge call.
+- Stage A spec: decision 5 and §6.1 item 3-4 (the organiser is told no proof is recorded) are superseded; §7's host mode
+  gains "reports sponsor airings at `host=phone`".
+- Web: `sponsor_airings.writer`, `reported_*`; `sponsor_airing_frames.kind` and the proof columns, in one migration.

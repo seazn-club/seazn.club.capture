@@ -17,18 +17,22 @@ asks it on the one frame a capture is wanted. `ProofDriver` (adapter) runs the r
 `ImageReader`, `Bitmap.compress`; vitest + ajv for the vendored contract; Gradle core tests.
 
 **Spec:** `docs/superpowers/specs/2026-11-30-sponsor-airtime-proof-design.md` (approved 2026-11-30). Read §4, §6.3,
-§6.4, §7.2, §7.3, §8, §9 and §10 first; they bind this plan. The web half (§6.1, §6.2, §6.5, §7.1, §9.1) is the
-overlay session's plan, in the web repo, not this one.
+§6.4, §6.7, §7.2, §7.3, §8, §9 and §10 first; they bind this plan. The web half (§6.1, §6.2, §6.5, §7.1, §9.1) is the
+overlay session's plan, in the web repo, not this one, delivered in two parts (§6.7).
 
 **Waits for (execution does not start until all three hold):**
 
 1. Stage A, capture PR #81 (`feat/stage-a-phone-overlay`), merged to main. Every file below exists there.
-2. The web half's contracts on web main: `docs/contracts/capture-sponsor-proof.v1.json` and its fixtures under
+2. **The web's early server PR merged to web main** (spec §6.7, part 1; the overlay team's recommendation, pending
+   their owner's ruling, so re-read §6.7's status before starting). This plan depends on that PR's two contracts and
+   nothing else of the web: `docs/contracts/capture-sponsor-proof.v1.json` and its fixtures under
    `docs/contracts/fixtures/capture-sponsor-proof.v1/` (names as the spec gives them, §7.2: **confirm at vendor time**),
    and `docs/contracts/capture-overlay-title.v1.json`, the web-owned contract for the whole title channel (Stage A's
-   ready, alive:<n>, stale and fresh; card-on and card-off; the momentId encoding; the 128 cap; §6.3, §7.3), which lands
-   in the web plan's first task. Its fixtures folder, if any, and its key names: **confirm at vendor time**.
-3. The web's proof route on staging, for the device check (Task 7) only.
+   ready, alive:<n>, stale and fresh; card-on and card-off; the momentId encoding; the 128 cap; the queue rule; §6.3,
+   §7.3). Its fixtures folder, if any, and its key names: **confirm at vendor time**. Tasks 1-6 never wait for the
+   page's emitter, which ships later in the overlay team's branch after their T4 (§6.7, part 2).
+3. For the device check (Task 7) only: the proof route on staging (part 1) **and the page's emitter on staging**
+   (part 2), since only the emitter writes card words.
 
 **Dependency, not a phone task:** the owner approves the privacy notice copy (§9.1, decision 6) at the web half's plan
 review; it ships with the web half. This plan changes no user-facing copy.
@@ -51,6 +55,14 @@ review; it ships with the web half. This plan changes no user-facing copy.
   momentId parse and `MAX_LENGTH` equal the file, and tests read it. The spec's values (moment id
   `[A-Za-z0-9:._-]{1,80}`, `MAX_LENGTH` 128) are what the file is expected to say; where they differ, the file wins
   and the difference is raised with the overlay team before Task 2 is built.
+- **Title order is the page's, and the phone assumes nothing beyond the contract** (spec §6.3, cross-check I3). The
+  page writes health words first, keeps at most one pending card word (latest wins), drains on a timer and writes no
+  card word while stale, then a resync `card-on` on fresh. So the phone may see a `card-on` with no `card-off` before
+  it, a `card-off` for a card it never opened, a `card-on` repeated for the open card, and card words in any position
+  among health words. No phone test asserts an order the contract does not state, and every rule below holds in each
+  of those cases.
+- **Card words are not health** (spec §6.3, cross-check I4): they change nothing in `OverlayPolicy` (no `SILENT_MS`
+  reset, no fresh), and health words never reach `ProofPolicy`; a stale period closes no card.
 - Timing: a card with no `card-off` closes at `CARD_MAX_MS` = 60,000; a capture not answered within
   `CAPTURE_WITHIN_MS` = 500 is dropped (image null), never retried on the GL thread.
 - Upload: in memory only, at most `MAX_HELD` = 16 proofs, oldest dropped first, one in flight; retries on
@@ -134,7 +146,7 @@ status, body?, retryAfter?, expected}]}`; `expected` is `stored`, `resent`, `ref
 - [ ] **Step 2: Run** `pnpm vitest run test/contractPins.test.ts --reporter=json --outputFile=$SCRATCH/r.json` —
       `numFailedTests` 0.
 - [ ] **Step 3: Write the vectors and the failing TS test.** Request rows: a full proof with an image (valid); `image:
-  null` with times (valid); `inVideoMs` greater than `onAirMs`, `onAirMs` 60,001, a 81-character `momentId`, an
+null` with times (valid); `inVideoMs` greater than `onAirMs`, `onAirMs` 60,001, a 81-character `momentId`, an
       extra key (each `contractValid: false`). Answer rows: 201 stored, 200 resent, 400 `invalid_moment`, 401, 404
       `no_session`, 410 `too_late`, 413, 415, 422, 429 with `Retry-After: 30`, 503, a 200 with an HTML body, a 200
       `{"result":"other"}`. `sponsorProofBodies.test.ts` holds each request row to the contract's request schema and
@@ -150,14 +162,14 @@ status, body?, retryAfter?, expected}]}`; `expected` is `stored`, `resent`, `ref
       `pnpm vitest run modules/capture-engine/src/sponsorProofBodies.test.ts --reporter=json --outputFile=$SCRATCH/r.json`
       — PASS, counts as pinned.
 - [ ] **Step 8: Commit** `chore(contracts): vendor capture-sponsor-proof.v1 and capture-overlay-title.v1; read the
-    proof's answer`.
+  proof's answer`.
 
 ### Task 2: The title's two card words, pinned to the vendored title contract
 
 **Files:**
 
 - Modify: `CORE/core/TitleSignal.kt` (`MAX_LENGTH` 128; `card-on:`, `card-off:`), `CORE/core/OverlayPolicy.kt`
-  (`PageSignal` gains two members; `onSignal` hears them)
+  (`PageSignal` gains two members; `onSignal` returns the state unchanged for them)
 - Create: `CORE_TEST/core/TitleContractTest.kt` (reads `contracts/capture-overlay-title.v1.json` through the existing
   `capture.contracts` system property, as `StageFixturesTest` reads vendored files)
 - Test: `CORE_TEST/core/TitleSignalTest.kt`, `CORE_TEST/core/OverlayPolicyTest.kt`
@@ -194,17 +206,20 @@ status, body?, retryAfter?, expected}]}`; `expected` is `stored`, `resent`, `ref
       spells them.
 - [ ] **Step 1b: Trim `TitleSignalTest`** to what the contract cannot say (null and non-prefixed titles, `alive:x`,
       `READY`, a page's own title); remove its hand-listed words now covered by `TitleContractTest`.
-- [ ] **Step 2: Write failing `OverlayPolicyTest` cases**: `a card word counts as hearing the page` (READY, then a
-      `CardOn` at 29 s, then a tick at 45 s: still READY, no `overlay-stale`); `a card word on a silent-stale page makes
-  it fresh` (as `Alive` does); `a card word while loading changes nothing`; `a card word on a refused page changes
-  nothing`.
+- [ ] **Step 2: Write failing `OverlayPolicyTest` cases** (spec §6.3, cross-check I4: only a health word proves the
+      page alive): `a card word is not hearing the page` (READY heard at 0, then a `CardOn` at 29 s, then a tick at
+      31 s: STALE by silence, one `overlay-stale`, exactly as with no card word); `a card word on a silent-stale page
+does not make it fresh` (still STALE, and still removed at 60 s of stale); `a card word while loading changes
+nothing`; `a card word on a refused page changes nothing`; `a card word between two alives changes no health`
+      (alive, card-on, card-off, alive: the same state and lines as alive, alive).
 - [ ] **Step 3: Run** `./gradlew test --tests '*TitleContractTest*' --tests '*TitleSignalTest*' --tests '*OverlayPolicyTest*'`
       — FAIL.
-- [ ] **Step 4: Implement.** `TitleSignal.parse` reads the two prefixes before `alive`; `OverlayPolicy.onSignal` treats
-      `CardOn` and `CardOff` exactly as `Alive`. `OverlayDriver` is unchanged in this task.
+- [ ] **Step 4: Implement.** `TitleSignal.parse` reads the two prefixes before `alive`; `OverlayPolicy.onSignal`
+      returns `s to out(s)` for `CardOn` and `CardOff`, whatever the word. `OverlayDriver` is unchanged in this task.
 - [ ] **Step 5: Run** the three tests, then `./gradlew test` — PASS. Mutate once each and watch `TitleContractTest`
       fail: the character class (allow `/`), `MAX_LENGTH` (127), a word dropped from `TitleSignal.WORDS`, one byte of the
-      vendored file (from a `cp` backup, restored after). Restore every mutation from a `cp` backup.
+      vendored file (from a `cp` backup, restored after). And once more, watching `OverlayPolicyTest` fail: treat
+      `CardOn` as `Alive` in `onSignal`. Restore every mutation from a `cp` backup.
 - [ ] **Step 6: Commit** `feat(engine): the score page's card-on and card-off title words`.
 
 ### Task 3: `ProofPolicy` — a card's times and its one capture
@@ -270,6 +285,10 @@ status, body?, retryAfter?, expected}]}`; `expected` is `stored`, `resent`, `ref
   - `Picture(t, p, inVideo, glMs)` for a waiting ticket: line `captured` with `ms = glMs` (or `no-picture` when `p` is
     null); a late or unknown ticket is ignored.
   - `Held` with a different sid, or null: the open card closes under its own sid.
+  - A stale page closes nothing (spec §6.3, §6.4.1; cross-check I4). `ProofPolicy` takes no health input at all; an
+    open card stays open while the page is stale and closes only by the rules above (its `card-off`, the next
+    `card-on`, which is how the page's resync on fresh arrives, the 60 s cap, or a sid change). `in_video_ms` follows
+    `ScoreFrames`, so it stops when `OverlayPolicy` removes the score after 60 s of stale.
   - A card is `ready` once closed and its picture resolved; `image` and `inVideoAtCapture` come from the picture
     (`false` with none).
 
@@ -282,9 +301,15 @@ status, body?, retryAfter?, expected}]}`; `expected` is `stored`, `resent`, `ref
       `inVideoMs` 8,000); `score removed mid-card: in-video stops` (total 3,000 at off: `inVideoMs` 3,000);
       `wholly removed: in-video 0`; `in-video never exceeds on-air` (total 70,000 over an 8 s card → 8,000);
       `off before the picture: ready only once the picture comes`; `the 500 ms bound gives a proof with no image and its
-  times`; `server source: a card makes nothing`; `no sid: a card makes nothing`; `court next match: the old card
-  closes under the old sid, the new card opens under the new`; `broadcast end closes the card`;
-      `a correction keeps the id: a repeated card-on is one card`; `tickets count up and are never reused`.
+times`; `server source: a card makes nothing`; `no sid: a card makes nothing`; `court next match: the old card
+closes under the old sid, the new card opens under the new`; `broadcast end closes the card`;
+      `a correction keeps the id: a repeated card-on is one card`; `tickets count up and are never reused`;
+      stale (cross-check I4): `a stale period closes nothing` (card-on, 40 s with no word, the card still open, no
+      proof ready); `card-off lost while stale: the card closes at 60 s` (`onAirMs` 60,000, `inVideoMs` the total's
+      growth, which stopped at the removal); `the resync card-on for the open id is one card`; `the resync card-on for
+    a new id closes the old under its own times and opens the new with its own capture`; order (cross-check I3):
+      `a card-off for a card never opened changes nothing`, `a card-on with no card-off before it closes the open card
+first`.
 - [ ] **Step 3: Run** `./gradlew test --tests '*ProofPolicyTest*' --tests '*ScoreLayerPictureTest*'` — FAIL.
 - [ ] **Step 4: Implement** both files and register the kind `sponsor-proof` (core `SessionRecord`, the allow-list's
       `kinds` with a description naming its four results' sources and "never the moment, sid, URL, tok or picture", and
@@ -336,12 +361,12 @@ status, body?, retryAfter?, expected}]}`; `expected` is `stored`, `resent`, `ref
 - [ ] **Step 1: Write failing `ProofQueueTest`**, one test per rule, plus: `fell back alone is clear` (Degraded with
       `[FELL_BACK_TO_RTMPS]` → CLEAR); `fell back and poor uplink is busy`; `reconnecting is busy`; `arming is busy`;
       `paired after the broadcast is clear`; `held while busy, posted at the first clear tick`; `airplane mode: two
-  proofs wait through ten retries and both go when the network returns` (Retry ×10 then Stored ×2: two `sent`);
+proofs wait through ten retries and both go when the network returns` (Retry ×10 then Stored ×2: two `sent`);
       `a retry never posts before its wait`; `a 429 with Retry-After 45 waits 45 s, not 2 s`; `one in flight: a second
-  clear tick posts nothing until answered`.
+clear tick posts nothing until answered`.
 - [ ] **Step 2: Write failing `BodiesTest` cases**: `sponsor proof body is each request vector the contract accepts`
       (build from each valid `requests` row and compare as JSON), `a null image writes null`, `the body never holds the
-  tok`, `capturedAt is UTC with milliseconds`.
+tok`, `capturedAt is UTC with milliseconds`.
 - [ ] **Step 3: Run** `./gradlew test --tests '*ProofQueueTest*' --tests '*BodiesTest*'` — FAIL.
 - [ ] **Step 4: Implement** the queue, `Uplinks.of`, the body writer (`java.util.Base64`, no wrapping) and the request.
 - [ ] **Step 5: Run** core `./gradlew test` — PASS. Mutate once each: the fell-back exception, the 429 max, the late
@@ -407,9 +432,9 @@ inVideo)`. The reader is made in `startOverlay` after the layer, released in `st
     source sets; this is its equivalent.
 
 - [ ] **Step 1: Write failing `ScoreFramesTest`**: `a ticket is taken once`; `no picture: the ticket stays for a
-  frame that has one` (Review Focus 5: `frame(t, false, false)` → null, then `frame(t, true, true)` → the ticket);
+frame that has one` (Review Focus 5: `frame(t, false, false)` → null, then `frame(t, true, true)` → the ticket);
       `in-video adds frame intervals`; `a 2 s camera stall adds 100`; `out of video adds nothing`; `frames with no
-  picture neither add nor move the clock's last frame`; `a new ask replaces an untaken one`.
+picture neither add nor move the clock's last frame`; `a new ask replaces an untaken one`.
 - [ ] **Step 2: Write failing `ProofSourceGuardTest`** as above.
 - [ ] **Step 3: Run** `./gradlew test --tests '*ScoreFramesTest*' --tests '*ProofSourceGuardTest*'` — FAIL (the guard
       fails on the missing reader file).
@@ -490,7 +515,7 @@ phase.session?.config?.scoreOverlay?.source)` and `Tick`, then `ProofQueue.tick(
       `pnpm vitest run modules/capture-engine/src/snapshotWire.test.ts modules/capture-engine/src/snapshotVocabulary.test.ts modules/capture-engine/src/FakeCaptureEngine.test.ts --reporter=json --outputFile=$SCRATCH/r.json`
       — `numFailedTests` 0 with no edit to them (the fake engine is unchanged, §10).
 - [ ] **Step 5: Build** the Android compile — `EXIT=0`. `pnpm prettier --check AGENTS.md
-  docs/superpowers/specs/2026-11-29-stage-a-phone-overlay-design.md` — clean.
+docs/superpowers/specs/2026-11-29-stage-a-phone-overlay-design.md` — clean.
 - [ ] **Step 6: Commit** `feat(engine): the session captures and uploads a sponsor proof per card`.
 
 ### Task 7: Device check (owner's hands where marked)
@@ -516,7 +541,9 @@ runs are batched into one run of at least 10 minutes (owner's rule).
 - [ ] **Step 4 (owner's hands): this app's own UI.** During a card: Take photo (its confirmation shows), and the Remote
       scoring panel open. The proof holds neither, nor the viewfinder or the controls.
 - [ ] **Step 5: stale removal.** Make the page stale (staging's stale switch, or block the page's host) for over 60 s
-      while a card is on air. The report reads that showing **not in video**, credited 0.
+      while a card is on air. While stale the record shows no `captured` line for a new card (no card words). After
+      the 60 s removal, `inVideoMs` stops; a card wholly inside the removal reads **not in video**, credited 0, and a
+      card that started before the stale period is credited no more than the page's reported span.
 - [ ] **Step 6 (owner's hands): airplane mode.** Airplane mode on for two cards, then off. Both proofs arrive (record
       shows two `sent`) and read proven. Note whether reconnect time counted against `inVideoMs` (§13's open item).
 - [ ] **Step 7: title coalescing.** A carousel of back-to-back cards for 10 minutes. Every showing in the report has

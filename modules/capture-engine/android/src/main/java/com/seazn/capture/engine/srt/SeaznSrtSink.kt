@@ -28,6 +28,7 @@ import com.seazn.capture.engine.net.HostLookup
 import com.seazn.capture.engine.srt.connect.SrtBind
 import com.seazn.capture.engine.srt.connect.SrtConnection
 import com.seazn.capture.engine.srt.connect.SrtSocketPort
+import com.seazn.capture.engine.srt.connect.SrtStartGate
 import io.github.thibaultbee.srtdroid.core.enums.Boundary
 import io.github.thibaultbee.srtdroid.core.enums.SockOpt
 import io.github.thibaultbee.srtdroid.core.enums.Transtype
@@ -68,6 +69,7 @@ class SeaznSrtSink(
   private val connection = SrtConnection(signals, report, line, SystemClock::elapsedRealtime)
   private val lookup = HostLookup()
   private val binding = SrtBind(SrtNetworkBinder, line)
+  private val startGate = SrtStartGate()
   override val isOpenFlow = connection.isOpen
 
   @Volatile private var socket: CoroutineSrtSocket? = null
@@ -97,6 +99,7 @@ class SeaznSrtSink(
       val opened = binding.open(id, network, target, { fresh(plan) }, ::socketId) { it.close() }
       connection.connect(Port(opened), id, target) {
         opened.setSockFlag(SockOpt.MAXBW, plan.maxBwBytesPerSecond) // F-P5-11: after connect, in bytes per second
+        startGate.connected() // N55: before the socket is held, so no write meets the old connection's gate
         socket = opened
         attemptId = id
       }
@@ -110,7 +113,8 @@ class SeaznSrtSink(
   override suspend fun write(packet: Packet): Int {
     connection.ended?.let { throw ClosedException(it) }
     val held = socket ?: throw ClosedException("SRT socket not open")
-    if (packet.ts != 0L && held.connectionTime > packet.ts) return -1 // as SrtSink: older than the connection
+    // N55: dropped until the connection's first keyframe, never by capture time (StreamPack's `connectionTime > packet.ts`)
+    if (!startGate.admits((packet as? SrtPacket)?.isFirstPacketFrame ?: true, packet.buffer)) return -1
     return try {
       connection.send { held.trySend(packet.buffer, msgCtrl(packet)) } // 1.10.1: trySend(ByteBuffer, MsgCtrl): Int, no suspend
     } catch (failure: Exception) {
@@ -172,7 +176,11 @@ class SeaznSrtSink(
 
   private fun flagValue(option: SrtOpt, value: Any): Any = if (option == SrtOpt.TRANSTYPE_LIVE) Transtype.LIVE else value
 
-  /** Copied from StreamPack's SrtSink.buildMsgCtrl. */
+  /**
+   * StreamPack's SrtSink.buildMsgCtrl, less its source time (N55): libsrt stamps each packet as it is sent. With the
+   * capture time, a 1–2 s hold on the phone (a lock, a wake, a focus change) spent the 2 s TSBPD budget before the
+   * packet left, so it reached Cloudflare at or past its play time with nothing left to retransmit.
+   */
   private fun msgCtrl(packet: Packet): MsgCtrl {
     val boundary =
       (packet as? SrtPacket)?.let {
@@ -183,12 +191,7 @@ class SeaznSrtSink(
           else -> Boundary.SUBSEQUENT
         }
       }
-    return when {
-      packet.ts == 0L && boundary == null -> MsgCtrl()
-      packet.ts == 0L -> MsgCtrl(boundary = boundary!!)
-      boundary == null -> MsgCtrl(srcTime = packet.ts)
-      else -> MsgCtrl(srcTime = packet.ts, boundary = boundary)
-    }
+    return if (boundary == null) MsgCtrl() else MsgCtrl(boundary = boundary)
   }
 
   /** srtdroid 1.10.1's socket, as the connection's port. */

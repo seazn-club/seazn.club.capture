@@ -1108,6 +1108,26 @@ class GlueRulesTest {
   }
 
   /**
+   * Stall fix B (N55): the sink lets libsrt stamp each packet as it sends it, never with the capture time, so a phone-side
+   * hold does not spend the 2 s TSBPD budget before the packet leaves. A connection starts at its first keyframe through
+   * [com.seazn.capture.engine.srt.connect.SrtStartGate], whose rule core's tests run (`SrtStartGateTest`); this pins its
+   * wiring: reset on every connect before the socket is held, asked on every write, and StreamPack's capture-clock drop gone.
+   */
+  @Test
+  fun `N55 the SRT sink never sends a capture time and starts each connection at a keyframe`() {
+    val sink = code(glue("SeaznSrtSink.kt"))
+    assertEquals(0, uses(sink, "srcTime"), "libsrt stamps at send")
+    assertEquals(0, uses(sink, "connectionTime"), "no capture-clock drop")
+    assertTrue("private val startGate = SrtStartGate()" in sink, "one gate per sink")
+    val held = body(sink, "override suspend fun openImpl(")
+    val reset = held.indexOf("startGate.connected()")
+    assertTrue(reset in 0 until held.indexOf("socket = opened"), "reset before the socket is held, so no write sees the old gate: $held")
+    val write = body(sink, "override suspend fun write(packet: Packet)")
+    val gate = write.indexOf("if (!startGate.admits((packet as? SrtPacket)?.isFirstPacketFrame ?: true, packet.buffer)) return -1")
+    assertTrue(gate in 0 until write.indexOf("connection.send"), "asked before the send: $write")
+  }
+
+  /**
    * N49, binding: `SrtBind`'s rule runs in core's tests (`SrtBindTest`); this pins its wiring, the inert seam otherwise.
    * The adapter hands the sink the network the attempt was asked on, the sink binds after every option and before the
    * connect, on the address it connects to, through the JNI shim; the shim's C name is the binder's, its library is the

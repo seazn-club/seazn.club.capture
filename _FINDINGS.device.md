@@ -1265,3 +1265,31 @@ characters.
 - The 20:03 relay freeze was 1 s. The phone showed 9 s because it learns of it from the beat, at the beat's interval.
 - The relay's CPU was at 80 to 96% all run, with `overlay_half_rate` on from 19:55:41 and 357 frames dropped. That is
   independent of the phone: relay-side, seaznstream's.
+
+### N55 — Packets stamped with the capture time spent SRT's latency on the phone, and a restart began mid-GOP
+
+**Status:** fixed on `feat/stage-a-phone-overlay` (stall fix B; the controller's, within the diagnosis's "needs no owner
+ruling"). Device check open.
+**Where:** capture app · `SeaznSrtSink` (`msgCtrl`, `write`) · `SrtStartGate`
+
+**Seen:** build 1470 (`11f8c8a9`), NE2211, record R-2Q5Q against control R-9DR4, 2026-11-29. At every lock, wake and
+app-focus change on air the app's media threads were starved for 0.3–2 s: the encoder's output was not taken for up to
+2 s and then released 42–50 a second, the microphone overran by 220–1159 ms, and 13–20 fps reached the encoder while the
+camera held 30. The control and the quiet stretches, foreground and background, had none of it. The restart at
+22:38:18, during a lock, dropped 1.58 s of frames at the sink (`frames-gap 1584`) and started its connection mid-GOP.
+
+**So:** our sink was StreamPack's `SrtSink`, which sends each packet with `srcTime` = the frame's capture time and
+drops every packet captured before the connection (`connectionTime > packet.ts`). With the capture time, SRT's TSBPD
+deadline at Cloudflare is the capture time plus the 2,000 ms latency, so a 1–2 s hold on the phone arrives at or past its
+play time with nothing left to retransmit, and the sender sees clean egress (`dropped 0, lost 0`). This deliberately
+departs from StreamPack's sink: libsrt now stamps each packet as it is sent (`MsgCtrl` with the boundary only), so a hold
+on the phone delays the picture but keeps its whole network budget; Cloudflare gets the same bytes and PTS. The
+capture-time drop is replaced by `SrtStartGate`: each connection drops media until its first video keyframe (the TS
+packet with payload_unit_start, random_access_indicator and a video PES stream id, 0xE0–0xEF, as StreamPack 3.2.1's muxer
+writes it) and always passes the tables (PAT, PMT, SDT). A frame's later packets take its first packet's answer, and a
+reconnect drops a frame's tail whose head went on the old connection. A fresh attempt's encoder starts on an IDR (N51),
+so a clean start loses nothing; a reconnect mid-GOP waits for the next keyframe (3 s at most, N47) instead of sending
+frames the receiver cannot decode.
+
+**Open (device):** that Cloudflare no longer falls behind at a lock or a wake (diagnosis §5 step 8), and that a
+reconnect's first video packet on the wire is the keyframe.

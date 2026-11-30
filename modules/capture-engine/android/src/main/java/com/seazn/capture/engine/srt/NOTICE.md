@@ -17,4 +17,7 @@ What changed (S1 plan C, Task 35; CD14, F-P5-1, F-P5-11, R3):
   and records them, rate-limited, as `srt-send-dropped`. A send that throws ends the attempt once, through
   `AttemptSignals`.
 
-`buildMsgCtrl` (here `msgCtrl`) is copied as it stands.
+`buildMsgCtrl` (here `msgCtrl`) is copied less its source time (stall fix B, N55): libsrt stamps each packet as it
+is sent, so a hold on the phone does not spend the 2 s TSBPD budget before the packet leaves. The write's drop of
+packets older than the connection (`connectionTime > packet.ts`) is replaced by `SrtStartGate`: each connection
+drops media until its first video keyframe, and passes the tables.

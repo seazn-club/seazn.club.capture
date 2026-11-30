@@ -1,0 +1,219 @@
+{
+  "about": "POST sponsor-proofs (capture-sponsor-proof.v1, vendored at web e85a504bca): made-up values only. requests are bodies the phone may build, held to the contract's root schema by sponsorProofBodies.test.ts (ajv); contractValid false means the schema refuses it, schemaValid true with serverAnswer means the schema admits it and the server refuses it (a rule JSON Schema cannot state). answers are the server's, as Bodies.sponsorProof in Kotlin reads them (BodiesTest): body is JSON, rawBody is text as sent, retryAfter the raw header; expected is stored, resent, refused or retry. Change only with both.",
+  "requests": [
+    {
+      "why": "a full proof with an image",
+      "body": {
+        "sid": "5f2c8a1e-3b4d-4e6f-8a9b-0c1d2e3f4a5b",
+        "momentId": "43:sponsor.over_end",
+        "capturedAt": "2026-11-30T18:00:05.123Z",
+        "inVideoAtCapture": true,
+        "onAirMs": 8000,
+        "inVideoMs": 8000,
+        "image": "/9j/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAJABADASIAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAAAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AAA//2Q=="
+      }
+    },
+    {
+      "why": "image null still carries the times",
+      "body": {
+        "sid": "5f2c8a1e-3b4d-4e6f-8a9b-0c1d2e3f4a5b",
+        "momentId": "scene:starting:179606160",
+        "capturedAt": "2026-11-30T18:00:05.123Z",
+        "inVideoAtCapture": false,
+        "onAirMs": 10000,
+        "inVideoMs": 7400,
+        "image": null
+      }
+    },
+    {
+      "why": "onAirMs 60001 is past the phone's cap",
+      "body": {
+        "sid": "5f2c8a1e-3b4d-4e6f-8a9b-0c1d2e3f4a5b",
+        "momentId": "43:sponsor.over_end",
+        "capturedAt": "2026-11-30T18:00:05.123Z",
+        "inVideoAtCapture": true,
+        "onAirMs": 60001,
+        "inVideoMs": 60001,
+        "image": "/9j/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAJABADASIAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAAAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AAA//2Q=="
+      },
+      "contractValid": false
+    },
+    {
+      "why": "an 81-character momentId",
+      "body": {
+        "sid": "5f2c8a1e-3b4d-4e6f-8a9b-0c1d2e3f4a5b",
+        "momentId": "9999999999999999999999999999999999999999999999999999999999999999:sponsor.over_end",
+        "capturedAt": "2026-11-30T18:00:05.123Z",
+        "inVideoAtCapture": true,
+        "onAirMs": 8000,
+        "inVideoMs": 8000,
+        "image": "/9j/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAJABADASIAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAAAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AAA//2Q=="
+      },
+      "contractValid": false
+    },
+    {
+      "why": "an extra key",
+      "body": {
+        "sid": "5f2c8a1e-3b4d-4e6f-8a9b-0c1d2e3f4a5b",
+        "momentId": "43:sponsor.over_end",
+        "capturedAt": "2026-11-30T18:00:05.123Z",
+        "inVideoAtCapture": true,
+        "onAirMs": 8000,
+        "inVideoMs": 8000,
+        "image": "/9j/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAJABADASIAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAAAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AAA//2Q==",
+        "note": "x"
+      },
+      "contractValid": false
+    },
+    {
+      "why": "inVideoMs over onAirMs: the schema cannot compare two fields, the server refuses it, final",
+      "body": {
+        "sid": "5f2c8a1e-3b4d-4e6f-8a9b-0c1d2e3f4a5b",
+        "momentId": "43:sponsor.over_end",
+        "capturedAt": "2026-11-30T18:00:05.123Z",
+        "inVideoAtCapture": true,
+        "onAirMs": 8000,
+        "inVideoMs": 8001,
+        "image": "/9j/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAJABADASIAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAAAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AAA//2Q=="
+      },
+      "schemaValid": true,
+      "serverAnswer": {
+        "status": 400,
+        "code": "invalid_item"
+      }
+    }
+  ],
+  "answers": [
+    {
+      "why": "201 stored",
+      "status": 201,
+      "body": {
+        "result": "stored"
+      },
+      "expected": "stored"
+    },
+    {
+      "why": "200 resent: the first proof stands",
+      "status": 200,
+      "body": {
+        "result": "resent"
+      },
+      "expected": "resent"
+    },
+    {
+      "why": "400 invalid_moment",
+      "status": 400,
+      "body": {
+        "code": "invalid_moment",
+        "message": "m"
+      },
+      "expected": "refused"
+    },
+    {
+      "why": "400 invalid_item: inVideoMs over onAirMs, final, never retried",
+      "status": 400,
+      "body": {
+        "code": "invalid_item",
+        "message": "m"
+      },
+      "expected": "refused"
+    },
+    {
+      "why": "401 code_ended",
+      "status": 401,
+      "body": {
+        "code": "code_ended",
+        "message": "m"
+      },
+      "expected": "refused"
+    },
+    {
+      "why": "404 no_session",
+      "status": 404,
+      "body": {
+        "code": "no_session",
+        "message": "m"
+      },
+      "expected": "refused"
+    },
+    {
+      "why": "404 not_a_stream_code",
+      "status": 404,
+      "body": {
+        "code": "not_a_stream_code",
+        "message": "m"
+      },
+      "expected": "refused"
+    },
+    {
+      "why": "410 too_late",
+      "status": 410,
+      "body": {
+        "code": "too_late",
+        "message": "m"
+      },
+      "expected": "refused"
+    },
+    {
+      "why": "413 too_large",
+      "status": 413,
+      "body": {
+        "code": "too_large",
+        "message": "m"
+      },
+      "expected": "refused"
+    },
+    {
+      "why": "415 not_jpeg",
+      "status": 415,
+      "body": {
+        "code": "not_jpeg",
+        "message": "m"
+      },
+      "expected": "refused"
+    },
+    {
+      "why": "422 invalid",
+      "status": 422,
+      "body": {
+        "code": "invalid",
+        "message": "m"
+      },
+      "expected": "refused"
+    },
+    {
+      "why": "429 rate_limited waits its Retry-After",
+      "status": 429,
+      "body": {
+        "code": "rate_limited",
+        "message": "m"
+      },
+      "retryAfter": "30",
+      "expected": "retry"
+    },
+    {
+      "why": "503 unavailable",
+      "status": 503,
+      "body": {
+        "code": "unavailable",
+        "message": "m"
+      },
+      "expected": "retry"
+    },
+    {
+      "why": "a 200 that is a captive portal's page is no answer",
+      "status": 200,
+      "rawBody": "<!doctype html><html><body><form action=\"/login\">Sign in to Ground Wi-Fi</form></body></html>",
+      "expected": "retry"
+    },
+    {
+      "why": "a 200 with another result is not this route's answer",
+      "status": 200,
+      "body": {
+        "result": "other"
+      },
+      "expected": "retry",
+      "contractValid": false
+    }
+  ]
+}

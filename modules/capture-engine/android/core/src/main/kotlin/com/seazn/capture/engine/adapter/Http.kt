@@ -6,6 +6,7 @@ import com.seazn.capture.engine.core.Environment
 import com.seazn.capture.engine.core.FetchResult
 import com.seazn.capture.engine.core.HeartbeatResponse
 import com.seazn.capture.engine.core.Input
+import com.seazn.capture.engine.core.ProofAnswer
 import com.seazn.capture.engine.core.StartAnswer
 import java.net.URLEncoder
 
@@ -128,4 +129,11 @@ object HttpAnswers {
         is HttpOutcome.Answered -> Bodies.start(outcome.status, outcome.body, Bodies.retryAfter(outcome.retryAfter))
       },
     )
+
+  /** A sponsor proof's answer, the one reader [Bodies.sponsorProof]; no answer at all is a retry with no status. */
+  fun sponsorProof(outcome: HttpOutcome): ProofAnswer =
+    when (outcome) {
+      is HttpOutcome.Failed -> ProofAnswer.Retry(null, null)
+      is HttpOutcome.Answered -> Bodies.sponsorProof(outcome.status, outcome.body, Bodies.retryAfter(outcome.retryAfter))
+    }
 }

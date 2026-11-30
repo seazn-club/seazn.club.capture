@@ -1129,6 +1129,86 @@ class BodiesTest {
     assertEquals(2, labelled, "rows whose label is kept")
   }
 
+  @Test
+  fun `sponsor proof answers read as the vectors say`() {
+    val rows = Shared.read("wire/sponsor-proof-vectors.json").getJSONArray("answers")
+    assertEquals(15, rows.length())
+    for (i in 0 until rows.length()) {
+      val row = rows.getJSONObject(i)
+      val why = row.getString("why")
+      val body = if (row.has("rawBody")) row.getString("rawBody") else row.getJSONObject("body").toString()
+      val retry = Bodies.retryAfter(row.optString("retryAfter").takeIf { it.isNotEmpty() })
+      assertEquals(row.getString("expected"), proofKind(Bodies.sponsorProof(row.getInt("status"), body, retry)), why)
+    }
+  }
+
+  @Test
+  fun `a 2xx that is no JSON object is a retry, never stored`() {
+    for (body in listOf(PORTAL, "", "[]", "\"stored\"", """{"result":"stor""")) {
+      for (status in listOf(200, 201)) {
+        assertEquals(ProofAnswer.Retry(status, null), Bodies.sponsorProof(status, body, null), "$status $body")
+      }
+    }
+    // The bare shape on the other status is not this route's answer either: 201 is stored, 200 is resent.
+    assertEquals(ProofAnswer.Retry(200, null), Bodies.sponsorProof(200, """{"result":"stored"}""", null))
+    assertEquals(ProofAnswer.Retry(201, null), Bodies.sponsorProof(201, """{"result":"resent"}""", null))
+    assertEquals(ProofAnswer.Retry(204, null), Bodies.sponsorProof(204, "", null))
+  }
+
+  @Test
+  fun `429 carries its Retry-After`() {
+    assertEquals(ProofAnswer.Retry(429, 30), Bodies.sponsorProof(429, refusal("rate_limited"), 30))
+    // A proxy's 429 with no word is still the rate's, and no header is no wait of its own.
+    assertEquals(ProofAnswer.Retry(429, null), Bodies.sponsorProof(429, PORTAL, null))
+    // Only a 429 waits a Retry-After: a 503's goes to the backoff alone.
+    assertEquals(ProofAnswer.Retry(503, null), Bodies.sponsorProof(503, refusal("unavailable"), 30))
+  }
+
+  @Test
+  fun `401 is refused with its status`() {
+    assertEquals(ProofAnswer.Refused(401), Bodies.sponsorProof(401, refusal("code_ended"), null))
+    // A word the phone does not know, or no word, is read by its status alone (the contract's rule).
+    assertEquals(ProofAnswer.Refused(401), Bodies.sponsorProof(401, PORTAL, null))
+    assertEquals(ProofAnswer.Refused(418), Bodies.sponsorProof(418, refusal("teapot"), 5))
+  }
+
+  @Test
+  fun `no answer is a retry with no status`() {
+    assertEquals(ProofAnswer.Retry(null, null), HttpAnswers.sponsorProof(HttpOutcome.Failed("SocketTimeoutException")))
+    assertEquals(ProofAnswer.Stored, HttpAnswers.sponsorProof(HttpOutcome.Answered(201, """{"result":"stored"}""")))
+    assertEquals(ProofAnswer.Retry(429, 7), HttpAnswers.sponsorProof(HttpOutcome.Answered(429, refusal("rate_limited"), " 7 ")))
+    // A 3xx is no answer of this route (the client follows none), so it is retried, never dropped.
+    assertEquals(ProofAnswer.Retry(302, null), Bodies.sponsorProof(302, "", null))
+  }
+
+  @Test
+  fun `every word in the contract's statuses maps - 429 Retry, other 4xx Refused, 5xx Retry`() {
+    val defs = JSONObject(Vendored.text("capture-sponsor-proof.v1.json")).getJSONObject("\$defs")
+    val statuses = defs.getJSONObject("statuses").getJSONObject("properties")
+    assertEquals(11, statuses.length())
+    val retryable = defs.getJSONObject("retryable").getJSONArray("prefixItems").let { a -> (0 until a.length()).map { a.getJSONObject(it).getString("const") } }
+    assertEquals(listOf("rate_limited", "unavailable"), retryable)
+    for (word in statuses.keys()) {
+      val status = statuses.getJSONObject(word).getInt("const")
+      val got = Bodies.sponsorProof(status, refusal(word), null)
+      when {
+        status == 429 -> assertIs<ProofAnswer.Retry>(got, word)
+        status in 400..499 -> assertEquals(ProofAnswer.Refused(status), got, word)
+        status in 500..599 -> assertIs<ProofAnswer.Retry>(got, word)
+        else -> throw AssertionError("$word: $status is no refusal status")
+      }
+      assertEquals(word in retryable, got is ProofAnswer.Retry, word)
+    }
+  }
+
+  private fun proofKind(answer: ProofAnswer): String =
+    when (answer) {
+      ProofAnswer.Stored -> "stored"
+      ProofAnswer.Resent -> "resent"
+      is ProofAnswer.Refused -> "refused"
+      is ProofAnswer.Retry -> "retry"
+    }
+
   private fun answeredBeat(status: Int, body: String): HeartbeatResponse.Answered = assertIs<HeartbeatResponse.Answered>(Bodies.beat(status, body, null, Environment.STAGING))
 
   private fun wire(rig: MachineRig): String = WireJson.encode(SnapshotWire.of(rig.snapshot, PlatformFacts(), RecordCounters(0, 0)))

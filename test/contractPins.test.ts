@@ -11,11 +11,16 @@ import { listFiles, OURS } from '../scripts/vendor-contracts.mjs';
  * one commit, written by `pnpm contracts:vendor`, which records every file's sha256 in contracts/VENDORED.json. This
  * test holds the folder to that record, file for file.
  *
- * The other side of the pin is the web's own: its capture-contract.test.ts pins the eleven schemas. Those eleven values
- * and the commit are copied below BY HAND from apps/web/src/server/api-v1/__tests__/capture-contract.test.ts:51-67,
+ * The other side of the pin is the web's own: its capture-contract.test.ts pins the thirteen schemas. Those thirteen
+ * values and the commit are copied below BY HAND from apps/web/src/server/api-v1/__tests__/capture-contract.test.ts:57-91,
  * so a re-vendor cannot quietly move both sides at once. WEB_COMMIT is the commit actually vendored (plan D1, D-10).
  *
- * The commit is cb03490fcc, web main's squash-merge of PR #1328 (Stage A, the phone-hosted score page): the record
+ * The commit is e85a504bca, a commit on web branch feat/sponsor-airtime-web, NOT yet on web main (the controller's
+ * ruling, 2026-11-30): it adds capture-overlay-title.v1 (the score page's whole title channel: Stage A's four words,
+ * card-on and card-off, the moment id, the 128 cap and the queue rule; 30 fixtures) and capture-sponsor-proof.v1 (the
+ * phone's overlay-only proof: the body, its two answers, eleven refusal words and two retryable words; 32 fixtures).
+ * No other file moved. It MUST be re-pinned to web main's merge of that branch before this phone branch merges.
+ * Before it, cb03490fcc, web main's squash-merge of PR #1328 (Stage A, the phone-hosted score page): the record
  * contract drops `overlayUrl` (the score page's address carries its key, a credential) and adds S6, an unmasked
  * `[?&]key=` query value, to `$defs.secretShaped`; three fixtures. Its docs/contracts tree is byte-identical to the PR head
  * vendored first, e20916c777 (tree e29577ad). Before it, e3515ef967b8, the branch commit with T50's profile, codecLevel and entropy. Before
@@ -40,7 +45,7 @@ import { listFiles, OURS } from '../scripts/vendor-contracts.mjs';
  *
  * relay-job.v1 sits beside them and is not the phone's: the script takes only the capture contracts.
  */
-const WEB_COMMIT = 'cb03490fccb68330f4a6827fa03b7c7168ad43e4';
+const WEB_COMMIT = 'e85a504bcacb6dac23d75acf841dd54debf0b301';
 const WEB_PINS: Readonly<Record<string, string>> = {
   'capture-qr.v2.json': '0943072e30489dad04822cf266cc62d4e004e3a2ef46fe20e712a274ae272fbe',
   'capture-descriptor.v1.json': '222ef3744e27d5a60117a54b74a5fb6abec6b4cbf87daf25b5b0289e616351a9',
@@ -59,6 +64,10 @@ const WEB_PINS: Readonly<Record<string, string>> = {
     '69cf50b5d21af717c91423c3a9d941eb53c8e63f9097af54a31a9b5370cc130a',
   'capture-matchday-call.v1.json':
     '0f195d93e2f8cda7cdbaf2c0b84e3f1f3e132e9371c5821201ff86d4f07af796',
+  'capture-overlay-title.v1.json':
+    '1a6ba07c6a7ad9ad26a6d8013cf2d2634114892675cbf0091ad7473d58725982',
+  'capture-sponsor-proof.v1.json':
+    'b17cbaf249e5e1174d0ce0057a0dfe283b5644b427739cdef72d75c86bf2c2ea',
 };
 
 const root = new URL('../contracts/', import.meta.url);
@@ -74,10 +83,10 @@ const vendored = JSON.parse(readFileSync(new URL('VENDORED.json', root), 'utf8')
 const onDisk = listFiles(fileURLToPath(root)).filter((path) => !OURS.includes(path));
 
 describe('the vendored contracts, pinned (plan D spec §3.1, R7)', () => {
-  it('pins 345 files: the eleven schemas and 334 fixtures (moves only with a re-vendor)', () => {
+  it('pins 409 files: the thirteen schemas and 396 fixtures (moves only with a re-vendor)', () => {
     const pinned = Object.keys(vendored.files);
-    expect(pinned).toHaveLength(345);
-    expect(pinned.filter((path) => !path.includes('/'))).toHaveLength(11);
+    expect(pinned).toHaveLength(409);
+    expect(pinned.filter((path) => !path.includes('/'))).toHaveLength(13);
   });
 
   it('holds exactly the pinned files: none missing, none extra', () => {
@@ -100,7 +109,7 @@ describe('the vendored contracts, pinned (plan D spec §3.1, R7)', () => {
     },
   );
 
-  it('holds the same eleven schemas the web pins, no more and no fewer', () => {
+  it('holds the same thirteen schemas the web pins, no more and no fewer', () => {
     expect(onDisk.filter((path) => !path.includes('/'))).toEqual(Object.keys(WEB_PINS).sort());
   });
 });

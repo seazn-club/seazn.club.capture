@@ -9,6 +9,7 @@ import com.seazn.capture.engine.core.HeartbeatResponse
 import com.seazn.capture.engine.core.Hosts
 import com.seazn.capture.engine.core.IngestTarget
 import com.seazn.capture.engine.core.NextMatch
+import com.seazn.capture.engine.core.ProofAnswer
 import com.seazn.capture.engine.core.RealtimeGrant
 import com.seazn.capture.engine.core.Refusal
 import com.seazn.capture.engine.core.RtmpsTarget
@@ -386,6 +387,29 @@ object Bodies {
       else -> none
     }
   }
+
+  /**
+   * A sponsor proof's answer (capture-sponsor-proof.v1, web e85a504bca): by status, then `result`. 201 `stored` and 200
+   * `resent` are done; any other 2xx (a captive portal's page, another `result`, the right word on the wrong status) is
+   * not this route's answer and is retried. Every 4xx but 429 is final whatever its word, as the contract says (a word
+   * the phone does not know is read by its status alone). A 429 is retried after its [retryAfterS]; a 5xx and anything
+   * else is retried on the backoff alone. Reads no `message` and never throws.
+   */
+  fun sponsorProof(status: Int, body: String, retryAfterS: Int?): ProofAnswer {
+    val result = obj(body)?.get("result")
+    return when {
+      status == PROOF_STORED && result == "stored" -> ProofAnswer.Stored
+      status == PROOF_RESENT && result == "resent" -> ProofAnswer.Resent
+      status == RATE_LIMITED -> ProofAnswer.Retry(status, retryAfterS)
+      status in 400..499 -> ProofAnswer.Refused(status)
+      else -> ProofAnswer.Retry(status, null)
+    }
+  }
+
+  private const val PROOF_STORED = 201
+  private const val PROOF_RESENT = 200
+  private const val RATE_LIMITED = 429
+
 
   /**
    * The nudge channel's origin (design §2.1): `https://host[:port]`, one trailing slash allowed, nothing else. The

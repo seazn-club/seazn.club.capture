@@ -1,0 +1,5 @@
+{
+  "titleHoldMs": 251,
+  "staleAfterMs": 20000,
+  "aliveEveryMs": 10000
+}

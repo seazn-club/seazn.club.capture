@@ -1,0 +1,13 @@
+{
+  "code_ended": 401,
+  "not_a_stream_code": 404,
+  "invalid_moment": 400,
+  "invalid_item": 400,
+  "no_session": 404,
+  "too_late": 410,
+  "too_large": 413,
+  "not_jpeg": 415,
+  "invalid": 422,
+  "rate_limited": 429,
+  "unavailable": 503
+}

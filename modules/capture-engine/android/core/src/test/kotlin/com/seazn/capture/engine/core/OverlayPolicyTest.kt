@@ -610,6 +610,46 @@ class OverlayPolicyTest {
     assertNoUrl()
   }
 
+  // ---- Task 7, carry 11: deferred from Task 3's review ----
+
+  @Test
+  fun `a stale page keeps its word, its clock and its page across a new sid`() {
+    val (stale, _) = ready().signal(PageSignal.Stale, 1_000)
+    val (held, out) = stale.config(phone, 2_000, from = match1)
+    assertEquals(OverlayWord.STALE, out.word)
+    assertNull(out.load, "the same page under a new broadcast is never reloaded")
+    assertTrue(out.drawPreview && out.drawEncoder, "still drawn until 60 s of stale")
+    // Its stale clock is the one it had: removed 60 s after the page first said stale, not after the new sid.
+    assertTrue(held.tick(1_000 + OverlayPolicy.REMOVE_AFTER_MS).second.kinds().contains("overlay-removed"))
+    assertNoUrl()
+  }
+
+  @Test
+  fun `a refused page stays refused across a new sid, and says nothing more`() {
+    val foreign = ScoreOverlay(ScoreSource.PHONE, "https://evil.example/overlay?k=ovl-made-up")
+    val (refused, first) = OverlayPolicy.initial().config(foreign, 0)
+    assertEquals(OverlayWord.REFUSED, first.word)
+    val (_, out) = refused.config(foreign, 1_000, from = match1)
+    assertEquals(OverlayWord.REFUSED, out.word)
+    assertNull(out.load)
+    assertEquals(emptyList(), out.kinds(), "refused once, said once")
+  }
+
+  @Test
+  fun `a waiting answer naming another held sid than the latched one is read as a new sid`() {
+    val (latched, _) = OverlayPolicy.initial().config(phone, 0, from = match1)
+    val (failed, _) = latched.signal(PageSignal.Failed, 0)
+    // The latch is sid-1; an answer naming sid-2 held is no answer of sid-1's: it is read, and a new sid's backoff is
+    // its own (fails safe: at worst one reload).
+    val (read, out) = failed.config(phone, 500, from = OverlayFrom.Waiting(heldSid = "sid-2"))
+    assertEquals(url, out.load, "a failed page under a new sid reloads at once")
+    assertEquals(1, read.signal(PageSignal.Failed, 1_000).second.field("overlay-failed", "attempt"))
+    // The one naming sid-1 held is ignored while sid-1 is latched.
+    val (_, ignored) = failed.config(null, 500, from = waitingWhileHeld)
+    assertEquals(OverlayWord.FAILED, ignored.word)
+    assertNoUrl()
+  }
+
   private companion object {
     const val LINE_FLOOR = 80
   }

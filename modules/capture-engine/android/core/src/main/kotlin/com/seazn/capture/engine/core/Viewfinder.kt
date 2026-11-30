@@ -113,3 +113,42 @@ class ViewfinderRetry {
     const val RETRY_FRAMES = 30
   }
 }
+
+/** How the camera previews: straight into the view's surface, or into the processor's input, drawn on the view. */
+enum class PreviewPath {
+  DIRECT,
+  ROUTED,
+}
+
+/**
+ * Task 7, carries 5 and 7: the route ([ViewfinderRoute]) is read only when the preview is set, so a route that moves
+ * (a page says ready, a stale score is removed, a page is cleared or fails) sets the preview again. Pure; the camera
+ * wrapper (SixteenNineCamera) runs the steps, one caller at a time.
+ */
+object ViewfinderRestart {
+  enum class Step {
+    STOP,
+    SET,
+    START,
+  }
+
+  /**
+   * The steps when the route [routes] differs from the one the preview was set by ([routed]): none when it did not move
+   * or no view surface was [given]. A started preview stops first, so the camera writes neither surface while the
+   * route changes, and starts again after the set.
+   */
+  fun steps(given: Boolean, started: Boolean, routed: Boolean, routes: Boolean): List<Step> =
+    when {
+      !given || routed == routes -> emptyList()
+      started -> listOf(Step.STOP, Step.SET, Step.START)
+      else -> listOf(Step.SET)
+    }
+
+  /**
+   * Routed to direct is a two-producer edge: the processor draws on the view's surface until its GL thread lets it go,
+   * and Camera2 cannot connect to a surface another producer holds. So the camera writes the view's surface only once
+   * the processor confirmed it [letGo]; otherwise it stays routed when the processor's input can be had (the GL
+   * thread's queue runs the hide before the next show), and goes direct only when it cannot, as before Stage A.
+   */
+  fun afterHide(letGo: Boolean, routedInput: Boolean): PreviewPath = if (!letGo && routedInput) PreviewPath.ROUTED else PreviewPath.DIRECT
+}

@@ -188,7 +188,7 @@ class OverlayHostRulesTest {
   private val lookalike = "https://stg.seazn.club.evil.example/overlay"
   private val production = "https://seazn.club/overlay/fixtures/f1?k=ovl-made-up-3"
 
-  private fun loading(url: String = page1) = OverlayPageRules().also { assertEquals(PageLoad.GO, it.load(url)) }
+  private fun loading(url: String = page1, env: Environment = Environment.STAGING) = OverlayPageRules().also { assertEquals(PageLoad.GO, it.load(url, env)) }
 
   @Test
   fun `no page until one is loaded, so the viewfinder stays direct`() {
@@ -226,7 +226,7 @@ class OverlayHostRulesTest {
     page.loaded()
     page.clear()
     assertFalse(page.shows)
-    assertEquals(PageLoad.GO, page.load(page2))
+    assertEquals(PageLoad.GO, page.load(page2, Environment.STAGING))
     page.loaded()
     assertTrue(page.shows)
   }
@@ -237,7 +237,7 @@ class OverlayHostRulesTest {
     page.loaded()
     page.release()
     assertFalse(page.shows)
-    assertEquals(PageLoad.RELEASED, page.load(page1))
+    assertEquals(PageLoad.RELEASED, page.load(page1, Environment.STAGING))
     page.loaded()
     assertFalse(page.shows)
   }
@@ -246,10 +246,21 @@ class OverlayHostRulesTest {
   fun `a load off the seazn host is never made`() {
     for (url in listOf(foreign, plain, lookalike, "", "about:blank")) {
       val page = OverlayPageRules()
-      assertEquals(PageLoad.OFF_SEAZN, page.load(url), url)
+      assertEquals(PageLoad.OFF_SEAZN, page.load(url, Environment.STAGING), url)
       page.loaded()
       assertFalse(page.shows, url)
     }
+  }
+
+  /** Task 7, carry 4: the build's own Seazn host, beside the policy's pin: never another build's. */
+  @Test
+  fun `a load on another build's seazn host is never made`() {
+    val page = OverlayPageRules()
+    assertEquals(PageLoad.OFF_SEAZN, page.load(production, Environment.STAGING))
+    assertEquals(PageLoad.OFF_SEAZN, page.load(page1, Environment.PRODUCTION))
+    page.loaded()
+    assertFalse(page.shows)
+    assertEquals(PageLoad.GO, page.load(production, Environment.PRODUCTION))
   }
 
   @Test
@@ -257,7 +268,7 @@ class OverlayHostRulesTest {
     val page = loading()
     assertTrue(page.failed())
     assertFalse(page.failed(), "a second main-frame error of the same load says nothing more")
-    page.load(page1)
+    page.load(page1, Environment.STAGING)
     assertTrue(page.failed(), "a new load can fail again")
   }
 
@@ -297,7 +308,7 @@ class OverlayHostRulesTest {
 
   @Test
   fun `a production page's redirect to staging is refused`() {
-    val page = loading(production)
+    val page = loading(production, Environment.PRODUCTION)
     assertEquals(PageNavigation.FAIL, page.navigate(mainFrame = true, redirect = true, url = page1))
     assertEquals(PageNavigation.FOLLOW, page.navigate(mainFrame = true, redirect = true, url = "https://seazn.club/overlay/v2"))
   }
@@ -306,7 +317,7 @@ class OverlayHostRulesTest {
   fun `nothing is followed before any load or after release`() {
     val page = OverlayPageRules()
     assertEquals(PageNavigation.REFUSE, page.navigate(mainFrame = true, redirect = true, url = moved))
-    page.load(page1)
+    page.load(page1, Environment.STAGING)
     page.release()
     assertEquals(PageNavigation.REFUSE, page.navigate(mainFrame = true, redirect = true, url = moved))
   }
@@ -316,7 +327,7 @@ class OverlayHostRulesTest {
     val page = loading()
     page.started(page1)
     page.finished()
-    page.load(page2)
+    page.load(page2, Environment.STAGING)
     assertEquals(PageNavigation.FOLLOW, page.navigate(mainFrame = true, redirect = true, url = moved))
   }
 
@@ -324,7 +335,7 @@ class OverlayHostRulesTest {
   fun `a late finish from the previous load leaves the new load's redirect allowed`() {
     val page = loading()
     page.started(page1)
-    page.load(page2)
+    page.load(page2, Environment.STAGING)
     page.finished() // the first load's, landing after the second was asked for
     assertEquals(PageNavigation.FOLLOW, page.navigate(mainFrame = true, redirect = true, url = moved))
     assertTrue(page.started(page2))
@@ -380,7 +391,7 @@ class OverlayHostRulesTest {
     assertFalse(page.hears, "a title before the load starts is the old page's")
     page.started(page1)
     assertTrue(page.hears)
-    page.load(page2)
+    page.load(page2, Environment.STAGING)
     page.loaded()
     assertFalse(page.hears, "the previous page's late title")
     page.clear()

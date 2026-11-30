@@ -168,3 +168,40 @@ class ViewfinderRetryTest {
     assertTrue(retry.failed())
   }
 }
+
+/**
+ * Task 7, carries 5 and 7: the route is read only when the preview is set, so a route that moves (a page ready, a score
+ * removed, a page cleared) sets the preview again, in an order that never gives the view's surface two producers.
+ */
+class ViewfinderRestartTest {
+  @Test
+  fun `a route that did not move restarts nothing`() {
+    assertEquals(emptyList(), ViewfinderRestart.steps(given = true, started = true, routed = true, routes = true))
+    assertEquals(emptyList(), ViewfinderRestart.steps(given = true, started = true, routed = false, routes = false))
+  }
+
+  @Test
+  fun `no surface given restarts nothing`() {
+    assertEquals(emptyList(), ViewfinderRestart.steps(given = false, started = false, routed = false, routes = true))
+    assertEquals(emptyList(), ViewfinderRestart.steps(given = false, started = true, routed = true, routes = false))
+  }
+
+  @Test
+  fun `a started preview stops before the set and starts after it`() {
+    val order = listOf(ViewfinderRestart.Step.STOP, ViewfinderRestart.Step.SET, ViewfinderRestart.Step.START)
+    assertEquals(order, ViewfinderRestart.steps(given = true, started = true, routed = false, routes = true))
+    assertEquals(order, ViewfinderRestart.steps(given = true, started = true, routed = true, routes = false))
+  }
+
+  @Test
+  fun `a preview set and not started is only set again`() {
+    assertEquals(listOf(ViewfinderRestart.Step.SET), ViewfinderRestart.steps(given = true, started = false, routed = true, routes = false))
+  }
+
+  @Test
+  fun `routed to direct writes the view's surface only once the processor let it go`() {
+    assertEquals(PreviewPath.DIRECT, ViewfinderRestart.afterHide(letGo = true, routedInput = true))
+    assertEquals(PreviewPath.ROUTED, ViewfinderRestart.afterHide(letGo = false, routedInput = true), "two producers on one surface: stay routed")
+    assertEquals(PreviewPath.DIRECT, ViewfinderRestart.afterHide(letGo = false, routedInput = false), "no input to route by: the camera's own, as before Stage A")
+  }
+}

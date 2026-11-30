@@ -62,7 +62,11 @@ class SessionConfig(
     return listOf("host" to host, "tag" to digest.joinToString("") { "%02x".format(it) }.take(6))
   }
 
-  /** Values the record must never carry, whatever key they arrive under. Blank ones are no secret. */
+  /**
+   * Values the record must never carry, whatever key they arrive under. Blank ones are no secret. The scrub vectors'
+   * held block (`ScrubParityTest`), shared with JS. Stage A, Task 7: the watch URL and the score page's URL are
+   * protected on the engine's own path, with the descriptor that carries them ([BroadcastDescriptor.secrets]).
+   */
   fun secrets(): List<String> {
     val srt = listOfNotNull(primary, fallback).filterIsInstance<SrtTarget>()
     val rtmps = listOfNotNull(primary, fallback).filterIsInstance<RtmpsTarget>()

@@ -1,7 +1,9 @@
 package com.seazn.capture.engine.adapter
 
 import com.seazn.capture.engine.core.Command
+import com.seazn.capture.engine.core.Environment
 import com.seazn.capture.engine.core.LinkCounters
+import com.seazn.capture.engine.core.OverlayTargets
 import com.seazn.capture.engine.core.PairRequest
 
 /** What a platform gives [BridgeCore]. Android's is the glue (Task 33); the JVM host's is scripted (Task 21). */
@@ -37,6 +39,30 @@ interface Platform {
 
   /** CD8: the intent numbered [seq] has run, with every snapshot and line it caused. Emitted as an event. */
   fun acked(seq: Int)
+
+  /**
+   * Stage A, Task 7: load a page on the pairing's score page host, or blank it ([PageOrder]). Scheduler thread, between
+   * the pairing's `Hold` and its `Release`; must return at once. What the page then says comes back through
+   * [BridgeCore.overlaySignal].
+   */
+  fun overlay(order: PageOrder)
+
+  /**
+   * Stage A, Task 7: the outputs the score is drawn on now, on a change only. Scheduler thread; the platform keeps it
+   * for its surface processor, which reads it once a camera frame on its GL thread.
+   */
+  fun overlayTargets(targets: OverlayTargets)
+}
+
+/** What the score page host is told. [Load]'s URL is a credential: its `toString` masks it. */
+sealed interface PageOrder {
+  /** Load [url], which must be https on [env]'s Seazn host: the host checks it again (defence in depth). */
+  data class Load(val url: String, val env: Environment) : PageOrder {
+    override fun toString(): String = "Load(url=***, env=$env)"
+  }
+
+  /** A blank page: the display stays. */
+  data object Clear : PageOrder
 }
 
 /**

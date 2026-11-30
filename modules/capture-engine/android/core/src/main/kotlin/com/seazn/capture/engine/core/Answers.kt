@@ -45,15 +45,20 @@ class BroadcastDescriptor(
   val srtOffered: Boolean
     get() = primary.transport == Transport.SRT || fallback?.transport == Transport.SRT
 
-  /** The secrets the record must never carry. Blank ones are no secret. */
+  /**
+   * The secrets the record must never carry. Blank ones are no secret. Stage A, Task 7: the watch URL, whose path carries
+   * a Cloudflare token on a Seazn-hosted broadcast (web T7), and the score page's URL, which carries its key; protected
+   * with the answer, before any line could quote them. The snapshot still hands the watch URL to JS, for the hidden What
+   * viewers see.
+   */
   fun secrets(): List<String> =
-    listOfNotNull(primary, fallback)
+    (listOfNotNull(primary, fallback)
       .flatMap {
         when (it) {
           is SrtTarget -> listOf(it.passphrase, it.streamId)
           is RtmpsTarget -> listOf(it.streamKey)
         }
-      }
+      } + listOfNotNull(playbackUrl, scoreOverlay?.url))
       .filter { it.isNotBlank() }
 
   /** The SRT stream ids: secrets everywhere but inside a public URL, whose path may hold one. */

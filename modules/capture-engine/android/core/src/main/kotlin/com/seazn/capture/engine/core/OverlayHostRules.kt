@@ -86,6 +86,10 @@ class PairingPage<T : Any, H : PageHost<T>>(private val make: () -> H) {
   }
 
   fun hasPage(): Boolean = host?.hasPage() == true
+
+  /** Task 7: the pairing's host, for the session's orders; null with no pairing. */
+  val current: H?
+    get() = host
 }
 
 /** What [OverlayPageRules.load] allows: the load, nothing (off the Seazn host: a failure), or nothing (released). */
@@ -98,8 +102,8 @@ enum class PageNavigation { FOLLOW, REFUSE, FAIL }
  * Stage A, Task 6: the score page host's own rules, which its Android host (ScoreOverlayHost) follows on the main
  * thread. Not thread-safe.
  *
- * - **The Seazn host.** A [load] is made only for https on a Seazn host ([Hosts.onSeazn], for the environment whose
- *   host the URL names: the policy has already held it to the build's own). The page never leaves that host (spec
+ * - **The Seazn host.** A [load] is made only for https on the build's own Seazn host ([Hosts.onSeazn] for the
+ *   environment the load names; Task 7, carry 4: a second check beside the policy's pin). The page never leaves that host (spec
  *   §6.2.9; fix round 1): a redirect off it is [PageNavigation.FAIL], and a main frame that [started] off it, by a way
  *   `shouldOverrideUrlLoading` never sees (a form post, a reload, history), is refused too. The host's own blank page
  *   always starts. A same-host post or reload is accepted: it stays on Seazn.
@@ -132,10 +136,10 @@ class OverlayPageRules {
   val hears: Boolean
     get() = shows && startedGeneration == generation
 
-  fun load(url: String): PageLoad {
+  fun load(url: String, build: Environment): PageLoad {
     if (released) return PageLoad.RELEASED
-    val on = Environment.entries.firstOrNull { Hosts.onSeazn(url, it) } ?: return PageLoad.OFF_SEAZN
-    env = on
+    if (!Hosts.onSeazn(url, build)) return PageLoad.OFF_SEAZN
+    env = build
     asked = true
     onDisplay = false
     redirectable = true

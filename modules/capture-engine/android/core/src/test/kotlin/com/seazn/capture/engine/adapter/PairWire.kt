@@ -47,14 +47,31 @@ object PairWire {
       "pollSeconds" to 10,
     )
 
-  /** A beat's answer: [state] with the waiting fields, and [sid] and [endReason] only when named, never null. */
-  fun beat(state: String = "waiting", sid: String? = null, endReason: String? = null): String {
+  /** Stage A: the waiting fields naming the score page [overlayUrl] drawn by [source]. */
+  private fun waiting(overlayUrl: String?, source: String): List<Pair<String, Any?>> =
+    waiting.map { (key, value) ->
+      when (key) {
+        "overlayUrl" -> key to overlayUrl
+        "scoreSource" -> key to source
+        else -> key to value
+      }
+    }
+
+  /**
+   * A beat's answer: [state] with the waiting fields, and [sid] and [endReason] only when named, never null. Stage A: the
+   * score page [overlayUrl] drawn by [source]; none by default, as before Stage A.
+   */
+  fun beat(state: String = "waiting", sid: String? = null, endReason: String? = null, overlayUrl: String? = null, source: String = "server"): String {
     val named: List<Pair<String, Any?>> = listOfNotNull(sid?.let { "sid" to it }, endReason?.let { "endReason" to it })
-    return Json.obj(listOf("state" to state) + named + ("scheduledStart" to null) + waiting)
+    return Json.obj(listOf("state" to state) + named + ("scheduledStart" to null) + waiting(overlayUrl, source))
   }
 
-  /** GET code's session shape for [SID], SRT preferred, on the staging ingest host. */
-  val SESSION: String =
+  /** [session] with no score page: GET code's session shape for [SID], SRT preferred, on the staging ingest host. */
+  val SESSION: String
+    get() = session()
+
+  /** GET code's session shape for [SID], naming the score page [overlayUrl] drawn by [source], and [playbackUrl]. */
+  fun session(overlayUrl: String? = null, source: String = "server", playbackUrl: String = Configs.PLAYBACK_URL): String =
     Json.obj(
       listOf(
         "state" to "warming",
@@ -68,7 +85,7 @@ object PairWire {
             )
           ),
         "preferred" to "srt",
-        "playbackUrl" to Configs.PLAYBACK_URL,
+        "playbackUrl" to playbackUrl,
         "holdWindowSeconds" to JsonObject(listOf("srt" to 183, "rtmps" to 180)),
         "maxDurationMinutes" to 300,
         "warmingDeadline" to 1_790_000_600L,
@@ -76,7 +93,7 @@ object PairWire {
         "venueTimezone" to "Europe/London",
         "heartbeatUrl" to "$ORIGIN/beats",
         "startUrl" to "$ORIGIN/start",
-      ) + waiting
+      ) + waiting(overlayUrl, source)
     )
 
   /** The default server: beats wait, the code is open, a start succeeds, a playlist has a variant. */

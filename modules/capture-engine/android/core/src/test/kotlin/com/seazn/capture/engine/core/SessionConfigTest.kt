@@ -58,6 +58,23 @@ class SessionConfigTest {
     }
   }
 
+  /** Stage A, Task 7, carry 8: on Seazn the watch URL's path carries a Cloudflare token (web T7). */
+  @Test
+  fun `the watch URL and the score page's URL are the descriptor's secrets, and print nowhere`() {
+    val watch = "https://customer-x.cloudflarestream.com/eyJhbGciOiJSUzI1NiJ9.e30.c2ln/manifest/video.m3u8"
+    val page = "https://stg.seazn.club/overlay/fixtures/f1?k=ovl-made-up-1"
+    val descriptor =
+      BroadcastDescriptor(Configs.srt, Configs.rtmps, mapOf(Transport.SRT to 183, Transport.RTMPS to 180), watch, "A v B", 300, "realtime", ScoreOverlay(ScoreSource.PHONE, page))
+    assertTrue(watch in descriptor.secrets() && page in descriptor.secrets(), "protected with the answer, before any line")
+    assertFalse(Configs.descriptor().secrets().any { it.isBlank() })
+    val held = Configs.valid()
+    val config = SessionConfig(held.sid, held.token, held.primary, held.fallback, held.holdWindowSeconds, watch, held.heartbeatUrl, held.appVersion, ScoreOverlay(ScoreSource.PHONE, page))
+    for (printed in listOf(descriptor.toString(), config.toString())) {
+      assertFalse(watch in printed || "eyJhbGciOiJSUzI1NiJ9" in printed, printed)
+      assertFalse(page in printed || "ovl-made-up-1" in printed, printed)
+    }
+  }
+
   @Test
   fun `an RTMPS url that carries its key never prints it - the url is masked`() {
     val keyed = RtmpsTarget(Configs.rtmps.url + Configs.STREAM_KEY, Configs.STREAM_KEY)

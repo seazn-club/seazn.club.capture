@@ -1,21 +1,50 @@
 package com.seazn.capture.engine.core
 
 /**
- * Task 5b: which of the camera's two targets fed a frame into our surface processor. The camera's preview target feeds
- * the viewfinder; its stream target, started at Go live, feeds the encoder. They are the same two targets the camera
- * had when StreamPack's PreviewView drew the viewfinder, so the camera behaves as before.
+ * Fix round 1, ruling 2: whether the camera previews through our processor. Only when the pairing's page is attached
+ * and may draw on the preview; otherwise the camera previews straight into the view's surface, as before Stage A, and
+ * pays for no GL viewfinder.
  */
-enum class CameraTarget {
-  PREVIEW,
-  STREAM,
+object ViewfinderRoute {
+  fun routes(page: Boolean, mayDrawOnPreview: Boolean): Boolean = page && mayDrawOnPreview
 }
 
-/** The output a frame from this target is drawn on: the viewfinder for a preview frame, the encoder for a stream one. */
-fun CameraTarget.output(): OverlayOutput =
-  when (this) {
-    CameraTarget.PREVIEW -> OverlayOutput.PREVIEW
-    CameraTarget.STREAM -> OverlayOutput.ENCODER
+/**
+ * Fix round 1, finding 1: the processor's one viewfinder surface and who showed it. Each [show] gets a token, the
+ * show's generation; a [hide] lets the surface go only with the current token, so an old camera wrapper's late hide,
+ * run after a switch on PreviewView's other coroutine, never takes the new wrapper's show of the same surface. GL
+ * thread only.
+ */
+class ViewfinderSlot<S : Any> {
+  /** The show's [token], a different surface to let go first ([release]), and whether the surface is new ([register]). */
+  data class Shown<S : Any>(val token: Long, val release: S?, val register: Boolean)
+
+  private var held: S? = null
+  private var generation = 0L
+
+  val surface: S?
+    get() = held
+
+  fun show(surface: S): Shown<S> {
+    val old = held
+    held = surface
+    generation++
+    return Shown(generation, release = old.takeIf { it != surface }, register = old != surface)
   }
+
+  /** The surface to let go when [token] is the current show's; null for a stale or repeated hide. */
+  fun hide(token: Long): S? {
+    if (token != generation) return null
+    return clear()
+  }
+
+  /** At release: the surface held, if any, let go. */
+  fun clear(): S? {
+    val old = held
+    held = null
+    return old
+  }
+}
 
 /** What the processor is told: let [hide] go (first), then draw on [show]. Null is nothing to do. */
 data class Shift<S : Any>(val hide: S?, val show: S?)

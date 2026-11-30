@@ -272,8 +272,11 @@ internal class OverlayRenderer(private val onQuadFault: (Throwable) -> Unit) {
         }
     }
 
-    /** Changed by Seazn: clears what the quad left, bounded, since a lost context may keep answering. */
-    private fun drainGlErrors() {
+    /**
+     * Changed by Seazn: clears what the quad, or a failed viewfinder draw, left, bounded, since a lost context may keep
+     * answering, so the next encoder frame's `checkGlErrorOrThrow` never fails on it.
+     */
+    fun drainGlErrors() {
         for (i in 0 until MAX_GL_ERRORS) {
             if (GLES20.glGetError() == GLES20.GL_NO_ERROR) return
         }
@@ -397,11 +400,11 @@ internal class OverlayRenderer(private val onQuadFault: (Throwable) -> Unit) {
 
         // Swap buffer
         if (!EGL14.eglSwapBuffers(mEglDisplay, outputSurface.eglSurface)) {
-            Logger.w(
-                TAG, "Failed to swap buffers with EGL error: 0x" + Integer.toHexString(
-                    EGL14.eglGetError()
-                )
-            )
+            val error = EGL14.eglGetError()
+            // Changed by Seazn: a viewfinder's failure is said by its processor, once a run (ViewfinderRetry).
+            if (surface !in mViewfinderSurfaces) {
+                Logger.w(TAG, "Failed to swap buffers with EGL error: 0x" + Integer.toHexString(error))
+            }
             removeOutputSurfaceInternal(surface, false)
         }
     }
@@ -709,14 +712,19 @@ internal class OverlayRenderer(private val onQuadFault: (Throwable) -> Unit) {
                 mSurfaceAttrib
             )
         } catch (e: IllegalStateException) {
-            Logger.w(TAG, "Failed to create EGL surface: " + e.message, e)
+            surfaceFailed(surface, e)
             return null
         } catch (e: IllegalArgumentException) {
-            Logger.w(TAG, "Failed to create EGL surface: " + e.message, e)
+            surfaceFailed(surface, e)
             return null
         }
         val size = getSurfaceSize(mEglDisplay, eglSurface)
         return OutputSurface(eglSurface, size.width, size.height)
+    }
+
+    /** Changed by Seazn: a viewfinder's failure is said by its processor, once a run (ViewfinderRetry). */
+    private fun surfaceFailed(surface: Surface, e: Exception) {
+        if (surface !in mViewfinderSurfaces) Logger.w(TAG, "Failed to create EGL surface: " + e.message, e)
     }
 
     protected fun removeOutputSurfaceInternal(surface: Surface, unregister: Boolean) {

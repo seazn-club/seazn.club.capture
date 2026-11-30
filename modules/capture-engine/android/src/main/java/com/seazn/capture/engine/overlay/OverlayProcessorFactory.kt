@@ -21,37 +21,38 @@ package com.seazn.capture.engine.overlay
 
 import android.content.Context
 import android.graphics.SurfaceTexture
-import com.seazn.capture.engine.core.LatestHolder
+import com.seazn.capture.engine.core.OverlayOutput
 import com.seazn.capture.engine.core.OverlayTargets
+import com.seazn.capture.engine.core.ViewfinderRoute
 import io.github.thibaultbee.streampack.core.elements.processing.video.ISurfaceProcessor
 import io.github.thibaultbee.streampack.core.elements.processing.video.ISurfaceProcessorInternal
 import io.github.thibaultbee.streampack.core.elements.utils.av.video.DynamicRangeProfile
 import io.github.thibaultbee.streampack.core.pipelines.IVideoDispatcherProvider
 import io.github.thibaultbee.streampack.core.utils.InternalStreamPackApi
-import java.util.WeakHashMap
 
 /**
  * Where the overlay's picture comes from (ScoreOverlayHost, Task 6). The processor makes the texture and hands it over;
  * the source draws into it (a `Surface` over it) whenever its picture changes.
  *
  * - [attach]: on the processor's GL thread, at its start. A later attach, from a newer processor, replaces the texture.
- * - [detach]: on the processor's GL thread, at its release, and only by the processor that attached last: an older
- *   processor's late release never takes the newer one's texture away. After it the texture is released: the source
- *   stops drawing into it.
+ * - [detach]: on the processor's GL thread, at its release, naming the texture it attached. A source ignores a texture
+ *   it no longer holds, so an older processor's late release never takes the newer one's texture away (every streamer
+ *   makes two processors, and their releases run on their own GL threads). After it the texture is released: the
+ *   source stops drawing into it.
  *
  * Neither may block the GL thread: the camera's frames are drawn on it.
  */
 interface OverlaySurfaceSource {
   fun attach(texture: SurfaceTexture)
 
-  fun detach()
+  fun detach(texture: SurfaceTexture)
 }
 
 /** A source that never draws: the camera alone, until the pairing's host is wired (Tasks 6 and 7). */
 internal object NoOverlaySource : OverlaySurfaceSource {
   override fun attach(texture: SurfaceTexture) = Unit
 
-  override fun detach() = Unit
+  override fun detach(texture: SurfaceTexture) = Unit
 }
 
 /**
@@ -71,18 +72,20 @@ class OverlayProcessorFactory(private val source: OverlaySurfaceSource, private 
       dynamicRangeProfile,
       dispatcherProvider.createVideoHandlerExecutor(THREAD_NAME_GL),
       source,
-      holderOf(source),
       targets,
+      ::routesViewfinder,
     )
+
+  /**
+   * Fix round 1, ruling 2: whether the camera previews through the processor, asked at each preview set. Only with a
+   * page attached (any source but [NoOverlaySource]) that may draw on the preview; otherwise the viewfinder is the
+   * camera's straight into the view, as before Stage A. Until Task 7 wires a host it is always false.
+   */
+  fun routesViewfinder(): Boolean =
+    ViewfinderRoute.routes(page = source !== NoOverlaySource, mayDrawOnPreview = targets().drawsOn(OverlayOutput.PREVIEW))
 
   private companion object {
     /** StreamPack's `DispatcherProvider.THREAD_NAME_GL`, which is internal to it. */
     const val THREAD_NAME_GL = "gl"
-
-    /** One holder per source, across every factory and streamer that draws it (identity: sources are not values). */
-    private val holders = WeakHashMap<OverlaySurfaceSource, LatestHolder<Any>>()
-
-    fun holderOf(source: OverlaySurfaceSource): LatestHolder<Any> =
-      synchronized(holders) { holders.getOrPut(source) { LatestHolder() } }
   }
 }

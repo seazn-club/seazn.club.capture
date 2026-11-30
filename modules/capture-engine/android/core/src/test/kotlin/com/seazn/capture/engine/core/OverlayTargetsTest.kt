@@ -76,53 +76,11 @@ class QuadFaultsTest {
     assertTrue(faults.onThrow())
     assertFalse(faults.onThrow())
     assertFalse(faults.onThrow())
-    assertEquals(3, faults.count)
   }
 
   @Test
   fun `a new run says its first throw again`() {
     QuadFaults().onThrow()
     assertTrue(QuadFaults().onThrow())
-  }
-
-  @Test
-  fun `no throw counts nothing`() {
-    assertEquals(0, QuadFaults().count)
-  }
-}
-
-/**
- * Every streamer makes two processors (the constructor's and the first config's), and a camera rebuild makes a new
- * streamer, while the overlay's source is the pairing's one: an old processor's detach, run late on its own GL thread,
- * must not take the overlay from the processor that attached after it.
- */
-class LatestHolderTest {
-  @Test
-  fun `the holder that took it last releases it`() {
-    val slot = LatestHolder<String>()
-    slot.take("first")
-    assertTrue(slot.release("first"))
-  }
-
-  @Test
-  fun `a stale holder's late release is ignored`() {
-    val slot = LatestHolder<String>()
-    slot.take("old")
-    slot.take("new")
-    assertFalse(slot.release("old"))
-    assertTrue(slot.release("new"))
-  }
-
-  @Test
-  fun `a release is said once`() {
-    val slot = LatestHolder<String>()
-    slot.take("one")
-    assertTrue(slot.release("one"))
-    assertFalse(slot.release("one"))
-  }
-
-  @Test
-  fun `nothing taken releases nothing`() {
-    assertFalse(LatestHolder<String>().release("none"))
   }
 }

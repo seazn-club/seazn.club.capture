@@ -820,6 +820,14 @@ class GlueRulesTest {
     for (call in listOf("setPreview(surface: Surface)", "startPreview(surface: Surface)", "startPreview()", "stopPreview()", "resetPreview()")) {
       assertTrue("override suspend fun $call" in camera, "Task 5b: $call goes through ViewfinderSurfaces: $camera")
     }
+    // Fix round 1, ruling 2: the processor is asked only when it routes the viewfinder; else the camera's own preview.
+    assertTrue("val input = out?.takeIf(::routes)?.let { routed(it) }" in camera, "routed only when the processor says so: $camera")
+    assertTrue(Regex("""if \(out == null \|\| input == null\) \{\s+shift\(out, surfaces\.reset\(\)\)\s+real\.setPreview\(surface\)\s+return""").containsMatchIn(camera), "otherwise the view's own surface, as before Stage A: $camera")
+    val factory = code(glue("OverlayProcessorFactory.kt"))
+    assertTrue(
+      Regex("""ViewfinderRoute\.routes\(page = source !== NoOverlaySource, mayDrawOnPreview = targets\(\)\.drawsOn\(OverlayOutput\.PREVIEW\)\)""").containsMatchIn(factory),
+      "the tested rule, over a real page and the preview's target: $factory",
+    )
     assertTrue(Regex("""override fun <T> getPreviewSize\(targetSize: Size, targetClass: Class<T>\): Size \{""").containsMatchIn(camera), "the preview's size: $camera")
     assertTrue(Regex("""PreviewSizes\.answer\(sizes\(real\.cameraId, targetClass\)\) \{ real\.getPreviewSize\(targetSize, targetClass\)""").containsMatchIn(camera), "answered by the tested seam, StreamPack's own answer the fallback: $camera")
     val provider = body(glue, "class SixteenNineProvider(")

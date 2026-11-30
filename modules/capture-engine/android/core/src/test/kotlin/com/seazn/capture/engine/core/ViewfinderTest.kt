@@ -3,6 +3,7 @@ package com.seazn.capture.engine.core
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -10,22 +11,74 @@ import kotlin.test.assertTrue
  * preview target, so the operator sees the score with a `server` source and the video never does. Expected values are
  * the spec's and the coordinator's ruling's, written out, never the code's.
  */
-class ViewfinderTest {
+class ViewfinderRouteTest {
   @Test
-  fun `a preview frame is drawn on the viewfinder and never into the encoder`() {
-    assertEquals(OverlayOutput.PREVIEW, CameraTarget.PREVIEW.output())
+  fun `no page means a direct viewfinder`() {
+    assertFalse(ViewfinderRoute.routes(page = false, mayDrawOnPreview = true))
+    assertFalse(ViewfinderRoute.routes(page = false, mayDrawOnPreview = false))
   }
 
   @Test
-  fun `a stream frame is drawn into the encoder and never on the viewfinder`() {
-    assertEquals(OverlayOutput.ENCODER, CameraTarget.STREAM.output())
+  fun `a page that may draw on the preview routes the viewfinder`() {
+    assertTrue(ViewfinderRoute.routes(page = true, mayDrawOnPreview = true))
   }
 
   @Test
-  fun `server targets put the score on the viewfinder's frames only`() {
-    val server = OverlayTargets(preview = true, encoder = false)
-    assertTrue(server.drawsOn(CameraTarget.PREVIEW.output()))
-    assertFalse(server.drawsOn(CameraTarget.STREAM.output()))
+  fun `a page that may not draw on the preview leaves the viewfinder direct`() {
+    assertFalse(ViewfinderRoute.routes(page = true, mayDrawOnPreview = false))
+  }
+}
+
+/**
+ * Fix round 1, finding 1: on a camera switch PreviewView stops and resets the old source on a coroutine of its own,
+ * under another mutex, and both camera wrappers hold the same view surface. A hide carries its show's token.
+ */
+class ViewfinderSlotTest {
+  @Test
+  fun `an old owner's hide after a new owner's show keeps the new one`() {
+    val slot = ViewfinderSlot<String>()
+    val old = slot.show("view").token
+    val new = slot.show("view").token
+    assertNull(slot.hide(old), "the old wrapper's late hide lets nothing go")
+    assertEquals("view", slot.surface)
+    assertEquals("view", slot.hide(new))
+    assertNull(slot.surface)
+  }
+
+  @Test
+  fun `the first show registers its surface, the same surface again does not`() {
+    val slot = ViewfinderSlot<String>()
+    assertEquals(true, slot.show("view").register)
+    val again = slot.show("view")
+    assertEquals(false, again.register)
+    assertNull(again.release)
+  }
+
+  @Test
+  fun `a new surface lets the old one go first`() {
+    val slot = ViewfinderSlot<String>()
+    slot.show("a")
+    val b = slot.show("b")
+    assertEquals("a", b.release)
+    assertEquals(true, b.register)
+  }
+
+  @Test
+  fun `a hide is done once`() {
+    val slot = ViewfinderSlot<String>()
+    val token = slot.show("view").token
+    assertEquals("view", slot.hide(token))
+    assertNull(slot.hide(token))
+  }
+
+  @Test
+  fun `a hide before any show, or after a clear, lets nothing go`() {
+    val slot = ViewfinderSlot<String>()
+    assertNull(slot.hide(0L))
+    val token = slot.show("view").token
+    assertEquals("view", slot.clear())
+    assertNull(slot.hide(token))
+    assertNull(slot.clear())
   }
 }
 

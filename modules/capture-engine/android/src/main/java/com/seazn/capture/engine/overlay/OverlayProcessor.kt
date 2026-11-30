@@ -18,7 +18,9 @@
 // DefaultSurfaceProcessor.kt, renamed OverlayProcessor: at its start it makes the overlay's texture and hands it to
 // the source, each camera frame it latches the overlay's newest picture and reads `targets()` once, every StreamPack
 // output (an encoder's surface) gets the quad when `targets()` names the encoder, a quad's throw drops only the
-// quad and is said once a run, and at its release the source is detached; the factory moved out.
+// quad and is said once a run, and at its release the source is detached; the factory moved out. It also has an
+// output of its own, the viewfinder, fed by an input of its own, the camera's preview target, when the factory routes
+// the viewfinder through it: each preview frame is drawn there alone, never into the encoder.
 package com.seazn.capture.engine.overlay
 
 import android.graphics.Bitmap
@@ -28,12 +30,11 @@ import android.view.Surface
 import androidx.annotation.IntRange
 import androidx.concurrent.futures.CallbackToFutureAdapter
 import com.google.common.util.concurrent.ListenableFuture
-import com.seazn.capture.engine.core.CameraTarget
-import com.seazn.capture.engine.core.LatestHolder
+import com.seazn.capture.engine.core.OverlayOutput
 import com.seazn.capture.engine.core.OverlayTargets
 import com.seazn.capture.engine.core.QuadFaults
 import com.seazn.capture.engine.core.ViewfinderRetry
-import com.seazn.capture.engine.core.output
+import com.seazn.capture.engine.core.ViewfinderSlot
 import io.github.thibaultbee.streampack.core.elements.interfaces.ISnapshotable
 import io.github.thibaultbee.streampack.core.elements.processing.video.ISurfaceProcessorInternal
 import io.github.thibaultbee.streampack.core.elements.processing.video.outputs.ISurfaceOutput
@@ -59,8 +60,8 @@ internal class OverlayProcessor(
     private val dynamicRangeProfile: DynamicRangeProfile,
     private val glThread: HandlerThreadExecutor,
     private val source: OverlaySurfaceSource,
-    private val holder: LatestHolder<Any>,
     private val targets: () -> OverlayTargets,
+    private val routes: () -> Boolean,
 ) : ISurfaceProcessorInternal, SurfaceTexture.OnFrameAvailableListener, ISnapshotable, ViewfinderOutput {
     override var isMuted: Boolean = false
 
@@ -75,7 +76,7 @@ internal class OverlayProcessor(
     // either: its removeAllOutputSurfaces (each source or config change) and its input removal leave them.
     private var streamInputSize: Size? = null
     private var previewInput: SurfaceInput? = null
-    private var viewfinderSurface: Surface? = null
+    private val viewfinder = ViewfinderSlot<Surface>()
     // The encoder output whose transform the viewfinder takes, kept across a gap in StreamPack's outputs (a stop
     // resets the encoder, removing its surface until the next is made); used for its arithmetic only, never drawn to.
     private var lastEncoder: SurfaceOutput? = null
@@ -287,7 +288,7 @@ internal class OverlayProcessor(
 
             // Changed by Seazn: the viewfinder and the camera's preview target go too, then the overlay, all before
             // the renderer, while its context is current.
-            viewfinderSurface?.let { removeViewfinder(it) }
+            viewfinder.clear()?.let { renderer.unregisterOutputSurface(it) }
             releasePreviewInput()
             lastEncoder = null
             stopOverlay()
@@ -360,7 +361,7 @@ internal class OverlayProcessor(
                         isMuted,
                         // Changed by Seazn: every output StreamPack gives this processor is an encoder's surface, fed by
                         // the camera's stream target; the viewfinder is ours, fed by its preview target (onPreviewFrame).
-                        quad.takeIf { frameTargets.drawsOn(CameraTarget.STREAM.output()) }
+                        quad.takeIf { frameTargets.drawsOn(OverlayOutput.ENCODER) }
                     )
                 }
             } catch (t: Throwable) {
@@ -493,7 +494,6 @@ internal class OverlayProcessor(
             }
         layer = made
         try {
-            holder.take(this)
             source.attach(made.surfaceTexture)
         } catch (t: Throwable) {
             Logger.w(TAG, "Overlay attach failed", t)
@@ -501,14 +501,15 @@ internal class OverlayProcessor(
     }
 
     /**
-     * Changed by Seazn (GL thread): detaches [source] unless another processor attached after this one (two per
-     * streamer, and a camera rebuild makes a new streamer, each releasing on its own GL thread), then frees the texture.
+     * Changed by Seazn (GL thread): detaches this processor's texture from [source], which ignores a texture it no
+     * longer holds (two processors per streamer, and a camera rebuild makes a new streamer, each releasing on its own GL
+     * thread), then frees the texture.
      */
     private fun stopOverlay() {
         val made = layer ?: return
         layer = null
         try {
-            if (holder.release(this)) source.detach()
+            source.detach(made.surfaceTexture)
         } catch (t: Throwable) {
             Logger.w(TAG, "Overlay detach failed", t)
         }
@@ -561,37 +562,49 @@ internal class OverlayProcessor(
         }.get(GL_WAIT_MS, TimeUnit.MILLISECONDS)
     }
 
-    /** Changed by Seazn: the viewfinder's surface is on screen; drawn from the next preview frame. Never waits. */
-    override fun showViewfinder(surface: Surface) {
-        executeSafely { addViewfinder(surface) }
-    }
+    /** Changed by Seazn: fix round 1, ruling 2; the factory's [OverlayProcessorFactory.routesViewfinder]. */
+    override fun routesViewfinder(): Boolean = routes()
 
     /**
-     * Changed by Seazn: the viewfinder's surface is going. Returns once the GL thread has let it go, or after
-     * [GL_WAIT_MS] (the surface's own callback is waiting): a draw to a gone surface then fails and is skipped.
+     * Changed by Seazn: the viewfinder's surface is on screen; drawn from the next preview frame. Returns the show's
+     * token once the GL thread has it, or [ViewfinderOutput.NO_TOKEN] after [GL_WAIT_MS] (the show still lands, and
+     * the next show or the release lets it go).
      */
-    override fun hideViewfinder(surface: Surface) {
+    override fun showViewfinder(surface: Surface): Long =
         try {
-            submitSafely { removeViewfinder(surface) }.get(GL_WAIT_MS, TimeUnit.MILLISECONDS)
+            submitSafely { addViewfinder(surface) }.get(GL_WAIT_MS, TimeUnit.MILLISECONDS)
+        } catch (t: Throwable) {
+            Logger.w(TAG, "Viewfinder show unconfirmed", t)
+            ViewfinderOutput.NO_TOKEN
+        }
+
+    /**
+     * Changed by Seazn: the show [token] named is going. Returns once the GL thread has let it go, or after
+     * [GL_WAIT_MS] (the surface's own callback is waiting): a draw to a gone surface then fails and is skipped. A token
+     * that is not the current show's (an old camera wrapper's, after a switch) lets nothing go.
+     */
+    override fun hideViewfinder(token: Long) {
+        try {
+            submitSafely {
+                viewfinder.hide(token)?.let { renderer.unregisterOutputSurface(it) }
+                true
+            }
+                .get(GL_WAIT_MS, TimeUnit.MILLISECONDS)
         } catch (t: Throwable) {
             Logger.w(TAG, "Viewfinder hide unconfirmed", t)
         }
     }
 
-    /** Changed by Seazn (GL thread): [surface] becomes the viewfinder; one already held is let go first. */
-    private fun addViewfinder(surface: Surface) {
-        if (isReleaseRequested.get() || viewfinderSurface == surface) return
-        viewfinderSurface?.let { removeViewfinder(it) }
-        renderer.registerOutputSurface(surface, isViewfinder = true) // its EGL surface is made at its first draw
-        viewfinderSurface = surface
-        viewfinderRetry.drawn()
-    }
-
-    /** Changed by Seazn (GL thread): lets [surface] go if it is the viewfinder; a late hide of an old one does nothing. */
-    private fun removeViewfinder(surface: Surface) {
-        if (viewfinderSurface != surface) return
-        viewfinderSurface = null
-        renderer.unregisterOutputSurface(surface)
+    /** Changed by Seazn (GL thread): [surface] becomes the viewfinder; a different one held is let go first. */
+    private fun addViewfinder(surface: Surface): Long {
+        check(!isReleaseRequested.get()) { "SurfaceProcessor is released" }
+        val shown = viewfinder.show(surface)
+        shown.release?.let { renderer.unregisterOutputSurface(it) }
+        if (shown.register) {
+            renderer.registerOutputSurface(surface, isViewfinder = true) // its EGL surface is made at its first draw
+            viewfinderRetry.drawn()
+        }
+        return shown.token
     }
 
     /** Changed by Seazn (GL thread). */
@@ -628,7 +641,7 @@ internal class OverlayProcessor(
             if (viewfinderRetry.failed()) Logger.w(TAG, "Viewfinder frame failed", t)
             return
         }
-        val target = viewfinderSurface ?: return
+        val target = viewfinder.surface ?: return
         if (viewfinderRetry.skip()) return
         val encoder = surfaceOutputs.filterIsInstance<SurfaceOutput>()
             .maxByOrNull { it.targetResolution.width * it.targetResolution.height }
@@ -643,10 +656,15 @@ internal class OverlayProcessor(
                     viewfinderMatrix,
                     target,
                     isMuted,
-                    quad.takeIf { frameTargets.drawsOn(CameraTarget.PREVIEW.output()) }
+                    quad.takeIf { frameTargets.drawsOn(OverlayOutput.PREVIEW) }
                 )
                 if (renderer.hasOutputSurface(target)) null else IllegalStateException("No EGL surface")
             } catch (t: Throwable) {
+                // Fix round 1, finding 5: the failed draw's GL errors never reach the next encoder frame's check.
+                try {
+                    renderer.drainGlErrors()
+                } catch (_: Throwable) {
+                }
                 t
             }
         if (failure == null) {

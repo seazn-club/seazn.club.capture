@@ -50,6 +50,9 @@ fun listedSizes(context: Context, cameraId: String, targetClass: Class<*>): List
 class SixteenNineCamera(private val real: ICameraSource, private val sizes: ListedSizes, private val viewfinder: () -> ViewfinderOutput?) : ICameraSource by real {
   private val surfaces = ViewfinderSurfaces<Surface>()
 
+  /** The token of this wrapper's show the processor holds, or null: a hide names it (fix round 1, finding 1). */
+  private var token: Long? = null
+
   override fun <T> getPreviewSize(targetSize: Size, targetClass: Class<T>): Size {
     val (width, height) = PreviewSizes.answer(sizes(real.cameraId, targetClass)) { real.getPreviewSize(targetSize, targetClass).let { it.width to it.height } }
     return Size(width, height)
@@ -57,12 +60,13 @@ class SixteenNineCamera(private val real: ICameraSource, private val sizes: List
 
   /**
    * Task 5b (spec §6.1): the view's surface becomes our processor's viewfinder, and the camera previews into the
-   * processor's preview input, so the score is drawn on the viewfinder. Without our processor, or when it cannot give
-   * its input in time, the camera previews into the view's surface as before: a viewfinder with no score, never none.
+   * processor's preview input, so the score is drawn on the viewfinder. Fix round 1, ruling 2: only when the processor
+   * routes the viewfinder (a page that may draw on the preview); otherwise, as without our processor or when it cannot
+   * give its input in time, the camera previews into the view's surface exactly as before Stage A.
    */
   override suspend fun setPreview(surface: Surface) {
     val out = viewfinder()
-    val input = out?.let { routed(it) }
+    val input = out?.takeIf(::routes)?.let { routed(it) }
     if (out == null || input == null) {
       shift(out, surfaces.reset())
       real.setPreview(surface)
@@ -88,15 +92,31 @@ class SixteenNineCamera(private val real: ICameraSource, private val sizes: List
     real.startPreview()
   }
 
+  // Fix round 1, finding 3: a stop or reset that throws still hides the viewfinder.
   override suspend fun stopPreview() {
-    real.stopPreview()
-    shift(viewfinder(), surfaces.stop())
+    try {
+      real.stopPreview()
+    } finally {
+      withContext(NonCancellable) { shift(viewfinder(), surfaces.stop()) }
+    }
   }
 
   override suspend fun resetPreview() {
-    real.resetPreview()
-    shift(viewfinder(), surfaces.reset())
+    try {
+      real.resetPreview()
+    } finally {
+      withContext(NonCancellable) { shift(viewfinder(), surfaces.reset()) }
+    }
   }
+
+  /** The processor's route; a throw is the direct viewfinder. */
+  private fun routes(out: ViewfinderOutput): Boolean =
+    try {
+      out.routesViewfinder()
+    } catch (e: Exception) {
+      Logger.w(TAG, "Viewfinder route failed", e)
+      false
+    }
 
   private suspend fun routed(out: ViewfinderOutput): Surface? =
     try {
@@ -108,11 +128,14 @@ class SixteenNineCamera(private val real: ICameraSource, private val sizes: List
       null
     }
 
-  /** The hide first, off the main thread (it waits for the GL thread, bounded), then the show. */
+  /** The hide first, by this wrapper's token, then the show; off the main thread (each waits for the GL thread, bounded). */
   private suspend fun shift(out: ViewfinderOutput?, shift: Shift<Surface>) {
     if (out == null) return
-    shift.hide?.let { withContext(Dispatchers.IO) { out.hideViewfinder(it) } }
-    shift.show?.let(out::showViewfinder)
+    if (shift.hide != null) {
+      token?.let { held -> withContext(Dispatchers.IO) { out.hideViewfinder(held) } }
+      token = null
+    }
+    shift.show?.let { surface -> token = withContext(Dispatchers.IO) { out.showViewfinder(surface) } }
   }
 
   private companion object {

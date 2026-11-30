@@ -31,32 +31,11 @@ fun OverlayOut.targets(): OverlayTargets = OverlayTargets(preview = drawPreview,
  * GL thread only.
  */
 class QuadFaults {
-  var count = 0
-    private set
+  private var thrown = false
 
   fun onThrow(): Boolean {
-    count++
-    return count == 1
-  }
-}
-
-/**
- * Who holds a shared thing now: the last to [take] it. A [release] by any other holder is stale and ignored, so a
- * late release never takes the thing from the one that took it after. Thread-safe.
- */
-class LatestHolder<H : Any> {
-  private var holder: H? = null
-
-  @Synchronized
-  fun take(holder: H) {
-    this.holder = holder
-  }
-
-  /** True when [holder] held it, which it then no longer does. */
-  @Synchronized
-  fun release(holder: H): Boolean {
-    if (this.holder !== holder) return false
-    this.holder = null
+    if (thrown) return false
+    thrown = true
     return true
   }
 }

@@ -245,7 +245,7 @@ class SessionRecord(
    */
   private fun masked(text: String, values: List<String>): String {
     val replaced = values.fold(text) { acc, secret -> acc.replace(secret, MASK) }
-    return if (revealed(replaced, values)) MASK else replaced
+    return if (revealed(replaced, values)) MASK else replaced.replace(KEY_QUERY_VALUE, "$1$MASK")
   }
 
   /**
@@ -316,6 +316,15 @@ class SessionRecord(
      * JS does not (review M1). The port's digits are ASCII for the reason [PLAIN_WORD]'s are.
      */
     private val PUBLIC_URL = Regex("^[Hh][Tt][Tt][Pp][Ss]://[^/?#@ \\t\\n\\x0B\\f\\r:]+(:[0-9]+)?(/[^?# \\t\\n\\x0B\\f\\r]*)?$")
+
+    /**
+     * S6 of the web's record contract (`$defs.secretS6`, web e20916c777, Stage A): a URL query's `key=` value, the
+     * score page's credential, is masked in free text whether or not it is held, since the server drops a line that
+     * shows one. The name's case and the six whitespace characters are spelled out as scrub.ts spells them (`\x0B`,
+     * not Java's `\v` class), so both sides cut the same value, wider than the web's `[^\s&#]`: what is left after
+     * `key=` is the mask and then whitespace, `&`, `#` or the end, never secret-shaped. A mask is masked again, unchanged.
+     */
+    private val KEY_QUERY_VALUE = Regex("([?&][Kk][Ee][Yy]=)[^ \\t\\n\\x0B\\f\\r&#]+")
 
     /** What `android.net.Uri.encode` leaves raw and `URLEncoder` does not. `*` is raw in both. */
     private val COMPONENT_RAW = listOf("%7E" to "~", "%21" to "!", "%27" to "'", "%28" to "(", "%29" to ")")

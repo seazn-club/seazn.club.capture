@@ -333,8 +333,17 @@ function isPublicUrl(value: string, mask: Mask): boolean {
  */
 function maskedText(text: string, forms: readonly string[]): string {
   const replaced = forms.reduce((acc, form) => acc.split(form).join(SCRUBBED), text);
-  return reveals(replaced, forms) ? SCRUBBED : replaced;
+  return reveals(replaced, forms) ? SCRUBBED : replaced.replace(KEY_QUERY_VALUE, `$1${SCRUBBED}`);
 }
+
+/**
+ * S6 of the web's record contract (`$defs.secretS6`, web e20916c777, Stage A): a URL query's `key=` value, the score
+ * page's credential, is masked in free text whether or not it is held, since the server drops a line that shows one.
+ * The name's case is spelled out and the value runs to ASCII whitespace, `&` or `#`, as native spells them, so both
+ * sides cut the same value. Wider than the web's `[^\s&#]` (a Unicode space is inside it here), so what is left after
+ * `key=` is the mask and then whitespace, `&`, `#` or the end: never secret-shaped. A mask is masked again, unchanged.
+ */
+const KEY_QUERY_VALUE = /([?&][Kk][Ee][Yy]=)[^ \t\n\v\f\r&#]+/g;
 
 /**
  * Raw; URLEncoder's form (space as `+`); the component form `Uri.encode`

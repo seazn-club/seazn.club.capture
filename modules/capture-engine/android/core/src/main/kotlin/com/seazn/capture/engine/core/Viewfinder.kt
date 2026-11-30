@@ -160,3 +160,56 @@ object ViewfinderRestart {
    */
   fun afterHide(letGo: Boolean, routedInput: Boolean): PreviewPath = if (!letGo && routedInput) PreviewPath.ROUTED else PreviewPath.DIRECT
 }
+
+/**
+ * Device finding on PR #81: on air, Home or a lock turns the window invisible and StreamPack 3.2.1's PreviewView stops
+ * and resets the preview (`PreviewView.stopPreview`); the camera's reset removes its preview output, which recreates
+ * the camera session (`CameraController.removeOutput` -> `restartSessionUnsafe`), the encoder's surface with it, and
+ * the return's set adds it back and recreates it again. On the device: a stall of about 20 s with growing lag, then a
+ * reconnect, and once a refused recreate. Routed, the camera's preview output is the processor's own input, which
+ * outlives the window, so the camera keeps it ([keepsCamera]): the stop and reset only hide the viewfinder, and the
+ * return's set finds the same output already added (`addOutput`'s early return), so the session is never recreated.
+ *
+ * Only while [routed]: direct, the output is the window's own surface, which goes with it. Only while a broadcast is
+ * [held], Arming to its end, as [ViewfinderRestart.steps] reads it: off air everything is as before. Only for the
+ * camera the streamer has now ([current]): PreviewView stops and resets the previous camera at a switch or the slate,
+ * and that one must let the processor's input go before the new camera takes it.
+ */
+object HiddenViewfinder {
+  fun keepsCamera(routed: Boolean, held: Boolean, current: Boolean): Boolean = routed && held && current
+}
+
+/**
+ * The camera's stop and reset that a kept preview skipped ([HiddenViewfinder.keepsCamera]) are owed until the camera's
+ * preview output is taken back ([shown]: a set or a start), a reset reaches the camera, or the broadcast ends
+ * ([settle]), which runs them exactly once. So StreamPack's release, at the capture's close after the end, finds no
+ * preview output of ours, as before the rule, and nothing of the old processor's reaches the next pairing's camera. Not
+ * thread-safe: one camera wrapper's preview calls, made in turn. A new process owes nothing: its camera is new.
+ */
+class KeptPreview {
+  private var owed = false
+
+  /** A stop: true when it goes to the camera now; kept, it is owed. A stop that goes leaves a kept reset owed. */
+  fun stop(keeps: Boolean): Boolean {
+    if (keeps) owed = true
+    return !keeps
+  }
+
+  /** A reset: true when it goes to the camera now, which pays anything owed; kept, it is owed. */
+  fun reset(keeps: Boolean): Boolean {
+    owed = keeps
+    return !keeps
+  }
+
+  /** The camera's preview output is in use again: nothing owed. */
+  fun shown() {
+    owed = false
+  }
+
+  /** At the broadcast's end hand-over: true, once, when a kept stop and reset are owed and no broadcast is [held]. */
+  fun settle(held: Boolean): Boolean {
+    if (held || !owed) return false
+    owed = false
+    return true
+  }
+}

@@ -813,7 +813,7 @@ class GlueRulesTest {
   fun `N30 the preview sees the camera through the 16 by 9 rule, and nothing else changes`() {
     val glue = code(glue("SixteenNinePreview.kt"))
     val camera = body(glue, "class SixteenNineCamera(")
-    assertTrue(Regex("""class SixteenNineCamera\(private val real: ICameraSource, private val sizes: ListedSizes, private val viewfinder: \(\) -> ViewfinderOutput\?\) : ICameraSource by real \{""").containsMatchIn(glue), "the real camera, by delegation")
+    assertTrue(Regex("""class SixteenNineCamera\(\s*private val real: ICameraSource,\s*private val sizes: ListedSizes,\s*private val viewfinder: \(\) -> ViewfinderOutput\?,\s*private val held: \(\) -> Boolean,\s*private val current: \(\) -> Boolean,?\s*\) : ICameraSource by real \{""").containsMatchIn(glue), "the real camera, by delegation")
     assertTrue(Regex("""@OptIn\(InternalStreamPackApi::class\)[^\n]*\n\s*class SixteenNineCamera\(""").containsMatchIn(glue), "3.2.1 marks ICameraSource opt-in to implement (spike §3)")
     // Task 5b: the size, and the preview's five calls, which route the view's surface through our processor.
     assertEquals(6, uses(camera, "override"), "the size and the preview's calls replaced, nothing else: $camera")
@@ -831,7 +831,8 @@ class GlueRulesTest {
     assertTrue("letGo = withContext(Dispatchers.IO) { out.hideViewfinder(held) }" in body(camera, "private suspend fun shift("), "the hide's own answer")
     // Task 7, carry 5: the route moved, so the preview is set again in the tested order, one caller at a time.
     val reroute = body(camera, "suspend fun reroute(onAir: () -> Boolean)")
-    assertTrue("ViewfinderRestart.steps(given = surface != null, started = started, routed = routedNow, routes = routes, onAir = onAir())" in reroute, "the tested steps: $reroute")
+    assertTrue("ViewfinderRestart.steps(given = surface != null, started = started, routed = routedNow, routes = routes, onAir = air)" in reroute, "the tested steps: $reroute")
+    assertTrue("val air = onAir()" in reroute, "on air read once, when the reroute runs: $reroute")
     assertEquals(6, Regex("""turn\.withLock \{""").findAll(camera).count(), "the five preview calls and the reroute, each whole: $camera")
     val factory = code(glue("OverlayProcessorFactory.kt"))
     // Task 7, fix round 1: the route is the session's (core ViewfinderRoute: a page held, never moved on air), never the targets.
@@ -840,21 +841,21 @@ class GlueRulesTest {
     assertTrue(Regex("""override fun <T> getPreviewSize\(targetSize: Size, targetClass: Class<T>\): Size \{""").containsMatchIn(camera), "the preview's size: $camera")
     assertTrue(Regex("""PreviewSizes\.answer\(sizes\(real\.cameraId, targetClass\)\) \{ real\.getPreviewSize\(targetSize, targetClass\)""").containsMatchIn(camera), "answered by the tested seam, StreamPack's own answer the fallback: $camera")
     val provider = body(glue, "class SixteenNineProvider(")
-    assertTrue(Regex("""class SixteenNineProvider\([^)]*\) : IWithVideoSource by real \{""").containsMatchIn(glue), "the streamer, by delegation")
+    assertTrue(Regex("""class SixteenNineProvider\(private val real: IWithVideoSource, scope: CoroutineScope, private val sizes: ListedSizes, private val held: \(\) -> Boolean\) : IWithVideoSource by real \{""").containsMatchIn(glue), "the streamer, by delegation")
     assertTrue(Regex("""object : IVideoInput by real\.videoInput \{\s+override val sourceFlow""").containsMatchIn(provider), "only the source flow is replaced: $provider")
     assertEquals(2, uses(provider, "override"), "videoInput and its sourceFlow, nothing else: $provider")
     assertTrue("SharingStarted.WhileSubscribed()" in provider, "the mirror runs only while the PreviewView collects it: $provider")
     // Fix round 1 (review I1, M1): the identity rules are the tested seams OneFor and ScopedOneFor (OneForTest).
-    assertTrue(Regex("""private val cameras = OneFor<ICameraSource, SixteenNineCamera>\(\{ SixteenNineCamera\(it, sizes, ::viewfinder\) \}\) \{\}""").containsMatchIn(provider), "one decorator per real camera, so an unchanged camera reads as unchanged: $provider")
+    assertTrue(Regex("""private val cameras = OneFor<ICameraSource, SixteenNineCamera>\(\{ camera -> SixteenNineCamera\(camera, sizes, ::viewfinder, held\) \{ real\.videoInput\.sourceFlow\.value == camera \} \}\) \{\}""").containsMatchIn(provider), "one decorator per real camera, so an unchanged camera reads as unchanged, told whether it is the streamer's camera now: $provider")
     assertTrue(Regex("""private fun viewfinder\(\): ViewfinderOutput\? = real\.videoInput\.processor as\? ViewfinderOutput""").containsMatchIn(provider), "Task 5b: the streamer's own processor, read at each call: $provider")
     assertTrue(Regex("""if \(source is ICameraSource\) cameras\.of\(source\) else source""").containsMatchIn(provider), "every camera through the cache, anything else as it is: $provider")
     assertEquals(1, Regex("""\.stateIn\(""").findAll(glue).count(), "one mirror, on the scope the binding gives the provider")
     val binding = body(glue, "class SixteenNineBinding(")
-    assertTrue(Regex("""private val providers = ScopedOneFor<IWithVideoSource, SixteenNineProvider>\(scope\) \{ streamer, own -> SixteenNineProvider\(streamer, own, sizes\) \}""").containsMatchIn(binding), "one provider per streamer, each mirror in a scope of its own, cancelled when the streamer is replaced or unbound: $binding")
+    assertTrue(Regex("""private val providers = ScopedOneFor<IWithVideoSource, SixteenNineProvider>\(scope\) \{ streamer, own -> SixteenNineProvider\(streamer, own, sizes, held\) \}""").containsMatchIn(binding), "one provider per streamer, each mirror in a scope of its own, cancelled when the streamer is replaced or unbound: $binding")
     assertTrue(Regex("""fun of\(streamer: IWithVideoSource\?\): SixteenNineProvider\? = providers\.of\(streamer\)""").containsMatchIn(binding), "null unbinds through the seam: $binding")
     assertFalse("===" in glue, "no hand-rolled identity cache beside the seams")
     for (call in listOf("setSource(", "setVideoSource(", "startStream(", "configure(")) assertFalse(call in glue, "the glue never calls $call: the encode is the streamer's own")
-    assertTrue(Regex("""private val sixteenNine = SixteenNineBinding\(scope\) \{ id, kind -> listed\(id, kind\) \}""").containsMatchIn(code(glue("CapturePreviewView.kt"))), "one binding, over the view's scope")
+    assertTrue(Regex("""private val sixteenNine = SixteenNineBinding\(scope, ::onAir\) \{ id, kind -> listed\(id, kind\) \}""").containsMatchIn(code(glue("CapturePreviewView.kt"))), "one binding, over the view's scope, reading on air as the reroute does")
     val listed =
       Regex(
         """private fun listed\(cameraId: String, kind: Class<\*>\): List<Pair<Int, Int>> =\s+try \{\s+listedSizes\(context, cameraId, kind\)\s+""" +
@@ -1412,5 +1413,31 @@ class GlueRulesTest {
     assertTrue("rerouting = scope.launch { EngineHost.overlay(context).routeHandOvers.collect { rerouted() } }" in code(glue("CapturePreviewView.kt")), "the preview sets itself again when the route moves (carry 5)")
     val preview = code(glue("CapturePreviewView.kt"))
     assertTrue("sixteenNine.reroute(::onAir)" in preview && "EngineHost.core(context).broadcastHeld()" in preview, "the reroute reads on air when it runs, not when it was queued (fix round 2)")
+  }
+
+  /**
+   * Device finding on PR #81: on air, PreviewView's stop and reset at Home or a lock reached the real camera, whose
+   * `resetPreview` removes the preview output and recreates the camera session (StreamPack 3.2.1
+   * `CameraController.removeOutput` -> `restartSessionUnsafe`), the encoder's surface with it. The camera wrapper reaches
+   * the real camera's stop and reset only through the tested rules (core `HiddenViewfinder.keepsCamera`, `KeptPreview`),
+   * and pays a kept pair once at the broadcast's end hand-over. Pinned as text: the glue compiles only in the Android build.
+   */
+  @Test
+  fun `on air a hidden viewfinder never reaches the camera's reset except through the rule`() {
+    val camera = body(code(glue("SixteenNinePreview.kt")), "class SixteenNineCamera(")
+    assertEquals(2, Regex("""real\.resetPreview\(\)""").findAll(camera).count(), "the reset and the broadcast's end, nowhere else: $camera")
+    assertEquals(3, Regex("""real\.stopPreview\(\)""").findAll(camera).count(), "the stop, the broadcast's end and the reroute's STOP (never on air): $camera")
+    val stop = body(camera, "override suspend fun stopPreview()")
+    assertTrue("if (kept.stop(keeps())) real.stopPreview()" in stop, "the stop reaches the camera only when the rule lets it: $stop")
+    val reset = body(camera, "private suspend fun reset()")
+    assertTrue("if (kept.reset(keeps())) real.resetPreview()" in reset, "the reset reaches the camera only when the rule lets it: $reset")
+    assertTrue("private fun keeps(): Boolean = HiddenViewfinder.keepsCamera(routed = routedNow, held = held(), current = current())" in camera, "the tested rule decides: $camera")
+    val settle = body(camera, "private suspend fun settle(")
+    assertTrue(Regex("""if \(!kept\.settle\(held = air\)\) return\s+real\.stopPreview\(\)\s+real\.resetPreview\(\)""").containsMatchIn(settle), "a kept pair is paid once, stop then reset, off air: $settle")
+    val reroute = body(camera, "suspend fun reroute(onAir: () -> Boolean)")
+    assertTrue(Regex("""val air = onAir\(\)\s+settle\(air\)""").containsMatchIn(reroute), "the broadcast's end hand-over pays it first: $reroute")
+    for (shown in listOf("private suspend fun showRouted(", "private suspend fun direct(", "private suspend fun start()")) {
+      assertTrue("kept.shown()" in body(camera, shown), "$shown takes the camera's preview output back: nothing owed")
+    }
   }
 }

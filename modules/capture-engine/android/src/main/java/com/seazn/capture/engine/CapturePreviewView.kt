@@ -59,7 +59,7 @@ class CapturePreviewView(context: Context, appContext: AppContext) : ExpoView(co
 
   private val failed = CoroutineExceptionHandler { _, t -> failed("follow", t) }
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main + failed)
-  private val sixteenNine = SixteenNineBinding(scope) { id, kind -> listed(id, kind) }
+  private val sixteenNine = SixteenNineBinding(scope, ::onAir) { id, kind -> listed(id, kind) }
   private var following: Job? = null
 
   /** Stage A, Task 7 (carry 5): while attached, a move of the session's viewfinder route sets the preview again. */

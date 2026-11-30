@@ -5,6 +5,8 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.util.Size
 import android.view.Surface
+import com.seazn.capture.engine.core.HiddenViewfinder
+import com.seazn.capture.engine.core.KeptPreview
 import com.seazn.capture.engine.core.PreviewPath
 import com.seazn.capture.engine.core.Shift
 import com.seazn.capture.engine.core.ViewfinderRestart
@@ -49,10 +51,21 @@ fun listedSizes(context: Context, cameraId: String, targetClass: Class<*>): List
  * is the real source's, by delegation (spike notes,
  * `docs/specs/2026-10-12-s1-a1-preview-spike.md`). The answer sizes the viewfinder's surface, which the camera session
  * takes as the preview's output (spike §4).
+ *
+ * Device finding on PR #81: on air, a routed preview hidden by Home or a lock keeps the camera's preview output
+ * ([HiddenViewfinder], [KeptPreview]): a broadcast [held] (Arming to its end, the reroute's own read) and this camera
+ * the streamer's [current] one. The skipped stop and reset are paid once at the broadcast's end hand-over ([reroute]).
  */
 @OptIn(InternalStreamPackApi::class) // 3.2.1: ICameraSource and IPreviewableSource are opt-in to implement (javap), as IEndpointInternal is
-class SixteenNineCamera(private val real: ICameraSource, private val sizes: ListedSizes, private val viewfinder: () -> ViewfinderOutput?) : ICameraSource by real {
+class SixteenNineCamera(
+  private val real: ICameraSource,
+  private val sizes: ListedSizes,
+  private val viewfinder: () -> ViewfinderOutput?,
+  private val held: () -> Boolean,
+  private val current: () -> Boolean,
+) : ICameraSource by real {
   private val surfaces = ViewfinderSurfaces<Surface>()
+  private val kept = KeptPreview()
 
   /** The token of this wrapper's show the processor holds, or null: a hide names it (fix round 1, finding 1). */
   private var token: Long? = null
@@ -93,11 +106,13 @@ class SixteenNineCamera(private val real: ICameraSource, private val sizes: List
 
   override suspend fun startPreview() = turn.withLock { start() }
 
-  // Fix round 1, finding 3: a stop or reset that throws still hides the viewfinder.
+  // Fix round 1, finding 3: a stop or reset that throws still hides the viewfinder. PR #81: kept on air, the camera's
+  // stop is skipped too, so nothing in Camera2 changes while hidden; the camera's frames reach the processor's input
+  // and are taken with no viewfinder to draw on (OverlayProcessor.onPreviewFrame).
   override suspend fun stopPreview() =
     turn.withLock {
       try {
-        real.stopPreview()
+        if (kept.stop(keeps())) real.stopPreview()
       } finally {
         started = false
         withContext(NonCancellable) { shift(viewfinder(), surfaces.stop()) }
@@ -113,9 +128,11 @@ class SixteenNineCamera(private val real: ICameraSource, private val sizes: List
    */
   suspend fun reroute(onAir: () -> Boolean) =
     turn.withLock {
+      val air = onAir()
+      settle(air)
       val surface = view
       val routes = viewfinder()?.let(::routes) ?: false
-      for (step in ViewfinderRestart.steps(given = surface != null, started = started, routed = routedNow, routes = routes, onAir = onAir())) {
+      for (step in ViewfinderRestart.steps(given = surface != null, started = started, routed = routedNow, routes = routes, onAir = air)) {
         when (step) {
           ViewfinderRestart.Step.STOP -> real.stopPreview()
           ViewfinderRestart.Step.SET -> set(checkNotNull(surface))
@@ -123,6 +140,22 @@ class SixteenNineCamera(private val real: ICameraSource, private val sizes: List
         }
       }
     }
+
+  /**
+   * PR #81: the broadcast's end hand-over (core `OverlayDriver`, with the broadcast already read over) pays a kept stop
+   * and reset once, before the capture's close releases the streamer, so StreamPack's release meets no preview output
+   * of ours, as before the rule. The view is forgotten as a reset forgets it; the viewfinder was hidden at the stop.
+   */
+  private suspend fun settle(air: Boolean) {
+    if (!kept.settle(held = air)) return
+    real.stopPreview()
+    real.resetPreview()
+    started = false
+    view = null
+  }
+
+  /** PR #81: the tested rule, read at each stop and reset. */
+  private fun keeps(): Boolean = HiddenViewfinder.keepsCamera(routed = routedNow, held = held(), current = current())
 
   private suspend fun set(surface: Surface) {
     view = surface
@@ -148,24 +181,29 @@ class SixteenNineCamera(private val real: ICameraSource, private val sizes: List
       return
     }
     real.setPreview(surface)
+    kept.shown()
     routedNow = false
   }
 
+  // PR #81: on the return from a kept hide, the input is the same Surface, so StreamPack's addOutput finds it already
+  // added and returns with no restart (3.2.1 CameraController.kt:113-115): the session is not recreated.
   private suspend fun showRouted(out: ViewfinderOutput, surface: Surface, input: Surface) {
     shift(out, surfaces.set(surface))
     real.setPreview(input)
+    kept.shown()
     routedNow = true
   }
 
   private suspend fun start() {
     shift(viewfinder(), surfaces.start())
     real.startPreview()
+    kept.shown()
     started = true
   }
 
   private suspend fun reset() {
     try {
-      real.resetPreview()
+      if (kept.reset(keeps())) real.resetPreview()
     } finally {
       started = false
       view = null
@@ -220,8 +258,8 @@ class SixteenNineCamera(private val real: ICameraSource, private val sizes: List
  * PreviewView collects it, and its sharing coroutine lives in [scope], which [SixteenNineBinding] gives this provider
  * alone and cancels when the streamer is replaced or unbound (review I1).
  */
-class SixteenNineProvider(private val real: IWithVideoSource, scope: CoroutineScope, private val sizes: ListedSizes) : IWithVideoSource by real {
-  private val cameras = OneFor<ICameraSource, SixteenNineCamera>({ SixteenNineCamera(it, sizes, ::viewfinder) }) {}
+class SixteenNineProvider(private val real: IWithVideoSource, scope: CoroutineScope, private val sizes: ListedSizes, private val held: () -> Boolean) : IWithVideoSource by real {
+  private val cameras = OneFor<ICameraSource, SixteenNineCamera>({ camera -> SixteenNineCamera(camera, sizes, ::viewfinder, held) { real.videoInput.sourceFlow.value == camera } }) {}
 
   /** Task 5b: the processor that draws the viewfinder, read at each preview call: ours, or null for StreamPack's own. */
   private fun viewfinder(): ViewfinderOutput? = real.videoInput.processor as? ViewfinderOutput
@@ -247,8 +285,8 @@ class SixteenNineProvider(private val real: IWithVideoSource, scope: CoroutineSc
  * camera now. Each provider's mirror runs in a child of [scope] of its own, cancelled when its streamer is replaced or
  * unbound, never at detach: the view's scope is never cancelled, so a released streamer is held by nothing (review I1).
  */
-class SixteenNineBinding(scope: CoroutineScope, sizes: ListedSizes) {
-  private val providers = ScopedOneFor<IWithVideoSource, SixteenNineProvider>(scope) { streamer, own -> SixteenNineProvider(streamer, own, sizes) }
+class SixteenNineBinding(scope: CoroutineScope, held: () -> Boolean, sizes: ListedSizes) {
+  private val providers = ScopedOneFor<IWithVideoSource, SixteenNineProvider>(scope) { streamer, own -> SixteenNineProvider(streamer, own, sizes, held) }
 
   fun of(streamer: IWithVideoSource?): SixteenNineProvider? = providers.of(streamer)
 

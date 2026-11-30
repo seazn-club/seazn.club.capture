@@ -448,6 +448,28 @@ class BridgeCoreOverlayTest : BridgeCoreTestKit() {
     assertEquals(false, platform.routes.last())
   }
 
+  /**
+   * Device finding on PR #81: a camera that kept its preview output while hidden on air owes its stop and reset, which
+   * the glue's reroute runs at the broadcast's end hand-over when `broadcastHeld()` reads false. So the core reads off
+   * air before it hands the route over, never after: otherwise the hand-over finds the phone still on air and runs
+   * nothing, and StreamPack's release meets the kept output.
+   */
+  @Test
+  fun `the broadcast's end hands the route over with the broadcast already read as over`() {
+    serve(waitingUrl = page1)
+    paired()
+    signal(PageSignal.Ready)
+    goLive()
+    assertEquals("publishing", state())
+    assertTrue(core.broadcastHeld())
+    val before = platform.routeHeld.size
+    core.send(mapOf("kind" to "stop"))
+    scheduler.advanceBy(Engine.TICK_MS)
+    val atEnd = platform.routeHeld.drop(before)
+    assertTrue(atEnd.isNotEmpty(), "the end hands the route over")
+    assertEquals(false, atEnd.first(), "read off air at the hand-over: $atEnd")
+  }
+
   // ---- Fix round 1: a released page's late word is ignored (the Hold's epoch) ----
 
   @Test

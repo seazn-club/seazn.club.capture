@@ -542,6 +542,9 @@ class BridgeCore(
   private fun published(machine: Snapshot) {
     // PV22: Phase.holdsService is Paired or a broadcast held, the wake lock's span: one definition.
     ticks.observe(clock.monotonicMs(), wakeHeld = engine.phase.holdsService)?.let(engine::log)
+    // Device finding on PR #81: read before the overlay hands the route over, so the glue's reroute at a broadcast's
+    // end reads it over and pays a hidden viewfinder's kept stop and reset (core KeptPreview).
+    held = engine.phase.holdsBroadcast
     // Stage A, Task 7: every publish feeds the overlay policy (a tick is one, twice a second), and its word goes up.
     overlaid("publish") { overlay.publish(engine.phase, clock.monotonicMs()) }
     val snapshot = machine.copy(pairing = machine.pairing?.copy(overlay = overlay.word))
@@ -549,7 +552,6 @@ class BridgeCore(
     val peak = maxOf(heldPeak, facts.audioLevel.takeIf { it.isFinite() } ?: 0.0)
     val wire = wire(snapshot, facts.copy(audioLevel = peak, deliveryCheckedAtMs = checkedAtMs))
     language = snapshot.language
-    held = engine.phase.holdsBroadcast
     current = wire
     // Review C4a m-1: a tick can move the phase with no input behind it, such as an outage hold that ran
     // out; the capture follows the phase. Posted, never run inside the snapshot sink (CD31).

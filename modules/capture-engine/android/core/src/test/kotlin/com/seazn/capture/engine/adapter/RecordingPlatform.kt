@@ -154,8 +154,12 @@ class RecordingPlatform : Platform {
   /** Task 7, fix round 1: every change of the viewfinder's route; each is one re-set of the preview in the glue. */
   val routes = mutableListOf<Boolean>()
 
+  /** What `broadcastHeld()` read at each route hand-over, as the glue's reroute reads it; null with no core. */
+  val routeHeld = mutableListOf<Boolean?>()
+
   override fun overlayRoute(routed: Boolean) {
     routes += routed
+    routeHeld += if (::core.isInitialized) core.broadcastHeld() else null
   }
 
   /** The attempt the platform last connected. */

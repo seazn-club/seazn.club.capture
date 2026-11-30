@@ -217,3 +217,114 @@ class ViewfinderRestartTest {
     assertEquals(PreviewPath.DIRECT, ViewfinderRestart.afterHide(letGo = false, routedInput = false), "no input to route by: the camera's own, as before Stage A")
   }
 }
+
+/**
+ * Device finding on PR #81: on air, Home or a lock made StreamPack's PreviewView stop and reset the preview, and the
+ * reset removed the camera's preview output, which recreates the camera session (the encoder's surface with it); the
+ * return added it back and recreated it again. Routed, the camera's preview output is the processor's own input, which
+ * outlives the window: the camera keeps it while a broadcast is held, and only for the camera the streamer has now.
+ */
+class HiddenViewfinderTest {
+  @Test
+  fun `routed, a broadcast held and the current camera keeps the camera's preview output`() {
+    assertTrue(HiddenViewfinder.keepsCamera(routed = true, held = true, current = true))
+  }
+
+  @Test
+  fun `direct, the output is the window's own surface and goes with it, as before`() {
+    assertFalse(HiddenViewfinder.keepsCamera(routed = false, held = true, current = true))
+  }
+
+  @Test
+  fun `off air, before Arming or after the broadcast's end, a stop and reset go to the camera as before`() {
+    assertFalse(HiddenViewfinder.keepsCamera(routed = true, held = false, current = true))
+  }
+
+  @Test
+  fun `a camera the streamer no longer has lets the processor's input go, for the new camera to take`() {
+    assertFalse(HiddenViewfinder.keepsCamera(routed = true, held = true, current = false))
+  }
+}
+
+/**
+ * The stop and reset a kept preview skipped are owed until the return takes the output back, a reset goes to the camera,
+ * or the broadcast ends, which runs them exactly once: StreamPack's release then finds no preview output, as before.
+ */
+class KeptPreviewTest {
+  @Test
+  fun `a kept stop and reset are owed, and the broadcast's end runs them exactly once`() {
+    val kept = KeptPreview()
+    assertFalse(kept.stop(keeps = true), "the stop is kept from the camera")
+    assertFalse(kept.reset(keeps = true), "the reset is kept from the camera")
+    assertFalse(kept.settle(held = true), "still on air: still owed")
+    assertTrue(kept.settle(held = false), "the broadcast's end runs them")
+    assertFalse(kept.settle(held = false), "once: a second hand-over runs nothing")
+  }
+
+  @Test
+  fun `the return's set takes the kept output back, so nothing is owed at the end`() {
+    val kept = KeptPreview()
+    kept.stop(keeps = true)
+    kept.reset(keeps = true)
+    kept.shown()
+    assertFalse(kept.settle(held = false))
+  }
+
+  @Test
+  fun `a start after a kept stop takes the output back too`() {
+    val kept = KeptPreview()
+    kept.stop(keeps = true)
+    kept.shown()
+    assertFalse(kept.settle(held = false))
+  }
+
+  @Test
+  fun `stop then reset twice owes them once`() {
+    val kept = KeptPreview()
+    repeat(2) {
+      kept.stop(keeps = true)
+      kept.reset(keeps = true)
+    }
+    assertTrue(kept.settle(held = false))
+    assertFalse(kept.settle(held = false))
+  }
+
+  @Test
+  fun `a reset that goes to the camera pays what was owed`() {
+    // Off air after the end (PreviewView's unbind at the capture's close), or a camera no longer current (a switch).
+    val kept = KeptPreview()
+    kept.stop(keeps = true)
+    kept.reset(keeps = true)
+    assertTrue(kept.stop(keeps = false), "the stop goes to the camera")
+    assertTrue(kept.reset(keeps = false), "the reset goes to the camera")
+    assertFalse(kept.settle(held = false), "nothing left to run")
+  }
+
+  @Test
+  fun `a kept stop alone is owed`() {
+    val kept = KeptPreview()
+    kept.stop(keeps = true)
+    assertTrue(kept.settle(held = false))
+  }
+
+  @Test
+  fun `a stop that goes to the camera leaves a kept reset owed`() {
+    val kept = KeptPreview()
+    kept.reset(keeps = true)
+    assertTrue(kept.stop(keeps = false))
+    assertTrue(kept.settle(held = false))
+  }
+
+  @Test
+  fun `off air nothing is kept or owed, as before`() {
+    val kept = KeptPreview()
+    assertTrue(kept.stop(keeps = false))
+    assertTrue(kept.reset(keeps = false))
+    assertFalse(kept.settle(held = false))
+  }
+
+  @Test
+  fun `no preview surface ever set, or a new process, owes nothing`() {
+    assertFalse(KeptPreview().settle(held = false))
+  }
+}

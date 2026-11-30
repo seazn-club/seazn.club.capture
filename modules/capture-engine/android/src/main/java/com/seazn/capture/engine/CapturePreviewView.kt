@@ -231,19 +231,30 @@ class CapturePreviewView(context: Context, appContext: AppContext) : ExpoView(co
         }
       }
     rerouting?.cancel()
-    rerouting = scope.launch { EngineHost.overlay(context).viewfinderRouted.collect { rerouted() } }
+    rerouting = scope.launch { EngineHost.overlay(context).routeHandOvers.collect { rerouted() } }
   }
 
   /** The bound camera's route is read again; a throw is one `preview-failed` line, and the next move tries again. */
   private suspend fun rerouted() {
     try {
-      sixteenNine.reroute()
+      sixteenNine.reroute(::onAir)
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
       failed("reroute", e)
     }
   }
+
+  /**
+   * Fix round 2: read under the camera's turn when the reroute runs, not when it was queued; on air it does nothing,
+   * and the broadcast's end hands the route over again. A throw reads as on air: no re-set is the safe side.
+   */
+  private fun onAir(): Boolean =
+    try {
+      EngineHost.core(context).broadcastHeld()
+    } catch (e: Exception) {
+      true
+    }
 
   /** The camera whose sizes last failed to read: the line is written once per camera (review M2), not on every ask. */
   @Volatile private var sizesFailed: String? = null

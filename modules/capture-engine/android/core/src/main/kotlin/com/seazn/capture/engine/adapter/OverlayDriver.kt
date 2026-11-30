@@ -61,22 +61,26 @@ internal class OverlayDriver(
   private var routed = false
 
   /**
-   * Fix round 1: the number of the current Hold's host, from 1. The glue numbers each host it makes the same way
-   * (`PairingOverlay`: a host is made at a Hold with none open, as [hold] counts only a Hold with none held), and the
-   * host's signals carry it, so a released host's late word never reaches the next pairing's policy.
+   * Fix round 2: the one numberer. Each load ordered gets the next number ([loads], for the process's life) on its
+   * [PageOrder.Load]; the host tags every word it says while serving that load with it, and only the last load's
+   * ([serving]) is heard. A released host's late word reaches a policy that is OFF until the next load, which takes
+   * the next number, so it never counts; and nothing the glue does or fails to do (a Release or a host make that
+   * throws) moves the count.
    */
-  private var epoch = 0L
+  private var loads = 0L
+  private var serving = 0L
+
+  /** Whether the last publish found a broadcast held: its end hands the route over again (fix round 2). */
+  private var onAir = false
 
   /** The policy's word for the snapshot (`pairing.overlay`); OFF with no host. */
   @Volatile
   var word: OverlayWord = OverlayWord.OFF
     private set
 
-  /** `Hold`: the pairing's page host exists from here. A Hold while one is held is the same host. */
+  /** `Hold`: the pairing's page host exists from here. */
   fun hold() {
-    if (hosted) return
     hosted = true
-    epoch += 1
   }
 
   /**
@@ -103,11 +107,11 @@ internal class OverlayDriver(
   }
 
   /**
-   * What the page of the [from]th Hold's host said. Heard only from the current host: a released one's late word
-   * (a ready, a refusal) is no word of the next pairing's.
+   * What the page said while serving the load numbered [from]. Heard only for the last load ordered: a released host's
+   * late word, or one for a load since replaced (a ready, a refusal), is no word of the page now asked for.
    */
   fun signal(from: Long, signal: PageSignal, phase: Phase, nowMs: Long) {
-    if (!hosted || from != epoch) return
+    if (from != serving) return
     apply(OverlayPolicy.onSignal(state, signal, nowMs))
     aim(phase)
   }
@@ -132,7 +136,9 @@ internal class OverlayDriver(
     word = out.word
     out.lines.forEach(log)
     out.load?.let { url ->
-      platform.overlay(PageOrder.Load(url, env))
+      loads += 1
+      serving = loads
+      platform.overlay(PageOrder.Load(url, env, serving))
       loaded = true
     }
     if (loaded && (out.word == OverlayWord.OFF || out.word == OverlayWord.REFUSED)) {
@@ -144,11 +150,14 @@ internal class OverlayDriver(
   private fun aim(phase: Phase) {
     val slated = phase.camera?.slateOnAir == true
     point(last?.takeIf { hosted && !slated }?.targets() ?: OverlayTargets.NONE)
-    route(ViewfinderRoute.routes(pageHeld = loaded, onAir = phase.holdsBroadcast, routedNow = routed))
+    val ended = onAir && !phase.holdsBroadcast
+    onAir = phase.holdsBroadcast
+    route(ViewfinderRoute.routes(pageHeld = loaded, onAir = onAir, routedNow = routed), again = ended)
   }
 
-  private fun route(next: Boolean) {
-    if (next == routed) return
+  /** On a change; and [again] at a broadcast's end, unchanged too, for a glue reroute that found the phone on air. */
+  private fun route(next: Boolean, again: Boolean) {
+    if (next == routed && !again) return
     routed = next
     platform.overlayRoute(next)
   }

@@ -30,8 +30,8 @@ import com.seazn.capture.engine.core.TitleSignal
 
 /** The page's control, for the pairing's owner (Task 7 drives it from the overlay policy). */
 interface ScorePage {
-  /** Loads [url] on the private display, making it at the first load, only when https on [env]'s Seazn host (Task 7, carry 4). */
-  fun load(url: String, env: Environment)
+  /** Loads [url] on the private display, making it at the first load, only when https on [env]'s Seazn host (Task 7, carry 4); its words carry [epoch]. */
+  fun load(url: String, env: Environment, epoch: Long)
 
   /** A blank page; the display is kept. */
   fun clear()
@@ -56,15 +56,20 @@ interface ScorePage {
  *   that starts off it, is stopped, blanked and said as [PageSignal.Failed].
  * - [onSignal], on the main thread: the title's word ([TitleSignal]), [PageSignal.Failed] for a main-frame error or a
  *   renderer gone (the web view is then replaced, never the app ended), [PageSignal.DisplayRefused] when the display
- *   or its window is refused. Neither failure throws, and the host holds no streamer or encoder to touch.
+ *   or its window is refused. Neither failure throws, and the host holds no streamer or encoder to touch. Each word
+ *   carries the core's number for the load it serves ([load]'s epoch; Task 7 fix round 2), so a word for a load since
+ *   replaced, or from a released host, is dropped by the core.
  * - The URL carries the page's key: it is never logged, put in an exception, a record line or a `toString`, and the
  *   page's console lines and dialogs are dropped unread ([overlayWebView]).
  */
-class ScoreOverlayHost(context: Context, private val onSignal: (PageSignal) -> Unit) :
+class ScoreOverlayHost(context: Context, private val onSignal: (epoch: Long, signal: PageSignal) -> Unit) :
   OverlaySurfaceSource, PageHost<SurfaceTexture>, ScorePage {
   private val app = context.applicationContext
   private val main = Handler(Looper.getMainLooper())
   private val lock = Any()
+
+  /** Main thread: the core's number for the load this host serves now; 0 before any. */
+  private var serving = 0L
 
   /** Under [lock]: once set, no attach posts and nothing is made. */
   private var released = false
@@ -100,8 +105,11 @@ class ScoreOverlayHost(context: Context, private val onSignal: (PageSignal) -> U
     }
   }
 
-  override fun load(url: String, env: Environment) {
-    main.post { loadNow(url, env) }
+  override fun load(url: String, env: Environment, epoch: Long) {
+    main.post {
+      serving = epoch
+      loadNow(url, env)
+    }
   }
 
   override fun clear() {
@@ -244,7 +252,7 @@ class ScoreOverlayHost(context: Context, private val onSignal: (PageSignal) -> U
 
   /** A signal to the pairing's owner; its own throw never reaches the main thread's loop. */
   private fun say(signal: PageSignal) {
-    quietly { onSignal(signal) }
+    quietly { onSignal(serving, signal) }
   }
 
   /** The page tried to leave the Seazn host: stopped, blanked, and its load's failure said once. */

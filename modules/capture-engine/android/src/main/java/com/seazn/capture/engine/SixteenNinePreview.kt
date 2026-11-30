@@ -111,11 +111,11 @@ class SixteenNineCamera(private val real: ICameraSource, private val sizes: List
    * page is cleared) the preview is set again, in [ViewfinderRestart]'s order: the camera stopped, the set (which lets
    * the processor's viewfinder go first, carry 7), started again. Nothing when the route has not moved.
    */
-  suspend fun reroute() =
+  suspend fun reroute(onAir: () -> Boolean) =
     turn.withLock {
       val surface = view
       val routes = viewfinder()?.let(::routes) ?: false
-      for (step in ViewfinderRestart.steps(given = surface != null, started = started, routed = routedNow, routes = routes)) {
+      for (step in ViewfinderRestart.steps(given = surface != null, started = started, routed = routedNow, routes = routes, onAir = onAir())) {
         when (step) {
           ViewfinderRestart.Step.STOP -> real.stopPreview()
           ViewfinderRestart.Step.SET -> set(checkNotNull(surface))
@@ -229,8 +229,8 @@ class SixteenNineProvider(private val real: IWithVideoSource, scope: CoroutineSc
   private fun through(source: IVideoSource?): IVideoSource? = if (source is ICameraSource) cameras.of(source) else source
 
   /** Task 7, carry 5: the camera this provider shows now sets its preview again if its route moved. */
-  suspend fun reroute() {
-    cameras.current()?.reroute()
+  suspend fun reroute(onAir: () -> Boolean) {
+    cameras.current()?.reroute(onAir)
   }
 
   override val videoInput: IVideoInput =
@@ -253,7 +253,7 @@ class SixteenNineBinding(scope: CoroutineScope, sizes: ListedSizes) {
   fun of(streamer: IWithVideoSource?): SixteenNineProvider? = providers.of(streamer)
 
   /** Task 7, carry 5: the bound streamer's camera sets its preview again if its route moved; nothing unbound. */
-  suspend fun reroute() {
-    providers.current()?.reroute()
+  suspend fun reroute(onAir: () -> Boolean) {
+    providers.current()?.reroute(onAir)
   }
 }

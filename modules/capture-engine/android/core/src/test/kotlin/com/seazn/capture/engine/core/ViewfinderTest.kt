@@ -181,26 +181,33 @@ class ViewfinderRetryTest {
 class ViewfinderRestartTest {
   @Test
   fun `a route that did not move restarts nothing`() {
-    assertEquals(emptyList(), ViewfinderRestart.steps(given = true, started = true, routed = true, routes = true))
-    assertEquals(emptyList(), ViewfinderRestart.steps(given = true, started = true, routed = false, routes = false))
+    assertEquals(emptyList(), ViewfinderRestart.steps(given = true, started = true, routed = true, routes = true, onAir = false))
+    assertEquals(emptyList(), ViewfinderRestart.steps(given = true, started = true, routed = false, routes = false, onAir = false))
   }
 
   @Test
   fun `no surface given restarts nothing`() {
-    assertEquals(emptyList(), ViewfinderRestart.steps(given = false, started = false, routed = false, routes = true))
-    assertEquals(emptyList(), ViewfinderRestart.steps(given = false, started = true, routed = true, routes = false))
+    assertEquals(emptyList(), ViewfinderRestart.steps(given = false, started = false, routed = false, routes = true, onAir = false))
+    assertEquals(emptyList(), ViewfinderRestart.steps(given = false, started = true, routed = true, routes = false, onAir = false))
   }
 
   @Test
   fun `a started preview stops before the set and starts after it`() {
     val order = listOf(ViewfinderRestart.Step.STOP, ViewfinderRestart.Step.SET, ViewfinderRestart.Step.START)
-    assertEquals(order, ViewfinderRestart.steps(given = true, started = true, routed = false, routes = true))
-    assertEquals(order, ViewfinderRestart.steps(given = true, started = true, routed = true, routes = false))
+    assertEquals(order, ViewfinderRestart.steps(given = true, started = true, routed = false, routes = true, onAir = false))
+    assertEquals(order, ViewfinderRestart.steps(given = true, started = true, routed = true, routes = false, onAir = false))
+  }
+
+  @Test
+  fun `a reroute that runs on air does nothing, whatever the route`() {
+    // Fix round 2: queued on Main before Arming, it runs after; the broadcast's end hands the route over again.
+    assertEquals(emptyList(), ViewfinderRestart.steps(given = true, started = true, routed = false, routes = true, onAir = true))
+    assertEquals(emptyList(), ViewfinderRestart.steps(given = true, started = false, routed = true, routes = false, onAir = true))
   }
 
   @Test
   fun `a preview set and not started is only set again`() {
-    assertEquals(listOf(ViewfinderRestart.Step.SET), ViewfinderRestart.steps(given = true, started = false, routed = true, routes = false))
+    assertEquals(listOf(ViewfinderRestart.Step.SET), ViewfinderRestart.steps(given = true, started = false, routed = true, routes = false, onAir = false))
   }
 
   @Test

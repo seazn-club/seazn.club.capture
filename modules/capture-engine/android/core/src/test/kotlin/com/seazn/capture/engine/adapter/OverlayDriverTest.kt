@@ -85,16 +85,44 @@ class OverlayDriverTest {
     assertEquals(listOf(true), platform.routes, "applied once the broadcast is no longer held")
   }
 
+  /**
+   * Fix round 2: the glue's reroute is queued on Main and finds the phone on air if a route change was queued just
+   * before Arming; it then does nothing (ViewfinderRestart). The broadcast's end hands the route over again, unchanged
+   * or not, so that preview catches up then.
+   */
   @Test
-  fun `a word from another Hold's host is not heard`() {
+  fun `a broadcast's end hands the route over again, so a preview held off on air catches up`() {
+    val withOverlay = Configs.descriptor().let { BroadcastDescriptor(it.primary, it.fallback, it.holdWindowSeconds, it.playbackUrl, it.label, it.maxDurationMinutes, it.scoreUpdates, ScoreOverlay(ScoreSource.PHONE, page)) }
+    val onAir = MachineRig(descriptor = withOverlay).armed().phase.let { it.withPairing(it.pairing!!.copy(waiting = it.pairing!!.waiting.copy(scoreOverlay = ScoreOverlay(ScoreSource.PHONE, page)))) }
     driver.hold()
-    driver.hold() // a Hold while one is held is the same host, as the glue makes none: still the first
     driver.publish(withPage, 0)
+    assertEquals(listOf(true), platform.routes)
+    driver.publish(onAir, 500)
+    driver.publish(onAir, 1_000)
+    assertEquals(listOf(true), platform.routes, "nothing on air")
+    driver.publish(withPage, 1_500)
+    driver.publish(withPage, 2_000)
+    assertEquals(listOf(true, true), platform.routes, "once at the end, unchanged, and not again")
+  }
+
+  @Test
+  fun `a word for another load than the one ordered last is not heard`() {
+    driver.hold()
+    driver.publish(withPage, 0)
+    assertEquals(listOf(1L), platform.orders.filterIsInstance<PageOrder.Load>().map { it.epoch }, "the core numbers each load")
     driver.signal(2, PageSignal.Ready, withPage, 100)
     driver.signal(0, PageSignal.DisplayRefused, withPage, 100)
     assertEquals("LOADING", driver.word.name)
     driver.signal(1, PageSignal.Ready, withPage, 200)
     assertEquals("READY", driver.word.name)
+    driver.release()
+    driver.signal(1, PageSignal.DisplayRefused, withPage, 300)
+    assertEquals("OFF", driver.word.name, "a released host serves no load: its late word is nobody's")
+    driver.hold()
+    driver.publish(withPage, 1_000)
+    assertEquals(listOf(1L, 2L), platform.orders.filterIsInstance<PageOrder.Load>().map { it.epoch })
+    driver.signal(1, PageSignal.Ready, withPage, 1_100)
+    assertEquals("LOADING", driver.word.name, "the released host's load")
   }
 
   @Test

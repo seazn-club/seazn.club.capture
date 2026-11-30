@@ -103,8 +103,8 @@ object EngineHost {
     // C6 carry: the build encodes the side held (CD42), the pose watch's, never a constant.
     // Stage A, Task 6: the pairing's score page, one source for every streamer. Task 7: what the page says reaches the
     // session's overlay policy; a signal only follows a load, which the core asks for, so the core exists by then.
-    // Fix round 1: each host's signals carry its number, so a released host's late word is dropped.
-    val overlay = PairingOverlay { epoch -> ScoreOverlayHost(app) { signal -> core.overlaySignal(epoch, signal) } }
+    // Fix round 2: each word carries the core's number for the load it serves; the core drops any but the last load's.
+    val overlay = PairingOverlay { ScoreOverlayHost(app) { epoch, signal -> core.overlaySignal(epoch, signal) } }
     val capture = StreamerAdapter(app, FrameTally(), AttemptSignals(), cameras, coreCalls { core }, pose::side, cameraLosses, busyOpens, overlay)
     val device = DeviceSampler(app, report, toCore)
     val keeper = keeper(app) { core }

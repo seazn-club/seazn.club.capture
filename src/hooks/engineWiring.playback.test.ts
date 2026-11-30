@@ -7,7 +7,7 @@ import {
   routedRecordFor,
   type WiredEngine,
 } from '@/hooks/engineWiring';
-import { createLogger } from '@/services/logger';
+import { createLogger, LINK_SECRETS } from '@/services/logger';
 import { createRingRecord } from '@/services/sessionRecord';
 
 const NOW = 1_790_000_000_000;
@@ -68,27 +68,32 @@ describe("the snapshot's watch URL in JS's record", () => {
     }
   });
 
-  it('protects each watch URL once, not at every 1 Hz snapshot, and a new broadcast’s too', async () => {
-    const native = new FakeNativeModule();
+  it('protects the watch URL again at each snapshot, so one evicted from the link bucket is masked again', async () => {
+    const shared: { current?: unknown } = { current: live() };
+    const native = new FakeNativeModule(shared);
+    const ring = createRingRecord();
     const wired = chooseEngine({
       dev: false,
       fakeFlag: undefined,
       native,
-      onRecordLine: () => undefined,
+      onRecordLine: ring.appendLine,
       ...quiet,
     });
     wiredHere.push(wired);
-    const protectedUrls: string[] = [];
-    protectWatchUrls(wired.engine, { protectLink: (url) => protectedUrls.push(url) });
-    native.emit('onSnapshot', vectorWire('idle'));
+    const logger = createLogger({ record: routedRecordFor(ring, wired), now: () => NOW });
+    protectWatchUrls(wired.engine, logger);
+    logger.protect({ secrets: ['made-up-pairing-token'], streamIds: [] });
     native.emit('onSnapshot', live());
+    await macrotask();
+    // A day of scoring links fills the bucket the watch URL is in (the newest LINK_SECRETS) and evicts it.
+    for (let n = 0; n < LINK_SECRETS; n += 1) logger.protectLink(`dl_made-up-link-${n}`);
+    // The next 1 Hz snapshot carries the same URL: it is protected again.
     native.emit('onSnapshot', { ...live(), reportedAtMs: NOW + 1_000 });
     await macrotask();
-    expect(protectedUrls).toEqual([WATCH]);
-    const next = `${WATCH}?made-up=2`;
-    const wire = live();
-    native.emit('onSnapshot', { ...wire, broadcast: { ...wire.broadcast, playbackUrl: next } });
-    await macrotask();
-    expect(protectedUrls).toEqual([WATCH, next]);
+    shared.current = vectorWire('idle');
+    logger.warn('player.failed', { message: `could not open ${WATCH}` });
+    expect(ring.lines()).toHaveLength(1);
+    expect(ring.lines()[0]).not.toContain(WATCH);
+    expect(ring.lines()[0]).not.toContain(TOKEN);
   });
 });

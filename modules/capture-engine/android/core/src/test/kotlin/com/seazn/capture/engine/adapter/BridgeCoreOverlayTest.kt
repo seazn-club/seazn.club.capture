@@ -59,14 +59,14 @@ class BridgeCoreOverlayTest : BridgeCoreTestKit() {
     scheduler.advanceBy(1_500)
   }
 
-  /** The page's word, from the host made at the pairing's [epoch]th Hold (the current one's by default). */
-  private fun signal(signal: PageSignal, epoch: Long = holds()) {
+  /** The page's word, tagged with the number of the load it serves (fix round 2): the last load's by default, as a host's is. */
+  private fun signal(signal: PageSignal, epoch: Long = served()) {
     core.overlaySignal(epoch, signal)
     scheduler.advanceBy(0)
   }
 
-  /** How many pairings' hosts were made: each Hold makes one, numbered from 1, as PairingOverlay numbers them. */
-  private fun holds() = platform.executed.count { it == Command.Hold }.toLong()
+  /** The number the core stamped on the last load it ordered: what the host serving it tags its words with. */
+  private fun served() = loads().lastOrNull()?.epoch ?: 0L
 
   /** [ms] of a healthy page: it says alive every 10 s, as the page contract's keepalive does. */
   private fun aliveFor(ms: Long) {
@@ -101,7 +101,7 @@ class BridgeCoreOverlayTest : BridgeCoreTestKit() {
     assertEquals(emptyList(), loads(), "the waiting answers name no page")
     goLive()
     assertEquals("publishing", state())
-    assertEquals(listOf(PageOrder.Load(page1, Environment.STAGING)), loads())
+    assertEquals(listOf(PageOrder.Load(page1, Environment.STAGING, epoch = 1)), loads())
     assertEquals(OverlayTargets.NONE, aimed(), "nothing is drawn before the page says ready")
     assertEquals("loading", word())
     signal(PageSignal.Ready)
@@ -441,7 +441,11 @@ class BridgeCoreOverlayTest : BridgeCoreTestKit() {
     assertEquals(listOf(true), platform.routes, "on air the route stays")
     core.send(mapOf("kind" to "stop"))
     scheduler.advanceBy(Engine.TICK_MS)
-    assertEquals(listOf(true, false), platform.routes, "the deferred change, once, at the broadcast's end")
+    // Fix round 2: the broadcast's end hands the route over again (a re-set the glue held off on air catches up); a
+    // hand-over of the route the preview already has re-sets nothing (ViewfinderRestart), so only changes count here.
+    val changes = platform.routes.filterIndexed { i, routed -> i == 0 || routed != platform.routes[i - 1] }
+    assertEquals(listOf(true, false), changes, "the deferred change, once, at the broadcast's end")
+    assertEquals(false, platform.routes.last())
   }
 
   // ---- Fix round 1: a released page's late word is ignored (the Hold's epoch) ----
@@ -453,7 +457,7 @@ class BridgeCoreOverlayTest : BridgeCoreTestKit() {
     core.send(mapOf("kind" to "unpair"))
     scheduler.advanceBy(0)
     paired()
-    assertEquals(2L, holds())
+    assertEquals(listOf(1L, 2L), loads().map { it.epoch }, "each load its own number")
     assertEquals("loading", word())
     signal(PageSignal.Ready, epoch = 1)
     scheduler.advanceBy(Engine.TICK_MS)
@@ -478,5 +482,43 @@ class BridgeCoreOverlayTest : BridgeCoreTestKit() {
     signal(PageSignal.Ready)
     scheduler.advanceBy(Engine.TICK_MS)
     assertEquals("ready", word(), "this pairing's page is still heard")
+  }
+
+  // ---- Fix round 2: one numberer. The core stamps each load; the host tags its words with the load it serves. ----
+
+  @Test
+  fun `a release that throws does not stop the next pairing reaching ready`() {
+    serve(waitingUrl = page1)
+    paired()
+    signal(PageSignal.Ready)
+    platform.throwOn = { if (it == Command.Release) IllegalStateException("made-up release failure") else null }
+    core.send(mapOf("kind" to "unpair"))
+    scheduler.advanceBy(0)
+    platform.throwOn = { null }
+    paired()
+    assertEquals(2L, served(), "the next pairing's load is the core's next number, whatever the glue did")
+    signal(PageSignal.Ready)
+    scheduler.advanceBy(Engine.TICK_MS)
+    assertEquals("ready", word())
+    assertEquals(drawsBoth, aimed())
+  }
+
+  @Test
+  fun `a host make that throws does not stop the next load reaching ready`() {
+    serve(waitingUrl = page1)
+    // The glue makes the pairing's host at the Hold: here the Hold throws, as a host make that throws would.
+    platform.throwOn = { if (it == Command.Hold) IllegalStateException("made-up make failure") else null }
+    paired()
+    platform.throwOn = { null }
+    assertEquals(1L, served())
+    // The page fails to come (no host), its wait runs out, and the policy reloads: a new number.
+    scheduler.advanceBy(OverlayPolicy.READY_WITHIN_MS + OverlayPolicy.BACKOFF_MS.first() + Engine.TICK_MS)
+    assertEquals(2L, served(), "the reload is the next load")
+    signal(PageSignal.Ready, epoch = 1)
+    scheduler.advanceBy(Engine.TICK_MS)
+    assertFalse(word() == "ready", "a word for the failed load is no word of the reload's")
+    signal(PageSignal.Ready)
+    scheduler.advanceBy(Engine.TICK_MS)
+    assertEquals("ready", word())
   }
 }

@@ -462,8 +462,13 @@ class BridgeCore(
       is Command.WriteForgotten -> stored("write", PairingStore.FORGOTTEN) { pairings.writeForgotten(command.name) }
       Command.Hold -> {
         poseReleased = false
-        executed(command)
-        overlay.hold()
+        // Fix round 2: the pairing holds its page whatever the platform's own Hold throws (a host make among it); the
+        // glue makes the host at the first load if the Hold could not.
+        try {
+          executed(command)
+        } finally {
+          overlay.hold()
+        }
       }
       Command.Release -> {
         forgetPose()

@@ -830,8 +830,8 @@ class GlueRulesTest {
     assertTrue(direct.indexOf("afterHide") < direct.indexOf("real.setPreview(surface)"), "decided before the camera is given the view's surface: $direct")
     assertTrue("letGo = withContext(Dispatchers.IO) { out.hideViewfinder(held) }" in body(camera, "private suspend fun shift("), "the hide's own answer")
     // Task 7, carry 5: the route moved, so the preview is set again in the tested order, one caller at a time.
-    val reroute = body(camera, "suspend fun reroute()")
-    assertTrue("ViewfinderRestart.steps(given = surface != null, started = started, routed = routedNow, routes = routes)" in reroute, "the tested steps: $reroute")
+    val reroute = body(camera, "suspend fun reroute(onAir: () -> Boolean)")
+    assertTrue("ViewfinderRestart.steps(given = surface != null, started = started, routed = routedNow, routes = routes, onAir = onAir())" in reroute, "the tested steps: $reroute")
     assertEquals(6, Regex("""turn\.withLock \{""").findAll(camera).count(), "the five preview calls and the reroute, each whole: $camera")
     val factory = code(glue("OverlayProcessorFactory.kt"))
     // Task 7, fix round 1: the route is the session's (core ViewfinderRoute: a page held, never moved on air), never the targets.
@@ -1396,17 +1396,21 @@ class GlueRulesTest {
     assertTrue(Regex("""Command\.Release -> \{[^}]*overlay\.close\(\)\s*\}""").containsMatchIn(platform), "and released at its Release")
     assertEquals(1, Regex("""overlay\.open\(\)""").findAll(platform).count(), "opened at the Hold only")
     assertEquals(1, Regex("""overlay\.close\(\)""").findAll(platform).count(), "closed at the Release only")
-    assertTrue(Regex("""val overlay = PairingOverlay \{ epoch -> ScoreOverlayHost\(app\)""").containsMatchIn(glue("EngineHost.kt")), "one source for the engine's life")
+    assertTrue(Regex("""val overlay = PairingOverlay \{ ScoreOverlayHost\(app\)""").containsMatchIn(glue("EngineHost.kt")), "one source for the engine's life")
     // Task 7: the session drives it (AGENTS §13 class 1: each hand-off wired, not only typed).
     assertTrue("private val overlayFactory = OverlayProcessorFactory(overlay, overlay::targets, overlay::routed)" in code(glue("StreamerAdapter.kt")), "the processors read the session's targets")
     assertTrue("override fun overlay(order: PageOrder) = overlay.order(order)" in platform, "the policy's orders reach the pairing's page")
     assertTrue("override fun overlayTargets(targets: OverlayTargets) = overlay.aim(targets)" in platform, "and its targets")
-    assertTrue(Regex("""PairingOverlay \{ epoch -> ScoreOverlayHost\(app\) \{ signal -> core\.overlaySignal\(epoch, signal\) \} \}""").containsMatchIn(glue("EngineHost.kt")), "what the page says reaches the policy, with its host's number (fix round 1)")
-    assertTrue("private val slot = PairingPage { make(++made) }" in code(glue("PairingOverlay.kt")), "a host is numbered when it is made, as the core numbers a Hold with none held")
+    assertTrue(Regex("""PairingOverlay \{ ScoreOverlayHost\(app\) \{ epoch, signal -> core\.overlaySignal\(epoch, signal\) \} \}""").containsMatchIn(glue("EngineHost.kt")), "what the page says reaches the policy, with the number of the load it serves (fix round 2)")
+    val tagged = code(glue("ScoreOverlayHost.kt"))
+    assertTrue("quietly { onSignal(serving, signal) }" in tagged && "serving = epoch" in tagged, "each word carries the number of the load it serves: the core is the one numberer")
+    assertFalse("made" in code(glue("PairingOverlay.kt")), "the glue numbers nothing of its own")
     assertTrue("override fun overlayRoute(routed: Boolean) = overlay.route(routed)" in platform, "the session's route reaches the preview")
     val pairing = code(glue("PairingOverlay.kt"))
-    assertTrue("is PageOrder.Load -> host.load(order.url, order.env)" in pairing, "the load carries the build's environment (carry 4)")
+    assertTrue("is PageOrder.Load -> slot.open().load(order.url, order.env, order.epoch)" in pairing, "the load carries the build's environment (carry 4)")
     assertTrue("fun targets(): OverlayTargets = aimed" in pairing && "@Volatile private var aimed" in pairing, "a volatile read on the GL thread (carry 6)")
-    assertTrue("rerouting = scope.launch { EngineHost.overlay(context).viewfinderRouted.collect { rerouted() } }" in code(glue("CapturePreviewView.kt")), "the preview sets itself again when the route moves (carry 5)")
+    assertTrue("rerouting = scope.launch { EngineHost.overlay(context).routeHandOvers.collect { rerouted() } }" in code(glue("CapturePreviewView.kt")), "the preview sets itself again when the route moves (carry 5)")
+    val preview = code(glue("CapturePreviewView.kt"))
+    assertTrue("sixteenNine.reroute(::onAir)" in preview && "EngineHost.core(context).broadcastHeld()" in preview, "the reroute reads on air when it runs, not when it was queued (fix round 2)")
   }
 }

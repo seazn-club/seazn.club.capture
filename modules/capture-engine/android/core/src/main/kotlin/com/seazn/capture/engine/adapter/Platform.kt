@@ -62,9 +62,13 @@ interface Platform {
 
 /** What the score page host is told. [Load]'s URL is a credential: its `toString` masks it. */
 sealed interface PageOrder {
-  /** Load [url], which must be https on [env]'s Seazn host: the host checks it again (defence in depth). */
-  data class Load(val url: String, val env: Environment) : PageOrder {
-    override fun toString(): String = "Load(url=***, env=$env)"
+  /**
+   * Load [url], which must be https on [env]'s Seazn host: the host checks it again (defence in depth). [epoch] is the
+   * core's number for this load (fix round 2: the one numberer); the host tags every word it says while serving it
+   * with it, and the core hears only the last load's.
+   */
+  data class Load(val url: String, val env: Environment, val epoch: Long) : PageOrder {
+    override fun toString(): String = "Load(url=***, env=$env, epoch=$epoch)"
   }
 
   /** A blank page: the display stays. */

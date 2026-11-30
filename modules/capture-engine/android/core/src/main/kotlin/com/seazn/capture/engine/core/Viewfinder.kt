@@ -141,11 +141,13 @@ object ViewfinderRestart {
   /**
    * The steps when the route [routes] differs from the one the preview was set by ([routed]): none when it did not move
    * or no view surface was [given]. A started preview stops first, so the camera writes neither surface while the
-   * route changes, and starts again after the set.
+   * route changes, and starts again after the set. Fix round 2: none [onAir], read when the reroute runs: one queued
+   * before Arming may run after it, and a set then would gap the viewers' video; the broadcast's end hands the route
+   * over again.
    */
-  fun steps(given: Boolean, started: Boolean, routed: Boolean, routes: Boolean): List<Step> =
+  fun steps(given: Boolean, started: Boolean, routed: Boolean, routes: Boolean, onAir: Boolean): List<Step> =
     when {
-      !given || routed == routes -> emptyList()
+      onAir || !given || routed == routes -> emptyList()
       started -> listOf(Step.STOP, Step.SET, Step.START)
       else -> listOf(Step.SET)
     }

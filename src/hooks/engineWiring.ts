@@ -82,18 +82,15 @@ export function routedRecordFor(ring: RingRecord, wired: WiredEngine): SessionRe
  * Stage A, Task 7, fix round 1 (carry 8 on the JS path): a broadcast's watch URL, whose path can be a token (a
  * Seazn-hosted broadcast's, web T7), never reaches a line JS builds, whether it goes to the ring or to native's record.
  * Each new one the engine reports is masked from the moment JS has it, in the logger's link bucket (no session put in
- * hand, N7). Returns the unsubscribe.
+ * hand, N7). Fix round 2: protected again at every snapshot (one call a second), so a URL evicted from that capped
+ * bucket by newer links is masked again within a second. Returns the unsubscribe.
  */
 export function protectWatchUrls(
   engine: CaptureEnginePort,
   logger: Pick<Logger, 'protectLink'>,
 ): () => void {
-  let last = '';
   const read = (): void => {
-    const url = engine.getSnapshot().broadcast?.playbackUrl ?? '';
-    if (url === last) return; // '' too: protectLink ignores it
-    last = url;
-    logger.protectLink(url);
+    logger.protectLink(engine.getSnapshot().broadcast?.playbackUrl ?? ''); // '' is ignored by protectLink
   };
   read();
   return engine.subscribe(read);

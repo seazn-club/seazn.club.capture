@@ -12,6 +12,7 @@ import com.seazn.capture.engine.core.Command
 import com.seazn.capture.engine.core.PairRequest
 import com.seazn.capture.engine.core.RecordEntry
 import com.seazn.capture.engine.http.HttpPort
+import com.seazn.capture.engine.overlay.PairingOverlay
 import com.seazn.capture.engine.realtime.NudgeLink
 import com.seazn.capture.engine.watch.DeviceSampler
 import com.seazn.capture.engine.watch.PoseWatch
@@ -29,6 +30,8 @@ class AndroidPlatform(
   private val power: () -> String?,
   /** Design 2026-11-24 §2.3: the capture nudge's socket, on the grant the core hands over. */
   private val nudges: NudgeLink,
+  /** Stage A, Task 6 (spec §6.2.3): the score page lives from the pairing's Hold to its Release, never a streamer's. */
+  private val overlay: PairingOverlay,
 ) : Platform {
   private val main = Handler(Looper.getMainLooper())
 
@@ -46,10 +49,12 @@ class AndroidPlatform(
         EngineHost.line(RecordEntry("power", listOf("mode" to power())))
         device.paired()
         pose.start()
+        overlay.open()
       }
       Command.Release -> {
         keeper.release()
         pose.stop()
+        overlay.close()
       }
       is Command.Nudges -> nudges.grant(command.grant)
       Command.NudgesOff -> nudges.off()

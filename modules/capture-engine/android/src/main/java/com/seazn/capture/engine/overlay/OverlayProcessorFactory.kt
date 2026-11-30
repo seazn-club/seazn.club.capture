@@ -40,19 +40,17 @@ import io.github.thibaultbee.streampack.core.utils.InternalStreamPackApi
  *   makes two processors, and their releases run on their own GL threads). After it the texture is released: the
  *   source stops drawing into it.
  *
- * Neither may block the GL thread: the camera's frames are drawn on it.
+ * - [hasPage]: any thread. Whether a page is loaded to draw (Task 6, controller's ruling 3): until one is, the
+ *   viewfinder is not routed through the processor.
+ *
+ * None may block the GL thread: the camera's frames are drawn on it.
  */
 interface OverlaySurfaceSource {
   fun attach(texture: SurfaceTexture)
 
   fun detach(texture: SurfaceTexture)
-}
 
-/** A source that never draws: the camera alone, until the pairing's host is wired (Tasks 6 and 7). */
-internal object NoOverlaySource : OverlaySurfaceSource {
-  override fun attach(texture: SurfaceTexture) = Unit
-
-  override fun detach(texture: SurfaceTexture) = Unit
+  fun hasPage(): Boolean
 }
 
 /**
@@ -78,11 +76,12 @@ class OverlayProcessorFactory(private val source: OverlaySurfaceSource, private 
 
   /**
    * Fix round 1, ruling 2: whether the camera previews through the processor, asked at each preview set. Only with a
-   * page attached (any source but [NoOverlaySource]) that may draw on the preview; otherwise the viewfinder is the
-   * camera's straight into the view, as before Stage A. Until Task 7 wires a host it is always false.
+   * page loaded ([OverlaySurfaceSource.hasPage]; Task 6, ruling 3) that may draw on the preview; otherwise the
+   * viewfinder is the camera's straight into the view, as before Stage A. Until Task 7 loads a page and names the
+   * targets it is always false.
    */
   fun routesViewfinder(): Boolean =
-    ViewfinderRoute.routes(page = source !== NoOverlaySource, mayDrawOnPreview = targets().drawsOn(OverlayOutput.PREVIEW))
+    ViewfinderRoute.routes(page = source.hasPage(), mayDrawOnPreview = targets().drawsOn(OverlayOutput.PREVIEW))
 
   private companion object {
     /** StreamPack's `DispatcherProvider.THREAD_NAME_GL`, which is internal to it. */

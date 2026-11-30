@@ -49,8 +49,8 @@ import com.seazn.capture.engine.endpoints.CaptureEndpointFactory
 import com.seazn.capture.engine.endpoints.EncoderDump
 import com.seazn.capture.engine.endpoints.EncoderTap
 import com.seazn.capture.engine.endpoints.RtmpDispatcher
-import com.seazn.capture.engine.overlay.NoOverlaySource
 import com.seazn.capture.engine.overlay.OverlayProcessorFactory
+import com.seazn.capture.engine.overlay.OverlaySurfaceSource
 import com.seazn.capture.engine.preview.PreviewSizes
 import com.seazn.capture.engine.srt.SeaznSrtSink
 import io.github.thibaultbee.streampack.core.elements.encoders.AudioCodecConfig
@@ -107,6 +107,8 @@ class StreamerAdapter(
   private val losses: Flow<String>,
   /** N45: StreamPack's word that an open of a camera failed busy, from the same lines. */
   private val busies: Flow<String>,
+  /** Stage A, Task 6: the pairing's score page (EngineHost's PairingOverlay), which outlives every streamer. */
+  overlay: OverlaySurfaceSource,
 ) : Capture {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, t -> calls.failure(t) })
   private val shown = PeakMeter()
@@ -126,10 +128,10 @@ class StreamerAdapter(
 
   /**
    * Stage A: our copy of StreamPack's surface processor, which draws the score page's picture into the outputs the
-   * targets name. Until the pairing's page host and the policy are wired (Tasks 6 and 7), its source never draws and
-   * its targets are none: the camera alone, as with StreamPack's own.
+   * targets name. The source is the pairing's page (Task 6), which loads nothing until the policy is wired (Task 7);
+   * until then its targets are none: the camera alone, as with StreamPack's own.
    */
-  private val overlayFactory = OverlayProcessorFactory(NoOverlaySource) { OverlayTargets.NONE }
+  private val overlayFactory = OverlayProcessorFactory(overlay) { OverlayTargets.NONE }
 
   /** Session 7, item 2: RTMPS's link reading, for the RTMPS attempt begun at its start. */
   private val rtmps = RtmpsLink()

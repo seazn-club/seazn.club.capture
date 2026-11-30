@@ -231,7 +231,7 @@ class GlueRulesTest {
     val calls = Regex("""\bStreamerAdapter\(""").findAll(build).toList()
     assertEquals(1, calls.size, "one capture built")
     val args = arguments(build, calls.single().range.last)
-    assertTrue(args.trimEnd().endsWith("pose::side, cameraLosses, busyOpens)"), "the side supplier is the pose watch's: $args")
+    assertTrue(args.trimEnd().endsWith("pose::side, cameraLosses, busyOpens, overlay)"), "the side supplier is the pose watch's: $args")
     for (side in listOf("Side.LEFT", "Side.RIGHT")) assertFalse(side in glue("EngineHost.kt"), "EngineHost names $side")
   }
 
@@ -250,7 +250,7 @@ class GlueRulesTest {
     assertTrue("val vendor = VendorLines({ id -> cameraLosses.tryEmit(id) }, { id -> busyOpens.tryEmit(id) })" in build, "each loss, and each busy open, is told to its own")
     assertTrue("Logger.logger = VendorLogger(vendor)" in build, "StreamPack's logger is that VendorLines")
     val capture = Regex("""\bStreamerAdapter\(""").findAll(build).single()
-    assertTrue(arguments(build, capture.range.last).trimEnd().endsWith(", cameraLosses, busyOpens)"), "the capture is given both")
+    assertTrue(arguments(build, capture.range.last).trimEnd().endsWith(", cameraLosses, busyOpens, overlay)"), "the capture is given both, and the pairing's page (Stage A, Task 6)")
     val adapter = glue("StreamerAdapter.kt")
     assertTrue("private val losses: Flow<String>," in adapter, "the adapter takes it")
     assertTrue("override fun cameraLosses(): Flow<String> = losses" in adapter, "and hands it to the run")
@@ -825,8 +825,8 @@ class GlueRulesTest {
     assertTrue(Regex("""if \(out == null \|\| input == null\) \{\s+shift\(out, surfaces\.reset\(\)\)\s+real\.setPreview\(surface\)\s+return""").containsMatchIn(camera), "otherwise the view's own surface, as before Stage A: $camera")
     val factory = code(glue("OverlayProcessorFactory.kt"))
     assertTrue(
-      Regex("""ViewfinderRoute\.routes\(page = source !== NoOverlaySource, mayDrawOnPreview = targets\(\)\.drawsOn\(OverlayOutput\.PREVIEW\)\)""").containsMatchIn(factory),
-      "the tested rule, over a real page and the preview's target: $factory",
+      Regex("""ViewfinderRoute\.routes\(page = source\.hasPage\(\), mayDrawOnPreview = targets\(\)\.drawsOn\(OverlayOutput\.PREVIEW\)\)""").containsMatchIn(factory),
+      "the tested rule, over a page loaded (Task 6, ruling 3) and the preview's target: $factory",
     )
     assertTrue(Regex("""override fun <T> getPreviewSize\(targetSize: Size, targetClass: Class<T>\): Size \{""").containsMatchIn(camera), "the preview's size: $camera")
     assertTrue(Regex("""PreviewSizes\.answer\(sizes\(real\.cameraId, targetClass\)\) \{ real\.getPreviewSize\(targetSize, targetClass\)""").containsMatchIn(camera), "answered by the tested seam, StreamPack's own answer the fallback: $camera")
@@ -1337,5 +1337,51 @@ class GlueRulesTest {
       assertTrue(uses.all { it.startsWith("rawBuffer.remaining()") || it.startsWith("rawBuffer)") }, "$name: $uses")
     }
     assertTrue("EncoderTap.remaining(frame.rawBuffer)" in glue("EncoderDump.kt"), "the dump copies through the duplicating helper")
+  }
+
+  /**
+   * Stage A, Task 6, spec §6.2.9: the score page's web view and display are set exactly as the spec says. They compile
+   * only in the Android build and run only on a phone (Task 8), so each setting is pinned here; the page's rules
+   * themselves are OverlayHostRulesTest's and TitleSignalTest's.
+   */
+  @Test
+  fun `Task 6 the score page is on a private display with no way out, no bridge and no dialog`() {
+    val web = code(glue("OverlayWebClients.kt"))
+    for (setting in listOf(
+      "javaScriptEnabled = true",
+      "allowFileAccess = false",
+      "allowContentAccess = false",
+      "allowFileAccessFromFileURLs = false",
+      "mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW",
+      "setSupportMultipleWindows(false)",
+      "view.setBackgroundColor(Color.TRANSPARENT)",
+    )) {
+      assertTrue(setting in web, "spec §6.2.9: $setting")
+    }
+    assertFalse("addJavascriptInterface" in web, "no bridge object")
+    assertTrue(Regex("""override fun shouldOverrideUrlLoading\(view: WebView, request: WebResourceRequest\): Boolean =\s+!events\.follows\(view, request\.isForMainFrame, request\.isRedirect\)""").containsMatchIn(web), "refused unless the tested rule follows it")
+    assertTrue(Regex("""override fun onRenderProcessGone\(view: WebView, detail: RenderProcessGoneDetail\): Boolean \{\s+events\.rendererGone\(view\)\s+return true""").containsMatchIn(web), "a renderer gone never ends the app")
+    assertTrue(Regex("""if \(request\.isForMainFrame\) events\.failed\(view\)""").findAll(web).count() == 2, "an error counts for the main frame only")
+    for (dialog in listOf("onJsAlert", "onJsConfirm", "onJsPrompt", "onJsBeforeUnload")) {
+      assertTrue(Regex("""override fun $dialog\([^)]*\): Boolean =\s+cancel\(result\)""").containsMatchIn(web), "$dialog is cancelled")
+    }
+    assertTrue(Regex("""override fun onConsoleMessage\(consoleMessage: ConsoleMessage\): Boolean = true""").containsMatchIn(web), "console lines swallowed unread")
+    assertTrue("override fun onReceivedTitle(view: WebView, title: String?) = events.title(view, title)" in web)
+
+    val host = code(glue("ScoreOverlayHost.kt"))
+    assertTrue("const val PRIVATE_DISPLAY = 0" in host, "flags 0: no PUBLIC, no PRESENTATION")
+    assertTrue(Regex("""createVirtualDisplay\(NAME, PAGE_WIDTH, PAGE_HEIGHT, DENSITY_DPI, surface, PRIVATE_DISPLAY\)""").containsMatchIn(host))
+    assertTrue("const val DENSITY_DPI = 160" in host, "the spike's density")
+    assertFalse(Regex("""VIRTUAL_DISPLAY_FLAG_""").containsMatchIn(host), "no display flag at all")
+    assertTrue(Regex("""TitleSignal\.parse\(title\)\?\.let\(::say\)""").containsMatchIn(host), "the title's one channel, parsed in core")
+    for (banned in listOf("Logger.", "toString", "message")) assertFalse(banned in host, "the URL never reaches a line or a string: $banned")
+
+    val platform = code(glue("AndroidPlatform.kt"))
+    assertTrue(Regex("""Command\.Hold -> \{[^}]*overlay\.open\(\)\s*\}""").containsMatchIn(platform), "the page's host is the pairing's, made at its Hold")
+    assertTrue(Regex("""Command\.Release -> \{[^}]*overlay\.close\(\)\s*\}""").containsMatchIn(platform), "and released at its Release")
+    assertEquals(1, Regex("""overlay\.open\(\)""").findAll(platform).count(), "opened at the Hold only")
+    assertEquals(1, Regex("""overlay\.close\(\)""").findAll(platform).count(), "closed at the Release only")
+    assertTrue(Regex("""val overlay = PairingOverlay \{ ScoreOverlayHost\(app\)""").containsMatchIn(glue("EngineHost.kt")), "one source for the engine's life")
+    assertTrue("private val overlayFactory = OverlayProcessorFactory(overlay) { OverlayTargets.NONE }" in code(glue("StreamerAdapter.kt")), "inert until Task 7: no targets")
   }
 }

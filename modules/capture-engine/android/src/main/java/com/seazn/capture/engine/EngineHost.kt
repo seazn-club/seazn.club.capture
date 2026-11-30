@@ -18,6 +18,8 @@ import com.seazn.capture.engine.core.Input
 import com.seazn.capture.engine.core.RecordEntry
 import com.seazn.capture.engine.endpoints.TlsGuard
 import com.seazn.capture.engine.http.HttpAdapter
+import com.seazn.capture.engine.overlay.PairingOverlay
+import com.seazn.capture.engine.overlay.ScoreOverlayHost
 import com.seazn.capture.engine.realtime.NudgeLink
 import com.seazn.capture.engine.realtime.OkHttpNudgeSockets
 import com.seazn.capture.engine.vendor.VendorLines
@@ -96,7 +98,9 @@ object EngineHost {
     val cameras = CameraAvailability()
     val pose = PoseWatch(app, { core.readiness(pose = it) }, ::line)
     // C6 carry: the build encodes the side held (CD42), the pose watch's, never a constant.
-    val capture = StreamerAdapter(app, FrameTally(), AttemptSignals(), cameras, coreCalls { core }, pose::side, cameraLosses, busyOpens)
+    // Stage A, Task 6: the pairing's score page, one source for every streamer; its signals reach the session in Task 7.
+    val overlay = PairingOverlay { ScoreOverlayHost(app) { _ -> } }
+    val capture = StreamerAdapter(app, FrameTally(), AttemptSignals(), cameras, coreCalls { core }, pose::side, cameraLosses, busyOpens, overlay)
     val device = DeviceSampler(app, report, toCore)
     val keeper = keeper(app) { core }
     // Task 34: a debug build's seam may hold another HTTP path; a release build's never does.
@@ -104,7 +108,7 @@ object EngineHost {
     // Design 2026-11-24 §2.3: the nudge socket runs on the engine's thread, the one the core's commands reach it on.
     val nudges = NudgeLink(OkHttpNudgeSockets(), scheduler, AndroidClock::wallMs, report, toCore)
     val record = RecordFile(File(app.filesDir, "record"))
-    val platform = AndroidPlatform(capture, http, record, pose, device, keeper, ::emit, power = { PowerState.mode(app) }, nudges = nudges)
+    val platform = AndroidPlatform(capture, http, record, pose, device, keeper, ::emit, power = { PowerState.mode(app) }, nudges = nudges, overlay = overlay)
     core = BridgeCore.shared { core(app, scheduler, platform) }
     core.start()
     // Review C7 M-9: the core runs from here, so a throw must not end this build half done; core.log, as

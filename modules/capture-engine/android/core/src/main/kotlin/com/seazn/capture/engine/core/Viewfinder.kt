@@ -212,4 +212,12 @@ class KeptPreview {
     owed = false
     return true
   }
+
+  /**
+   * The payment [settle] allowed threw (the device's endConfigure refusal): the camera may still hold the output, so it
+   * stays owed, and the next hand-over or reset pays it.
+   */
+  fun failed() {
+    owed = true
+  }
 }

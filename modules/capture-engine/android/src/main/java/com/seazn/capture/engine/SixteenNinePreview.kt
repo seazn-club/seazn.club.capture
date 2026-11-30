@@ -148,8 +148,13 @@ class SixteenNineCamera(
    */
   private suspend fun settle(air: Boolean) {
     if (!kept.settle(held = air)) return
-    real.stopPreview()
-    real.resetPreview()
+    try {
+      real.stopPreview()
+      real.resetPreview()
+    } catch (t: Throwable) {
+      kept.failed() // a refused recreate may leave the output: still owed, paid by the next hand-over or reset
+      throw t
+    }
     started = false
     view = null
   }

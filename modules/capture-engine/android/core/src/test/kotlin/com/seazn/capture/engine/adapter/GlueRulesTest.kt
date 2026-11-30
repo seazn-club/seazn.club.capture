@@ -1433,7 +1433,7 @@ class GlueRulesTest {
     assertTrue("if (kept.reset(keeps())) real.resetPreview()" in reset, "the reset reaches the camera only when the rule lets it: $reset")
     assertTrue("private fun keeps(): Boolean = HiddenViewfinder.keepsCamera(routed = routedNow, held = held(), current = current())" in camera, "the tested rule decides: $camera")
     val settle = body(camera, "private suspend fun settle(")
-    assertTrue(Regex("""if \(!kept\.settle\(held = air\)\) return\s+real\.stopPreview\(\)\s+real\.resetPreview\(\)""").containsMatchIn(settle), "a kept pair is paid once, stop then reset, off air: $settle")
+    assertTrue(Regex("""if \(!kept\.settle\(held = air\)\) return\s+try \{\s+real\.stopPreview\(\)\s+real\.resetPreview\(\)\s+\} catch \(t: Throwable\) \{\s+kept\.failed\(\)\s+throw t\s+\}""").containsMatchIn(settle), "a kept pair is paid once, stop then reset, off air, and stays owed when it throws: $settle")
     val reroute = body(camera, "suspend fun reroute(onAir: () -> Boolean)")
     assertTrue(Regex("""val air = onAir\(\)\s+settle\(air\)""").containsMatchIn(reroute), "the broadcast's end hand-over pays it first: $reroute")
     for (shown in listOf("private suspend fun showRouted(", "private suspend fun direct(", "private suspend fun start()")) {

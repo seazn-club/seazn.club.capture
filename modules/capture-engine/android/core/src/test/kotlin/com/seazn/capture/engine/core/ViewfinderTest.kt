@@ -301,6 +301,18 @@ class KeptPreviewTest {
   }
 
   @Test
+  fun `a payment that throws stays owed, once`() {
+    // The device's endConfigure refusal: the camera's reset threw, so the output may still be there.
+    val kept = KeptPreview()
+    kept.stop(keeps = true)
+    kept.reset(keeps = true)
+    assertTrue(kept.settle(held = false))
+    kept.failed()
+    assertTrue(kept.settle(held = false), "the next hand-over pays it again")
+    assertFalse(kept.settle(held = false), "exactly one payment was owed")
+  }
+
+  @Test
   fun `a kept stop alone is owed`() {
     val kept = KeptPreview()
     kept.stop(keeps = true)

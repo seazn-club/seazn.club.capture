@@ -1,7 +1,9 @@
 # Sponsor airtime for phone streams, with an overlay-only proof picture (Android)
 
 Date: 2026-11-30. Status: **design, approved in outline by the owner** (2026-11-30, the three decisions in §2). Nothing is
-built and there is no plan yet. It supersedes Stage A decision 5 ("the phone shows sponsors but records no airing
+built and there is no plan yet. Revised the same day after the builder check: pre-live cards, rotation, totals (the
+controller's calls, §6.1, §6.5), the frames table's conflict rule per kind, the sponsor report's kind filter, a
+corrected privacy guard (§9) and a draft privacy-notice entry (§9.1). It supersedes Stage A decision 5 ("the phone shows sponsors but records no airing
 proof") and Stage A §7's "host mode: no sponsor records" for the airing log only: the phone page still writes no
 assignment it does not write today.
 
@@ -123,21 +125,25 @@ them at read time, as it joins compositor frames today. Neither path waits for t
    `Authorization: Bearer`, **never a query** (decision 3). Answers `private, no-store`. Rate bucket per key.
 4. **Session resolution** (`server/sponsors/phone-airings.ts`, an adapter in front of `recordAirings`): the key must
    read the fixture, and the server must know _which_ scope matched (a `phoneKeyScopeFor` beside
-   `phoneKeyReadsFixture`, same constant-time compare). The session is the fixture's one session that is `live` or
-   `ending`, or ended within the skew window, **and was paired through that scope's code**. Anything else is refused
+   `phoneKeyReadsFixture`, same constant-time compare). The session is the fixture's one session that is **armed or
+   going live (`provisioning`, `warming`), `live` or `ending`**, or ended within the skew window, **and was paired
+   through that scope's code** (the controller's call, after the builder check). Pre-live states are accepted on
+   purpose: a card shown during GOING LIVE must keep its start, or rule 5 would later refuse its end as `no_start`;
+   the time before `live_at` is removed by the trim (item 6), not by refusing the start. Anything else is refused
    `no_session` and counted: a page with no phone broadcasting, a page left open after the match, a copied URL on
    another device while nobody streams.
 5. **Writing:** the adapter turns each item into a `RelayAiring` and calls `recordAirings` inside a transaction holding
    the session row's lock, exactly as the heartbeat does. Rules 0-5 apply unchanged: one writer of airing semantics,
    two callers. **Adapter pattern;** `recordAirings` stays the deep module. Rows carry a new `writer` column
    (`compositor` default, `phone`) so a report can tell them apart.
-6. **The trim** (decision 1, "server trims"). A pure function `creditedSpan(reported, liveWindow)` in
-   `lib/sponsor-airtime.ts`: the airing's window intersected with `[live_at, ended_at]`. Applied at write where the
-   bound is known (a start while live takes `greatest(at, live_at)`), and once more in the transition that ends the
-   session, beside `closeOpenAirings`: started before `live_at` → moved to `live_at`; ended after `ended_at` → moved
-   back; nothing left → the row is deleted (no airtime happened in the broadcast) and counted in the log. The page's
-   own times are kept in `reported_started_at` and `reported_ended_at`, for forensics. Deleting a row leaves its proof
-   (if any) an orphan, which the existing 24 h purge removes.
+6. **The trim** (decision 1, "server trims"; how and where is the controller's call). The page's times are stored as
+   reported, and the server trims them in **one place**: the credited view of §6.5, which intersects the airing's
+   window with the session's `[live_at, coalesce(ended_at, now())]`. A start during GOING LIVE is credited from
+   `live_at`; a session that never went live (`live_at` null) credits 0; a card wholly outside the window credits 0 and
+   counts as no showing. No row is moved or deleted, so a trim can never race a late end or a late proof, and the raw
+   times stay for forensics. Reason for trimming at read rather than writing clipped times: `live_at` is not known
+   when a pre-live start lands, so a write-time trim needs a second writer at go-live or at the session's end, and the
+   proof's credit (§6.2) has to be combined with it anyway; one SQL definition does both.
 
 ### 6.2 Web: the proof (decision 2)
 
@@ -150,11 +156,15 @@ them at read time, as it joins compositor frames today. Neither path waits for t
    SOF says at most 640 × 360 (422). The tok and the image are never logged.
 3. **Storage reuses the compositor's frame store.** Same bucket, same `airingFramePath`, same tombstones and sweep.
    `sponsor_airing_frames` gains `kind` (`compositor`, `phone`), `captured_at`, `in_video_at_capture`, `on_air_ms` and
-   `in_video_ms` (null for compositor rows). **First proof stands:** a second proof for the same `(session, moment)` is
-   answered 200 `resent` and stored nowhere, so a re-send after a lost answer is harmless and a second phone cannot
-   overwrite the first.
-4. **The verdict is computed when read**, never stored, so a late proof needs no rewrite (pure
-   `airingVerdict(airing, proof)` in `lib/sponsor-airtime.ts`):
+   `in_video_ms` (null for compositor rows). **A conflict rule per kind.** Today's write replaces on conflict (the
+   compositor's last frame stands), and that stays exactly as it is for `kind = 'compositor'`: its upsert gains
+   `where sponsor_airing_frames.kind = 'compositor'`, so it can never overwrite a phone row. For `kind = 'phone'`
+   **first proof stands, a new rule** (the controller's call): `on conflict do nothing`, and a second proof for the
+   same `(session, moment)` is answered 200 `resent` and stored nowhere, so a re-send after a lost answer is harmless
+   and a second phone cannot overwrite the first.
+4. **The verdict is computed when read**, never stored, so a late proof needs no rewrite. Its one source is the
+   credited view (§6.5); `lib/sponsor-airtime.ts` holds no second copy of the rule, and TypeScript reads the view's
+   `verdict` and `credited_ms` columns. The rule, as the view states it:
    - `in_video_ms = 0` → **not in video**; credited = 0, image or not (decision 2: the span is removed, which fixes the
      over-count when the phone took a stale score out of the video after 60 s);
    - an image and `in_video_ms > 0` → **proven**; credited = min(trimmed span, `in_video_ms`);
@@ -163,9 +173,14 @@ them at read time, as it joins compositor frames today. Neither path waits for t
      Compositor rows keep today's meaning: proven by their frame, credited as today.
 5. **Retention:** a proof lives exactly as long as its session row, like compositor frames (cascade, tombstone, daily
    sweep); a proof no airing claims goes 24 h after its session ends.
-6. **Who sees it:** the organiser's sponsor report only (org-scoped RLS select, one-hour signed URL, as today), with a
-   proven / unproven / not-in-video label and the image. The sponsor's token report shows the label and the credited
-   time but **not the phone image** until the owner says otherwise (§12, Q1).
+6. **Who sees it: the organiser only, by default**, pending the owner's answer (§12, Q1). Today the only place a
+   still is shown is the sponsor's token report, `/r/sponsor/[token]` (`sponsorReport`, `report.ts:326-331`), and it
+   joins `sponsor_airing_frames` **with no kind filter**, so a phone proof would reach the sponsor the moment one is
+   stored. **Requirement:** that join gains `and fr.kind = 'compositor'` in the same change that adds the column, with
+   a test that a phone proof row is never in the page's markup. The organiser sees the phone image, with the proven /
+   unproven / not-in-video label, in an org-authenticated showings view (org-scoped RLS select, one-hour signed URL, as
+   today); the hub has no showings list yet, so where it sits is left to the builder (§13). The token report shows the
+   label and the credited time.
 7. **No backfill:** existing rows get `writer = 'compositor'` by default and nothing else (decision 3).
 
 ### 6.3 The title channel (contract change, web first)
@@ -218,6 +233,52 @@ Modules (codebase-design vocabulary):
 7. **Record lines** (new kinds through the record contract): `sponsor-proof {result: captured|sent|resent|refused|
 dropped|no-picture, status?}`. No moment id needed, no URL, no tok, no image, no byte count of the image.
 
+### 6.5 Web: one credited figure for every reader (the controller's calls, after the builder check)
+
+**One source: an SQL view, `sponsor_airings_credited`.** Picked over stored credited columns. A credited figure
+depends on three rows that land in any order: the airing (start, end, the session-end close), the session's window
+(`live_at` lands after a pre-live start) and the phone's proof (often first, sometimes 30 min late). Stored columns
+would need every one of those writers to recompute them, and a missed writer is a silent over-count. A view has no
+write order to get wrong, and a late proof changes the totals on the next read with no rewrite. The view is
+`security_invoker`, so the org's RLS on its base tables still applies; it left-joins on primary keys, so its cost is
+one join per airing row. TypeScript reads the view; there is no TypeScript copy of the rule.
+
+Per airing it gives `credited_ms`, `verdict` (`compositor`, `proven`, `unproven`, `not_in_video`) and
+`counts_as_shown` (`credited_ms > 0`):
+
+- compositor rows (`writer = 'compositor'`): today's figure, `greatest(ended_at - started_at, 0)`, untrimmed, counted
+  as today, so no compositor total moves;
+- phone rows: the trim of §6.1.6, then the verdict of §6.2.4. A not-in-video showing is 0 time and **0 shows**; a
+  showing trimmed to nothing is 0 and 0 too.
+
+**Every aggregate that moves onto the view** (all others are untouched):
+
+| Reader                                                          | Today                                                                        | With the view                                                                                        |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `sponsorOverview` (`report.ts:103-112`), the hub's Overview tab | `count(*)` and `sum(ended_at - started_at)` as "Times shown" and "On screen" | `count(*) filter (where counts_as_shown)` and `sum(credited_ms)`                                     |
+| `sponsorReport` totals (`report.ts:315-318`), the token report  | the same two sums for one sponsor                                            | the same change                                                                                      |
+| `sponsorReport` showings (`report.ts:326-331`)                  | every row, its raw `on_ms`, any frame                                        | rows `where counts_as_shown`, `credited_ms`, the verdict, frames `kind = 'compositor'` only (§6.2.6) |
+| `assignmentsFor` `aired` (`assign.ts:118`)                      | `exists` any airing for the moment                                           | `exists` a credited row with `counts_as_shown`                                                       |
+| `deleteUndoneUnaired` (`assign.ts:186`)                         | keeps an undone assignment with any airing                                   | keeps it only with a credited row with `counts_as_shown`                                             |
+
+**Rotation** (builder check, item 2). An undone assignment is kept only when it "aired". A phone row counts as aired
+only when its credited time is greater than 0: a row trimmed away, or proven not in video, does not keep the
+assignment, so a card that viewers never saw gives its rotation place back. A phone row whose proof has not arrived
+reads unproven with its trimmed span, so it keeps the assignment while the match is live; if a late proof then says not
+in video, the next rotation pass deletes the assignment as it would any unaired one.
+
+**Two comments that state the old rule are in scope**, and change with the code:
+
+- `assign.ts:250` (`SponsorWrites`): "airtime is `sponsor_airings`, written only from the compositor's heartbeat … so
+  the phone advancing the rotation records none" becomes: airtime is written by the compositor's heartbeat and by the
+  phone page's airing report (`phone-airings.ts`); the overlay read path itself still writes none, and "aired" means a
+  credited showing (`sponsor_airings_credited`).
+- `overlay-access.ts:12`: "None of them records airtime … so the phone's page records no airing (owner decision 5)"
+  becomes: no door records airtime; the phone's page reports airings on a separate route with the same key, and that
+  route, not the read doors, writes them. Stage A decision 5 is cited as superseded by this design's decision 1.
+
+Both files keep their behaviour for the read doors; only the statements and the `aired` reads change.
+
 ## 7. Contracts
 
 ### 7.1 `overlay-airing.v1` (web only; the page and the server, not vendored into capture)
@@ -252,20 +313,22 @@ by hand.
 
 ## 8. Failure modes
 
-| Case                                 | What happens                                                                                                                                                                       |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No proof ever arrives                | The airing stands, **unproven**, credited the trimmed span (decision 2)                                                                                                            |
-| A late proof                         | Accepted until 30 min after the session's end; the verdict is computed at read, so the report changes on its next visit                                                            |
-| A duplicate proof                    | 200 `resent`, the first stands. A duplicate page item: `recordAirings` rule 4 (re-send neither written nor refused)                                                                |
-| A rejected upload                    | 4xx except 429: dropped with a record line, airing unproven. 429/5xx: retried with backoff                                                                                         |
-| Phone with no network                | Captures still happen (they need none); held in memory up to 16, sent when the network returns, lost at process death (unproven)                                                   |
-| A page reporting with no phone       | No live session paired through its key's code: `no_session`, nothing written. A copied URL during a live match can write a span but never a proof, so it reads unproven            |
-| The page reloads mid-card            | Its tracker starts again: a second `start` for the moment is a re-send; the phone's `card-on` for an already open id is ignored                                                    |
-| The page dies mid-card               | The phone closes the card at 60 s; the server's `closeOpenAirings` estimates the end at the session's close, as today                                                              |
-| Score removed after 60 s stale       | `inVideoMs` stops growing; a card wholly inside the removal is **not in video**, credited 0                                                                                        |
-| Capture fails (reader error, 500 ms) | Proof sent with `image: null` and its times: **unproven** (or not in video when `inVideoMs = 0`); its times still bound the credit                                                 |
-| Process death or unpair mid-card     | No proof; unproven                                                                                                                                                                 |
-| The compositor path                  | Unchanged, its own writer through the heartbeat; `writer = 'compositor'`. A session is composed or passthrough, never both, and `(session, moment)` is unique if that ever changes |
+| Case                                 | What happens                                                                                                                                                                                         |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No proof ever arrives                | The airing stands, **unproven**, credited the trimmed span (decision 2)                                                                                                                              |
+| A late proof                         | Accepted until 30 min after the session's end; the verdict is computed at read, so the report changes on its next visit                                                                              |
+| A duplicate proof                    | 200 `resent`, the first stands. A duplicate page item: `recordAirings` rule 4 (re-send neither written nor refused)                                                                                  |
+| A rejected upload                    | 4xx except 429: dropped with a record line, airing unproven. 429/5xx: retried with backoff                                                                                                           |
+| Phone with no network                | Captures still happen (they need none); held in memory up to 16, sent when the network returns, lost at process death (unproven)                                                                     |
+| A page reporting with no phone       | No armed, going-live, live or ending session paired through its key's code: `no_session`, nothing written. A copied URL during a live match can write a span but never a proof, so it reads unproven |
+| A card shown during GOING LIVE       | Start and end both written (pre-live states accepted); credited from `live_at`; a session that never goes live credits 0 time and 0 shows                                                            |
+| A showing credited 0                 | Not counted in "Times shown" or "On screen", and does not keep an undone assignment in the rotation (§6.5)                                                                                           |
+| The page reloads mid-card            | Its tracker starts again: a second `start` for the moment is a re-send; the phone's `card-on` for an already open id is ignored                                                                      |
+| The page dies mid-card               | The phone closes the card at 60 s; the server's `closeOpenAirings` estimates the end at the session's close, as today                                                                                |
+| Score removed after 60 s stale       | `inVideoMs` stops growing; a card wholly inside the removal is **not in video**, credited 0                                                                                                          |
+| Capture fails (reader error, 500 ms) | Proof sent with `image: null` and its times: **unproven** (or not in video when `inVideoMs = 0`); its times still bound the credit                                                                   |
+| Process death or unpair mid-card     | No proof; unproven                                                                                                                                                                                   |
+| The compositor path                  | Unchanged, its own writer through the heartbeat; `writer = 'compositor'`. A session is composed or passthrough, never both, and `(session, moment)` is unique if that ever changes                   |
 
 ## 9. Privacy
 
@@ -286,31 +349,62 @@ keyboard, or system dialogs; this app's own UI (the viewfinder, the controls, th
    touchable, so no keyboard is ever raised for it.
 2. **The page can draw only itself.** Stage A's host rules hold: https on the build's Seazn host only, no navigation
    away, no dialogs (every `WebChromeClient` dialog refused), no second window, no JavaScript bridge.
-3. **No screen capture API exists in the app.** No `MediaProjection`, no `FOREGROUND_SERVICE_MEDIA_PROJECTION`
-   permission, no `PixelCopy` of a window, no read of the preview surface or of the encoder's composed output, no use
-   of `takeSnapshot`. A source test in the capture repo fails the build if any of them appears in the manifest or in
-   `overlay/`.
-4. **A type that can hold only the overlay.** `ScoreLayerPicture` has a private constructor; its only factory is inside
-   `OverlayProofReader`, whose only input is an `OverlayLayer`. The reader never holds the camera's `SurfaceTexture`, a
-   `SurfaceOutput`, the viewfinder slot or the renderer. Its surface is its own `ImageReader`, never in
-   `surfaceOutputs`, so StreamPack's render loop cannot draw the camera into it. Its draw clears to transparent and
-   runs the quad program, whose only sampler is the overlay's external texture on unit 1.
+3. **The guarantee is the type** (corrected after the builder check). The app does read composed camera frames
+   elsewhere, on purpose: `OverlayProcessor` implements `takeSnapshot` (`OverlayProcessor.kt:309`, `:396`),
+   `OverlayRenderer.kt:509` calls `glReadPixels`, and Take photo uses it (`GalleryPhoto.kt:26`). So the guard is not
+   "no snapshot anywhere". It is that a proof can be built only from the overlay texture: `ScoreLayerPicture` has a
+   private constructor; its only factory is inside `OverlayProofReader`, whose only input is an `OverlayLayer`. The
+   reader never holds the camera's `SurfaceTexture`, a `SurfaceOutput`, the viewfinder slot or the renderer. Its
+   surface is its own `ImageReader`, never in `surfaceOutputs`, so StreamPack's render loop cannot draw the camera
+   into it. Its draw clears to transparent and runs the quad program, whose only sampler is the overlay's external
+   texture on unit 1. The upload's only body type is `ScoreLayerPicture`, so a photo's `Bitmap` cannot be sent there.
+4. **A build-failing source test, scoped to the proof's own files.** It reads the proof reader's files and the proof
+   type and fails if they name `takeSnapshot`, `snapshot(`, `glReadPixels`, `PixelCopy`, `MediaProjection`,
+   `SurfaceOutput`, the camera's `SurfaceTexture` or the renderer, or if `ScoreLayerPicture`'s constructor is anything
+   but private. It also fails if the manifest gains `FOREGROUND_SERVICE_MEDIA_PROJECTION`: the app has no screen
+   capture API, and nothing in this design adds one. It does not police Take photo, which is not a proof.
 5. **Nowhere to leak afterwards.** Memory only, never disk; never in a record line, log, snapshot or the JS layer; read
-   back only by the organiser through a one-hour signed URL.
+   back only by the organiser through a one-hour signed URL, and kept off the sponsor's token report by its kind
+   filter (§6.2.6).
+
+### 9.1 Privacy notice: draft entry (copy for the owner to approve, not approved)
+
+The privacy page (`apps/web/src/app/legal/privacy/page.tsx`, pinned by `privacy-sponsors.test.tsx`) describes
+proof-of-play stills as a still "of the stream" that "can show players". That stays true for the compositor and is
+wrong for the phone. **Draft** for a second list item, to be approved by the owner before it ships, with the test
+extended to pin it and read its durations from their declarations as the existing entry does:
+
+> **Sponsor proof pictures from the Seazn Club phone app:** when a match is streamed from the Seazn Club Android app
+> and a sponsor's card appears on air, the app makes one small picture of the score graphics alone: the scoreboard and
+> the sponsor's card, as drawn by our own score page. It contains no camera picture, so it shows no people and no
+> place, and it never contains the phone's screen, its notifications, other apps or the app's own controls. It is kept
+> in private storage with the record of that showing and is shown only to the organisation that streamed the match,
+> through web addresses that expire within an hour. It is deleted when the organisation's account is deleted, and a
+> picture whose showing was never recorded is deleted within two days after the stream ends.
+
+If the owner lets sponsors see these pictures (§12, Q1), the sentence "shown only to the organisation" changes with
+that answer.
 
 ## 10. Testing
 
-**Domain (no device, every push).** Web: `creditedSpan` and `airingVerdict` over a table from §6.1-6.2 written by
-hand; the phone-airings adapter against a real database (session resolution: no session, another code's session,
-ended inside and outside the window); the proof route's refusals in §6.2.2's order; the strategy sink (the compositor's
+**Domain (no device, every push).** Web: the credited view against a real database, over a table from §6.1-6.2 and
+§6.5 written by hand (pre-live start trimmed to `live_at`, never live → 0, wholly outside → 0 time and 0 shows, not in
+video → 0 and 0, proven capped at `in_video_ms`, unproven, compositor rows unchanged); every aggregate in §6.5's table
+before and after on compositor-only data (the same numbers); `aired` and `deleteUndoneUnaired` with a phone row of
+credit 0 (assignment deleted) and of credit > 0 (kept); the token report never rendering a `kind = 'phone'` frame; the
+phone-airings adapter (session resolution: `provisioning`, `warming`, `live`, `ending`, ended inside and outside the
+window, no session, another code's session; a start during GOING LIVE then its end both written); the compositor
+frame upsert still replacing and the phone insert never replacing; the proof route's refusals in §6.2.2's order; the strategy sink (the compositor's
 lines byte-identical before and after); `overlay-health` card words, queueing and the length bound. Capture core:
 `ProofPolicy` transitions (on, off, on-without-off, off-without-on, 60 s close, frame accounting, the degraded hold,
 drop rules); `TitleSignal` new words, length 128, bad characters; `Bodies.sponsorProof` against the vendored fixtures;
 a fake `ScoreLayerReader` that answers, answers null, and never answers. The JS fake engine is unchanged, because
 nothing crosses the bridge, and a test says so (the snapshot has no proof field).
 
-**Mutation.** Each guard once: the scope check in session resolution, first-proof-stands, `inVideoMs = 0` → credited 0,
-the trim's both bounds, the 30 min late bound, the title character set, the source test for `MediaProjection`.
+**Mutation.** Each guard once: the scope check in session resolution, the pre-live states accepted, first-proof-stands
+and the compositor-only replace, `inVideoMs = 0` → credited 0 and shown 0, the trim's both bounds, `aired` needing
+credit > 0, the token report's kind filter, the 30 min late bound, the title character set, each name in the proof
+files' source test and the private constructor.
 
 **The four questions (AGENTS §10).** (1) A second call: two `card-on`s, two proofs, a page reload re-sending its
 items, two phones on one court code. (2) An empty input: no `sid` held, a null image, a title word with an empty id,
@@ -347,7 +441,7 @@ sessions; moving Stage A's existing key-in-query read (§12, Q2).
 
 ## 13. Left to the builder
 
-Rate numbers; the batch and queue sizes; the trim's place in the end transition; the JPEG quality and the flat ground's
+Rate numbers; the batch and queue sizes; where the organiser's showings view sits (§6.2.6); the JPEG quality and the flat ground's
 grey; the record kinds' names; how the title queue holds a word (one frame or a fixed few ms); the proof reader's
 `ImageReader` format if a phone refuses RGBA_8888 (then PBO, §4); what `isStreaming()` reads during a reconnect, which
 decides whether reconnect time counts against `inVideoMs` (device-checked, item 6).
@@ -359,4 +453,6 @@ decides whether reconnect time counts against `inVideoMs` (device-checked, item 
 - Capture AGENTS §2: native owns the sponsor proof upload, as it owns the beat; it is not a bridge call.
 - Stage A spec: decision 5 and §6.1 item 3-4 (the organiser is told no proof is recorded) are superseded; §7's host mode
   gains "reports sponsor airings at `host=phone`".
-- Web: `sponsor_airings.writer`, `reported_*`; `sponsor_airing_frames.kind` and the proof columns, in one migration.
+- Web: `sponsor_airings.writer`; `sponsor_airing_frames.kind` and the proof columns; the `sponsor_airings_credited`
+  view, in one migration. The comments at `assign.ts:250` and `overlay-access.ts:12` (§6.5). The privacy page, once
+  the owner approves §9.1's copy.

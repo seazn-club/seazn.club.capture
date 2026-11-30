@@ -724,9 +724,14 @@ D2 §4.1, which stands for the reason it was made: no second render path).
 - **The viewfinder route never changes while a broadcast is held**, so the
   score never opens a gap in the outgoing video: the page lives for the whole
   pairing, and a rebuild of the screen, a background before air or a reconnect
-  does not reload it (spec §6.2.3). The slate carries no score.
-- **The score is never shed for heat** (owner, 2026-11-28: never cut animation
-  to save heat); the ladder (§8) is unchanged and heat is recorded.
+  does not reload it (spec §6.2.3; the background case is device-unproven until
+  the Stage A device check, since the spike did not meet it). The accepted
+  cost: a page first held mid-broadcast reaches the operator's preview only
+  after the broadcast ends (the controller's ruling, not the owner's). The
+  slate carries no score.
+- **The score is never shed for heat** (spec §6.2.6); the ladder (§8) is
+  unchanged and heat is recorded. The owner's part is animation only: never cut
+  animation to save heat (owner, 2026-11-28).
 - A phone that cannot draw the score (iOS, a refused display, an encoder that
   refuses) sends viewers no score and does not report whether it can (owner,
   2026-11-29, decision 20). Android only.

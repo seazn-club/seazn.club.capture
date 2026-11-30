@@ -166,7 +166,7 @@ null` with times (valid); `onAirMs` 60,001, a 81-character `momentId`, an extra 
 - [ ] **Step 4: Write failing Kotlin tests** in `BodiesTest`: `sponsor proof answers read as the vectors say` (every
       answer row, `expected` against the parsed kind), `a 2xx that is no JSON object is a retry, never stored`,
       `429 carries its Retry-After`, `401 is refused with its status`, `no answer is a retry with no status`, `every word in the contract's statuses maps: 429 Retry, other 4xx
-    Refused, 5xx Retry` (statuses read from the vendored file through `capture.contracts`, 11 words counted).
+  Refused, 5xx Retry` (statuses read from the vendored file through `capture.contracts`, 11 words counted).
 - [ ] **Step 5: Run** `cd modules/capture-engine/android/core && ./gradlew test --tests '*BodiesTest*'` — FAIL.
 - [ ] **Step 6: Implement** `Bodies.sponsorProof` (by status, then `result`, never throws) and
       `HttpAnswers.sponsorProof`.
@@ -375,7 +375,7 @@ first`.
     fun answered(q: QueueState, answer: ProofAnswer, nowMs: Long): Pair<QueueState, QueueOut>
   }
   // Bodies / HttpRequests
-  fun sponsorProofBody(proof: SponsorProof): String     // the contract's keys exactly; image base64 or null; capturedAt ISO-8601 UTC
+  fun sponsorProofBody(proof: SponsorProof): String     // the contract's keys exactly; image standard base64 with NO_WRAP (a line break is refused) or null; capturedAt ISO-8601 UTC
   fun sponsorProof(url: String, bearer: String, body: String): HttpRequest   // POST, as scoringLink
   ```
 - Rules: one in flight; a post only on `CLEAR`; `GONE` drops all (`dropped`, `reason: unpaired`); a 17th proof drops
@@ -391,7 +391,7 @@ proofs wait through ten retries and both go when the network returns` (Retry ×1
       `a retry never posts before its wait`; `a 429 with Retry-After 45 waits 45 s, not 2 s`; `one in flight: a second
 clear tick posts nothing until answered`.
 - [ ] **Step 2: Write failing `BodiesTest` cases**: `sponsor proof body is each request vector the contract accepts`
-      (build from each valid `requests` row and compare as JSON), `a null image writes null`, `the body never holds the
+      (build from each valid `requests` row and compare as JSON), `a null image writes null`, `a 40 KiB image encodes with no line break`, `the body never holds the
 tok`, `capturedAt is UTC with milliseconds`.
 - [ ] **Step 3: Run** `./gradlew test --tests '*ProofQueueTest*' --tests '*BodiesTest*'` — FAIL.
 - [ ] **Step 4: Implement** the queue, `Uplinks.of`, the body writer (`java.util.Base64`, no wrapping) and the request.

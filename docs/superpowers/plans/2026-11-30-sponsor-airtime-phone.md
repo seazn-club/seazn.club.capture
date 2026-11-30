@@ -29,7 +29,9 @@ overlay session's plan, in the web repo, not this one, delivered in two parts (�
    `docs/contracts/fixtures/capture-sponsor-proof.v1/` (names as the spec gives them, §7.2: **confirm at vendor time**),
    and `docs/contracts/capture-overlay-title.v1.json`, the web-owned contract for the whole title channel (Stage A's
    ready, alive:<n>, stale and fresh; card-on and card-off; the momentId encoding; the 128 cap; the queue rule; §6.3,
-   §7.3). Its fixtures folder, if any, and its key names: **confirm at vendor time**. Tasks 1-6 never wait for the
+   §7.3). Its fixtures folder is `docs/contracts/fixtures/capture-overlay-title.v1/` (root fixtures `valid-*` / `invalid-*`,
+   `momentid-*`, `timing-*`); its key names are the web's: each root `anyOf` branch's `title` is the word and its
+   `maxLength` the cap, plus `$defs.momentId` and `$defs.timing`. Tasks 1-6 never wait for the
    page's emitter, which ships later in the overlay team's branch after their T4 (§6.7, part 2).
 3. For the device check (Task 7) only: the proof route on staging (part 1) **and the page's emitter on staging**
    (part 2), since only the emitter writes card words.
@@ -103,6 +105,9 @@ Paths: `CORE` = `modules/capture-engine/android/core/src/main/kotlin/com/seazn/c
    pairing. Pinned in Task 6.
 5. **A camera rebuild mid-card** (two processors, one with a stale texture): only a processor whose layer has a
    picture takes the capture; another never answers null for it. Pinned in Task 5 (`ScoreFrames`).
+6. **A phone clock more than 10 min ahead:** the web refuses `capturedAt` ahead by more than 10 min with a final 422,
+   so every proof is lost. Accepted (Android's clock is network-synced); the record line `refused` with `status: 422`
+   makes it visible.
 
 ---
 
@@ -150,14 +155,18 @@ null` with times (valid); `onAirMs` 60,001, a 81-character `momentId`, an extra 
       `inVideoMs` greater than `onAirMs` as `schemaValid: true` with `serverAnswer: 400 invalid_item` (JSON Schema
       cannot compare two fields: the rule is the contract's prose and the server's check, so the schema admits
       it; the phone sends it as built and treats the 400 as final, never retried). Answer rows: 201 stored, 200 resent, 400 `invalid_moment`, 400 `invalid_item` (the web refuses a
-      contract-invalid proof per item, e.g. `inVideoMs` > `onAirMs`; final, never retried), 401, 404
-      `no_session`, 410 `too_late`, 413, 415, 422, 429 with `Retry-After: 30`, 503, a 200 with an HTML body, a 200
+      proof that breaks a rule the schema cannot state, e.g. `inVideoMs` > `onAirMs`; one proof per request; final,
+      never retried), 401, 404 `no_session`, 404 `not_a_stream_code`, 410 `too_late`, 413, 415, 422, 429 with `Retry-After: 30`, 503, a 200 with an HTML body, a 200
       `{"result":"other"}`. `sponsorProofBodies.test.ts` holds each request row to the contract's request schema and
       each JSON answer body to its answer or refusal `$defs`, as `scoringLinkBodies.test.ts` does, and pins the row
-      counts by hand.
+      counts by hand. It also reads every word of `$defs.statuses.properties.<word>.const` from the vendored
+      `capture-sponsor-proof.v1.json` (11 words, count pinned) and requires one answer row per word with the expected
+      kind: 429 `retry`, every other 4xx `refused`, a 5xx `retry` (`$defs.retryable.prefixItems[*].const` is
+      `rate_limited` and `unavailable`).
 - [ ] **Step 4: Write failing Kotlin tests** in `BodiesTest`: `sponsor proof answers read as the vectors say` (every
       answer row, `expected` against the parsed kind), `a 2xx that is no JSON object is a retry, never stored`,
-      `429 carries its Retry-After`, `401 is refused with its status`, `no answer is a retry with no status`.
+      `429 carries its Retry-After`, `401 is refused with its status`, `no answer is a retry with no status`, `every word in the contract's statuses maps: 429 Retry, other 4xx
+    Refused, 5xx Retry` (statuses read from the vendored file through `capture.contracts`, 11 words counted).
 - [ ] **Step 5: Run** `cd modules/capture-engine/android/core && ./gradlew test --tests '*BodiesTest*'` — FAIL.
 - [ ] **Step 6: Implement** `Bodies.sponsorProof` (by status, then `result`, never throws) and
       `HttpAnswers.sponsorProof`.
@@ -188,6 +197,7 @@ proof's answer`.
   data class CardOff(val momentId: String) : PageSignal
   // TitleSignal
   const val MAX_LENGTH = 128                 // the contract's cap
+  // alive:<n> accepts any digit run matching [1-9][0-9]*; the count's numeric value is never used (no toInt/toLong)
   val MOMENT_ID: Regex                      // the contract's momentId encoding; [A-Za-z0-9:._-]{1,80} per the spec
   val WORDS: Set<String>                    // ready, alive, stale, fresh, card-on, card-off: the parser's vocabulary
   ```
@@ -205,8 +215,11 @@ proof's answer`.
       `drift: the title contract is the reviewed one` (the file's sha256 equals a constant in this test, set when it
       is written: a re-vendor that changes the channel fails here until `TitleSignal` and this constant are reviewed
       together).
-      Key names for the file's words, cap and moment-id rule: **confirm at vendor time** and read them as the file
-      spells them.
+      Key names (the web's): the word set is the root `anyOf` branches' `title`s, the cap is each branch's `maxLength`
+      (there is no root cap key), the moment-id rule is `$defs.momentId.pattern`, and the fixtures are
+      `fixtures/capture-overlay-title.v1/`. The test also reads `valid-alive-large` (9007199254740991),
+      `valid-alive-at-cap` (108 digits, 128 characters) and `invalid-alive-zero` from that folder: the first two parse
+      to `Alive`, the third to null.
 - [ ] **Step 1b: Trim `TitleSignalTest`** to what the contract cannot say (null and non-prefixed titles, `alive:x`,
       `READY`, a page's own title); remove its hand-listed words now covered by `TitleContractTest`.
 - [ ] **Step 2: Write failing `OverlayPolicyTest` cases** (spec §6.3, cross-check I4: only a health word proves the
@@ -217,11 +230,16 @@ nothing`; `a card word on a refused page changes nothing`; `a card word between 
       (alive, card-on, card-off, alive: the same state and lines as alive, alive).
 - [ ] **Step 3: Run** `./gradlew test --tests '*TitleContractTest*' --tests '*TitleSignalTest*' --tests '*OverlayPolicyTest*'`
       — FAIL.
-- [ ] **Step 4: Implement.** `TitleSignal.parse` reads the two prefixes before `alive`; `OverlayPolicy.onSignal`
+- [ ] **Step 4: Implement.** The shipped Stage A `TitleSignal.alive` (PR #81) parses the count with `toIntOrNull`, so a
+      long count is no signal and `alive:0` is `Alive(0)`; this task changes both: `alive:` followed by a digit run
+      matching `[1-9][0-9]*` is an alive signal whatever its length, its value never read (keep `PageSignal.Alive`'s
+      field only if something reads it), and `alive:0` or a leading zero is no signal. `TitleSignal.parse` reads the
+      two prefixes before `alive`; `OverlayPolicy.onSignal`
       returns `s to out(s)` for `CardOn` and `CardOff`, whatever the word. `OverlayDriver` is unchanged in this task.
 - [ ] **Step 5: Run** the three tests, then `./gradlew test` — PASS. Mutate once each and watch `TitleContractTest`
       fail: the character class (allow `/`), `MAX_LENGTH` (127), a word dropped from `TitleSignal.WORDS`, one byte of the
-      vendored file (from a `cp` backup, restored after). And once more, watching `OverlayPolicyTest` fail: treat
+      vendored file (from a `cp` backup, restored after), and the old `toIntOrNull` parse put back (killed by
+      `valid-alive-large` and `valid-alive-at-cap`). And once more, watching `OverlayPolicyTest` fail: treat
       `CardOn` as `Alive` in `onSignal`. Restore every mutation from a `cp` backup.
 - [ ] **Step 6: Commit** `feat(engine): the score page's card-on and card-off title words`.
 

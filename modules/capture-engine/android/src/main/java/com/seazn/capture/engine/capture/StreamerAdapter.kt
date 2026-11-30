@@ -33,7 +33,6 @@ import com.seazn.capture.engine.core.CameraTouch
 import com.seazn.capture.engine.core.Command
 import com.seazn.capture.engine.core.Encode
 import com.seazn.capture.engine.core.MeterPoint
-import com.seazn.capture.engine.core.OverlayTargets
 import com.seazn.capture.engine.core.PanCentre
 import com.seazn.capture.engine.core.PairRequest
 import com.seazn.capture.engine.core.RecordEntry
@@ -50,7 +49,7 @@ import com.seazn.capture.engine.endpoints.EncoderDump
 import com.seazn.capture.engine.endpoints.EncoderTap
 import com.seazn.capture.engine.endpoints.RtmpDispatcher
 import com.seazn.capture.engine.overlay.OverlayProcessorFactory
-import com.seazn.capture.engine.overlay.OverlaySurfaceSource
+import com.seazn.capture.engine.overlay.PairingOverlay
 import com.seazn.capture.engine.preview.PreviewSizes
 import com.seazn.capture.engine.srt.SeaznSrtSink
 import io.github.thibaultbee.streampack.core.elements.encoders.AudioCodecConfig
@@ -108,7 +107,7 @@ class StreamerAdapter(
   /** N45: StreamPack's word that an open of a camera failed busy, from the same lines. */
   private val busies: Flow<String>,
   /** Stage A, Task 6: the pairing's score page (EngineHost's PairingOverlay), which outlives every streamer. */
-  overlay: OverlaySurfaceSource,
+  overlay: PairingOverlay,
 ) : Capture {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, t -> calls.failure(t) })
   private val shown = PeakMeter()
@@ -128,10 +127,10 @@ class StreamerAdapter(
 
   /**
    * Stage A: our copy of StreamPack's surface processor, which draws the score page's picture into the outputs the
-   * targets name. The source is the pairing's page (Task 6), which loads nothing until the policy is wired (Task 7);
-   * until then its targets are none: the camera alone, as with StreamPack's own.
+   * targets name. The source is the pairing's page (Task 6) and the targets are the session's (Task 7: the overlay
+   * policy's, none while the slate is up or no page is ready): until a page says ready, the camera alone.
    */
-  private val overlayFactory = OverlayProcessorFactory(overlay) { OverlayTargets.NONE }
+  private val overlayFactory = OverlayProcessorFactory(overlay, overlay::targets)
 
   /** Session 7, item 2: RTMPS's link reading, for the RTMPS attempt begun at its start. */
   private val rtmps = RtmpsLink()

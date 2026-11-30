@@ -822,7 +822,17 @@ class GlueRulesTest {
     }
     // Fix round 1, ruling 2: the processor is asked only when it routes the viewfinder; else the camera's own preview.
     assertTrue("val input = out?.takeIf(::routes)?.let { routed(it) }" in camera, "routed only when the processor says so: $camera")
-    assertTrue(Regex("""if \(out == null \|\| input == null\) \{\s+shift\(out, surfaces\.reset\(\)\)\s+real\.setPreview\(surface\)\s+return""").containsMatchIn(camera), "otherwise the view's own surface, as before Stage A: $camera")
+    assertTrue(Regex("""if \(out == null \|\| input == null\) \{\s+direct\(out, surface\)\s+return""").containsMatchIn(camera), "otherwise the view's own surface, as before Stage A: $camera")
+    // Task 7, carry 7: the camera writes the view's surface only once the processor let it go, by the tested rule.
+    val direct = body(camera, "private suspend fun direct(")
+    assertTrue(Regex("""val letGo = shift\(out, surfaces\.reset\(\)\)""").containsMatchIn(direct), "the hide first, and its answer kept: $direct")
+    assertTrue("ViewfinderRestart.afterHide(letGo, routedInput = fallback != null) == PreviewPath.ROUTED" in direct, "the tested rule decides: $direct")
+    assertTrue(direct.indexOf("afterHide") < direct.indexOf("real.setPreview(surface)"), "decided before the camera is given the view's surface: $direct")
+    assertTrue("letGo = withContext(Dispatchers.IO) { out.hideViewfinder(held) }" in body(camera, "private suspend fun shift("), "the hide's own answer")
+    // Task 7, carry 5: the route moved, so the preview is set again in the tested order, one caller at a time.
+    val reroute = body(camera, "suspend fun reroute()")
+    assertTrue("ViewfinderRestart.steps(given = surface != null, started = started, routed = routedNow, routes = routes)" in reroute, "the tested steps: $reroute")
+    assertEquals(6, Regex("""turn\.withLock \{""").findAll(camera).count(), "the five preview calls and the reroute, each whole: $camera")
     val factory = code(glue("OverlayProcessorFactory.kt"))
     assertTrue(
       Regex("""ViewfinderRoute\.routes\(page = source\.hasPage\(\), mayDrawOnPreview = targets\(\)\.drawsOn\(OverlayOutput\.PREVIEW\)\)""").containsMatchIn(factory),
@@ -1388,6 +1398,14 @@ class GlueRulesTest {
     assertEquals(1, Regex("""overlay\.open\(\)""").findAll(platform).count(), "opened at the Hold only")
     assertEquals(1, Regex("""overlay\.close\(\)""").findAll(platform).count(), "closed at the Release only")
     assertTrue(Regex("""val overlay = PairingOverlay \{ ScoreOverlayHost\(app\)""").containsMatchIn(glue("EngineHost.kt")), "one source for the engine's life")
-    assertTrue("private val overlayFactory = OverlayProcessorFactory(overlay) { OverlayTargets.NONE }" in code(glue("StreamerAdapter.kt")), "inert until Task 7: no targets")
+    // Task 7: the session drives it (AGENTS §13 class 1: each hand-off wired, not only typed).
+    assertTrue("private val overlayFactory = OverlayProcessorFactory(overlay, overlay::targets)" in code(glue("StreamerAdapter.kt")), "the processors read the session's targets")
+    assertTrue("override fun overlay(order: PageOrder) = overlay.order(order)" in platform, "the policy's orders reach the pairing's page")
+    assertTrue("override fun overlayTargets(targets: OverlayTargets) = overlay.aim(targets)" in platform, "and its targets")
+    assertTrue(Regex("""ScoreOverlayHost\(app\) \{ signal -> core\.overlaySignal\(signal\) \}""").containsMatchIn(glue("EngineHost.kt")), "what the page says reaches the policy")
+    val pairing = code(glue("PairingOverlay.kt"))
+    assertTrue("is PageOrder.Load -> host.load(order.url, order.env)" in pairing, "the load carries the build's environment (carry 4)")
+    assertTrue("fun targets(): OverlayTargets = aimed" in pairing && "@Volatile private var aimed" in pairing, "a volatile read on the GL thread (carry 6)")
+    assertTrue("rerouting = scope.launch { EngineHost.overlay(context).previewDrawn.collect { rerouted() } }" in code(glue("CapturePreviewView.kt")), "the preview sets itself again when the route moves (carry 5)")
   }
 }

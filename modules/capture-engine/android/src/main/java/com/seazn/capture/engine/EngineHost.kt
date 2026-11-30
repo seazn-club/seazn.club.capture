@@ -43,7 +43,7 @@ object EngineHost {
   val listener = OwnedSlot<(String, Map<String, Any?>) -> Unit>()
   val appContext = OwnedSlot<AppContext>()
 
-  private class Parts(val core: BridgeCore, val capture: Capture, val keeper: PairingKeeper, val record: RecordFile)
+  private class Parts(val core: BridgeCore, val capture: Capture, val keeper: PairingKeeper, val record: RecordFile, val overlay: PairingOverlay)
 
   @Volatile private var parts: Parts? = null
 
@@ -59,6 +59,9 @@ object EngineHost {
 
   /** The pairing's keeper, for the foreground service (Task 38). */
   fun keeper(context: Context): PairingKeeper = parts(context).keeper
+
+  /** Stage A, Task 7: the pairing's score page, for the preview, which sets itself again when its route moves. */
+  fun overlay(context: Context): PairingOverlay = parts(context).overlay
 
   /**
    * Re-review 4 cap: the app's return to the foreground (the module's lifecycle), for the capture's camera
@@ -98,8 +101,9 @@ object EngineHost {
     val cameras = CameraAvailability()
     val pose = PoseWatch(app, { core.readiness(pose = it) }, ::line)
     // C6 carry: the build encodes the side held (CD42), the pose watch's, never a constant.
-    // Stage A, Task 6: the pairing's score page, one source for every streamer; its signals reach the session in Task 7.
-    val overlay = PairingOverlay { ScoreOverlayHost(app) { _ -> } }
+    // Stage A, Task 6: the pairing's score page, one source for every streamer. Task 7: what the page says reaches the
+    // session's overlay policy; a signal only follows a load, which the core asks for, so the core exists by then.
+    val overlay = PairingOverlay { ScoreOverlayHost(app) { signal -> core.overlaySignal(signal) } }
     val capture = StreamerAdapter(app, FrameTally(), AttemptSignals(), cameras, coreCalls { core }, pose::side, cameraLosses, busyOpens, overlay)
     val device = DeviceSampler(app, report, toCore)
     val keeper = keeper(app) { core }
@@ -119,7 +123,7 @@ object EngineHost {
       core.log("warn", "watch-failed", mapOf("action" to "exit-read", "error" to e.javaClass.simpleName))
     }
     startWatchers(app, cameras, capture, device, report, toCore)
-    return Parts(core, capture, keeper, record)
+    return Parts(core, capture, keeper, record, overlay)
   }
 
   /** CD32, I2: the AppContext is read at request time, so a JS reload's new module is the one asked. */

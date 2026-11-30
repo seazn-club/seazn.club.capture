@@ -4,11 +4,13 @@ import android.os.Handler
 import android.os.Looper
 import com.seazn.capture.engine.adapter.HttpOutcome
 import com.seazn.capture.engine.adapter.HttpRequest
+import com.seazn.capture.engine.adapter.PageOrder
 import com.seazn.capture.engine.adapter.Platform
 import com.seazn.capture.engine.adapter.PlatformFacts
 import com.seazn.capture.engine.adapter.RecordFile
 import com.seazn.capture.engine.capture.Capture
 import com.seazn.capture.engine.core.Command
+import com.seazn.capture.engine.core.OverlayTargets
 import com.seazn.capture.engine.core.PairRequest
 import com.seazn.capture.engine.core.RecordEntry
 import com.seazn.capture.engine.http.HttpPort
@@ -64,6 +66,12 @@ class AndroidPlatform(
   }
 
   override fun http(request: HttpRequest, answer: (HttpOutcome) -> Unit) = http.send(request, answer)
+
+  /** Stage A, Task 7: the policy's load or blank, to the pairing's page host (none outside a Hold and its Release). */
+  override fun overlay(order: PageOrder) = overlay.order(order)
+
+  /** Stage A, Task 7: the outputs the score is drawn on, which the processors read once a camera frame. */
+  override fun overlayTargets(targets: OverlayTargets) = overlay.aim(targets)
 
   /** CD37: BridgeCore decides when; the capture opens for the pairing it was asked for, or closes. */
   override fun capture(wanted: Boolean, request: PairRequest?) {

@@ -20,6 +20,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.WebView
 import android.widget.FrameLayout
+import com.seazn.capture.engine.core.Environment
 import com.seazn.capture.engine.core.OverlayPageRules
 import com.seazn.capture.engine.core.PageHost
 import com.seazn.capture.engine.core.PageLoad
@@ -29,8 +30,8 @@ import com.seazn.capture.engine.core.TitleSignal
 
 /** The page's control, for the pairing's owner (Task 7 drives it from the overlay policy). */
 interface ScorePage {
-  /** Loads [url] on the private display, making it at the first load. The URL already passed `Hosts.onSeazn`. */
-  fun load(url: String)
+  /** Loads [url] on the private display, making it at the first load, only when https on [env]'s Seazn host (Task 7, carry 4). */
+  fun load(url: String, env: Environment)
 
   /** A blank page; the display is kept. */
   fun clear()
@@ -99,8 +100,8 @@ class ScoreOverlayHost(context: Context, private val onSignal: (PageSignal) -> U
     }
   }
 
-  override fun load(url: String) {
-    main.post { loadNow(url) }
+  override fun load(url: String, env: Environment) {
+    main.post { loadNow(url, env) }
   }
 
   override fun clear() {
@@ -135,8 +136,8 @@ class ScoreOverlayHost(context: Context, private val onSignal: (PageSignal) -> U
     surface = null
   }
 
-  private fun loadNow(url: String) {
-    when (page.load(url)) {
+  private fun loadNow(url: String, env: Environment) {
+    when (page.load(url, env)) {
       PageLoad.RELEASED -> return
       PageLoad.OFF_SEAZN -> {
         say(PageSignal.Failed)

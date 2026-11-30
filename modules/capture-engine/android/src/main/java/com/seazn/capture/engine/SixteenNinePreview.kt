@@ -5,7 +5,9 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.util.Size
 import android.view.Surface
+import com.seazn.capture.engine.core.PreviewPath
 import com.seazn.capture.engine.core.Shift
+import com.seazn.capture.engine.core.ViewfinderRestart
 import com.seazn.capture.engine.core.ViewfinderSurfaces
 import com.seazn.capture.engine.overlay.ViewfinderOutput
 import com.seazn.capture.engine.preview.OneFor
@@ -25,6 +27,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** The sizes a camera lists for the class a preview asks about, as (width, height). */
@@ -53,6 +57,15 @@ class SixteenNineCamera(private val real: ICameraSource, private val sizes: List
   /** The token of this wrapper's show the processor holds, or null: a hide names it (fix round 1, finding 1). */
   private var token: Long? = null
 
+  /**
+   * Task 7, carry 5: PreviewView's calls and [reroute] each run whole, one at a time, so a reroute never lands between a
+   * set and its start. Under it: the view's surface last set, whether the preview was set routed, and started.
+   */
+  private val turn = Mutex()
+  private var view: Surface? = null
+  private var routedNow = false
+  private var started = false
+
   override fun <T> getPreviewSize(targetSize: Size, targetClass: Class<T>): Size {
     val (width, height) = PreviewSizes.answer(sizes(real.cameraId, targetClass)) { real.getPreviewSize(targetSize, targetClass).let { it.width to it.height } }
     return Size(width, height)
@@ -64,47 +77,98 @@ class SixteenNineCamera(private val real: ICameraSource, private val sizes: List
    * routes the viewfinder (a page that may draw on the preview); otherwise, as without our processor or when it cannot
    * give its input in time, the camera previews into the view's surface exactly as before Stage A.
    */
-  override suspend fun setPreview(surface: Surface) {
+  override suspend fun setPreview(surface: Surface) = turn.withLock { set(surface) }
+
+  // The interface's default calls setPreview then startPreview on the delegate, which would skip ours.
+  override suspend fun startPreview(surface: Surface) =
+    turn.withLock {
+      set(surface)
+      try {
+        start()
+      } catch (t: Throwable) {
+        withContext(NonCancellable) { reset() }
+        throw t
+      }
+    }
+
+  override suspend fun startPreview() = turn.withLock { start() }
+
+  // Fix round 1, finding 3: a stop or reset that throws still hides the viewfinder.
+  override suspend fun stopPreview() =
+    turn.withLock {
+      try {
+        real.stopPreview()
+      } finally {
+        started = false
+        withContext(NonCancellable) { shift(viewfinder(), surfaces.stop()) }
+      }
+    }
+
+  override suspend fun resetPreview() = turn.withLock { reset() }
+
+  /**
+   * Task 7, carry 5: the route is read only at a set, so when it moves (a page says ready, a stale score is removed, a
+   * page is cleared) the preview is set again, in [ViewfinderRestart]'s order: the camera stopped, the set (which lets
+   * the processor's viewfinder go first, carry 7), started again. Nothing when the route has not moved.
+   */
+  suspend fun reroute() =
+    turn.withLock {
+      val surface = view
+      val routes = viewfinder()?.let(::routes) ?: false
+      for (step in ViewfinderRestart.steps(given = surface != null, started = started, routed = routedNow, routes = routes)) {
+        when (step) {
+          ViewfinderRestart.Step.STOP -> real.stopPreview()
+          ViewfinderRestart.Step.SET -> set(checkNotNull(surface))
+          ViewfinderRestart.Step.START -> start()
+        }
+      }
+    }
+
+  private suspend fun set(surface: Surface) {
+    view = surface
     val out = viewfinder()
     val input = out?.takeIf(::routes)?.let { routed(it) }
     if (out == null || input == null) {
-      shift(out, surfaces.reset())
-      real.setPreview(surface)
+      direct(out, surface)
       return
     }
+    showRouted(out, surface, input)
+  }
+
+  /**
+   * The camera's own preview, as before Stage A. Carry 7: a viewfinder the processor has not confirmed let go would give
+   * the view's surface two producers, so the camera stays routed then, when the processor's input can be had.
+   */
+  private suspend fun direct(out: ViewfinderOutput?, surface: Surface) {
+    val letGo = shift(out, surfaces.reset())
+    val fallback = if (out != null && !letGo) routed(out) else null
+    if (ViewfinderRestart.afterHide(letGo, routedInput = fallback != null) == PreviewPath.ROUTED) {
+      Logger.w(TAG, "Viewfinder not let go: staying routed")
+      showRouted(checkNotNull(out), surface, checkNotNull(fallback))
+      return
+    }
+    real.setPreview(surface)
+    routedNow = false
+  }
+
+  private suspend fun showRouted(out: ViewfinderOutput, surface: Surface, input: Surface) {
     shift(out, surfaces.set(surface))
     real.setPreview(input)
+    routedNow = true
   }
 
-  // The interface's default calls setPreview then startPreview on the delegate, which would skip ours.
-  override suspend fun startPreview(surface: Surface) {
-    setPreview(surface)
-    try {
-      startPreview()
-    } catch (t: Throwable) {
-      withContext(NonCancellable) { resetPreview() }
-      throw t
-    }
-  }
-
-  override suspend fun startPreview() {
+  private suspend fun start() {
     shift(viewfinder(), surfaces.start())
     real.startPreview()
+    started = true
   }
 
-  // Fix round 1, finding 3: a stop or reset that throws still hides the viewfinder.
-  override suspend fun stopPreview() {
-    try {
-      real.stopPreview()
-    } finally {
-      withContext(NonCancellable) { shift(viewfinder(), surfaces.stop()) }
-    }
-  }
-
-  override suspend fun resetPreview() {
+  private suspend fun reset() {
     try {
       real.resetPreview()
     } finally {
+      started = false
+      view = null
       withContext(NonCancellable) { shift(viewfinder(), surfaces.reset()) }
     }
   }
@@ -128,14 +192,19 @@ class SixteenNineCamera(private val real: ICameraSource, private val sizes: List
       null
     }
 
-  /** The hide first, by this wrapper's token, then the show; off the main thread (each waits for the GL thread, bounded). */
-  private suspend fun shift(out: ViewfinderOutput?, shift: Shift<Surface>) {
-    if (out == null) return
+  /**
+   * The hide first, by this wrapper's token, then the show; off the main thread (each waits for the GL thread, bounded).
+   * True when nothing is left held: no hide was needed, or the processor confirmed it (carry 7).
+   */
+  private suspend fun shift(out: ViewfinderOutput?, shift: Shift<Surface>): Boolean {
+    if (out == null) return true
+    var letGo = true
     if (shift.hide != null) {
-      token?.let { held -> withContext(Dispatchers.IO) { out.hideViewfinder(held) } }
+      token?.let { held -> letGo = withContext(Dispatchers.IO) { out.hideViewfinder(held) } }
       token = null
     }
     shift.show?.let { surface -> token = withContext(Dispatchers.IO) { out.showViewfinder(surface) } }
+    return letGo
   }
 
   private companion object {
@@ -159,6 +228,11 @@ class SixteenNineProvider(private val real: IWithVideoSource, scope: CoroutineSc
 
   private fun through(source: IVideoSource?): IVideoSource? = if (source is ICameraSource) cameras.of(source) else source
 
+  /** Task 7, carry 5: the camera this provider shows now sets its preview again if its route moved. */
+  suspend fun reroute() {
+    cameras.current()?.reroute()
+  }
+
   override val videoInput: IVideoInput =
     object : IVideoInput by real.videoInput {
       override val sourceFlow: StateFlow<IVideoSource?> =
@@ -177,4 +251,9 @@ class SixteenNineBinding(scope: CoroutineScope, sizes: ListedSizes) {
   private val providers = ScopedOneFor<IWithVideoSource, SixteenNineProvider>(scope) { streamer, own -> SixteenNineProvider(streamer, own, sizes) }
 
   fun of(streamer: IWithVideoSource?): SixteenNineProvider? = providers.of(streamer)
+
+  /** Task 7, carry 5: the bound streamer's camera sets its preview again if its route moved; nothing unbound. */
+  suspend fun reroute() {
+    providers.current()?.reroute()
+  }
 }

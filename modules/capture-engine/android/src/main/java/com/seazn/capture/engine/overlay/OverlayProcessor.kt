@@ -583,7 +583,7 @@ internal class OverlayProcessor(
      * [GL_WAIT_MS] (the surface's own callback is waiting): a draw to a gone surface then fails and is skipped. A token
      * that is not the current show's (an old camera wrapper's, after a switch) lets nothing go.
      */
-    override fun hideViewfinder(token: Long) {
+    override fun hideViewfinder(token: Long): Boolean =
         try {
             submitSafely {
                 viewfinder.hide(token)?.let { renderer.unregisterOutputSurface(it) }
@@ -592,8 +592,8 @@ internal class OverlayProcessor(
                 .get(GL_WAIT_MS, TimeUnit.MILLISECONDS)
         } catch (t: Throwable) {
             Logger.w(TAG, "Viewfinder hide unconfirmed", t)
+            false
         }
-    }
 
     /** Changed by Seazn (GL thread): [surface] becomes the viewfinder; a different one held is let go first. */
     private fun addViewfinder(surface: Surface): Long {

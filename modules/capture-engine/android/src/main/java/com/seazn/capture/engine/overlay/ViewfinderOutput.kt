@@ -22,8 +22,11 @@ interface ViewfinderOutput {
   /** [surface] is on screen, drawn from the next preview frame; a different one shown before is let go. Bounded wait. */
   fun showViewfinder(surface: Surface): Long
 
-  /** The show [token] named is going: returns once it is let go, or after a bounded wait. A stale token does nothing. */
-  fun hideViewfinder(token: Long)
+  /**
+   * The show [token] named is going: returns once it is let go, or after a bounded wait. A stale token does nothing.
+   * True when the GL thread confirmed it in time (Task 7, carry 7: only then may the camera write the view's surface).
+   */
+  fun hideViewfinder(token: Long): Boolean
 
   companion object {
     /** A show the processor did not confirm in time: no hide can name it, and the next show or the release lets it go. */

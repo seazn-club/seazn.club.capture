@@ -50,6 +50,7 @@ class BroadcastDescriptor(
    * a Cloudflare token on a Seazn-hosted broadcast (web T7), and the score page's URL, which carries its key; protected
    * with the answer, before any line could quote them. The snapshot still hands the watch URL to JS, for the hidden What
    * viewers see.
+   * The playback URL is masked by this secrets(), not by the shared scrub vectors (`SessionConfig.secrets`, P5).
    */
   fun secrets(): List<String> =
     (listOfNotNull(primary, fallback)

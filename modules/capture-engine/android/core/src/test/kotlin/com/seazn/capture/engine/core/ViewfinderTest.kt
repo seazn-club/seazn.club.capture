@@ -12,20 +12,25 @@ import kotlin.test.assertTrue
  * the spec's and the coordinator's ruling's, written out, never the code's.
  */
 class ViewfinderRouteTest {
+  // Task 7, fix round 1 (controller's ruling): keyed on a page held for the pairing (a load issued and not cleared),
+  // never on the targets; on air (Arming to the broadcast's end) the route in place stays, since every re-set of the
+  // preview recreates the camera session, the encoder's surface with it, and gaps the viewers' video.
   @Test
-  fun `no page means a direct viewfinder`() {
-    assertFalse(ViewfinderRoute.routes(page = false, mayDrawOnPreview = true))
-    assertFalse(ViewfinderRoute.routes(page = false, mayDrawOnPreview = false))
+  fun `off air no page held means a direct viewfinder`() {
+    assertFalse(ViewfinderRoute.routes(pageHeld = false, onAir = false, routedNow = false))
+    assertFalse(ViewfinderRoute.routes(pageHeld = false, onAir = false, routedNow = true))
   }
 
   @Test
-  fun `a page that may draw on the preview routes the viewfinder`() {
-    assertTrue(ViewfinderRoute.routes(page = true, mayDrawOnPreview = true))
+  fun `off air a page held routes the viewfinder`() {
+    assertTrue(ViewfinderRoute.routes(pageHeld = true, onAir = false, routedNow = false))
+    assertTrue(ViewfinderRoute.routes(pageHeld = true, onAir = false, routedNow = true))
   }
 
   @Test
-  fun `a page that may not draw on the preview leaves the viewfinder direct`() {
-    assertFalse(ViewfinderRoute.routes(page = true, mayDrawOnPreview = false))
+  fun `on air the route in place stays, whatever the page`() {
+    assertFalse(ViewfinderRoute.routes(pageHeld = true, onAir = true, routedNow = false), "a first page mid-broadcast waits for its end")
+    assertTrue(ViewfinderRoute.routes(pageHeld = false, onAir = true, routedNow = true), "a page gone mid-broadcast waits for its end")
   }
 }
 

@@ -1,12 +1,18 @@
 package com.seazn.capture.engine.core
 
 /**
- * Fix round 1, ruling 2: whether the camera previews through our processor. Only when the pairing's page is attached
- * and may draw on the preview; otherwise the camera previews straight into the view's surface, as before Stage A, and
- * pays for no GL viewfinder.
+ * Whether the camera previews through our processor. Task 7, fix round 1 (controller's ruling): only while a page is
+ * held for the pairing (a load issued and not cleared), never by the targets, which move at every ready, stale, fresh
+ * and failure: the processor draws the camera alone on a viewfinder the targets leave out. Otherwise the camera
+ * previews straight into the view's surface, as before Stage A, and pays for no GL viewfinder.
+ *
+ * On air (Arming to the broadcast's end) the route in place stays, whatever the page: in StreamPack 3.2.1 a re-set of
+ * the preview recreates the camera session (`setPreview` -> `addOutput` -> `restartSessionUnsafe`), the encoder's
+ * surface with it, which gaps the viewers' video. A wanted change waits for the broadcast's end. The cost: a page first
+ * held mid-broadcast is not on the operator's preview until then (the viewers' video has it, by the targets).
  */
 object ViewfinderRoute {
-  fun routes(page: Boolean, mayDrawOnPreview: Boolean): Boolean = page && mayDrawOnPreview
+  fun routes(pageHeld: Boolean, onAir: Boolean, routedNow: Boolean): Boolean = if (onAir) routedNow else pageHeld
 }
 
 /**

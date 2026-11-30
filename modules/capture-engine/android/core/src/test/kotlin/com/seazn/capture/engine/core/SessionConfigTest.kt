@@ -76,6 +76,16 @@ class SessionConfigTest {
   }
 
   @Test
+  fun `the snapshot's broadcast never prints its watch URL`() {
+    val watch = "https://customer-x.cloudflarestream.com/eyJhbGciOiJSUzI1NiJ9.e30.c2ln/manifest/video.m3u8"
+    val view = BroadcastView("sess_42", Cause.AUTOMATIC, watch, "A v B", mapOf(Transport.SRT to 183, Transport.RTMPS to 180), 300, "realtime", srtOffered = true)
+    val printed = view.toString()
+    assertFalse(watch in printed || "eyJhbGciOiJSUzI1NiJ9" in printed, printed)
+    assertTrue("sess_42" in printed && "A v B" in printed, "the rest still prints: $printed")
+    assertEquals(watch, view.playbackUrl, "the field itself is untouched: JS reads it")
+  }
+
+  @Test
   fun `an RTMPS url that carries its key never prints it - the url is masked`() {
     val keyed = RtmpsTarget(Configs.rtmps.url + Configs.STREAM_KEY, Configs.STREAM_KEY)
     val printed = listOf(keyed.toString(), Configs.valid(fallback = keyed).toString(), Configs.descriptor(fallback = keyed).toString())

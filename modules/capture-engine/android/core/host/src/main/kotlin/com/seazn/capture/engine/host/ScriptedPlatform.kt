@@ -105,6 +105,8 @@ class ScriptedPlatform(private val server: ScriptedServer, private val write: (S
 
   override fun overlayTargets(targets: OverlayTargets) = diagnostic("overlay targets $targets")
 
+  override fun overlayRoute(routed: Boolean) = diagnostic("overlay route $routed")
+
   fun shutdown() {
     executor.shutdownNow()
   }

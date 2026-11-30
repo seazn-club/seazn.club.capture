@@ -21,9 +21,7 @@ package com.seazn.capture.engine.overlay
 
 import android.content.Context
 import android.graphics.SurfaceTexture
-import com.seazn.capture.engine.core.OverlayOutput
 import com.seazn.capture.engine.core.OverlayTargets
-import com.seazn.capture.engine.core.ViewfinderRoute
 import io.github.thibaultbee.streampack.core.elements.processing.video.ISurfaceProcessor
 import io.github.thibaultbee.streampack.core.elements.processing.video.ISurfaceProcessorInternal
 import io.github.thibaultbee.streampack.core.elements.utils.av.video.DynamicRangeProfile
@@ -59,7 +57,11 @@ interface OverlaySurfaceSource {
  * draws, or [OverlayTargets.NONE], is the camera alone.
  */
 @OptIn(InternalStreamPackApi::class)
-class OverlayProcessorFactory(private val source: OverlaySurfaceSource, private val targets: () -> OverlayTargets) :
+class OverlayProcessorFactory(
+  private val source: OverlaySurfaceSource,
+  private val targets: () -> OverlayTargets,
+  private val routed: () -> Boolean,
+) :
   ISurfaceProcessor.Factory {
   override fun create(
     context: Context,
@@ -75,13 +77,12 @@ class OverlayProcessorFactory(private val source: OverlaySurfaceSource, private 
     )
 
   /**
-   * Fix round 1, ruling 2: whether the camera previews through the processor, asked at each preview set. Only with a
-   * page loaded ([OverlaySurfaceSource.hasPage]; Task 6, ruling 3) that may draw on the preview; otherwise the
-   * viewfinder is the camera's straight into the view, as before Stage A. Until Task 7 loads a page and names the
-   * targets it is always false.
+   * Whether the camera previews through the processor, asked at each preview set: the session's route ([routed];
+   * core `ViewfinderRoute`, Task 7 fix round 1): while a page is held for the pairing, and never moved while a
+   * broadcast is held. Otherwise the viewfinder is the camera's straight into the view, as before Stage A. A routed
+   * viewfinder the targets leave out is drawn with the camera alone.
    */
-  fun routesViewfinder(): Boolean =
-    ViewfinderRoute.routes(page = source.hasPage(), mayDrawOnPreview = targets().drawsOn(OverlayOutput.PREVIEW))
+  fun routesViewfinder(): Boolean = routed()
 
   private companion object {
     /** StreamPack's `DispatcherProvider.THREAD_NAME_GL`, which is internal to it. */

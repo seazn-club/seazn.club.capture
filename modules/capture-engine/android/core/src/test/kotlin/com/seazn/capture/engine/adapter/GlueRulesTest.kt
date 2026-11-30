@@ -834,10 +834,9 @@ class GlueRulesTest {
     assertTrue("ViewfinderRestart.steps(given = surface != null, started = started, routed = routedNow, routes = routes)" in reroute, "the tested steps: $reroute")
     assertEquals(6, Regex("""turn\.withLock \{""").findAll(camera).count(), "the five preview calls and the reroute, each whole: $camera")
     val factory = code(glue("OverlayProcessorFactory.kt"))
-    assertTrue(
-      Regex("""ViewfinderRoute\.routes\(page = source\.hasPage\(\), mayDrawOnPreview = targets\(\)\.drawsOn\(OverlayOutput\.PREVIEW\)\)""").containsMatchIn(factory),
-      "the tested rule, over a page loaded (Task 6, ruling 3) and the preview's target: $factory",
-    )
+    // Task 7, fix round 1: the route is the session's (core ViewfinderRoute: a page held, never moved on air), never the targets.
+    assertTrue("fun routesViewfinder(): Boolean = routed()" in factory, "the session's route, read at each set: $factory")
+    assertFalse("drawsOn" in factory, "never keyed on the targets, which move at every ready, stale and failure: $factory")
     assertTrue(Regex("""override fun <T> getPreviewSize\(targetSize: Size, targetClass: Class<T>\): Size \{""").containsMatchIn(camera), "the preview's size: $camera")
     assertTrue(Regex("""PreviewSizes\.answer\(sizes\(real\.cameraId, targetClass\)\) \{ real\.getPreviewSize\(targetSize, targetClass\)""").containsMatchIn(camera), "answered by the tested seam, StreamPack's own answer the fallback: $camera")
     val provider = body(glue, "class SixteenNineProvider(")
@@ -1397,15 +1396,17 @@ class GlueRulesTest {
     assertTrue(Regex("""Command\.Release -> \{[^}]*overlay\.close\(\)\s*\}""").containsMatchIn(platform), "and released at its Release")
     assertEquals(1, Regex("""overlay\.open\(\)""").findAll(platform).count(), "opened at the Hold only")
     assertEquals(1, Regex("""overlay\.close\(\)""").findAll(platform).count(), "closed at the Release only")
-    assertTrue(Regex("""val overlay = PairingOverlay \{ ScoreOverlayHost\(app\)""").containsMatchIn(glue("EngineHost.kt")), "one source for the engine's life")
+    assertTrue(Regex("""val overlay = PairingOverlay \{ epoch -> ScoreOverlayHost\(app\)""").containsMatchIn(glue("EngineHost.kt")), "one source for the engine's life")
     // Task 7: the session drives it (AGENTS §13 class 1: each hand-off wired, not only typed).
-    assertTrue("private val overlayFactory = OverlayProcessorFactory(overlay, overlay::targets)" in code(glue("StreamerAdapter.kt")), "the processors read the session's targets")
+    assertTrue("private val overlayFactory = OverlayProcessorFactory(overlay, overlay::targets, overlay::routed)" in code(glue("StreamerAdapter.kt")), "the processors read the session's targets")
     assertTrue("override fun overlay(order: PageOrder) = overlay.order(order)" in platform, "the policy's orders reach the pairing's page")
     assertTrue("override fun overlayTargets(targets: OverlayTargets) = overlay.aim(targets)" in platform, "and its targets")
-    assertTrue(Regex("""ScoreOverlayHost\(app\) \{ signal -> core\.overlaySignal\(signal\) \}""").containsMatchIn(glue("EngineHost.kt")), "what the page says reaches the policy")
+    assertTrue(Regex("""PairingOverlay \{ epoch -> ScoreOverlayHost\(app\) \{ signal -> core\.overlaySignal\(epoch, signal\) \} \}""").containsMatchIn(glue("EngineHost.kt")), "what the page says reaches the policy, with its host's number (fix round 1)")
+    assertTrue("private val slot = PairingPage { make(++made) }" in code(glue("PairingOverlay.kt")), "a host is numbered when it is made, as the core numbers a Hold with none held")
+    assertTrue("override fun overlayRoute(routed: Boolean) = overlay.route(routed)" in platform, "the session's route reaches the preview")
     val pairing = code(glue("PairingOverlay.kt"))
     assertTrue("is PageOrder.Load -> host.load(order.url, order.env)" in pairing, "the load carries the build's environment (carry 4)")
     assertTrue("fun targets(): OverlayTargets = aimed" in pairing && "@Volatile private var aimed" in pairing, "a volatile read on the GL thread (carry 6)")
-    assertTrue("rerouting = scope.launch { EngineHost.overlay(context).previewDrawn.collect { rerouted() } }" in code(glue("CapturePreviewView.kt")), "the preview sets itself again when the route moves (carry 5)")
+    assertTrue("rerouting = scope.launch { EngineHost.overlay(context).viewfinderRouted.collect { rerouted() } }" in code(glue("CapturePreviewView.kt")), "the preview sets itself again when the route moves (carry 5)")
   }
 }

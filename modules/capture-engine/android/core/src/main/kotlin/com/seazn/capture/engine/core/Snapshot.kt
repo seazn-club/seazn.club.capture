@@ -165,7 +165,11 @@ data class PairingView(
   val overlay: OverlayWord = OverlayWord.OFF,
 )
 
-/** The broadcast's non-secret fields: no ingest URL, stream id, key or passphrase. */
+/**
+ * The broadcast's fields JS reads: no ingest URL, stream id, key or passphrase. [playbackUrl] is a credential (its path
+ * carries the watch token): JS needs it for the viewers' picture check, so it crosses the bridge, but it never prints
+ * ([toString]) and native's record masks it by the descriptor's secrets (`BroadcastDescriptor.secrets`).
+ */
 data class BroadcastView(
   val sid: String,
   val cause: Cause,
@@ -176,7 +180,11 @@ data class BroadcastView(
   val scoreUpdates: String,
   /** A18: false when the server offered RTMPS alone; Diagnostics shows "RTMPS only" (the A18 amendment note in `docs/specs/2026-10-01-s1-amendment-stable-code-design.md`). */
   val srtOffered: Boolean,
-)
+) {
+  override fun toString(): String =
+    "BroadcastView(sid=$sid, cause=$cause, playbackUrl=***, label=$label, holdWindowSeconds=$holdWindowSeconds, " +
+      "maxDurationMinutes=$maxDurationMinutes, scoreUpdates=$scoreUpdates, srtOffered=$srtOffered)"
+}
 
 data class ReadyView(val camera: Boolean, val sound: Boolean, val network: Boolean, val held: Boolean) {
   companion object {

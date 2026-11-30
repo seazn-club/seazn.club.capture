@@ -235,11 +235,12 @@ class BridgeCore(
   fun forget() = report(Input.Forget)
 
   /**
-   * Stage A, Task 7, from any thread (the page host's main thread): what the pairing's score page said. Its word reaches
-   * the snapshot at the next publish, within a tick; the outputs drawn on change at once.
+   * Stage A, Task 7, from any thread (the page host's main thread): what the pairing's score page said, from the host
+   * made at the [epoch]th Hold (fix round 1: a released host's late word is dropped). Its word reaches the snapshot at
+   * the next publish, within a tick; the outputs drawn on change at once.
    */
-  fun overlaySignal(signal: PageSignal) {
-    guarded.schedule(0) { overlaid("signal") { overlay.signal(signal, engine.phase, clock.monotonicMs()) } }
+  fun overlaySignal(epoch: Long, signal: PageSignal) {
+    guarded.schedule(0) { overlaid("signal") { overlay.signal(epoch, signal, engine.phase, clock.monotonicMs()) } }
   }
 
   /** From any thread: a failure the glue caught on its own scope (CD9). */

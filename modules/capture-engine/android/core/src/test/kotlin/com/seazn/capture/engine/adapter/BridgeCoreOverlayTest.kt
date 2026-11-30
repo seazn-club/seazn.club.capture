@@ -59,10 +59,14 @@ class BridgeCoreOverlayTest : BridgeCoreTestKit() {
     scheduler.advanceBy(1_500)
   }
 
-  private fun signal(signal: PageSignal) {
-    core.overlaySignal(signal)
+  /** The page's word, from the host made at the pairing's [epoch]th Hold (the current one's by default). */
+  private fun signal(signal: PageSignal, epoch: Long = holds()) {
+    core.overlaySignal(epoch, signal)
     scheduler.advanceBy(0)
   }
+
+  /** How many pairings' hosts were made: each Hold makes one, numbered from 1, as PairingOverlay numbers them. */
+  private fun holds() = platform.executed.count { it == Command.Hold }.toLong()
 
   /** [ms] of a healthy page: it says alive every 10 s, as the page contract's keepalive does. */
   private fun aliveFor(ms: Long) {
@@ -388,5 +392,91 @@ class BridgeCoreOverlayTest : BridgeCoreTestKit() {
     assertEquals(setOf("overlay-source", "overlay-ready", "overlay-stale", "overlay-removed", "overlay-fresh", "overlay-failed", "overlay-refused"), overlay.map { it.getString("kind") }.toSet())
     val undecided = overlay.flatMap { line -> listOfNotNull(line.getString("kind").takeUnless { it in list.getJSONObject("kinds").keySet() }) + line.keySet().filterNot { it in decided } }
     assertEquals(emptyList(), undecided)
+  }
+
+  // ---- Fix round 1: the score never interrupts the outgoing video ----
+
+  /**
+   * Controller's ruling: every re-set of the preview recreates StreamPack 3.2.1's camera session (`setPreview` ->
+   * `addOutput` -> `restartSessionUnsafe`), the encoder's surface with it, so on air the viewfinder's route never moves.
+   * Each route change here is one re-set in the glue; the processor draws the camera alone when the targets drop PREVIEW.
+   */
+  @Test
+  fun `on air no page event re-sets the preview`() {
+    serve(waitingUrl = null, sessionUrl = page1)
+    paired()
+    goLive()
+    assertEquals("publishing", state())
+    assertEquals(listOf(page1), loads().map { it.url }, "a first load mid-broadcast")
+    signal(PageSignal.Ready)
+    assertEquals(drawsBoth, aimed(), "the score is drawn on air, through the targets")
+    signal(PageSignal.Stale)
+    scheduler.advanceBy(OverlayPolicy.REMOVE_AFTER_MS + Engine.TICK_MS)
+    assertEquals(OverlayTargets.NONE, aimed(), "the stale removal")
+    signal(PageSignal.Fresh)
+    assertEquals(drawsBoth, aimed(), "fresh")
+    signal(PageSignal.Failed)
+    scheduler.advanceBy(Engine.TICK_MS)
+    assertEquals("failed", word())
+    scheduler.advanceBy(OverlayPolicy.BACKOFF_MS.first())
+    assertEquals(2, loads().size, "the reload")
+    signal(PageSignal.Ready)
+    scheduler.advanceBy(Engine.TICK_MS)
+    assertEquals("ready", word(), "ready after the reload")
+    assertEquals("publishing", state())
+    assertEquals(emptyList(), platform.routes, "no route change, so no re-set of the preview, on air")
+  }
+
+  @Test
+  fun `a page taken away mid-broadcast keeps the route until the broadcast ends, then moves it once`() {
+    serve(waitingUrl = page1, sessionUrl = null)
+    paired()
+    signal(PageSignal.Ready)
+    assertEquals(listOf(true), platform.routes, "a page held before air routes the viewfinder")
+    goLive()
+    assertEquals("publishing", state())
+    assertEquals(listOf(PageOrder.Clear), platform.orders.filterIsInstance<PageOrder.Clear>(), "the broadcast names no page")
+    assertEquals(OverlayTargets.NONE, aimed(), "nothing drawn")
+    scheduler.advanceBy(30_000)
+    assertEquals(listOf(true), platform.routes, "on air the route stays")
+    core.send(mapOf("kind" to "stop"))
+    scheduler.advanceBy(Engine.TICK_MS)
+    assertEquals(listOf(true, false), platform.routes, "the deferred change, once, at the broadcast's end")
+  }
+
+  // ---- Fix round 1: a released page's late word is ignored (the Hold's epoch) ----
+
+  @Test
+  fun `a late ready from a released host does not count for the next pairing`() {
+    serve(waitingUrl = page1)
+    paired()
+    core.send(mapOf("kind" to "unpair"))
+    scheduler.advanceBy(0)
+    paired()
+    assertEquals(2L, holds())
+    assertEquals("loading", word())
+    signal(PageSignal.Ready, epoch = 1)
+    scheduler.advanceBy(Engine.TICK_MS)
+    assertEquals("loading", word(), "the first pairing's page said it, not this one's")
+    assertEquals(OverlayTargets.NONE, aimed())
+    signal(PageSignal.Ready)
+    scheduler.advanceBy(Engine.TICK_MS)
+    assertEquals("ready", word())
+  }
+
+  @Test
+  fun `a late display refusal from a released host does not refuse the next pairing`() {
+    serve(waitingUrl = page1)
+    paired()
+    core.send(mapOf("kind" to "unpair"))
+    scheduler.advanceBy(0)
+    paired()
+    signal(PageSignal.DisplayRefused, epoch = 1)
+    scheduler.advanceBy(Engine.TICK_MS)
+    assertEquals("loading", word())
+    assertEquals(emptyList(), platform.orders.filterIsInstance<PageOrder.Clear>(), "the next pairing's page is not blanked")
+    signal(PageSignal.Ready)
+    scheduler.advanceBy(Engine.TICK_MS)
+    assertEquals("ready", word(), "this pairing's page is still heard")
   }
 }

@@ -6,7 +6,7 @@ import { loadCaptureEngineNative } from '@/engine/nativeModule';
 import { appVersionOf } from '@/hooks/appVersion';
 import { matchDayRealtimePortFor, realtimePortFor } from '@/hooks/realtimePortWiring';
 import { chooseCodePort } from '@/hooks/codePortWiring';
-import { chooseEngine, routedRecordFor } from '@/hooks/engineWiring';
+import { chooseEngine, protectWatchUrls, routedRecordFor } from '@/hooks/engineWiring';
 import { matchDayPortFor } from '@/hooks/matchDayPortWiring';
 import { matchDayStoreFor } from '@/hooks/matchDayStoreWiring';
 import { photoPortFor } from '@/hooks/photoPortWiring';
@@ -73,6 +73,8 @@ export function createNativePorts(
   // M16: the rule is pure and tested in Task 26; its wiring in `routedRecordFor`.
   const record = routedRecordFor(ring, wired);
   const logger = createLogger({ record, now: Date.now, minLevel: __DEV__ ? 'debug' : 'info' });
+  // Stage A, Task 7: the snapshot's watch URL is masked in every JS line from the moment JS has it.
+  protectWatchUrls(wired.engine, logger);
   const kv = withTimeout(createSecureKeyValueStore(), { logger });
   const scanner = createNativeCodeScanner();
   scanner.prepare();

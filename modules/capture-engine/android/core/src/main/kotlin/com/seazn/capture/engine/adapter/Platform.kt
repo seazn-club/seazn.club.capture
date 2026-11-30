@@ -52,6 +52,12 @@ interface Platform {
    * for its surface processor, which reads it once a camera frame on its GL thread.
    */
   fun overlayTargets(targets: OverlayTargets)
+
+  /**
+   * Task 7, fix round 1: whether the viewfinder goes through the processor ([com.seazn.capture.engine.core.ViewfinderRoute]),
+   * on a change only. Each change is one re-set of the preview, so none is sent while a broadcast is held.
+   */
+  fun overlayRoute(routed: Boolean)
 }
 
 /** What the score page host is told. [Load]'s URL is a credential: its `toString` masks it. */

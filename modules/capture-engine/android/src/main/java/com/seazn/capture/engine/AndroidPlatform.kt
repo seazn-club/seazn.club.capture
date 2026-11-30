@@ -73,6 +73,9 @@ class AndroidPlatform(
   /** Stage A, Task 7: the outputs the score is drawn on, which the processors read once a camera frame. */
   override fun overlayTargets(targets: OverlayTargets) = overlay.aim(targets)
 
+  /** Task 7, fix round 1: the viewfinder's route, never moved while a broadcast is held; the preview follows it. */
+  override fun overlayRoute(routed: Boolean) = overlay.route(routed)
+
   /** CD37: BridgeCore decides when; the capture opens for the pairing it was asked for, or closes. */
   override fun capture(wanted: Boolean, request: PairRequest?) {
     if (wanted && request != null) capture.open(request) else capture.close()

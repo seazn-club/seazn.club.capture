@@ -11,8 +11,10 @@ import com.seazn.capture.engine.core.PageSignal
 import com.seazn.capture.engine.core.Phase
 import com.seazn.capture.engine.core.RecordEntry
 import com.seazn.capture.engine.core.ScoreOverlay
+import com.seazn.capture.engine.core.ViewfinderRoute
 import com.seazn.capture.engine.core.camera
 import com.seazn.capture.engine.core.heldSid
+import com.seazn.capture.engine.core.holdsBroadcast
 import com.seazn.capture.engine.core.pairing
 import com.seazn.capture.engine.core.session
 import com.seazn.capture.engine.core.targets
@@ -51,21 +53,36 @@ internal class OverlayDriver(
   private var fed: Config? = null
   private var env = Environment.STAGING
 
-  /** A load was ordered and not blanked since: only then is there a page to clear. */
+  /** A load was ordered and not blanked since: only then is there a page to clear, and a page held (the route's key). */
   private var loaded = false
   private var aimed = OverlayTargets.NONE
+
+  /** The viewfinder's route as last handed over ([ViewfinderRoute]); false with no host. */
+  private var routed = false
+
+  /**
+   * Fix round 1: the number of the current Hold's host, from 1. The glue numbers each host it makes the same way
+   * (`PairingOverlay`: a host is made at a Hold with none open, as [hold] counts only a Hold with none held), and the
+   * host's signals carry it, so a released host's late word never reaches the next pairing's policy.
+   */
+  private var epoch = 0L
 
   /** The policy's word for the snapshot (`pairing.overlay`); OFF with no host. */
   @Volatile
   var word: OverlayWord = OverlayWord.OFF
     private set
 
-  /** `Hold`: the pairing's page host exists from here. */
+  /** `Hold`: the pairing's page host exists from here. A Hold while one is held is the same host. */
   fun hold() {
+    if (hosted) return
     hosted = true
+    epoch += 1
   }
 
-  /** `Release`: the host and its page are gone. The policy starts afresh and nothing is drawn. */
+  /**
+   * `Release`: the host and its page are gone. The policy starts afresh and nothing is drawn. The viewfinder's route
+   * goes back to the camera's own at the publish that follows every Release ([aim]: no page held, no broadcast held).
+   */
   fun release() {
     hosted = false
     state = OverlayPolicy.initial()
@@ -86,10 +103,11 @@ internal class OverlayDriver(
   }
 
   /**
-   * What the page said. With no host the policy is [OverlayPolicy.initial] (OFF), which hears nothing, so a released
-   * page's late word is no word of anyone's (`OverlayPolicy.onSignal`'s first line).
+   * What the page of the [from]th Hold's host said. Heard only from the current host: a released one's late word
+   * (a ready, a refusal) is no word of the next pairing's.
    */
-  fun signal(signal: PageSignal, phase: Phase, nowMs: Long) {
+  fun signal(from: Long, signal: PageSignal, phase: Phase, nowMs: Long) {
+    if (!hosted || from != epoch) return
     apply(OverlayPolicy.onSignal(state, signal, nowMs))
     aim(phase)
   }
@@ -126,6 +144,13 @@ internal class OverlayDriver(
   private fun aim(phase: Phase) {
     val slated = phase.camera?.slateOnAir == true
     point(last?.takeIf { hosted && !slated }?.targets() ?: OverlayTargets.NONE)
+    route(ViewfinderRoute.routes(pageHeld = loaded, onAir = phase.holdsBroadcast, routedNow = routed))
+  }
+
+  private fun route(next: Boolean) {
+    if (next == routed) return
+    routed = next
+    platform.overlayRoute(next)
   }
 
   private fun point(targets: OverlayTargets) {

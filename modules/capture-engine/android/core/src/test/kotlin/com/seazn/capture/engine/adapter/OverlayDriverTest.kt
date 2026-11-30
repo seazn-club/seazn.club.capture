@@ -1,6 +1,11 @@
 package com.seazn.capture.engine.adapter
 
+import com.seazn.capture.engine.core.BroadcastDescriptor
+import com.seazn.capture.engine.core.Configs
 import com.seazn.capture.engine.core.MachineRig
+import com.seazn.capture.engine.core.holdsBroadcast
+import com.seazn.capture.engine.core.pairing
+import com.seazn.capture.engine.core.withPairing
 import com.seazn.capture.engine.core.OverlayTargets
 import com.seazn.capture.engine.core.PageSignal
 import com.seazn.capture.engine.core.Phase
@@ -10,6 +15,7 @@ import com.seazn.capture.engine.core.ScoreSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 /**
  * Stage A, Task 7: [OverlayDriver]'s own rules, where the engine never reaches them in order (BridgeCoreOverlayTest
@@ -45,7 +51,7 @@ class OverlayDriverTest {
   fun `a Release starts the policy afresh, so the next host loads the same page again (carry 1)`() {
     driver.hold()
     driver.publish(withPage, 0)
-    driver.signal(PageSignal.Ready, withPage, 100)
+    driver.signal(1, PageSignal.Ready, withPage, 100)
     assertEquals("READY", driver.word.name)
     driver.release()
     driver.hold()
@@ -65,10 +71,37 @@ class OverlayDriverTest {
   }
 
   @Test
+  fun `a first page on air routes the viewfinder once, at the broadcast's end`() {
+    val withOverlay = Configs.descriptor().let { BroadcastDescriptor(it.primary, it.fallback, it.holdWindowSeconds, it.playbackUrl, it.label, it.maxDurationMinutes, it.scoreUpdates, ScoreOverlay(ScoreSource.PHONE, page)) }
+    val onAir = MachineRig(descriptor = withOverlay).armed().phase.let { it.withPairing(it.pairing!!.copy(waiting = it.pairing!!.waiting.copy(scoreOverlay = ScoreOverlay(ScoreSource.PHONE, page)))) }
+    assertTrue(onAir.holdsBroadcast, "Arming holds the broadcast: $onAir")
+    driver.hold()
+    driver.publish(onAir, 0)
+    driver.publish(onAir, 500)
+    assertEquals(listOf(page), loads())
+    assertEquals(emptyList(), platform.routes, "on air the viewfinder's route stays where it is")
+    driver.publish(withPage, 1_000)
+    driver.publish(withPage, 1_500)
+    assertEquals(listOf(true), platform.routes, "applied once the broadcast is no longer held")
+  }
+
+  @Test
+  fun `a word from another Hold's host is not heard`() {
+    driver.hold()
+    driver.hold() // a Hold while one is held is the same host, as the glue makes none: still the first
+    driver.publish(withPage, 0)
+    driver.signal(2, PageSignal.Ready, withPage, 100)
+    driver.signal(0, PageSignal.DisplayRefused, withPage, 100)
+    assertEquals("LOADING", driver.word.name)
+    driver.signal(1, PageSignal.Ready, withPage, 200)
+    assertEquals("READY", driver.word.name)
+  }
+
+  @Test
   fun `the outputs are handed over on a change only`() {
     driver.hold()
     driver.publish(withPage, 0)
-    driver.signal(PageSignal.Ready, withPage, 100)
+    driver.signal(1, PageSignal.Ready, withPage, 100)
     driver.publish(withPage, 500)
     driver.publish(withPage, 1_000)
     assertEquals(listOf(OverlayTargets(preview = true, encoder = true)), platform.aims, "one hand-over for one change")

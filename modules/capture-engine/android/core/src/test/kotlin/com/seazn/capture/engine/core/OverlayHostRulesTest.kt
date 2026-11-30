@@ -191,18 +191,15 @@ class OverlayHostRulesTest {
   private fun loading(url: String = page1, env: Environment = Environment.STAGING) = OverlayPageRules().also { assertEquals(PageLoad.GO, it.load(url, env)) }
 
   @Test
-  fun `no page until one is loaded, so the viewfinder stays direct`() {
-    val page = OverlayPageRules()
-    assertFalse(page.shows)
-    assertFalse(ViewfinderRoute.routes(page = page.shows, mayDrawOnPreview = true))
+  fun `no page shows until one is loaded`() {
+    assertFalse(OverlayPageRules().shows)
   }
 
   @Test
-  fun `a loaded page shows, and the route may follow it`() {
+  fun `a loaded page shows`() {
     val page = loading()
     page.loaded()
     assertTrue(page.shows)
-    assertTrue(ViewfinderRoute.routes(page = page.shows, mayDrawOnPreview = true))
   }
 
   @Test

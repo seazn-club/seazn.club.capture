@@ -151,6 +151,13 @@ class RecordingPlatform : Platform {
     aims += targets
   }
 
+  /** Task 7, fix round 1: every change of the viewfinder's route; each is one re-set of the preview in the glue. */
+  val routes = mutableListOf<Boolean>()
+
+  override fun overlayRoute(routed: Boolean) {
+    routes += routed
+  }
+
   /** The attempt the platform last connected. */
   val attempt: Int
     get() = connected!!

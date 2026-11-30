@@ -66,6 +66,7 @@ class SessionConfig(
    * Values the record must never carry, whatever key they arrive under. Blank ones are no secret. The scrub vectors'
    * held block (`ScrubParityTest`), shared with JS. Stage A, Task 7: the watch URL and the score page's URL are
    * protected on the engine's own path, with the descriptor that carries them ([BroadcastDescriptor.secrets]).
+   * The playback URL is masked by the descriptor's secrets(), not by the shared vectors (P5 pins it passing here).
    */
   fun secrets(): List<String> {
     val srt = listOfNotNull(primary, fallback).filterIsInstance<SrtTarget>()

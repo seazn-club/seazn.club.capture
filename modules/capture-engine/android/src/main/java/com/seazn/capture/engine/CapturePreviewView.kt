@@ -62,7 +62,7 @@ class CapturePreviewView(context: Context, appContext: AppContext) : ExpoView(co
   private val sixteenNine = SixteenNineBinding(scope) { id, kind -> listed(id, kind) }
   private var following: Job? = null
 
-  /** Stage A, Task 7 (carry 5): while attached, a move of the score on the preview sets the preview again. */
+  /** Stage A, Task 7 (carry 5): while attached, a move of the session's viewfinder route sets the preview again. */
   private var rerouting: Job? = null
 
   /** Between our attach and detach. `isAttachedToWindow` still reads true inside `onDetachedFromWindow`. */
@@ -231,7 +231,7 @@ class CapturePreviewView(context: Context, appContext: AppContext) : ExpoView(co
         }
       }
     rerouting?.cancel()
-    rerouting = scope.launch { EngineHost.overlay(context).previewDrawn.collect { rerouted() } }
+    rerouting = scope.launch { EngineHost.overlay(context).viewfinderRouted.collect { rerouted() } }
   }
 
   /** The bound camera's route is read again; a throw is one `preview-failed` line, and the next move tries again. */

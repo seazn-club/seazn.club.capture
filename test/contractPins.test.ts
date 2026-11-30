@@ -15,10 +15,10 @@ import { listFiles, OURS } from '../scripts/vendor-contracts.mjs';
  * and the commit are copied below BY HAND from apps/web/src/server/api-v1/__tests__/capture-contract.test.ts:51-67,
  * so a re-vendor cannot quietly move both sides at once. WEB_COMMIT is the commit actually vendored (plan D1, D-10).
  *
- * The commit is e20916c777, the head of web PR #1328's branch (Stage A, the phone-hosted score page): the record
+ * The commit is cb03490fcc, web main's squash-merge of PR #1328 (Stage A, the phone-hosted score page): the record
  * contract drops `overlayUrl` (the score page's address carries its key, a credential) and adds S6, an unmasked
- * `[?&]key=` query value, to `$defs.secretShaped`; three fixtures. The web squash-merges, so only this commit moves
- * when the PR merges. Before it, e3515ef967b8, the branch commit with T50's profile, codecLevel and entropy. Before
+ * `[?&]key=` query value, to `$defs.secretShaped`; three fixtures. Its docs/contracts tree is byte-identical to the PR head
+ * vendored first, e20916c777 (tree e29577ad). Before it, e3515ef967b8, the branch commit with T50's profile, codecLevel and entropy. Before
  * that, 55d5bcc87d, web main's merge of PR #1301 (Seazn-hosted video: the beat answer's optional `realtime`
  * and `delivery`, the day read's `live_seazn`, the realtime door's contract capture-matchday-realtime.v1, and the
  * start refusal's 503 `unavailable` Retry-After wording, a description only). Before it, 1cec787a09, web main's merge of PR #1265 (the court device check of 2026-11-19): the beat's
@@ -40,7 +40,7 @@ import { listFiles, OURS } from '../scripts/vendor-contracts.mjs';
  *
  * relay-job.v1 sits beside them and is not the phone's: the script takes only the capture contracts.
  */
-const WEB_COMMIT = 'e20916c7777f223ea49e377b50ededdb5a197319';
+const WEB_COMMIT = 'cb03490fccb68330f4a6827fa03b7c7168ad43e4';
 const WEB_PINS: Readonly<Record<string, string>> = {
   'capture-qr.v2.json': '0943072e30489dad04822cf266cc62d4e004e3a2ef46fe20e712a274ae272fbe',
   'capture-descriptor.v1.json': '222ef3744e27d5a60117a54b74a5fb6abec6b4cbf87daf25b5b0289e616351a9',

@@ -9,8 +9,8 @@ import kotlin.test.assertTrue
 
 /**
  * Stage A, Task 6: the score page host's rules, pure. Expected values are the controller's rulings for Task 6 (1: a
- * detach naming a texture the host no longer holds is ignored, an attach replaces; 3: no page loaded, no viewfinder
- * route) and spec §6.2.9 (no navigation away; a failure said once per load), never the code's.
+ * detach naming a texture the host no longer holds is ignored, an attach replaces; 3: no page loaded, nothing shows;
+ * the viewfinder's route is [ViewfinderRoute]'s since Task 7) and spec §6.2.9 (no navigation away; a failure said once per load), never the code's.
  */
 class OverlayHostRulesTest {
   private class Tex(val name: String) {
@@ -75,7 +75,6 @@ class OverlayHostRulesTest {
 
   private class FakeHost : PageHost<Tex> {
     val calls = mutableListOf<String>()
-    var page = false
 
     override fun attach(texture: Tex) {
       calls += "attach $texture"
@@ -84,8 +83,6 @@ class OverlayHostRulesTest {
     override fun detach(texture: Tex) {
       calls += "detach $texture"
     }
-
-    override fun hasPage() = page
 
     override fun release() {
       calls += "release"
@@ -99,12 +96,12 @@ class OverlayHostRulesTest {
   }
 
   @Test
-  fun `no pairing, no host and no page`() {
+  fun `no pairing, no host`() {
     val made = Made()
     val slot = PairingPage(made::make)
     slot.attach(Tex("t"))
     assertTrue(made.hosts.isEmpty(), "a processor's start makes no host")
-    assertFalse(slot.hasPage())
+    assertNull(slot.current)
   }
 
   @Test
@@ -114,16 +111,6 @@ class OverlayHostRulesTest {
     slot.attach(Tex("t"))
     slot.open()
     assertEquals(listOf("attach t"), made.hosts.single().calls)
-  }
-
-  @Test
-  fun `a host with no page loaded shows none, so the viewfinder stays direct`() {
-    val made = Made()
-    val slot = PairingPage(made::make)
-    slot.open()
-    assertFalse(slot.hasPage())
-    made.hosts.single().page = true
-    assertTrue(slot.hasPage())
   }
 
   @Test
@@ -157,10 +144,9 @@ class OverlayHostRulesTest {
     val slot = PairingPage(made::make)
     slot.attach(Tex("t"))
     slot.open()
-    made.hosts.single().page = true
     slot.close()
     assertEquals(listOf("attach t", "release"), made.hosts.single().calls)
-    assertFalse(slot.hasPage())
+    assertNull(slot.current)
     slot.attach(Tex("u"))
     slot.open()
     assertEquals(listOf("attach u"), made.hosts[1].calls)

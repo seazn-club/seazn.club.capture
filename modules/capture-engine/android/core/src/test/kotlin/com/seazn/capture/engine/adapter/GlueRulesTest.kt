@@ -433,7 +433,7 @@ class GlueRulesTest {
   fun `C0b the keeper releases at Release alone, and nothing else stops the service`() {
     val all = sources().joinToString("\n") { it.readText() }
     assertEquals(1, Regex("""\bkeeper\.release\(\)""").findAll(all).count(), "one keeper release in the glue")
-    assertTrue(Regex("""Command\.Release -> \{\s*keeper\.release\(\)""").containsMatchIn(glue("AndroidPlatform.kt")), "the release is the Release branch's")
+    assertTrue(Regex("""Command\.Release -> \{\s*try \{\s*keeper\.release\(\)""").containsMatchIn(glue("AndroidPlatform.kt")), "the release is the Release branch's")
     assertEquals(1, Regex("""\bstopService\(""").findAll(all).count(), "one stopService in the glue")
     assertTrue("stopService(" in glue("PairingKeeper.kt"), "the keeper's")
     val service = glue("CaptureForegroundService.kt")
@@ -1393,7 +1393,7 @@ class GlueRulesTest {
 
     val platform = code(glue("AndroidPlatform.kt"))
     assertTrue(Regex("""Command\.Hold -> \{[^}]*overlay\.open\(\)\s*\}""").containsMatchIn(platform), "the page's host is the pairing's, made at its Hold")
-    assertTrue(Regex("""Command\.Release -> \{[^}]*overlay\.close\(\)\s*\}""").containsMatchIn(platform), "and released at its Release")
+    assertTrue(Regex("""Command\.Release -> \{\s*try \{\s*keeper\.release\(\)\s*pose\.stop\(\)\s*\} finally \{\s*overlay\.close\(\)\s*\}""").containsMatchIn(platform), "and released at its Release, whatever the keeper or the pose watch throws (final review M1)")
     assertEquals(1, Regex("""overlay\.open\(\)""").findAll(platform).count(), "opened at the Hold only")
     assertEquals(1, Regex("""overlay\.close\(\)""").findAll(platform).count(), "closed at the Release only")
     assertTrue(Regex("""val overlay = PairingOverlay \{ ScoreOverlayHost\(app\)""").containsMatchIn(glue("EngineHost.kt")), "one source for the engine's life")

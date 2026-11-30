@@ -53,10 +53,15 @@ class AndroidPlatform(
         pose.start()
         overlay.open()
       }
+      // Final review M1: the score page (its display, web view and realtime connection) goes whatever the keeper or the
+      // pose watch throws.
       Command.Release -> {
-        keeper.release()
-        pose.stop()
-        overlay.close()
+        try {
+          keeper.release()
+          pose.stop()
+        } finally {
+          overlay.close()
+        }
       }
       is Command.Nudges -> nudges.grant(command.grant)
       Command.NudgesOff -> nudges.off()

@@ -33,8 +33,9 @@ import com.seazn.capture.engine.core.targets
  *   would be lost. At the `Release` the policy starts afresh ([OverlayPolicy.initial], carry 1), since the host and its
  *   page are gone: the next host loads its page again. Backgrounding, a camera rebuild or a reconnect is no `Release`.
  * - **Orders.** A load the policy asks for is [PageOrder.Load] with the pairing's [Environment] (carry 4); the word
- *   going [OverlayWord.OFF] or [OverlayWord.REFUSED] after a load blanks the page ([PageOrder.Clear]). The URL is
- *   protected ([protect]) the moment it is seen, so no record line, a JS one included, carries it (spec §6.2.9).
+ *   going [OverlayWord.OFF] or [OverlayWord.REFUSED] after a load blanks the page ([PageOrder.Clear]). The engine
+ *   protects the URL at the input that carries it (a code answer or a beat; final review M2), and the driver protects
+ *   it again when it feeds it ([protect]), so no record line, a JS one included, carries it (spec §6.2.9).
  * - **Targets.** The policy's outputs, none while the slate is on air (spec §6.2.7, carry 6) or no host is held, handed
  *   to the platform on a change only ([Platform.overlayTargets]).
  *

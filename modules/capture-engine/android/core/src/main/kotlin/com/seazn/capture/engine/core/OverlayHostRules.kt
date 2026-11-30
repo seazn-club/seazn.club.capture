@@ -32,13 +32,11 @@ class AttachedTexture<T : Any> {
   }
 }
 
-/** A page host as its pairing sees it: the texture handed over, whether a page shows, and its end. */
+/** A page host as its pairing sees it: the texture handed over, and its end. */
 interface PageHost<T : Any> {
   fun attach(texture: T)
 
   fun detach(texture: T)
-
-  fun hasPage(): Boolean
 
   fun release()
 }
@@ -51,7 +49,6 @@ interface PageHost<T : Any> {
  * - [attach] and [detach] (a processor's start and release: a streamer released or rebuilt, backgrounding before air,
  *   a camera rebuild, a reconnect) only move the texture ([AttachedTexture]'s rule); the host and its page stay.
  * - [close] at the pairing's end (unpair, a court's exit) releases the host. The texture stays held for the next one.
- * - [hasPage] is false with no pairing, and otherwise the host's.
  *
  * Thread-safe: GL threads attach and detach, the engine's thread opens and closes.
  */
@@ -85,8 +82,6 @@ class PairingPage<T : Any, H : PageHost<T>>(private val make: () -> H) {
     gone.release()
   }
 
-  fun hasPage(): Boolean = host?.hasPage() == true
-
   /** Task 7: the pairing's host, for the session's orders; null with no pairing. */
   val current: H?
     get() = host
@@ -113,7 +108,8 @@ enum class PageNavigation { FOLLOW, REFUSE, FAIL }
  *   count for it only once its own main frame has [started]: a late [finished] or title of the previous load,
  *   landing after the new one was asked for, is ignored ([hears]).
  * - [shows]: a page was asked for and loaded on a display ([load], then [loaded]), and not since cleared, refused or
- *   released. The viewfinder routes through the processor only while it holds (controller's ruling 3).
+ *   released; the page's events are heard only while it holds ([hears]). The viewfinder's route is not decided here
+ *   ([ViewfinderRoute], Task 7).
  * - [failed]: a load's failure is said once (true), however many errors it has; a new load may fail again.
  * - [release] is for good: nothing loads, shows, follows or fails after it.
  */

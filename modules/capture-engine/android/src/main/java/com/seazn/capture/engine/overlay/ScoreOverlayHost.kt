@@ -28,18 +28,6 @@ import com.seazn.capture.engine.core.PageNavigation
 import com.seazn.capture.engine.core.PageSignal
 import com.seazn.capture.engine.core.TitleSignal
 
-/** The page's control, for the pairing's owner (Task 7 drives it from the overlay policy). */
-interface ScorePage {
-  /** Loads [url] on the private display, making it at the first load, only when https on [env]'s Seazn host (Task 7, carry 4); its words carry [epoch]. */
-  fun load(url: String, env: Environment, epoch: Long)
-
-  /** A blank page; the display is kept. */
-  fun clear()
-
-  /** The display, its window and the web view go, for good. */
-  fun release()
-}
-
 /**
  * The pairing's score page (spec §6.2.3): a web view in a window on a private virtual display whose surface is the
  * overlay texture a surface processor attached ([attach]). It is made by its pairing and released with it; a processor
@@ -47,7 +35,7 @@ interface ScorePage {
  * the display's surface, never reloads the page.
  *
  * - Nothing is made until the first [load]: a pairing whose page is never loaded costs no display and no web view,
- *   and [hasPage] is false, so the viewfinder stays the camera's own (controller's ruling 3).
+ *   and nothing is drawn. Whether the viewfinder goes through the processor is the session's ([PairingOverlay.routed]).
  * - [attach] and [detach] run on GL threads and never block them: they post to the main thread in call order. The
  *   texture rule (`AttachedTexture`) is applied once, by the pairing's `PairingPage`, which calls these under its
  *   lock; here a detach is honoured only for the texture the display shows, so a stray one changes nothing.
@@ -63,7 +51,7 @@ interface ScorePage {
  *   page's console lines and dialogs are dropped unread ([overlayWebView]).
  */
 class ScoreOverlayHost(context: Context, private val onSignal: (epoch: Long, signal: PageSignal) -> Unit) :
-  OverlaySurfaceSource, PageHost<SurfaceTexture>, ScorePage {
+  OverlaySurfaceSource, PageHost<SurfaceTexture> {
   private val app = context.applicationContext
   private val main = Handler(Looper.getMainLooper())
   private val lock = Any()
@@ -74,9 +62,6 @@ class ScoreOverlayHost(context: Context, private val onSignal: (epoch: Long, sig
   /** Under [lock]: once set, no attach posts and nothing is made. */
   private var released = false
 
-  /** [page]'s `shows`, for the GL and engine threads. */
-  @Volatile private var shows = false
-
   // Main thread only.
   private val page = OverlayPageRules()
   private var shownTexture: SurfaceTexture? = null
@@ -85,8 +70,6 @@ class ScoreOverlayHost(context: Context, private val onSignal: (epoch: Long, sig
   private var window: OverlayWindow? = null
   private var web: WebView? = null
   private val events = Events()
-
-  override fun hasPage(): Boolean = shows
 
   /** GL thread. The Surface is made here, while the texture is surely alive; the display takes it on main. */
   override fun attach(texture: SurfaceTexture) {
@@ -105,23 +88,25 @@ class ScoreOverlayHost(context: Context, private val onSignal: (epoch: Long, sig
     }
   }
 
-  override fun load(url: String, env: Environment, epoch: Long) {
+  /** Loads [url] on the private display, making it at the first load, only when https on [env]'s Seazn host (Task 7, carry 4); its words carry [epoch]. */
+  fun load(url: String, env: Environment, epoch: Long) {
     main.post {
       serving = epoch
       loadNow(url, env)
     }
   }
 
-  override fun clear() {
+  /** A blank page; the display is kept. */
+  fun clear() {
     main.post { clearNow() }
   }
 
+  /** The display, its window and the web view go, for good. */
   override fun release() {
     synchronized(lock) {
       if (released) return
       released = true
     }
-    shows = false
     main.post { releaseNow() }
   }
 
@@ -156,7 +141,6 @@ class ScoreOverlayHost(context: Context, private val onSignal: (epoch: Long, sig
     val view = web ?: open()
     if (view == null) {
       page.refused()
-      shows = false
       say(PageSignal.DisplayRefused)
       return
     }
@@ -165,12 +149,10 @@ class ScoreOverlayHost(context: Context, private val onSignal: (epoch: Long, sig
       return
     }
     page.loaded()
-    shows = page.shows
   }
 
   private fun clearNow() {
     page.clear()
-    shows = false
     web?.let { view -> quietly { view.loadUrl(BLANK) } }
   }
 
@@ -238,7 +220,6 @@ class ScoreOverlayHost(context: Context, private val onSignal: (epoch: Long, sig
       view?.let(::destroy)
       close()
       page.refused()
-      shows = false
     }
   }
 

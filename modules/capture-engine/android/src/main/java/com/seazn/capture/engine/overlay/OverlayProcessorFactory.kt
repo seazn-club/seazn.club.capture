@@ -38,17 +38,12 @@ import io.github.thibaultbee.streampack.core.utils.InternalStreamPackApi
  *   makes two processors, and their releases run on their own GL threads). After it the texture is released: the
  *   source stops drawing into it.
  *
- * - [hasPage]: any thread. Whether a page is loaded to draw (Task 6, controller's ruling 3): until one is, the
- *   viewfinder is not routed through the processor.
- *
  * None may block the GL thread: the camera's frames are drawn on it.
  */
 interface OverlaySurfaceSource {
   fun attach(texture: SurfaceTexture)
 
   fun detach(texture: SurfaceTexture)
-
-  fun hasPage(): Boolean
 }
 
 /**

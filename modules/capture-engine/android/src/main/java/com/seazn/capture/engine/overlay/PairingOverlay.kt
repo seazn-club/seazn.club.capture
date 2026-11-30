@@ -38,8 +38,6 @@ class PairingOverlay(make: () -> ScoreOverlayHost) : OverlaySurfaceSource {
 
   override fun detach(texture: SurfaceTexture) = slot.detach(texture)
 
-  override fun hasPage(): Boolean = slot.hasPage()
-
   /** Any thread, the GL thread's once a camera frame: the outputs named last. Never blocks. */
   fun targets(): OverlayTargets = aimed
 

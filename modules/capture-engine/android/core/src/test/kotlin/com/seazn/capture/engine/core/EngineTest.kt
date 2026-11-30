@@ -446,6 +446,50 @@ class EngineTest {
     assertTrue("/codes/${SessionRecord.MASK}?tok=${SessionRecord.MASK}" in error, error)
   }
 
+  /** Final review M2: a page link in a waiting answer, at the input that carries it, before any Hold. */
+  private fun waitingWithPage(key: String) =
+    WaitingFields.UNKNOWN.copy(scoreOverlay = ScoreOverlay(ScoreSource.PHONE, "https://stg.seazn.club/overlay/fixtures/f9?host=phone&k=$key"))
+
+  private fun throwsQuoting(secret: String, at: (Input) -> Boolean) = engine { phase, input, now ->
+    if (at(input)) throw IllegalStateException("cannot read https://stg.seazn.club/overlay/fixtures/f9?host=phone&k=$secret")
+    SessionMachine.reduce(phase, input, now)
+  }
+
+  @Test
+  fun `final review M2 a beat's waiting page link is masked in the record before any Hold`() {
+    val key = "ovl-made-up-beat-7"
+    val engine = throwsQuoting(key) { it is Input.ReadinessChanged }
+    engine.send(Input.HeartbeatAnswered(1, HeartbeatResponse.Answered(200, BeatReply(null, null, null, null, waitingWithPage(key)))))
+    engine.send(Input.ReadinessChanged(Configs.READY))
+    scheduler.advanceBy(0)
+    assertFalse(executed.any { it == Command.Hold }, "no Hold: the protection is the input's")
+    val error = lines.single { "engine-error" in it }
+    assertFalse(key in error, error)
+  }
+
+  @Test
+  fun `final review M2 a code answer's waiting page link is masked in the record before any Hold`() {
+    val key = "ovl-made-up-code-8"
+    val engine = throwsQuoting(key) { it is Input.ReadinessChanged }
+    engine.send(Input.CodeAnswered(1, CodeAnswer.Waiting(waitingWithPage(key))))
+    engine.send(Input.ReadinessChanged(Configs.READY))
+    scheduler.advanceBy(0)
+    assertFalse(executed.any { it == Command.Hold })
+    val error = lines.single { "engine-error" in it }
+    assertFalse(key in error, error)
+  }
+
+  @Test
+  fun `final review M2 an open answer's waiting page link is masked too, not only its descriptor's`() {
+    val key = "ovl-made-up-open-9"
+    val engine = throwsQuoting(key) { it is Input.ReadinessChanged }
+    engine.send(Input.CodeAnswered(1, CodeAnswer.Open("sid-made-up", "warming", Configs.descriptor(), waitingWithPage(key))))
+    engine.send(Input.ReadinessChanged(Configs.READY))
+    scheduler.advanceBy(0)
+    val error = lines.single { "engine-error" in it }
+    assertFalse(key in error, error)
+  }
+
   @Test
   fun `carry 12 a machine failure that quotes a secret is masked in the record`() {
     // The credentials are protected at the open code answer: a later input that throws quoting them is masked.

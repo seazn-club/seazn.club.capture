@@ -149,7 +149,7 @@
   "stream.status.endedFatal": "Algo falló. Tu código sigue guardado.",
   "stream.status.engineSilent": "El motor no responde: revisa el móvil",
   "stream.status.scoreStale": "Marcador parado · revisa la página del partido",
-  "stream.status.scoreUnavailable": "Marcador no visible · se emite sin él",
+  "stream.status.scoreUnavailable": "Marcador no visible · solo cámara",
   "stream.dev.title": "Motor simulado (solo desarrollo)",
   "stream.dev.scene": "Escena: {scene}",
   "stream.dev.probe": "Ejecutar contrato del motor",

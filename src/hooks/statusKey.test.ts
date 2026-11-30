@@ -743,9 +743,8 @@ describe('the score overlay’s line', () => {
     expect(CAUTION_LINES.has('stream.status.scoreStale')).toBe(true);
     expect(CAUTION_LINES.has('stream.status.scoreUnavailable')).toBe(true);
     expect(en['stream.status.scoreStale']).toBe('Score not updating · check the match page');
-    expect(en['stream.status.scoreUnavailable']).toBe(
-      "Score can't be shown · streaming without it",
-    );
+    // Final review M5: neutral, so the same line is true before air and on air.
+    expect(en['stream.status.scoreUnavailable']).toBe("Score can't be shown · camera only");
     for (const lang of ['es', 'fr', 'nl'] as const) {
       const { t } = createTranslator(lang);
       const dictionary = { es, fr, nl }[lang];

@@ -149,7 +149,7 @@
   "stream.status.endedFatal": "Something failed. Your code is kept.",
   "stream.status.engineSilent": "Engine not responding — check the phone",
   "stream.status.scoreStale": "Score not updating · check the match page",
-  "stream.status.scoreUnavailable": "Score can't be shown · streaming without it",
+  "stream.status.scoreUnavailable": "Score can't be shown · camera only",
   "stream.dev.title": "Fake engine (development only)",
   "stream.dev.scene": "Scene: {scene}",
   "stream.dev.probe": "Run engine contract",

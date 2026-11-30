@@ -149,7 +149,7 @@
   "stream.status.endedFatal": "Un problème est survenu. Code conservé.",
   "stream.status.engineSilent": "Le moteur ne répond plus : vérifiez le téléphone",
   "stream.status.scoreStale": "Score non actualisé · vérifiez la page du match",
-  "stream.status.scoreUnavailable": "Score indisponible · diffusion sans lui",
+  "stream.status.scoreUnavailable": "Score indisponible · caméra seule",
   "stream.dev.title": "Moteur simulé (développement uniquement)",
   "stream.dev.scene": "Scène : {scene}",
   "stream.dev.probe": "Lancer le contrat du moteur",

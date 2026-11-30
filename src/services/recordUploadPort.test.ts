@@ -59,7 +59,7 @@ const validator = (pointer = '') => {
 };
 /** Whether the contract admits this as one line of the body. */
 const admitsLine = (value: unknown) => validator()(value) === true;
-/** Whether any string value of a line is secret-shaped under the contract's S2–S5 (`$defs.secretShaped`). */
+/** Whether any string value of a line is secret-shaped under the contract's S2–S6 (`$defs.secretShaped`). */
 const secretShaped = (value: object) =>
   Object.values(value).some(
     (field) => typeof field === 'string' && validator('/$defs/secretShaped')(field) === true,
@@ -723,6 +723,13 @@ describe('every line fixture of the contract, through the upload', () => {
     // nothing, where masking it in the upload would send a line the app did not write. The masked line passes
     // (N18), pinned below.
     'line-valid-url': 'refused-local',
+    // Stage A (web e20916c777): the contract no longer lists `overlayUrl`, and the app never writes a URL under it (its
+    // scrub masks the key whole), so a URL there did not come through a scrub. The masked key is dropped by the fit,
+    // pinned below.
+    'line-invalid-overlayUrl': 'refused-local',
+    // S6, an unmasked `key=` query value in free text: the line shape admits it, the scrub does not mask it yet, so it
+    // leaves as written and the server drops the line, as it drops S2–S5's.
+    'line-secret-overlay-key': 'secret-gap',
   };
   const LINE_FIXTURES = FIXTURE_NAMES.filter((name) => name.startsWith('line-'));
   const seen: Outcome[] = [];
@@ -732,9 +739,9 @@ describe('every line fixture of the contract, through the upload', () => {
       ? fixtureText(name).replace(/\n\s*/g, '')
       : JSON.stringify(fixture(name));
 
-  it('has 54 line fixtures, 27 of them valid, and one the server judges by its text', () => {
-    expect(LINE_FIXTURES).toHaveLength(54);
-    expect(LINE_FIXTURES.filter((name) => name.startsWith('line-valid'))).toHaveLength(27);
+  it('has 57 line fixtures, 28 of them valid, and one the server judges by its text', () => {
+    expect(LINE_FIXTURES).toHaveLength(57);
+    expect(LINE_FIXTURES.filter((name) => name.startsWith('line-valid'))).toHaveLength(28);
     expect(LINE_FIXTURES.filter((name) => name.startsWith('line-server'))).toEqual([
       'line-server-duplicate-key',
     ]);
@@ -780,7 +787,7 @@ describe('every line fixture of the contract, through the upload', () => {
       count('shape-gap'),
       count('secret-gap'),
       count('text-gap'),
-    ]).toEqual([27, 2, 10, 9, 5, 1]);
+    ]).toEqual([28, 2, 11, 9, 6, 1]);
   });
 
   it('a playbackUrl the scrub masked is sent as written, the contract listing the key', async () => {
@@ -791,6 +798,25 @@ describe('every line fixture of the contract, through the upload', () => {
     const p = port(answered(201, OK));
     expect((await p.upload.send([written], credential)).result).toBe('sent');
     expect(String(p.fetch.mock.calls[0]?.[1]?.body).trim()).toBe(written);
+  });
+
+  it('an overlayUrl the scrub masked leaves with the key dropped, the contract no longer listing it', async () => {
+    const record = createRingRecord();
+    createLogger({ record, now: () => 0 }).info('armed', {
+      overlayUrl: 'https://a.example/overlay/fixtures/1',
+      state: 'paired',
+    });
+    const [written = ''] = record.lines();
+    expect(written).toContain('"overlayUrl":"***"');
+    const p = port(answered(201, OK));
+    expect((await p.upload.send([written], credential)).result).toBe('sent');
+    const sent = JSON.parse(String(p.fetch.mock.calls[0]?.[1]?.body).trim()) as Record<
+      string,
+      unknown
+    >;
+    expect(sent).toEqual({ ...(JSON.parse(written) as object), overlayUrl: undefined });
+    expect('overlayUrl' in sent).toBe(false);
+    expect(admitsLine(sent)).toBe(true);
   });
 
   // S1, the one secret rule the app runs itself: the Bearer that sends the record, anywhere in it.

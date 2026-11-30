@@ -136,16 +136,16 @@ describe('the record contract’s line: at and level', () => {
 });
 
 describe('the record contract’s keys', () => {
-  it('lists the contract’s 107 keys, no more and no fewer', () => {
+  it('lists the contract’s 106 keys, no more and no fewer', () => {
     expect([...RECORD_LINE_KEYS].sort()).toEqual(Object.keys(contract.properties).sort());
-    expect(RECORD_LINE_KEYS.size).toBe(107);
+    expect(RECORD_LINE_KEYS.size).toBe(106);
   });
 
   // The one never key the contract still lists: the web admits a stream's watch URL on a line, the app never
   // writes one (owner, 2026-11-26), so the key is kept in the contract and refused on this side. It must stay listed: a masked `***` under an
-  // unlisted key is an unknown key, and the server closes the pair window on one. `overlayUrl` joined it at Stage A:
-  // the score page's URL carries a credential, so the app never writes one, and the vendored contract still admits it.
-  const WEB_ONLY_KEYS = ['playbackUrl', 'overlayUrl'];
+  // unlisted key is an unknown key, and the server closes the pair window on one. `overlayUrl` is a never key the
+  // contract no longer lists (web e20916c777, Stage A): the scrub masks it whole and the upload's fit drops the key.
+  const WEB_ONLY_KEYS = ['playbackUrl'];
 
   it('lists no never key but the web-only ones', () => {
     expect(list.never.filter((key) => RECORD_LINE_KEYS.has(key))).toEqual(WEB_ONLY_KEYS);

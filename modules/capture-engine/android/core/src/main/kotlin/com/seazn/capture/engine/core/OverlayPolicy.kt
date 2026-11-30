@@ -25,7 +25,7 @@ enum class OverlayWord(override val wire: String) : Wire {
 sealed interface PageSignal {
   data object Ready : PageSignal
 
-  data class Alive(val n: Int) : PageSignal
+  data object Alive : PageSignal
 
   data object Stale : PageSignal
 
@@ -34,6 +34,14 @@ sealed interface PageSignal {
   data object Failed : PageSignal
 
   data object DisplayRefused : PageSignal
+
+  /**
+   * A sponsor card went on air, or came off ([CardOff]), by its moment id (sponsor airtime spec §6.3). Card words are
+   * not health (cross-check I4): [OverlayPolicy] returns its state unchanged for them, whatever the page's word.
+   */
+  data class CardOn(val momentId: String) : PageSignal
+
+  data class CardOff(val momentId: String) : PageSignal
 }
 
 /** Where a config's overlay came from: a held broadcast's descriptor, or the waiting fields. */
@@ -185,7 +193,7 @@ object OverlayPolicy {
           OverlayWord.STALE -> fresh(s, nowMs)
           else -> heard(s, nowMs)
         }
-      is PageSignal.Alive ->
+      PageSignal.Alive ->
         when {
           s.word == OverlayWord.READY -> heard(s, nowMs)
           s.word == OverlayWord.STALE && s.staleBySilence -> fresh(s, nowMs)
@@ -206,6 +214,8 @@ object OverlayPolicy {
         }
       PageSignal.Failed -> failed(s, nowMs)
       PageSignal.DisplayRefused -> s to out(s)
+      // Spec §6.3, I4: only a health word proves the page alive; a card word is the proof's, never the policy's.
+      is PageSignal.CardOn, is PageSignal.CardOff -> s to out(s)
     }
   }
 

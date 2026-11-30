@@ -70,12 +70,11 @@ class BridgeCoreOverlayTest : BridgeCoreTestKit() {
 
   /** [ms] of a healthy page: it says alive every 10 s, as the page contract's keepalive does. */
   private fun aliveFor(ms: Long) {
-    var n = 0
     var left = ms
     while (left > 0) {
       val step = minOf(ALIVE_MS, left)
       scheduler.advanceBy(step)
-      signal(PageSignal.Alive(++n))
+      signal(PageSignal.Alive)
       left -= step
     }
   }

@@ -57,7 +57,7 @@ review; it ships with the web half. This plan changes no user-facing copy.
   and the difference is raised with the overlay team before Task 2 is built.
 - **Title order is the page's, and the phone assumes nothing beyond the contract** (spec §6.3, cross-check I3). The
   page writes health words first, keeps at most one pending card word (latest wins), drains on a timer and writes no
-  card word while stale, then a resync `card-on` on fresh. So the phone may see a `card-on` with no `card-off` before
+  card word while stale, then on fresh a `card-off` for each card that ended while stale and a resync `card-on`. So the phone may see a `card-on` with no `card-off` before
   it, a `card-off` for a card it never opened, a `card-on` repeated for the open card, and card words in any position
   among health words. No phone test asserts an order the contract does not state, and every rule below holds in each
   of those cases.
@@ -162,7 +162,7 @@ null` with times (valid); `inVideoMs` greater than `onAirMs`, `onAirMs` 60,001, 
       `pnpm vitest run modules/capture-engine/src/sponsorProofBodies.test.ts --reporter=json --outputFile=$SCRATCH/r.json`
       — PASS, counts as pinned.
 - [ ] **Step 8: Commit** `chore(contracts): vendor capture-sponsor-proof.v1 and capture-overlay-title.v1; read the
-  proof's answer`.
+proof's answer`.
 
 ### Task 2: The title's two card words, pinned to the vendored title contract
 
@@ -277,7 +277,8 @@ nothing`; `a card word on a refused page changes nothing`; `a card word between 
   - A `CardOn` is ignored unless `Held` named a sid and `source == PHONE` (plan's call, Review Focus 2).
   - `CardOn(x)` with nothing open: open x at `monoMs`, keep `inVideoTotalMs` as its base and `wallMs` as
     `capturedAtEpochMs`, output `capture = next ticket`.
-  - `CardOn(x)` with x open: nothing (one card, §6.6). `CardOn(y)` with x open: close x now, then open y.
+  - `CardOn(x)` with x open: nothing (one card, §6.6; the title contract's repeat rule): no second capture, no new
+    ticket, and its on-time, `capturedAtEpochMs` and in-video base unchanged. `CardOn(y)` with x open: close x now, then open y.
   - `CardOff(x)` with x open: close x. `CardOff` of an id not open: nothing.
   - Closing: `onAirMs = min(now − on, CARD_MAX_MS)`, `inVideoMs = clamp(total − base, 0, onAirMs)`.
   - `Tick`: an open card at `CARD_MAX_MS` closes with `onAirMs` 60,000; a ticket unanswered for `CAPTURE_WITHIN_MS`
@@ -286,8 +287,8 @@ nothing`; `a card word on a refused page changes nothing`; `a card word between 
     null); a late or unknown ticket is ignored.
   - `Held` with a different sid, or null: the open card closes under its own sid.
   - A stale page closes nothing (spec §6.3, §6.4.1; cross-check I4). `ProofPolicy` takes no health input at all; an
-    open card stays open while the page is stale and closes only by the rules above (its `card-off`, the next
-    `card-on`, which is how the page's resync on fresh arrives, the 60 s cap, or a sid change). `in_video_ms` follows
+    open card stays open while the page is stale and closes only by the rules above (its `card-off`, which the page
+    sends on fresh for a card that ended while stale, the next `card-on`, which is how the page's resync arrives, the 60 s cap, or a sid change). `in_video_ms` follows
     `ScoreFrames`, so it stops when `OverlayPolicy` removes the score after 60 s of stale.
   - A card is `ready` once closed and its picture resolved; `image` and `inVideoAtCapture` come from the picture
     (`false` with none).
@@ -303,11 +304,14 @@ nothing`; `a card word on a refused page changes nothing`; `a card word between 
       `off before the picture: ready only once the picture comes`; `the 500 ms bound gives a proof with no image and its
 times`; `server source: a card makes nothing`; `no sid: a card makes nothing`; `court next match: the old card
 closes under the old sid, the new card opens under the new`; `broadcast end closes the card`;
-      `a correction keeps the id: a repeated card-on is one card`; `tickets count up and are never reused`;
+      `a correction keeps the id: a repeated card-on is one card`; `a repeat card-on makes no second capture and
+restarts no times` (on at 1,000, repeat at 5,000, off at 9,000: one `capture`, `onAirMs` 8,000, `capturedAtEpochMs`
+      the first card-on's); `a card that ended while stale closes at the card-off sent on fresh` (card-on, stale,
+      `card-off` at fresh: closed at that word, not at 60 s); `tickets count up and are never reused`;
       stale (cross-check I4): `a stale period closes nothing` (card-on, 40 s with no word, the card still open, no
       proof ready); `card-off lost while stale: the card closes at 60 s` (`onAirMs` 60,000, `inVideoMs` the total's
       growth, which stopped at the removal); `the resync card-on for the open id is one card`; `the resync card-on for
-    a new id closes the old under its own times and opens the new with its own capture`; order (cross-check I3):
+  a new id closes the old under its own times and opens the new with its own capture`; order (cross-check I3):
       `a card-off for a card never opened changes nothing`, `a card-on with no card-off before it closes the open card
 first`.
 - [ ] **Step 3: Run** `./gradlew test --tests '*ProofPolicyTest*' --tests '*ScoreLayerPictureTest*'` — FAIL.
@@ -316,7 +320,8 @@ first`.
       `scrub.ts`).
 - [ ] **Step 5: Run** core `./gradlew test` and
       `pnpm vitest run src/services/scrubParity.test.ts src/services/recordContract.test.ts src/services/recordUploadPort.test.ts --reporter=json --outputFile=$SCRATCH/r.json`
-      — PASS. Mutate once each: the `source == PHONE` guard, the `onAirMs` clamp, the in-video clamp; each kills a test.
+      — PASS. Mutate once each: the `source == PHONE` guard, the `onAirMs` clamp, the in-video clamp, and the repeat rule
+      (make `CardOn(x)` with x open close x and reopen it); each kills a test.
 - [ ] **Step 6: Commit** `feat(engine): ProofPolicy times a sponsor card and asks for its one capture`.
 
 ### Task 4: `ProofQueue` — when a proof is posted, retried or dropped

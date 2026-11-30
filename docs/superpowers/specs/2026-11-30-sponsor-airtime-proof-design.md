@@ -234,8 +234,16 @@ value, so writes are queued in the reducer, and the queue may not change when a 
 `SILENT_MS`, makes no stale page fresh, and changes nothing in `OverlayPolicy`. (The earlier draft let a card word
 reset `SILENT_MS`; after the overlay team's T2 a stale page shows Reconnecting with the carousel, so card words would
 keep a page that has lost its feed from ever reading silent.) **While the page's own health is stale it writes no card
-word.** Its airing report is unaffected: starts and ends still go to the route (§6.1). On `fresh`, the page writes the
+word.** Its airing report is unaffected: starts and ends still go to the route (§6.1). On `fresh`, the page writes `card-off` for every card that was on before stale and is no longer on air, then the
 `card-on` of the card then on air, if any, and nothing else, so the phone resynchronises by state, not by replay.
+
+**A repeat `card-on` is the same airing** (overlay team, after `bf2c7b9b`; a rule of `capture-overlay-title.v1`). A
+`card-on` for a `(session, momentId)` already on is one card: on the server no second row and `started_at` unchanged
+(rule 4, first row stands); on the phone no second capture and no restarted times. The resync on `fresh` relies on it.
+
+**A card that ended while the page was stale** (overlay team, same note; a rule of the contract and the view). The
+explicit end wins: the page's report `end` carries the page's own end time, and its `card-off` on `fresh` closes the
+phone's card. With no end at all, the credit ends at `started_at + hold_ms` (§6.5's open-row rule).
 
 The phone treats card words as **events with state-like recovery**: a `card-on` closes any open card first, so a lost
 `card-off` costs nothing, and a lost `card-on` costs that card its proof (it stays unproven, the page's report is
@@ -263,7 +271,7 @@ Modules (codebase-design vocabulary):
    which the quad was drawn into at least one encoder output that was streaming). A card with no `card-off` closes at
    60 s. Its interface is small and its body deep: everything about timing lives here and is tested without a device.
    **A stale page ends no card** (cross-check I4). Health words never reach `ProofPolicy`. A card open when the page
-   goes stale stays open and closes on the first of: its `card-off`, the next `card-on` (the page's resync on
+   goes stale stays open and closes on the first of: its `card-off` (sent on `fresh` when the card ended while stale, §6.3), the next `card-on` (the page's resync on
    `fresh`, §6.3, closes it when another card is on air and is ignored when the same one is), the 60 s cap, or a sid
    change. While stale the score stays drawn, so `in_video_ms` keeps counting, until `OverlayPolicy` removes it after
    60 s; from then the quad is out of the encoder and `in_video_ms` stops. The page's own report carries the real end,
@@ -333,7 +341,9 @@ file as sealed and requires no grant in it).
 such a row as null, so it would credit 0 and not count as shown. The view defines its end instead:
 **`coalesce(ended_at, least(now(), started_at + hold_ms))`**, with `hold_ms` the row's own (§6.1.5). So a card on air
 credits its elapsed time, a dead page's row stops growing at its hold, and once `closeOpenAirings` writes the same
-`least(session end, start + hold)` the figure is unchanged. An open row with no `hold_ms` (none exist: every row
+`least(session end, start + hold)` the figure is unchanged. **A card that ended while the page was stale:** the page's
+explicit end (its report `end`, with the page's end time) wins; with none, the credit ends at `started_at + hold_ms`,
+never at the stale period's end or the session's. An open row with no `hold_ms` (none exist: every row
 before this design is closed, and no backfill, decision 3) credits 0.
 
 Per airing it gives `credited_ms`, `verdict` (`compositor`, `proven`, `unproven`, `not_in_video`) and
@@ -394,10 +404,10 @@ Facts about their plan, not owner rulings:
   (`lib/sponsor-moment-id.ts`, e.g. `43:sponsor.over_end`), never on a seq the phone or server derives. Under their R56
   a scorer's correction keeps the root event's seq (`rootSeq`), so a momentId can stay on air across a correction. A
   `card-on`/`card-off` pair with one momentId is one airing and one `sponsor_airings` row, never two (rule 4 and
-  `ProofPolicy` both treat a repeated `card-on` for the open id as the same card). A correction that changes the
-  break's kind keeps the id only under their R58 (their spec `7b130f36e9`, Q12) and the freeze of the root's first
-  break kind in their round 15 (cross-check m1); before that freeze a kind change mints a new id, so a second
-  assignment and a second row. The page emitter therefore ships after the freeze (§6.7).
+  `ProofPolicy` both treat a repeated `card-on` for the open id as the same card). **Settled** in their
+  round 15 (`7fc43beff1` on web `docs/per-sport-overlay`; R58, their spec `7b130f36e9`, Q12): moment ids are
+  `${rootSeq}:${slot}`; sponsor ids are unchanged (`${seq}:sponsor.<break>`); a corrected break keeps its frozen root
+  kind, so it has one assignment and one row (cross-check m1).
 - **Every early end of a break card is a real end.** A card ends, and the page sends its `card-off` and its report
   `end` (`cutShort`), on a pull (an undo or a void on a known read), on a match card taking the stage (`holdSponsors`:
   Starting soon, Reconnecting, Final, the slate), and on a score moment pre-empting it (their rule 2); otherwise it
@@ -435,7 +445,7 @@ design ships in two web parts and the phone builds against the first:
    the report readers on the view. It touches none of their files but `airings.ts` (`hold_ms`, the token-free store
    core) and `assign.ts`'s comment, and it changes no page.
 2. **The page's emitter, later, inside the overlay team's branch after their T4**, and after their R55 atomic Correct
-   and T3's `correctionRootOf` and the round-15 kind freeze (cross-check m10, m1), so one shown id is one row: the
+   and T3's `correctionRootOf` (cross-check m10), so one shown id is one row: the
    sink strategy, the report queue, the card words in `overlay-health.ts`, and their tests.
 
 The phone plan depends only on part 1's contracts (`capture-sponsor-proof.v1`, `capture-overlay-title.v1`). Its
@@ -483,31 +493,33 @@ carries the times, so "not in video" is never lost to a failed capture.
 One web-owned contract, `capture-overlay-title.v1` (`docs/contracts/` on web main, vendored by the phone): Stage A's
 `ready`, `alive:<n>`, `stale` and `fresh`; the new `seazn-overlay:card-on:<id>` and `seazn-overlay:card-off:<id>`; the
 moment-id encoding `[A-Za-z0-9:._-]{1,80}`; `MAX_LENGTH` 128; and the queue rule of §6.3 (health first, one pending
-card word, latest wins, a timer drain with `TITLE_HOLD_MS`, no card word while stale, the resync `card-on` on
-`fresh`). Both repos' tests read the vocabulary from it. The phone's tests assume nothing about the order of words
+card word, latest wins, a timer drain with `TITLE_HOLD_MS`, no card word while stale, the `card-off` for each card that ended while stale then the resync `card-on` on
+`fresh`); a repeat `card-on` for the same `(session, momentId)` is the same airing (no second row, `started_at`
+unchanged, no second capture, no restarted times); and a card that ended while stale ends at its explicit end, or at
+`started_at + hold_ms` when none came. Both repos' tests read the vocabulary from it. The phone's tests assume nothing about the order of words
 beyond what the contract states.
 
 ## 8. Failure modes
 
-| Case                                 | What happens                                                                                                                                                                                                                                                                                                                           |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No proof ever arrives                | The airing stands, **unproven**, credited the trimmed span (decision 2)                                                                                                                                                                                                                                                                |
-| A late proof                         | Accepted until 30 min after the session's end; the verdict is computed at read, so the report changes on its next visit                                                                                                                                                                                                                |
-| A duplicate proof                    | 200 `resent`, the first stands. A duplicate page item: `recordAirings` rule 4 (re-send neither written nor refused)                                                                                                                                                                                                                    |
-| A rejected upload                    | 4xx except 429: dropped with a record line, airing unproven. 429/5xx: retried with backoff                                                                                                                                                                                                                                             |
-| Phone with no network                | Captures still happen (they need none); held in memory up to 16, sent when the network returns, lost at process death (unproven)                                                                                                                                                                                                       |
-| A page reporting with no phone       | No armed, going-live, live or ending session paired through its key's code: `no_session`, nothing written. A copied URL during a live match can write a span but never a proof, so it reads unproven                                                                                                                                   |
-| A card shown during GOING LIVE       | Start and end both written (pre-live states accepted); credited from `live_at`; a session that never goes live credits 0 time and 0 shows                                                                                                                                                                                              |
-| A showing credited 0                 | Not counted in "Times shown" or "On screen". It still aired, so it keeps an undone assignment in the rotation (§6.5)                                                                                                                                                                                                                   |
-| A card on air now (an open row)      | Credited its elapsed time, capped at its `hold_ms`; counts as aired, so an on-air undo keeps its assignment (§6.5)                                                                                                                                                                                                                     |
-| The page reloads mid-card            | A page opened mid-break replays nothing (the overlay team's mount baseline; cross-check m3): no second `start`, no `card-on`. The old row stays open, credited up to its hold, and `closeOpenAirings` closes it at the session's end; the phone closes its card at the next `card-on` or 60 s                                          |
-| The page dies mid-card               | The phone closes the card at 60 s; the row stays open, credited up to its hold, and `closeOpenAirings` estimates the end at the session's close, as today                                                                                                                                                                              |
-| The page goes stale mid-card         | No card word while stale. The page's tracker ends a break card (`holdSponsors`) and reports the end; the phone's card stays open, `in_video_ms` stops once the score is removed at 60 s, and the card closes at the resync `card-on`, the next card or 60 s (§6.3, §6.4.1). Credit is the smaller of the page's span and `in_video_ms` |
-| A style the server does not know     | That item alone is refused `invalid_item`; the batch's other items are written (§7.1)                                                                                                                                                                                                                                                  |
-| Score removed after 60 s stale       | `inVideoMs` stops growing; a card wholly inside the removal is **not in video**, credited 0                                                                                                                                                                                                                                            |
-| Capture fails (reader error, 500 ms) | Proof sent with `image: null` and its times: **unproven** (or not in video when `inVideoMs = 0`); its times still bound the credit                                                                                                                                                                                                     |
-| Process death or unpair mid-card     | No proof; unproven                                                                                                                                                                                                                                                                                                                     |
-| The compositor path                  | Unchanged, its own writer through the heartbeat; `writer = 'compositor'`. A session is composed or passthrough, never both, and `(session, moment)` is unique if that ever changes                                                                                                                                                     |
+| Case                                 | What happens                                                                                                                                                                                                                                                                                                                                                         |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No proof ever arrives                | The airing stands, **unproven**, credited the trimmed span (decision 2)                                                                                                                                                                                                                                                                                              |
+| A late proof                         | Accepted until 30 min after the session's end; the verdict is computed at read, so the report changes on its next visit                                                                                                                                                                                                                                              |
+| A duplicate proof                    | 200 `resent`, the first stands. A duplicate page item: `recordAirings` rule 4 (re-send neither written nor refused)                                                                                                                                                                                                                                                  |
+| A rejected upload                    | 4xx except 429: dropped with a record line, airing unproven. 429/5xx: retried with backoff                                                                                                                                                                                                                                                                           |
+| Phone with no network                | Captures still happen (they need none); held in memory up to 16, sent when the network returns, lost at process death (unproven)                                                                                                                                                                                                                                     |
+| A page reporting with no phone       | No armed, going-live, live or ending session paired through its key's code: `no_session`, nothing written. A copied URL during a live match can write a span but never a proof, so it reads unproven                                                                                                                                                                 |
+| A card shown during GOING LIVE       | Start and end both written (pre-live states accepted); credited from `live_at`; a session that never goes live credits 0 time and 0 shows                                                                                                                                                                                                                            |
+| A showing credited 0                 | Not counted in "Times shown" or "On screen". It still aired, so it keeps an undone assignment in the rotation (§6.5)                                                                                                                                                                                                                                                 |
+| A card on air now (an open row)      | Credited its elapsed time, capped at its `hold_ms`; counts as aired, so an on-air undo keeps its assignment (§6.5)                                                                                                                                                                                                                                                   |
+| The page reloads mid-card            | A page opened mid-break replays nothing (the overlay team's mount baseline; cross-check m3): no second `start`, no `card-on`. The old row stays open, credited up to its hold, and `closeOpenAirings` closes it at the session's end; the phone closes its card at the next `card-on` or 60 s                                                                        |
+| The page dies mid-card               | The phone closes the card at 60 s; the row stays open, credited up to its hold, and `closeOpenAirings` estimates the end at the session's close, as today                                                                                                                                                                                                            |
+| The page goes stale mid-card         | No card word while stale. The page's tracker ends a break card (`holdSponsors`) and reports the end; the phone's card stays open, `in_video_ms` stops once the score is removed at 60 s, and the card closes at the `card-off` sent on fresh, the resync `card-on`, the next card or 60 s (§6.3, §6.4.1). Credit is the smaller of the page's span and `in_video_ms` |
+| A style the server does not know     | That item alone is refused `invalid_item`; the batch's other items are written (§7.1)                                                                                                                                                                                                                                                                                |
+| Score removed after 60 s stale       | `inVideoMs` stops growing; a card wholly inside the removal is **not in video**, credited 0                                                                                                                                                                                                                                                                          |
+| Capture fails (reader error, 500 ms) | Proof sent with `image: null` and its times: **unproven** (or not in video when `inVideoMs = 0`); its times still bound the credit                                                                                                                                                                                                                                   |
+| Process death or unpair mid-card     | No proof; unproven                                                                                                                                                                                                                                                                                                                                                   |
+| The compositor path                  | Unchanged, its own writer through the heartbeat; `writer = 'compositor'`. A session is composed or passthrough, never both, and `(session, moment)` is unique if that ever changes                                                                                                                                                                                   |
 
 ## 9. Privacy
 
@@ -570,7 +582,9 @@ their declarations as the existing entry does:
 §6.5 written by hand (pre-live start trimmed to `live_at`, never live → 0, wholly outside → 0 time and 0 shows, not in
 video → 0 and 0, proven capped at `in_video_ms`, unproven, compositor rows unchanged); **open rows** (cross-check
 C1): a phone and a compositor row with `ended_at` null, read at a `now()` inside the hold (credited the elapsed time,
-counted as shown), past the hold (credited exactly `hold_ms`), and again after `closeOpenAirings` (the same figure);
+counted as shown), past the hold (credited exactly `hold_ms`), and again after `closeOpenAirings` (the same figure); **a card that
+ended while stale**: with the page's report `end` (credited to that end) and with none (credited to
+`started_at + hold_ms`); **a repeat start** for the same `(session, momentId)` (one row, `started_at` unchanged);
 every aggregate in §6.5's table before and after on closed compositor-only data (the same numbers); `aired` and
 `deleteUndoneUnaired` with a phone row that is open, one credited 0 and one credited > 0 (all three keep the
 assignment), and **R40's on-air undo replayed**: the undo's read meets the open row and keeps the assignment, and the
@@ -585,9 +599,11 @@ lines byte-identical before and after); the airing route's per-item refusal (a b
 style writes one and refuses one `invalid_item`; a bad envelope is 422); the report queue's retry statuses (429 and
 5xx retried, 404 `no_session` dropped); `overlay-health` card words, the queue (a health word due while a card word is
 pending is written first; two card words pending leave the latest; the drain runs on fake timers with no
-`requestAnimationFrame`; no card word while stale; the resync `card-on` on fresh) and the length bound. Capture core:
+`requestAnimationFrame`; no card word while stale; on fresh the `card-off` of each card that ended while stale, then the resync `card-on`)
+and the length bound. Capture core:
 `ProofPolicy` transitions (on, off, on-without-off, off-without-on, 60 s close, frame accounting, the degraded hold,
-drop rules, a stale period that closes nothing); `OverlayPolicy` unmoved by card words (no `SILENT_MS` reset, no
+drop rules, a stale period that closes nothing, a repeat `card-on` that makes no second capture and restarts no
+times); `OverlayPolicy` unmoved by card words (no `SILENT_MS` reset, no
 fresh); `TitleSignal` new words, length 128, bad characters; `Bodies.sponsorProof` against the vendored fixtures;
 a fake `ScoreLayerReader` that answers, answers null, and never answers. The JS fake engine is unchanged, because
 nothing crosses the bridge, and a test says so (the snapshot has no proof field).
@@ -602,7 +618,7 @@ files' source test and the private constructor.
 
 **The four questions (AGENTS §10).** (1) A second call: two `card-on`s, two proofs, a page reload re-sending its
 items (it replays nothing, cross-check m3), two phones on one court code, a scorer's correction under a card on air
-(one row, §6.6), a correction that changes the break kind under an on-air card (one row, after the kind freeze;
+(one row, §6.6), a correction that changes the break kind under an on-air card (one row, round 15;
 cross-check m1), a read fallback under a break card (no `card-off`), an on-air undo (the open row keeps the
 assignment). (2) An empty input: no `sid` held, a null image, a title word with an empty id,
 no live session. (3) After an interruption: background before air, reconnect during a card, process death with a
@@ -675,7 +691,7 @@ checked against web `origin/main` `0db0ff570c` or PR #81 before it was adopted.
 | I4   | `OverlayPolicy.SILENT_MS` drives stale and the 60 s removal (PR #81); their T2's Reconnecting carries the carousel                  | §6.3, §6.4.1, §6.6, §8, §10                      |
 | I5   | `RelayAiring.style` is `lower_third \| banner` on main (`streaming.ts:604`)                                                         | §7.1, §6.6                                       |
 | I6   | main ends at V564                                                                                                                   | §14                                              |
-| m1   | R58 at their `7b130f36e9`                                                                                                           | §6.6, §6.7, §10                                  |
+| m1   | R58 at their `7b130f36e9`; round 15 committed (`7fc43beff1`), settled                                                               | §6.6, §6.7, §10                                  |
 | m2   | `overlay-stage.tsx:302-309`, `sponsor-card.tsx:275-283`                                                                             | §6.6                                             |
 | m3   | their mount baseline, as they report it                                                                                             | §8, §10                                          |
 | m4   | their T2 line                                                                                                                       | §6.6                                             |
@@ -689,6 +705,6 @@ checked against web `origin/main` `0db0ff570c` or PR #81 before it was adopted.
 | m12  | PR #81's `TitleSignal.parse` returns null for `card-on:…` and past 64; `ScoreOverlayHost` acts on non-null only; no gate needed     | §6.3                                             |
 
 Rejected in part: m12's suggested opt-in gate (the old parser already ignores the words, read in PR #81, so a gate
-would be dead code); I6's "reserve V568 now" (a number reserved in a spec is exactly what collides; §14 fixes none);
-m1's citation of round 15 as settled (it is uncommitted on their branch; this spec cites it as the freeze the emitter
-waits for, not as a fact of their plan).
+would be dead code); I6's "reserve V568 now" (a number reserved in a spec is exactly what collides; §14 fixes none).
+(m1 was rejected in part at `bf2c7b9b` while round 15 was uncommitted; it is now committed, `7fc43beff1`, and cited as
+settled.)

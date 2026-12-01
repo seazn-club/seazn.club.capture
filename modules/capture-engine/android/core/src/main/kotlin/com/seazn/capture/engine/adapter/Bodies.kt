@@ -8,6 +8,8 @@ import com.seazn.capture.engine.core.Environment
 import com.seazn.capture.engine.core.HeartbeatResponse
 import com.seazn.capture.engine.core.Hosts
 import com.seazn.capture.engine.core.IngestTarget
+import com.seazn.capture.engine.core.IsoTime
+import com.seazn.capture.engine.core.Json
 import com.seazn.capture.engine.core.NextMatch
 import com.seazn.capture.engine.core.ProofAnswer
 import com.seazn.capture.engine.core.RealtimeGrant
@@ -18,11 +20,13 @@ import com.seazn.capture.engine.core.ScoreSource
 import com.seazn.capture.engine.core.ScoreUpdates
 import com.seazn.capture.engine.core.ServerDelivery
 import com.seazn.capture.engine.core.ServerWord
+import com.seazn.capture.engine.core.SponsorProof
 import com.seazn.capture.engine.core.SrtTarget
 import com.seazn.capture.engine.core.StartAnswer
 import com.seazn.capture.engine.core.Transport
 import com.seazn.capture.engine.core.WaitingFields
 import com.seazn.capture.engine.core.characters
+import java.util.Base64
 
 /**
  * The server's bodies, read where they are acted on (amendment, _Who reads what_): GET code's session
@@ -410,6 +414,24 @@ object Bodies {
   private const val PROOF_RESENT = 200
   private const val RATE_LIMITED = 429
 
+  /**
+   * A sponsor proof's request body (capture-sponsor-proof.v1, web e85a504bca): the contract's seven keys exactly, in its
+   * order. [SponsorProof.capturedAtEpochMs] as ISO-8601 UTC with milliseconds; the picture as standard base64 with no
+   * line break (the route refuses one: Android's `NO_WRAP`; `java.util.Base64`'s basic encoder never wraps), or null.
+   * The tok is never in it: it rides `Authorization: Bearer` alone ([HttpRequests.sponsorProof]).
+   */
+  fun sponsorProofBody(proof: SponsorProof): String =
+    Json.obj(
+      listOf(
+        "sid" to proof.sid,
+        "momentId" to proof.momentId,
+        "capturedAt" to IsoTime.utc(proof.capturedAtEpochMs),
+        "inVideoAtCapture" to proof.inVideoAtCapture,
+        "onAirMs" to proof.onAirMs,
+        "inVideoMs" to proof.inVideoMs,
+        "image" to proof.image?.let { Base64.getEncoder().encodeToString(it.jpeg) },
+      ),
+    )
 
   /**
    * The nudge channel's origin (design §2.1): `https://host[:port]`, one trailing slash allowed, nothing else. The

@@ -2,6 +2,8 @@ package com.seazn.capture.engine.adapter
 
 import com.seazn.capture.engine.core.*
 import java.net.URLEncoder
+import java.time.Instant
+import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -1209,6 +1211,75 @@ class BodiesTest {
       is ProofAnswer.Retry -> "retry"
     }
 
+  // Task 4: the proof's body, built as the contract's request vectors hold it.
+
+  @Test
+  fun `sponsor proof body is each request vector the contract accepts`() {
+    val rows = Shared.read("wire/sponsor-proof-vectors.json").getJSONArray("requests")
+    var built = 0
+    for (i in 0 until rows.length()) {
+      val row = rows.getJSONObject(i)
+      if (!row.optBoolean("contractValid", true)) continue
+      val body = row.getJSONObject("body")
+      val image =
+        if (body.isNull("image")) null
+        else ScoreLayerPicture.ofScoreLayer(Base64.getDecoder().decode(body.getString("image")), 16, 9) ?: error("${row.getString("why")}: no picture")
+      val proof =
+        SponsorProof(
+          sid = body.getString("sid"),
+          momentId = body.getString("momentId"),
+          capturedAtEpochMs = Instant.parse(body.getString("capturedAt")).toEpochMilli(),
+          inVideoAtCapture = body.getBoolean("inVideoAtCapture"),
+          onAirMs = body.getLong("onAirMs"),
+          inVideoMs = body.getLong("inVideoMs"),
+          image = image,
+        )
+      val written = JSONObject(Bodies.sponsorProofBody(proof))
+      assertTrue(written.similar(body), "${row.getString("why")}: $written")
+      assertEquals(body.keySet(), written.keySet(), "the contract's keys exactly")
+      built += 1
+    }
+    assertEquals(3, built, "the full proof, the null image and the server's own refusal")
+  }
+
+  @Test
+  fun `a null image writes null`() {
+    val written = Bodies.sponsorProofBody(PROOF.copy(image = null))
+    assertTrue(""""image":null""" in written, written)
+    assertTrue(JSONObject(written).isNull("image"))
+  }
+
+  @Test
+  fun `a 40 KiB image encodes with no line break`() {
+    val bytes = ByteArray(40 * 1_024) { (it * 31).toByte() }.also { it[0] = 0xFF.toByte(); it[1] = 0xD8.toByte() }
+    val written = Bodies.sponsorProofBody(PROOF.copy(image = ScoreLayerPicture.ofScoreLayer(bytes, 320, 180)))
+    assertFalse('\n' in written || '\r' in written, "no line break anywhere")
+    val image = JSONObject(written).getString("image")
+    assertTrue(Regex("[A-Za-z0-9+/]+={0,2}").matches(image), "standard base64, padded")
+    assertTrue(bytes.contentEquals(Base64.getDecoder().decode(image)))
+  }
+
+  @Test
+  fun `the body never holds the tok`() {
+    val tok = "tok-9c4e2a7f1b"
+    val body = Bodies.sponsorProofBody(PROOF)
+    val request = HttpRequests.sponsorProof("https://stg.seazn.club/api/v1/capture/codes/c-1/sponsor-proofs", tok, body)
+    assertFalse(tok in body)
+    assertEquals("POST", request.method)
+    assertEquals(body, request.body)
+    assertEquals(listOf("Authorization" to "Bearer $tok"), request.headers.filter { tok in it.second }, "the bearer header alone")
+    assertEquals(HttpRequests.scoringLink(request.url, tok, body), request, "posted as scoringLink is")
+    assertFalse(tok in request.toString())
+  }
+
+  @Test
+  fun `capturedAt is UTC with milliseconds`() {
+    val written = JSONObject(Bodies.sponsorProofBody(PROOF.copy(capturedAtEpochMs = Instant.parse("2026-11-30T18:00:05.007Z").toEpochMilli())))
+    assertEquals("2026-11-30T18:00:05.007Z", written.getString("capturedAt"))
+    val whole = JSONObject(Bodies.sponsorProofBody(PROOF.copy(capturedAtEpochMs = Instant.parse("2026-11-30T18:00:05Z").toEpochMilli())))
+    assertEquals("2026-11-30T18:00:05.000Z", whole.getString("capturedAt"))
+  }
+
   private fun answeredBeat(status: Int, body: String): HeartbeatResponse.Answered = assertIs<HeartbeatResponse.Answered>(Bodies.beat(status, body, null, Environment.STAGING))
 
   private fun wire(rig: MachineRig): String = WireJson.encode(SnapshotWire.of(rig.snapshot, PlatformFacts(), RecordCounters(0, 0)))
@@ -1217,6 +1288,9 @@ class BodiesTest {
     const val SID = "3f9a2c7e-8b14-4d5e-a6f7-0c1d2e3f4a5b"
     const val OTHER = "7e2f9c1d-5b3a-4d4e-8f60-1b2c3d4e5f60"
     val NO_REPLY = BeatReply(null, null, null, null, null)
+
+    /** A made-up proof with no picture: the sid and the moment are the vectors' kind of value, never a real one. */
+    val PROOF = SponsorProof("5f2c8a1e-3b4d-4e6f-8a9b-0c1d2e3f4a5b", "43:sponsor.over_end", 1_796_000_000_000L, true, 8_000, 7_400, null)
 
     /** A captive portal's sign-in page, answered 200 to any request (I1). */
     const val PORTAL = "<!doctype html><html><body><form action=\"/login\">Sign in to Ground Wi-Fi</form></body></html>"

@@ -73,6 +73,9 @@ object HttpRequests {
   /** §10: the same auth and body as `start` (web ask: `{phone}`); never retried by the engine, called on a tap only. */
   fun scoringLink(url: String, bearer: String, body: String): HttpRequest = post(url, bearer, body)
 
+  /** Sponsor airtime: posted as [scoringLink] is, the tok in `Authorization: Bearer` alone; the body is [Bodies.sponsorProofBody]'s. */
+  fun sponsorProof(url: String, bearer: String, body: String): HttpRequest = post(url, bearer, body)
+
   private fun post(url: String, bearer: String, body: String): HttpRequest =
     HttpRequest("POST", url, listOf("Authorization" to "Bearer $bearer", "Content-Type" to "application/json", "Cache-Control" to "no-store"), body)
 }

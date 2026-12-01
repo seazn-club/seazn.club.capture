@@ -1345,8 +1345,10 @@ new session still withdraw it); the `lagging` verdict keeps the 20 s rule. Resta
 released after 30 s of holding (`Transitions.HOLD_LIMIT_MS`), with one `restart-released {ms}` line, so transitions
 under 10 s apart never hold a real stall for good; a released row holds nothing more, a verdict's backoff wait
 included, until a window passes or the playlist is seen delivering. `transition` lines are written only while paired
-(Paired to On air). After 10 `pipeline-lag` lines in a row a standing lag says one line per 10 s,
-`pipeline-lag {lagMs, count}`, and one `pipeline-lag {state: cleared, count}` when it clears.
+(Paired to On air). Once 10 seconds within 60 passed 500 ms, in a row or not (round 3, the controller's: a lag over
+and under the limit each second is capped too), a lag says one line per 10 s, `pipeline-lag {lagMs, count}`, and a run
+of more than 10 in a row ends with one `pipeline-lag {state: cleared, count, lagMs}`, its `lagMs` the largest not yet
+said.
 
 **Ceiling, the owner's ruling (2026-12-01, "Restart after 3 min (Rec)", review I1):** waiting has a ceiling, because
 F-P5-13 (`docs/specs/2026-09-11-p5-android-results.md`, shape 1) was a clean phone whose playlist gained about one segment a

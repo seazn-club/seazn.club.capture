@@ -10,7 +10,8 @@ import kotlin.test.assertNull
  * that second is over and only when it passed 500 ms. A starved collector (a lock, a wake, a focus change) holds frames
  * and releases them in a burst; the burst's second carries the hold. Review M6: after 10 lines in a row, one per 10 s
  * (the largest lag since the last line, and how many seconds it covers) until a second under the limit, which is one
- * line saying it cleared.
+ * line saying it cleared, with the largest lag not yet said. Round 3 (the controller's): the cap is by time, so once 10
+ * seconds in 60 passed the limit, in a row or not, it is one line per 10 s.
  */
 class PipelineLagTest {
   private fun said(lagMs: Long) = RecordEntry("pipeline-lag", listOf("lagMs" to lagMs))
@@ -67,26 +68,71 @@ class PipelineLagTest {
       listOf(
         120L to RecordEntry("pipeline-lag", listOf("lagMs" to 1_890L, "count" to 10)),
         130L to RecordEntry("pipeline-lag", listOf("lagMs" to 1_880L, "count" to 10)),
-        136L to RecordEntry("pipeline-lag", listOf("state" to "cleared", "count" to 35)),
+        136L to RecordEntry("pipeline-lag", listOf("state" to "cleared", "count" to 35, "lagMs" to 1_870L)),
       ),
       lines.drop(10),
-      "then 10 s apart, with the largest since the last line and its seconds, and the clear",
+      "then 10 s apart, with the largest since the last line and its seconds, and the clear with the 5 s not yet said",
     )
-    // A later standing lag starts afresh: its own 10 lines, then its first 10 s line covers its own seconds only.
+    // A standing lag again within 60 s is capped from its first second: 10 s after the last line said, then each 10 s.
     val again = lag.seconds(137, 158) { 900 }
-    assertEquals(List(10) { said(900) }, again.take(10).map { it.second })
-    assertEquals(listOf(157L to RecordEntry("pipeline-lag", listOf("lagMs" to 900L, "count" to 10))), again.drop(10))
+    assertEquals(
+      listOf(
+        140L to RecordEntry("pipeline-lag", listOf("lagMs" to 900L, "count" to 3)),
+        150L to RecordEntry("pipeline-lag", listOf("lagMs" to 900L, "count" to 10)),
+      ),
+      again,
+    )
   }
 
   @Test
-  fun `a run of 10 or fewer says each second and no clear, and a run after a clear starts its count again`() {
+  fun `a clear with nothing held says a lag of 0`() {
+    val lag = PipelineLag()
+    // 100 to 119 over, said at 101 to 110, then at 120 (for 110 to 119); 120 is under.
+    val lines = lag.seconds(100, 122) { s -> if (s < 120) 900 else 30 }
+    assertEquals(120L to RecordEntry("pipeline-lag", listOf("lagMs" to 900L, "count" to 10)), lines[10])
+    assertEquals(121L to RecordEntry("pipeline-lag", listOf("state" to "cleared", "count" to 20, "lagMs" to 0L)), lines[11])
+  }
+
+  @Test
+  fun `a lag over and under the limit each second is capped once 10 seconds in 60 passed it`() {
+    val lag = PipelineLag()
+    // Even seconds from 100 lag 600 + s, odd ones 30: one second in two over, for two minutes.
+    val lines = lag.seconds(100, 221) { s -> if (s % 2 == 0L) 600 + s else 30 }
+    assertEquals((100L..118L step 2).map { (it + 1) to said(600 + it) }, lines.take(10), "the first 10 over, each said")
+    assertEquals(
+      (129L..219L step 10).map { it to RecordEntry("pipeline-lag", listOf("lagMs" to 600 + it - 1, "count" to 5)) },
+      lines.drop(10),
+      "then one line per 10 s, each with the largest of its 5 seconds over",
+    )
+  }
+
+  @Test
+  fun `a second over 60 s ago is out of the window`() {
+    val lag = PipelineLag()
+    // 100 to 108 over (9), then 155, then 160: at 160 the window is 101 to 159, which holds 9, so 160 is said.
+    val over = setOf(100L, 101, 102, 103, 104, 105, 106, 107, 108, 155, 160)
+    val lines = lag.seconds(100, 162) { s -> if (s in over) 900 else 30 }
+    assertEquals(over.map { (it + 1) to said(900) }, lines)
+  }
+
+  @Test
+  fun `the cap lifts once fewer than 10 seconds in 60 passed the limit`() {
+    val lag = PipelineLag()
+    lag.seconds(100, 122) { s -> if (s < 120) 900 else 30 }
+    // 120 to 178 under; from 179 the window of 60 holds no second over, so a new lag says each second again.
+    lag.seconds(122, 179) { 30 }
+    val later = lag.seconds(179, 183) { 700 }
+    assertEquals(listOf(180L to said(700), 181L to said(700), 182L to said(700)), later)
+  }
+
+  @Test
+  fun `a run of 10 or fewer says each second and no clear, and a run 60 s later says its own 10`() {
     val lag = PipelineLag()
     val first = lag.seconds(100, 112) { s -> if (s < 110) 900 else 30 }
     assertEquals(10, first.size, "ten lines")
     assertEquals(List(10) { said(900) }, first.map { it.second }, "and no clear")
-    val second = lag.seconds(112, 125) { 800 }
-    assertEquals(10, second.size, "a new run says its own first 10")
-    assertEquals(said(800), second.last().second)
+    val second = lag.seconds(171, 185) { 800 }
+    assertEquals(List(10) { said(800) }, second.map { it.second }, "a new run says its own first 10, then is capped")
   }
 
   @Test

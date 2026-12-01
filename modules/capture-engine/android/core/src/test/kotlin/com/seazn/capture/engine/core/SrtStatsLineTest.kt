@@ -10,8 +10,10 @@ import kotlin.test.assertTrue
  * while locked with a steady encoder and a regulator that never cut, and the record could not say whether the phone or
  * Cloudflare held the media. So while on air on SRT each link reading writes libsrt's own sender counters for that
  * second, `srt-stats`, from a transition, a connection's start or a `pipeline-lag` line until 30 s after the last of
- * them; outside those windows nothing extra. At most one line a second: a sooner reading is held and its counts ride the
- * next line, which says how long it covers.
+ * them; outside those windows nothing extra. A reading under 500 ms after the last line (a queue that bunched two) is
+ * held and its counts ride the next line, which says how long it covers. Past 120 lines in one stretch, a line only 10 s
+ * after the last; a transition starts a new stretch, open window or not (R-QDX4), a `pipeline-lag` line or a connect
+ * only when no window was open.
  *
  * The line's keys are capture-record.v1's own, as the vendored contract names them: `sent` (packets sent), `dropped`
  * (sender drops: libsrt's too-late ones and our full send buffer's), `lost` (packets the receiver reported lost), `count`
@@ -183,11 +185,61 @@ class SrtStatsLineTest {
     assertEquals(List(30) { steadySecond() }, rig.lines().drop(before).map { it.fields })
   }
 
+  /**
+   * A rig past 120 lines in one stretch, a standing lag holding its window open: one line per 10 s. As in the test above,
+   * the last line is the 600th reading's, a second before the end, and the 601st, at the end, is held.
+   */
+  private fun cappedRig(): MachineRig {
+    val rig = steadyRig().live()
+    repeat(60) {
+      rig.send(Input.PipelineLagged)
+      rig.advance(10_000)
+    }
+    check(rig.lines().takeLast(2).all { it.field("sinceLastMs") == 10_000L }) { "capped" }
+    return rig
+  }
+
+  @Test
+  fun `a transition inside a capped stretch gets one line a second again for the 30 s after it`() {
+    val rig = cappedRig()
+    rig.advance(5_000) // six readings held since the last line
+    val before = rig.lines().size
+    // R-QDX4: a stretch open since about the first lock reached the cap 6 s into the slate, after its focus change.
+    rig.send(Input.Transitioned(Transition.FOCUS_LOST))
+    rig.advance(30_000)
+    val lines = rig.lines().drop(before).map { it.fields.toMap() }
+    // 30 readings in its 30 s. The first carries the six held readings and its own, 7 s and 1,995 packets; then one a second.
+    assertEquals(listOf(7_000L) + List(29) { 1_000L }, lines.map { it["sinceLastMs"] })
+    assertEquals(7 * 285L, lines.first()["sent"])
+  }
+
+  @Test
+  fun `a reconnect inside a capped stretch stays capped`() {
+    val rig = cappedRig()
+    rig.send(Input.Dropped(1, DropReason.ENDPOINT_CLOSED, null))
+    rig.advance(2_000)
+    rig.send(Input.Connected(2))
+    val before = rig.lines().size
+    rig.advance(30_000)
+    // The last line was a second before the drop. The connection's readings count from its own zero, 2 s after the drop,
+    // and are held until 10 s after that line: 7 s, then 10 s and 10 s, while the connect's window lasts.
+    val lines = rig.lines().drop(before).map { it.fields.toMap() }
+    assertEquals(listOf<Any?>(7_000L, 10_000L, 10_000L), lines.map { it["sinceLastMs"] })
+    assertEquals(listOf<Any?>(2, 2, 2), lines.map { it["attempt"] })
+  }
+
   @Test
   fun `an opener at the window's last instant continues its stretch, and one after it starts a new one`() {
     val capped = SrtStats(untilMs = 30_000, lineAtMs = 29_000, stretchLines = 120)
     assertEquals(120, capped.opened(30_000).stretchLines, "a reading there is still in the window")
     assertEquals(0, capped.opened(30_001).stretchLines)
+  }
+
+  @Test
+  fun `a transition starts a new stretch inside an open window, and opens the window as any opener does`() {
+    val capped = SrtStats(untilMs = 30_000, lineAtMs = 29_000, stretchLines = 120)
+    assertEquals(SrtStats(untilMs = 50_000, lineAtMs = 29_000, stretchLines = 0), capped.transitioned(20_000))
+    assertEquals(SrtStats(untilMs = 50_000, lineAtMs = 29_000, stretchLines = 120), capped.opened(20_000), "a lag line does not")
   }
 
   @Test

@@ -15,8 +15,12 @@ package com.seazn.capture.engine.core
  * connection's counters start at zero, so a connect counts from its own zero.
  *
  * A standing pipeline lag (a line every 10 s) or a reconnect loop keeps a window open for as long as it lasts, about
- * 3,600 lines an hour. So past [STRETCH_LINES] lines in one stretch (from a window opening while none was open until it
- * closes) a line is written only [CAPPED_MS] after the last, carrying the readings held since (review minor 2).
+ * 3,600 lines an hour. So past [STRETCH_LINES] lines in one stretch (from a window opening while none was open, or from
+ * the last [Transition], until it closes) a line is written only [CAPPED_MS] after the last, carrying the readings held
+ * since (review minor 2). A transition starts a new stretch even inside an open window ([transitioned]), so a lock or a
+ * focus change always gets its seconds one by one: in R-QDX4 a stretch open since about the first lock reached the cap
+ * 6 s into the slate, which then got one line per 10 s. A `pipeline-lag` line or a connect inside an open window does
+ * not: those are what a standing lag and a reconnect loop repeat.
  *
  * capture-record.v1 has no key of its own for most of these, so each takes the contract's key that fits (never a new
  * one, which the web refuses): `sent` packets sent, `dropped` sender drops (libsrt's too-late ones and our full send
@@ -33,12 +37,15 @@ data class SrtStats(
   val fromAtMs: Long = 0,
   /** When the last line was written; null before the first. */
   val lineAtMs: Long? = null,
-  /** The lines written since a window last opened while none was open. */
+  /** The lines written since a window last opened while none was open, or since the last transition. */
   val stretchLines: Int = 0,
 ) {
-  /** A transition or a `pipeline-lag` line at [nowMs]: lines until [WINDOW_MS] after it; a closed window starts a stretch. */
+  /** A `pipeline-lag` line at [nowMs]: lines until [WINDOW_MS] after it; a closed window starts a stretch. */
   fun opened(nowMs: Long): SrtStats =
     copy(untilMs = nowMs + WINDOW_MS, stretchLines = if (nowMs > (untilMs ?: Long.MIN_VALUE)) 0 else stretchLines)
+
+  /** A [Transition] at [nowMs]: it opens the window as [opened] does, and starts a new stretch, open window or not. */
+  fun transitioned(nowMs: Long): SrtStats = opened(nowMs).copy(stretchLines = 0)
 
   /** A connection's start at [nowMs]: it opens the window, and its counters start at zero, never at the last one's. */
   fun connected(nowMs: Long): SrtStats = opened(nowMs).copy(from = null)

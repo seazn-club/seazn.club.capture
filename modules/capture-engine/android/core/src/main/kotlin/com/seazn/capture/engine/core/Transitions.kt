@@ -70,8 +70,8 @@ internal object Transitions {
     if (phase.beating == null) return Step(phase)
     val line = listOf(Command.Record(RecordEntry("transition", listOf("state" to transition.wire))))
     val session = phase.session ?: return Step(phase, line)
-    // N62: and it opens the `srt-stats` window, so the record shows what SRT sent across it.
-    return Step(phase.withSession(session.copy(transitionAtMs = now.monoMs, srtStats = session.srtStats.opened(now.monoMs))), line)
+    // N62: and it opens the `srt-stats` window with a new stretch, so the record shows each second SRT sent across it.
+    return Step(phase.withSession(session.copy(transitionAtMs = now.monoMs, srtStats = session.srtStats.transitioned(now.monoMs))), line)
   }
 }
 

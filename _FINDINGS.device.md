@@ -1071,6 +1071,13 @@ records and the code, not seen on a phone.
   (`broadcast.viewersDelayed`, `viewers-delayed {state}` lines). Only `stalled` restarts, on this ladder, and never
   within 10 s of a lock, a wake or a focus change (`Transitions.TRANSITION_QUIET_MS`; a `restart-held` line). A lagging
   verdict on a link cut in the last 30 s restarts as before.
+  **Amended again by the owner** (2026-12-01, "Restart after 3 min (Rec)", after reading F-P5-13; review I1): F-P5-13's
+  clean phone gained about one segment a minute while Cloudflare fell about 500 s behind real time, "the backlog was
+  never packaged", and "the fix was a new session", so waiting alone has no end. A clean-link `lagging` verdict that stands on every look for 3 minutes
+  (`LaggingCeiling.LAGGING_CEILING_MS`, 180,000 ms, monotonic) outside every transition window goes to this ladder
+  once, through the normal path (the window and the 30 s release still apply), with one `lagging-ceiling {ms}` line.
+  A measured look that is not lagging, or a transition's window, starts the 3 minutes again; a failed fetch leaves
+  them; any judgement starts them from zero for the new connection.
 - **S1 (built).** Below-floor rebuilds: three in a row go at once, then each waits 30, 60, 120, then 240 s from the
   last, publishing the slow picture meanwhile; one window at both floors starts the count again. Session 8's 54 in
   19 min would have been about 8. The shed and silenced-mic waivers stand. `video-stalled` carries `count` and
@@ -1339,6 +1346,14 @@ under 10 s apart never hold a real stall for good; a released row holds nothing 
 included, until a window passes or the playlist is seen delivering. `transition` lines are written only while paired
 (Paired to On air). After 10 `pipeline-lag` lines in a row a standing lag says one line per 10 s,
 `pipeline-lag {lagMs, count}`, and one `pipeline-lag {state: cleared, count}` when it clears.
+
+**Ceiling, the owner's ruling (2026-12-01, "Restart after 3 min (Rec)", review I1):** waiting has a ceiling, because
+F-P5-13 (`docs/specs/2026-09-11-p5-android-results.md`, shape 1) was a clean phone whose playlist gained about one segment a
+minute while Cloudflare fell about 500 s behind real time; the backlog was never packaged, and only a new session fixed
+it. A clean-link
+`lagging` verdict that stands on every look for 3 minutes outside every transition window restarts the link once,
+through the normal restart path, with one `lagging-ceiling {ms}` line (`LaggingCeiling`). The count is the verdict's,
+not the delayed word's: a look under 20 s of growth starts it again even while the word holds by hysteresis.
 
 **Not fixed, the owner's call (R-S2, "Record it, accept"):** the score page's virtual display is in the default
 display group, so it powers off with the screen. While the phone is locked on air the score freezes in the video,

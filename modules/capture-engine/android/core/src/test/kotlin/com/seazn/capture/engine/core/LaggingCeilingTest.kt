@@ -1,0 +1,151 @@
+package com.seazn.capture.engine.core
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * Review I1, the owner's ruling (2026-12-01, "Restart after 3 min (Rec)", after F-P5-13): R-S1 waits out a clean-link
+ * `lagging` verdict, but one that stands on every look for [LaggingCeiling.LAGGING_CEILING_MS] outside every transition
+ * window restarts the link once, through the normal restart path, with one `lagging-ceiling {ms}` line. A look that is
+ * not lagging, or a transition's window, starts the count again; after the restart it starts from zero.
+ */
+class LaggingCeilingTest {
+  private val masterUrl = Configs.PLAYBACK_URL + "?clientBandwidthHint=0.1"
+  private val masterText = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=3128000\nstream_720/video.m3u8\n"
+
+  private fun media(head: Long) =
+    "#EXTM3U\n#EXT-X-TARGETDURATION:3\n#EXT-X-MEDIA-SEQUENCE:${head - 2}\n" + (head - 2..head).joinToString("") { "#EXTINF:3.000,\ns$it.ts\n" }
+
+  /** The playlist moves one 3 s segment every [every] looks: 1 keeps up, 3 falls behind at 30 s a minute. */
+  private class Driven(val rig: MachineRig) {
+    var head = 100L
+    var every = 1
+    private var looks = 0
+
+    fun next(): Long {
+      looks += 1
+      if (looks % every == 0) head += 1
+      return head
+    }
+
+    fun run(ms: Long) =
+      rig.advance(ms) {
+        if (rig.phase is Phase.Connecting && (rig.phase as Phase.Connecting).step is ConnectStep.Requested) rig.send(Input.Connected(rig.attempt!!))
+      }
+
+    fun runUntil(limitMs: Long, done: () -> Boolean) {
+      val end = rig.mono + limitMs
+      while (!done()) {
+        check(rig.mono < end) { "not within $limitMs ms" }
+        run(500)
+      }
+    }
+  }
+
+  private fun driven(): Driven {
+    val rig = MachineRig()
+    lateinit var driven: Driven
+    rig.playlists = { url -> FetchResult.Body(if (url == masterUrl) masterText else media(driven.next())) }
+    driven = Driven(rig)
+    rig.live()
+    return driven
+  }
+
+  private fun MachineRig.restarts() = sent<Command.StartNewSession>().size
+
+  private fun Driven.lagging(): Long {
+    every = 3
+    runUntil(90_000) { rig.records("viewers-delayed").isNotEmpty() }
+    return rig.mono
+  }
+
+  @Test
+  fun `a clean-link lag that stands 3 minutes restarts the link once, with one line`() {
+    val driven = driven()
+    val rig = driven.rig
+    val startedAt = driven.lagging()
+    driven.run(LaggingCeiling.LAGGING_CEILING_MS - 5_000)
+    assertEquals(0, rig.restarts(), "waited out under 3 minutes (R-S1)")
+    driven.runUntil(15_000) { rig.restarts() == 1 }
+    // The count is the verdict's, not the delayed word's: a look just after the word starts can dip under 20 s of growth
+    // (the playlist's 3 s sawtooth) and start it again, so it goes a few seconds after 3 minutes of the word.
+    val ms = rig.mono - startedAt
+    assertTrue(ms >= LaggingCeiling.LAGGING_CEILING_MS && ms < LaggingCeiling.LAGGING_CEILING_MS + 10_000, "went at $ms ms")
+    val line = rig.records("lagging-ceiling").single()
+    assertTrue((line.field("ms") as Long) >= LaggingCeiling.LAGGING_CEILING_MS)
+    assertEquals(NotDeliveredCause.LAGGING, rig.records("not-delivered").single().field("cause"), "the normal restart path")
+  }
+
+  @Test
+  fun `after the restart the count starts again from zero`() {
+    val driven = driven()
+    val rig = driven.rig
+    driven.lagging()
+    driven.runUntil(LaggingCeiling.LAGGING_CEILING_MS + 5_000) { rig.restarts() == 1 }
+    val firedAt = rig.mono
+    driven.runUntil(2 * LaggingCeiling.LAGGING_CEILING_MS) { rig.restarts() == 2 }
+    assertTrue(rig.mono - firedAt >= LaggingCeiling.LAGGING_CEILING_MS, "${rig.mono - firedAt} ms after the first")
+    assertEquals(2, rig.records("lagging-ceiling").size)
+  }
+
+  @Test
+  fun `a look that is not lagging starts the count again`() {
+    val driven = driven()
+    val rig = driven.rig
+    driven.lagging()
+    driven.run(120_000)
+    driven.every = 1
+    driven.runUntil(90_000) { rig.records("viewers-delayed").size == 2 }
+    val againAt = driven.lagging()
+    driven.runUntil(2 * LaggingCeiling.LAGGING_CEILING_MS) { rig.restarts() == 1 }
+    assertTrue(rig.mono - againAt >= LaggingCeiling.LAGGING_CEILING_MS - 20_000, "${rig.mono - againAt} ms after it lagged again")
+  }
+
+  @Test
+  fun `a transition's window starts the count again`() {
+    val driven = driven()
+    val rig = driven.rig
+    driven.lagging()
+    driven.run(150_000)
+    rig.send(Input.Transitioned(Transition.SCREEN_ON))
+    val windowEnd = rig.mono + Transitions.TRANSITION_QUIET_MS
+    driven.runUntil(2 * LaggingCeiling.LAGGING_CEILING_MS) { rig.restarts() == 1 }
+    assertTrue(rig.mono - windowEnd >= LaggingCeiling.LAGGING_CEILING_MS, "${rig.mono - windowEnd} ms after the window")
+  }
+
+  @Test
+  fun `a failed fetch neither restarts the count nor counts as a look that is not lagging`() {
+    val lagging = (driven().rig.phase as Phase.OnAir).session.copy(laggingSinceMs = 1_000)
+    assertEquals(1_000L, LaggingCeiling.counted(lagging, null, measured = false, nowMs = 50_000).laggingSinceMs)
+    assertEquals(null, LaggingCeiling.counted(lagging, null, measured = true, nowMs = 50_000).laggingSinceMs)
+    val stalled = NotDelivered(NotDeliveredCause.STALLED, 20_000, null)
+    assertEquals(null, LaggingCeiling.counted(lagging, stalled, measured = true, nowMs = 50_000).laggingSinceMs)
+    val lag = NotDelivered(NotDeliveredCause.LAGGING, 0, 25_000)
+    assertEquals(1_000L, LaggingCeiling.counted(lagging, lag, measured = true, nowMs = 50_000).laggingSinceMs, "a row keeps its start")
+    assertEquals(50_000L, LaggingCeiling.counted(lagging.copy(laggingSinceMs = null), lag, measured = true, nowMs = 50_000).laggingSinceMs)
+    assertEquals(false, LaggingCeiling.due(lagging, 180_999))
+    assertEquals(true, LaggingCeiling.due(lagging, 181_000))
+  }
+
+  @Test
+  fun `the line is a lagging verdict's with the ceiling due, and no other`() {
+    val due = (driven().rig.phase as Phase.OnAir).session.copy(laggingSinceMs = 1_000)
+    val lag = NotDelivered(NotDeliveredCause.LAGGING, 0, 25_000)
+    val line = listOf(Command.Record(RecordEntry("lagging-ceiling", listOf("ms" to 180_000L))))
+    assertEquals(line, LaggingCeiling.lines(due, lag, 181_000))
+    assertEquals(emptyList(), LaggingCeiling.lines(due, lag, 180_999), "not yet due: a failing own link's lagging verdict")
+    val stalled = NotDelivered(NotDeliveredCause.STALLED, 20_000, null)
+    assertEquals(emptyList(), LaggingCeiling.lines(due, stalled, 181_000), "a stall after 3 minutes of lag is a stall")
+    assertEquals(emptyList(), LaggingCeiling.lines(due.copy(laggingSinceMs = null), lag, 181_000))
+  }
+
+  @Test
+  fun `the ceiling is 3 minutes, and its line is in the allow-list with plain keys`() {
+    assertEquals(180_000L, LaggingCeiling.LAGGING_CEILING_MS)
+    val list = Shared.read("scrub/allow-list.json")
+    assertTrue(list.getJSONObject("kinds").has("lagging-ceiling"))
+    val plain = list.getJSONArray("plain").let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }
+    assertTrue("ms" in plain)
+  }
+}

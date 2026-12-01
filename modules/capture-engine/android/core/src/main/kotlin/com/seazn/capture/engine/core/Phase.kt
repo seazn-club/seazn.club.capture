@@ -179,6 +179,8 @@ data class Session(
   val holdingSinceMs: Long? = null,
   /** Review M3: the row ran out and its `restart-released` line was written; nothing more is held until it ends. */
   val holdReleased: Boolean = false,
+  /** Review I1: since when a clean-link lagging verdict has stood on every look outside every window; null with none. */
+  val laggingSinceMs: Long? = null,
 )
 
 /** A live session that is not publishing now. It lasts until encoded frames advance again. */

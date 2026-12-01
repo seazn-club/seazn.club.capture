@@ -948,12 +948,24 @@ internal object Deliveries {
     val updated = phase.copy(session = next, restartAtMs = waiting, recoveredAtMs = phase.recoveredAtMs?.takeIf { waiting != null })
     // A restart already waits: the looks inside its wait say nothing more.
     if (waiting != null) return Step(updated, commands)
-    // Stall fix C, R-S1 ("Wait, don't restart"): a clean upload whose playlist falls behind is waited out, with no
-    // restart; the picture reads delayed ([Projection.viewersDelayed]). A restart throws away what Cloudflare holds.
-    val judging = verdict?.takeUnless { it.cause == NotDeliveredCause.LAGGING && !ownLinkFailing(updated, now) }
-    if (judging != null) return judged(updated, judging, commands, now)
+    val measured = watch.lags.lastOrNull() != session.delivery.lags.lastOrNull()
+    return looked(updated.copy(session = LaggingCeiling.counted(next, verdict, measured, now.monoMs)), verdict, commands, now)
+  }
+
+  /**
+   * Stall fix C, R-S1 ("Wait, don't restart"): a clean upload whose playlist falls behind is waited out, with no
+   * restart; the picture reads delayed ([Projection.viewersDelayed]). A restart throws away what Cloudflare holds.
+   * Review I1 (the owner's ruling, 2026-12-01): until it has stood [LaggingCeiling.LAGGING_CEILING_MS]; then it is
+   * judged, once. The new connection's first look cannot be lagging (its growth starts at zero), so it starts the count
+   * again from zero.
+   */
+  private fun looked(onAir: Phase.OnAir, verdict: NotDelivered?, commands: List<Command>, now: Now): Step {
+    val ceiling = LaggingCeiling.due(onAir.session, now.monoMs)
+    val judging = verdict?.takeUnless { it.cause == NotDeliveredCause.LAGGING && !ownLinkFailing(onAir, now) && !ceiling }
+    if (judging != null) return judged(onAir, judging, commands + LaggingCeiling.lines(onAir.session, judging, now.monoMs), now)
     // Review M3: a playlist seen delivering ends a row of holds, so a later hold counts its 30 s from its own start.
-    return Step(if (watch.delivery == Delivery.OK) updated.copy(session = Transitions.ended(next)) else updated, commands)
+    val delivering = onAir.session.delivery.delivery == Delivery.OK
+    return Step(if (delivering) onAir.copy(session = Transitions.ended(onAir.session)) else onAir, commands)
   }
 
   /**

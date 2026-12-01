@@ -1322,6 +1322,15 @@ receiver cannot decode.
 **Open (device):** that Cloudflare no longer falls behind at a lock or a wake (diagnosis §5 step 8), and that a
 reconnect's first video packet on the wire is the keyframe, with one `srt-gate opened` line per connection.
 
+**Device check (build 1487, record R-NDKT, 2026-12-01; `docs/specs/2026-11-29-stage-a-device-results.md`):** one
+`srt-gate opened` on each of the run's two connections (dropped 12 and 8 packets, after 477 and 435 ms), so each
+connection opened at its keyframe as built: confirmed. Cloudflare still fell behind at a lock, by less than before: the
+recording lost about 3 s at the first lock and about 13 s across the third (24 s locked), and nothing at three Homes;
+R-2Q5Q lost about 106 of 314 s (N56). The encoder held 30 fps in and out through the third lock and the regulator saw
+no drops, so whether the phone or Cloudflare held the media there is unproven: the record has no per-second egress
+line around a transition. **Open:** that line, in the next PR (the owner's ruling, 2026-12-01, "merge now and do one
+more fix").
+
 ### N56 — A lock or a focus change on air turned Cloudflare's lag into loss, and froze the score
 
 **Status:** fixed on `feat/stage-a-phone-overlay` (stall fix A, C and D; C under the owner's ruling R-S1, 2026-11-30).
@@ -1387,6 +1396,28 @@ Perfetto trace across one lock (diagnosis §5).
 **Open (device):** that a lock on air no longer costs the viewers' picture; that the delayed line shows and clears; that
 no restart goes inside a transition's window; and the `pipeline-lag` lines across a lock.
 
+**Device check (build 1487, record R-NDKT, 2026-12-01, 467 s on air; `docs/specs/2026-11-29-stage-a-device-results.md`):**
+the recording (`c6ed4f91…`, 400.45 s for about 466 s connected) lost about 60 s, 13% (R-2Q5Q: 106 of 314 s, 34%): the
+start and three Homes nothing; the first lock about 3 s; the third lock (24 s) about 13 s while locked and about 25 s
+at its stalled restart; the camera app's slate about 17 of 43 s (N57); about 2 s at the stop.
+
+- Home ×3: no not-delivered and no restart (R-2Q5Q's first `lagging` restart, 22:36:32, came during its second Home).
+- One restart: `not-delivered {cause: stalled, stalledMs: 20290, lagGrowthMs: 33393}` at 09:27:42.75, 10.7 s after
+  the third lock's focus-gained, so outside the window, as R-S1 has it; outage 1955 ms, `delivered` at 09:27:51.3.
+  No restart went inside a window.
+- `transition` lines: confirmed (focus-lost and focus-gained at each Home, screen-off and screen-on at each lock).
+- `pipeline-lag` lines: confirmed, 515, 508 and 929 ms at the first Home, up to 1101 ms at the locks, 1909 ms (with
+  `tick-late 1275` and `frames-gap 1013`) when the camera app took the camera.
+- The delayed word: seen with its hysteresis, `viewers-delayed started` at 09:27:30.6 (`lagGrowthMs` 21198) after the
+  third lock, and again 09:28:36.1 to 09:29:08.5 after the camera app.
+- The lagging ceiling: not exercised (no 3-minute drip).
+- The encoder held 30 fps in and out through the third lock (OplusFeedbackInfo), so the 20 s playlist stall before the
+  restart was downstream of the encoder.
+
+**Still open:** whether the phone or Cloudflare holds the media at a lock (no per-second egress line around a
+transition; the next PR, the owner's ruling, 2026-12-01); the main-looper question above; R-S2's freeze and the delayed
+line's colour on the strip were not recorded in this round.
+
 ### N57 — StreamPack 3.2.1 overwrites the adaptation field and PES header of any PES that fits one TS packet
 
 **Found reading the vendor for the SRT start gate (round 3 of the stall fix; not seen on a device).** `Pes.write`
@@ -1409,3 +1440,90 @@ reads as media either way. The test fixture models it: `MuxedTs` ports the stuff
 **Open (device, routed to the build 1471 round):** play back a recording that spans a slate stretch, and a stretch
 with the microphone muted, and check the video does not freeze or stutter there and the audio does not drop out or
 click. If it does, the fix is a StreamPack change (stuffing after the header, not at byte 4), upstream or in our copy.
+
+**Device check (build 1487, the round meant as 1471, record R-NDKT, 2026-12-01):** another app took our camera on air
+(focus-lost 09:27:55.7, `camera-lost` device to busy at 09:27:57.8) and the slate went up; Cloudflare's camera ingest
+read errored at 09:28:01.2 (`server-delivery`), 3 s after the slate began. In the recording the slate plays, but its
+43 s (09:27:54 to 09:28:37) show as 26 s: about 17 s lost. That fits this finding (a still slate under VBR makes tiny
+P-frames) and does not prove it: no frame sizes were read. The muted-microphone stretch was not run. **Open:** the
+slate frame-size fix, in the next PR (the owner's ruling, 2026-12-01, "merge now and do one more fix").
+
+### N58 — Live Stream has no control to switch cameras, so Stage A's camera-switch checks cannot run on a device
+
+**Status:** open, a product call. Older than Stage A: plan A's results reserved the intent with no control ("reserved,
+not a defect", `docs/specs/2026-09-30-s1-plan-a-results.md`, item 10).
+**Where:** `CaptureEnginePort.ts` (`switchCamera`) · `FakeCaptureEngine.ts` · core `IntentMapping.kt` →
+`Input.SwitchCamera` → `Command.SwitchCamera` (the capture run) · nothing in `src/` or `app/`
+
+**Seen:** Stage A's device check, step 3 (build 1468, 2026-11-30): the camera-switch step could not be run, since
+nothing on the Live Stream screen switches cameras.
+
+**So:** the intent is wired from the port through native's capture run, and no screen sends it: an inert seam (AGENTS
+§13, class 1), by design since S1. Stage A's device list wanted two things from a switch, the score back on the preview
+within 1 s of a switch with a static page (the final review's M6, the controller's ruling) and the preview's size after
+a switch (Task 5b). Both stay unproven on a device until a control exists; the switch itself is covered only by the
+core tests that drive `Command.SwitchCamera`.
+
+### N59 — On air without a score page, Home or a lock still recreates the camera session
+
+**Status:** fixed for the routed path (a page held, Stage A's default) on `feat/stage-a-phone-overlay` (`4ea9baf8`,
+`11f8c8a9`) and seen on builds 1470 and 1487. The direct path is open, a follow-up after #81 (the controller's ruling,
+2026-11-30: it is the behaviour before Stage A, N28; cost if wrong: an organiser with a refused page gets the old ~3 s
+cut).
+**Where:** `SixteenNinePreview` (`stopPreview`, `resetPreview`, `settle`) · core `HiddenViewfinder.keepsCamera`,
+`KeptPreview` (`Viewfinder.kt`) · StreamPack 3.2.1 `PreviewView.stopPreview`, `CameraController.removeOutput`
+
+**Seen:** build 1468, record R-5J2F (2026-11-30), on air. The app going to the background at 17:08:19 closed the camera
+session with both its outputs; the camera came back at 17:08:41 with one. At 17:09:04 a not-delivered (stalled,
+`stalledMs` 20116, `lagGrowthMs` 21728) reconnected (outage 1914 ms), which cut about 3.3 s from the recording. The lock
+at 17:09:40 closed it again, back at 17:09:45 with a refused configure (N61). The recording's clock ran 1:1 through the
+background, so the camera kept capturing and the cut was the reconnect's.
+
+**So:** StreamPack's `PreviewView` stops and resets the preview when its window goes invisible. The reset removes the
+camera's preview output, which recreates the camera session, the encoder's surface with it, and the return's set
+recreates it again: the N28 and N32 pattern, not a Stage A regression (main's camera wrapper delegates the same way).
+Routed, the camera's preview output is the processor's own input, which outlives the window. So on air, with the camera
+as the streamer's source, the stop and the reset only hide the viewfinder (`HiddenViewfinder.keepsCamera`), the return's
+set finds the same output already added, and the skipped stop and reset are paid once at the broadcast's end
+(`KeptPreview.settle`; a reset that throws stays owed, `11f8c8a9`).
+
+On the device: R-2Q5Q (build 1470) created the session once, at 22:34:46, and not again until 22:41:05, after the stop,
+across three Homes and four locks. R-NDKT (build 1487, its logcat) created it at pairing and not again across three
+Homes and three locks, until another app took the camera at 09:27:57.8. Neither had a crash or a "Can't release video
+source output surface".
+
+**Not fixed:** direct (no page held: a refused page or display, or a phone that cannot draw), the viewfinder is the
+window's own surface, which goes with the window, so Home or a lock on air still recreates the session twice (the
+review of `4ea9baf8`, Minor 2, by read; not run on a device since build 1468).
+
+### N60 — A broadcast started by hand is not stopped after the result, as designed
+
+**Status:** by design, not a defect (A4).
+**Where:** the server's automatic stop · the console's "Stream the match automatically" switch · the phone's Automatic
+switch
+
+**Seen:** build 1468, the YouTube run (2026-11-30). After the match was decided the panel read "Match decided — still
+streaming", and the broadcast went on until the website's Stop at 17:22:31 (R-5J2F).
+
+**So:** A4 (`docs/specs/2026-10-01-s1-amendment-stable-code-design.md`): Seazn stops a broadcast about 3 minutes after
+the result is saved only when the console's per-fixture switch ("Stream the match automatically") and the phone's
+Automatic switch are both on. That broadcast was started by hand with the console's switch off, so nothing stops it, and
+the panel says so.
+
+### N61 — After Stop, the camera HAL refuses the owed camera reset every time
+
+**Status:** open, harmless on a stream code: Stop unpairs (A3), so no preview is left to show. Recorded, not fixed.
+**Where:** `SixteenNinePreview.settle` (`real.stopPreview()`, `real.resetPreview()`) · core `KeptPreview` · the
+NE2211's camera HAL (`CameraDeviceClient.endConfigure`)
+
+**Seen:** builds 1470 and 1487. After the operator's Stop the kept stop and reset are paid (N59), and the recreate's
+configure is refused: `endConfigure: Camera 0: Unsupported set of inputs/outputs provided`, at 22:41:05 (R-2Q5Q), after
+the control run R-9DR4's stop too, and at 09:29:36.8 (R-NDKT, its logcat). The same refusal came at the unlock's
+recreate on air in R-5J2F (17:09:45, build 1468, before the routed fix; that set held the encoder's surface and the
+processor's preview input), and once at the pairing's first configure in R-NDKT's logcat (09:20:33.2), with another
+configure straight after it and the camera running.
+
+**So:** the refused reset stays owed (`11f8c8a9`) and is paid by the next hand-over or reset. Its cause is unproven.
+**Open:** on a court code, Stop ends the match and keeps the court (O5), so a preview stays on the screen after it.
+Whether the refused reset leaves that preview, or the next match's, broken is not known: that path was not run on a
+device.

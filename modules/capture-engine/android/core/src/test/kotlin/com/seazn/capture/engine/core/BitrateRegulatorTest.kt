@@ -581,9 +581,10 @@ class BitrateRegulatorTest {
 
   @Test
   fun `a held line waits for a raise to fall due`() {
-    // Clean from 1 s: nothing is due before 11 s. Cut at 0 s: nothing is due before 30 s.
+    // Clean from 1 s: nothing is due before 11 s. Cut at 0 s: nothing is due before 30 s. N65: 900k, not 1000k, since
+    // within a minute of a cut the room holds a raise to two floors on this quiet link, so at 1000k none is left to hold.
     assertEquals(emptyList(), heldLines(Regulation(500_000), 1_000, 10_000, quiet).second)
-    val cut = Regulation(1_000_000, lastCutAtMs = 0)
+    val cut = Regulation(900_000, lastCutAtMs = 0)
     assertEquals(listOf(30_000L), heldLines(cut, 1_000, 30_000, quiet).second.map { it.first })
   }
 

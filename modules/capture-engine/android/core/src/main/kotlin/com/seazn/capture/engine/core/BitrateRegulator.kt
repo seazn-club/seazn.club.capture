@@ -6,6 +6,9 @@ package com.seazn.capture.engine.core
  */
 data class FailedRate(val bps: Int, val atMs: Long, val repeats: Int = 0)
 
+/** N65: the egress of one clean reading, and when: what the link has shown it carries ([BitrateRegulator.roomCap]). */
+data class Carried(val atMs: Long, val egressBps: Long)
+
 /**
  * What the regulator remembers between readings, and across the attempts of one session. N65: [targetBps] is the desired
  * output, what should go out; the encoder is asked [askedBps], the desired output over the measured [ratioPermille].
@@ -51,6 +54,8 @@ data class Regulation(
    * that measures the output starts it. No sample is taken within [BitrateRegulator.RATIO_SETTLE_MS] of it.
    */
   val settleFromMs: Long? = null,
+  /** N65: the clean readings' egress of the last [BitrateRegulator.ROOM_WINDOW_MS], oldest first. A new network forgets it. */
+  val carried: List<Carried> = emptyList(),
 )
 
 /** Why a reading moved the target: the `bitrate` line's `reason` (R-990P). */
@@ -208,6 +213,22 @@ object BitrateRegulator {
    */
   const val ASK_STEP_PERCENT = 5L
 
+  /**
+   * N65's room (owner direction, 2026-12-01: raise only when the output fits what the link has shown it carries). A cut
+   * in the last minute is the link showing a limit; within it a raise takes the output to no more than [ROOM_PERCENT] of
+   * the most egress the link carried cleanly in the same minute. Outside it a raise probes, as F-P5-7 tests it: a link
+   * that has failed nothing has shown no limit above what it was offered, and a rule that bound every raise to what was
+   * already carried would never raise. A minute is N53's low hold and twice the cut's 30 s wait, so the room binds the
+   * raises from 30 to 60 s after a cut. The controller's number.
+   */
+  const val ROOM_WINDOW_MS = 60_000L
+
+  /**
+   * N65: the output a raise may reach within [ROOM_WINDOW_MS] of a cut, as a share of the best clean egress: 10% for
+   * VBR's seconds over its mean (R-SRRA's tap: 6-20%) less SRT's own headers in the egress. The controller's number.
+   */
+  const val ROOM_PERCENT = 90L
+
   fun sessionStarted(): Regulation = Regulation(Encode.START_BPS)
 
   /**
@@ -242,6 +263,7 @@ object BitrateRegulator {
         cleanEgressBps = emptyList(),
         healthyTargetBps = target,
         healthyAtMs = null,
+        carried = emptyList(),
       )
       .cleanWaitRestarted(null)
       .askedAgain(moved = target != state.targetBps)
@@ -364,6 +386,16 @@ object BitrateRegulator {
 
   private fun capOf(failed: FailedRate): Int = failed.bps / 100 * FAILED_RATE_PERCENT
 
+  /**
+   * N65: within [ROOM_WINDOW_MS] of a cut, [ROOM_PERCENT] of the most egress carried cleanly in that minute, never under
+   * [LOW_CAP_BPS], N53's range, so recovery from the floor is N53's alone; otherwise, or with nothing carried, the ceiling.
+   */
+  fun roomCap(state: Regulation, nowMs: Long): Int {
+    if (since(state.lastCutAtMs, nowMs) >= ROOM_WINDOW_MS) return Encode.CEILING_BPS
+    val best = state.carried.maxOfOrNull { it.egressBps } ?: return Encode.CEILING_BPS
+    return (best * ROOM_PERCENT / 100).toInt().coerceAtLeast(LOW_CAP_BPS)
+  }
+
   /** How long [failed] caps raises: a low cap's short hold ([lowCapHoldMs]), or [FAILED_RATE_MEMORY_MS]. */
   fun holdMs(failed: FailedRate): Long = if (capOf(failed) < LOW_CAP_BPS) lowCapHoldMs(failed.repeats) else FAILED_RATE_MEMORY_MS
 
@@ -455,6 +487,7 @@ object BitrateRegulator {
     return interval.copy(
       cleanEgressBps = (state.cleanEgressBps + egress).takeLast(CLEAN_EGRESS_TICKS),
       intervalEgressTicks = (state.intervalEgressTicks + 1).coerceAtMost(CLEAN_EGRESS_TICKS),
+      carried = (state.carried + Carried(nowMs, egress)).filter { nowMs - it.atMs < ROOM_WINDOW_MS },
     )
   }
 
@@ -464,7 +497,8 @@ object BitrateRegulator {
       since(state.cleanSinceMs, nowMs) >= RAISE_INTERVAL_MS &&
         since(state.lastRaiseAtMs, nowMs) >= RAISE_INTERVAL_MS &&
         since(state.lastCutAtMs, nowMs) >= RAISE_AFTER_CUT_MS
-    val raised = minOf(state.targetBps + raiseStepBps(state.targetBps), Encode.CEILING_BPS, raiseCap(state, nowMs))
+    val step = state.targetBps + raiseStepBps(state.targetBps)
+    val raised = minOf(step, Encode.CEILING_BPS, raiseCap(state, nowMs), roomCap(state, nowMs))
     val mean = intervalEgressBps(state)
     return when {
       !due || raised <= state.targetBps -> Regulated(state)

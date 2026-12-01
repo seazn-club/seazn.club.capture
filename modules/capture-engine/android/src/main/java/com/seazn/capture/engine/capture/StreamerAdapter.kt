@@ -49,6 +49,7 @@ import com.seazn.capture.engine.endpoints.CaptureEndpointFactory
 import com.seazn.capture.engine.endpoints.EncoderDump
 import com.seazn.capture.engine.endpoints.EncoderTap
 import com.seazn.capture.engine.endpoints.RtmpDispatcher
+import com.seazn.capture.engine.overlay.EncoderGated
 import com.seazn.capture.engine.overlay.OverlayProcessorFactory
 import com.seazn.capture.engine.overlay.PairingOverlay
 import com.seazn.capture.engine.preview.PreviewSizes
@@ -339,6 +340,7 @@ class StreamerAdapter(
       sizedCamera = null
       speechEffects.release() // spec 2026-11-24-capture-tuning §3.1: before the recording goes
       if (held != null) {
+        gateEncoder(held) // N64 (b): the streamer goes either way, so the answer changes nothing here
         quietly("stop") { held.stopStream() }
         quietly("close") { held.close() }
         quietly("release") { held.release() }
@@ -377,12 +379,27 @@ class StreamerAdapter(
       return true
     }
 
-    override suspend fun stop() {
+    override suspend fun stop(): Boolean {
       rtmps.end()
       dump?.stopped()
-      val held = current.value ?: return
+      val held = current.value ?: return true
+      val confirmed = gateEncoder(held)
       quietly("stop") { held.stopStream() }
       quietly("close") { held.close() }
+      return confirmed
+    }
+
+    /**
+     * N64 (b): before a stop flushes the encoder, the processor stops drawing into it, confirmed on its GL thread
+     * ([EncoderGated]); the next encoder surface, which the stop's reset makes, opens it again. Only while the stream is
+     * streaming: StreamPack's stop of one that is not resets no encoder and adds no surface, so a gate shut then would
+     * never open. True when confirmed or nothing was shut; false when the GL thread is stuck. A stop StreamPack makes on
+     * its own (an endpoint that closes, an encoder's error) is not gated: N64 (a)'s whole rebuild is its recovery.
+     */
+    private fun gateEncoder(held: SingleStreamer): Boolean {
+      if (!held.isStreamingFlow.value) return true
+      val gated = held.videoInput.processor as? EncoderGated ?: return true
+      return gated.shutEncoder()
     }
 
     override suspend fun endpointClosed() {

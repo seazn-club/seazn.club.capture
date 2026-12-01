@@ -99,10 +99,10 @@ class SrtConnectionTest {
       return true
     }
 
-    override suspend fun stop() {
+    override suspend fun stop(): Boolean {
       connection.closed { socket?.close() }
       socket = null
-      fake.stop()
+      return fake.stop()
     }
 
     override suspend fun endpointClosed() {

@@ -23,7 +23,8 @@
 // the viewfinder through it: each preview frame is drawn there alone, never into the encoder. Sponsor airtime: each
 // camera frame tells the score frames whether the overlay had a picture and went into a streaming encoder, and a
 // capture they hand back is read from the overlay's texture alone by the proof reader, made at the overlay's start and
-// released at its stop.
+// released at its stop. N64: its draws into the encoder pass a gate the capture shuts before a stop flushes the encoder
+// (EncoderGate), and a new encoder surface opens it; the viewfinder and the proof reader never read it.
 package com.seazn.capture.engine.overlay
 
 import android.graphics.Bitmap
@@ -34,6 +35,7 @@ import android.view.Surface
 import androidx.annotation.IntRange
 import androidx.concurrent.futures.CallbackToFutureAdapter
 import com.google.common.util.concurrent.ListenableFuture
+import com.seazn.capture.engine.core.EncoderGate
 import com.seazn.capture.engine.core.OverlayOutput
 import com.seazn.capture.engine.core.OverlayTargets
 import com.seazn.capture.engine.core.QuadFaults
@@ -71,8 +73,11 @@ internal class OverlayProcessor(
     // Changed by Seazn (sponsor airtime): the frame facts this processor writes, and where a proof reader's answer goes.
     private val frames: ScoreFrames,
     private val proofAnswer: (ticket: Long, picture: ScoreLayerPicture?, inVideo: Boolean, glMs: Long?) -> Unit,
-) : ISurfaceProcessorInternal, SurfaceTexture.OnFrameAvailableListener, ISnapshotable, ViewfinderOutput {
+) : ISurfaceProcessorInternal, SurfaceTexture.OnFrameAvailableListener, ISnapshotable, ViewfinderOutput, EncoderGated {
     override var isMuted: Boolean = false
+
+    // Changed by Seazn (N64): shut by the capture before a stop flushes the encoder, opened by the next encoder surface.
+    private val encoderGate = EncoderGate()
 
     private val renderer = OverlayRenderer(::onQuadFault) // Changed by Seazn: tells this processor of a quad's throw
 
@@ -207,6 +212,8 @@ internal class OverlayProcessor(
             if (!surfaceOutputs.map { it.targetSurface }.contains(surfaceOutput.targetSurface)) {
                 renderer.registerOutputSurface(surfaceOutput.targetSurface)
                 surfaceOutputs.add(surfaceOutput)
+                // Changed by Seazn (N64): StreamPack adds only encoder surfaces, so this is the encoder after a reset.
+                encoderGate.added()
             } else {
                 Logger.w(TAG, "Surface already added")
             }
@@ -363,7 +370,8 @@ internal class OverlayProcessor(
         surfaceOutputs.filterIsInstance<SurfaceOutput>().forEach {
             try {
                 it.updateTransformMatrix(surfaceOutputMatrix, textureMatrix)
-                if (it.isStreaming()) {
+                // Changed by Seazn (N64): never into an encoder surface a stop is flushing.
+                if (encoderGate.drawsEncoder(it.isStreaming())) {
                     renderer.render(
                         timeConverter.convertToUptimeNs(
                             surfaceTexture.timestamp
@@ -382,7 +390,7 @@ internal class OverlayProcessor(
         }
 
         // Changed by Seazn (sponsor airtime): this frame's facts, and the capture asked for, after the encoder's frames.
-        proofFrame(quad, quad != null && !isMuted && frameTargets.drawsOn(OverlayOutput.ENCODER) && isStreaming())
+        proofFrame(quad, quad != null && !isMuted && frameTargets.drawsOn(OverlayOutput.ENCODER) && encoderGate.drawsEncoder(isStreaming()))
 
         // Surface, size and transform matrix for JPEG Surface if exists
         if (pendingSnapshots.isNotEmpty()) {
@@ -632,6 +640,15 @@ internal class OverlayProcessor(
             input.surfaceTexture.setDefaultBufferSize(size.width, size.height)
             input.surface
         }.get(GL_WAIT_MS, TimeUnit.MILLISECONDS)
+    }
+
+    /**
+     * Changed by Seazn (N64): stops the encoder's draws and confirms it on this processor's GL thread within
+     * [EncoderGate.CONFIRM_MS]; false when the thread is stuck. A released processor draws nothing more: confirmed.
+     */
+    override fun shutEncoder(): Boolean {
+        if (isReleaseRequested.get()) return true
+        return encoderGate.shut { glHandler.post(it) }
     }
 
     /** Changed by Seazn: fix round 1, ruling 2; the factory's [OverlayProcessorFactory.routesViewfinder]. */

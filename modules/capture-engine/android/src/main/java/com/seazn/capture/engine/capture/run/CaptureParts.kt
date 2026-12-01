@@ -34,8 +34,12 @@ interface CaptureParts {
   /** Opens the endpoint and starts the stream. False when the target does not plan; a throw is the connect's failure. */
   suspend fun start(connect: Command.Connect): Boolean
 
-  /** Stops the stream and closes the endpoint. A call's failure is recorded, never thrown. */
-  suspend fun stop()
+  /**
+   * Stops the stream and closes the endpoint. A call's failure is recorded, never thrown. N64 (b): true when the encoder
+   * gate was shut and confirmed on the GL thread before the encoder's flush, or there was nothing to gate; false when
+   * the GL thread did not confirm it in time: it is stuck, and only a new streamer gets a new one.
+   */
+  suspend fun stop(): Boolean
 
   /** Returns once the held endpoint has closed. */
   suspend fun endpointClosed()

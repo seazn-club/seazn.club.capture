@@ -1118,12 +1118,14 @@ class GlueRulesTest {
     val sink = code(glue("SeaznSrtSink.kt"))
     assertEquals(0, uses(sink, "srcTime"), "libsrt stamps at send")
     assertEquals(0, uses(sink, "connectionTime"), "no capture-clock drop")
-    assertTrue("private val startGate = SrtStartGate()" in sink, "one gate per sink")
+    assertTrue("private val startGate = SrtStartGate(line, SystemClock::elapsedRealtime)" in sink, "one gate per sink, with the record's line")
     val held = body(sink, "override suspend fun openImpl(")
     val reset = held.indexOf("startGate.connected()")
     assertTrue(reset in 0 until held.indexOf("socket = opened"), "reset before the socket is held, so no write sees the old gate: $held")
     val write = body(sink, "override suspend fun write(packet: Packet)")
-    val gate = write.indexOf("if (!startGate.admits((packet as? SrtPacket)?.isFirstPacketFrame ?: true, packet.buffer)) return -1")
+    val gate = write.indexOf("if (!startGate.admits(packet.buffer)) return -1")
+    assertEquals(0, uses(write, "isFirstPacketFrame"), "review C1: 3.2.1 sets it for one-TS-packet frames only")
+    assertTrue("startGate.closed()" in body(sink, "override suspend fun close()"), "a connection that never opened says so at the close")
     assertTrue(gate in 0 until write.indexOf("connection.send"), "asked before the send: $write")
   }
 

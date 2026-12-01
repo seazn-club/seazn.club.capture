@@ -69,7 +69,7 @@ class SeaznSrtSink(
   private val connection = SrtConnection(signals, report, line, SystemClock::elapsedRealtime)
   private val lookup = HostLookup()
   private val binding = SrtBind(SrtNetworkBinder, line)
-  private val startGate = SrtStartGate()
+  private val startGate = SrtStartGate(line, SystemClock::elapsedRealtime)
   override val isOpenFlow = connection.isOpen
 
   @Volatile private var socket: CoroutineSrtSocket? = null
@@ -114,7 +114,7 @@ class SeaznSrtSink(
     connection.ended?.let { throw ClosedException(it) }
     val held = socket ?: throw ClosedException("SRT socket not open")
     // N55: dropped until the connection's first keyframe, never by capture time (StreamPack's `connectionTime > packet.ts`)
-    if (!startGate.admits((packet as? SrtPacket)?.isFirstPacketFrame ?: true, packet.buffer)) return -1
+    if (!startGate.admits(packet.buffer)) return -1 // counted, and said when the gate opens (review I2)
     return try {
       connection.send { held.trySend(packet.buffer, msgCtrl(packet)) } // 1.10.1: trySend(ByteBuffer, MsgCtrl): Int, no suspend
     } catch (failure: Exception) {
@@ -125,6 +125,7 @@ class SeaznSrtSink(
   override suspend fun stopStream() = Unit
 
   override suspend fun close() {
+    startGate.closed()
     connection.closed { socket?.close() }
     socket = null
     attemptId = null

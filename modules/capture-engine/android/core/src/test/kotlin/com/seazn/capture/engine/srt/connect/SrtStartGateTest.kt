@@ -1,5 +1,11 @@
 package com.seazn.capture.engine.srt.connect
 
+import com.seazn.capture.engine.core.RecordEntry
+import com.seazn.capture.engine.srt.connect.MuxedTs.Companion.AUDIO
+import com.seazn.capture.engine.srt.connect.MuxedTs.Companion.AUDIO_PID
+import com.seazn.capture.engine.srt.connect.MuxedTs.Companion.PAT_PID
+import com.seazn.capture.engine.srt.connect.MuxedTs.Companion.VIDEO
+import com.seazn.capture.engine.srt.connect.MuxedTs.Companion.VIDEO_PID
 import java.nio.ByteBuffer
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -7,181 +13,179 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Stall fix B (N55): each SRT connection's media starts at a video keyframe, never at the capture clock. The buffers are
- * MPEG-TS as StreamPack 3.2.1's muxer writes them (`TS.write`, `Pes.write`, `AdaptationField`): the first TS packet of a
- * frame has payload_unit_start, a video frame's adaptation field carries random_access_indicator when it is a keyframe,
- * and its payload starts with the PES header `00 00 01 <stream id>`. A table (PAT, PMT, SDT) has no PES header.
+ * Stall fix B (N55), as fixed after review C1: each SRT connection's media starts at a video keyframe, never at the
+ * capture clock. The packets are built the way StreamPack 3.2.1's muxer builds them ([MuxedTs], a port of `TS.write`):
+ * a frame of more than 7 TS packets is several SRT packets, and NONE of them has `isFirstPacketFrame` (TS.kt:139 sets it
+ * only when a flush happens at the first TS packet), so the gate reads a frame's start from the buffer itself.
+ *
+ * The rule: a frame's first SRT packet starts with the TS packet carrying payload_unit_start. A table (PAT, PMT, SDT:
+ * no adaptation field) always passes. A video PES whose adaptation field has random_access opens the connection.
+ * Before that, every other frame is dropped, AUDIO INCLUDED: the connection starts with the picture, and an audio frame's
+ * random_access (every AAC frame has it) never opens it. A frame's later packets take its first packet's answer.
  */
 class SrtStartGateTest {
+  private val lines = mutableListOf<RecordEntry>()
+  private var nowMs = 1_000L
+  private val gate = SrtStartGate({ lines += it }) { nowMs }
+  private val ts = MuxedTs()
+
+  private fun keyframe(size: Int = 6_000) = ts.pes(VIDEO_PID, VIDEO, size, key = true)
+
+  private fun delta(size: Int = 1_500) = ts.pes(VIDEO_PID, VIDEO, size, key = false)
+
+  private fun audio(size: Int = 300) = ts.pes(AUDIO_PID, AUDIO, size, key = true)
+
+  private fun pat() = ts.psi(PAT_PID)
+
+  private fun admitted(frame: List<Muxed>) = frame.map { gate.admits(it.buffer) }
+
   @Test
-  fun `before the first keyframe of a connection, video and audio are dropped and the tables pass`() {
-    val gate = SrtStartGate()
-    gate.connected()
-    assertFalse(gate.admits(true, video(key = false)), "a delta frame before any keyframe")
-    assertFalse(gate.admits(false, continuation()), "its continuation too")
-    assertFalse(gate.admits(true, audio()), "audio before the picture can start")
-    assertTrue(gate.admits(true, table()), "a PAT or PMT passes: the receiver needs it to read the keyframe")
-    assertTrue(gate.admits(false, continuation()), "and the rest of that table")
+  fun `the fixture is StreamPack's packetisation - a big frame is several SRT packets, none flagged as the first`() {
+    val frame = keyframe()
+    assertTrue(frame.size >= 3, "6,000 bytes is over 7 TS packets: ${frame.size}")
+    assertEquals(List(frame.size) { false }, frame.map { it.isFirstPacketFrame }, "TS.kt:139, packetIndicator == 0 at a flush")
+    assertEquals(0x40, frame.first().buffer.get(1).toInt() and 0x40, "the first SRT packet starts with payload_unit_start")
+    assertTrue(frame.drop(1).all { it.buffer.get(1).toInt() and 0x40 == 0 }, "the later ones never do")
+    assertTrue(pat().single().isFirstPacketFrame, "a table is one TS packet, so it is flagged")
+    assertTrue(delta(100).single().isFirstPacketFrame, "and so is a tiny frame: the flag means one-packet, not first")
   }
 
   @Test
-  fun `the first keyframe opens the connection, and everything after it passes, delta frames and audio included`() {
-    val gate = SrtStartGate()
+  fun `a multi-packet keyframe opens the connection, and everything after it passes`() {
     gate.connected()
-    assertTrue(gate.admits(true, video(key = true)))
-    assertTrue(gate.admits(false, continuation()))
-    assertTrue(gate.admits(true, video(key = false)))
-    assertTrue(gate.admits(false, continuation()))
-    assertTrue(gate.admits(true, audio()))
+    assertEquals(List(keyframe().size) { true }, admitted(keyframe()))
+    assertTrue(admitted(delta()).all { it }, "a delta frame")
+    assertTrue(admitted(audio()).all { it }, "audio")
+    assertTrue(admitted(delta(100)).all { it }, "a tiny P-frame (one TS packet, under 157 bytes) after open passes")
+    assertTrue(admitted(pat()).all { it })
   }
 
   @Test
-  fun `a second connection starts closed again - a restart never resumes mid-GOP`() {
-    val gate = SrtStartGate()
+  fun `before the first keyframe, delta frames, tiny frames and audio are dropped and the tables pass`() {
     gate.connected()
-    assertTrue(gate.admits(true, video(key = true)))
-    gate.connected()
-    assertFalse(gate.admits(true, video(key = false)))
-    assertFalse(gate.admits(false, continuation()), "a frame's tail with its head on the old connection")
-    assertTrue(gate.admits(true, video(key = true)))
+    assertTrue(admitted(delta()).none { it }, "a delta frame, every packet")
+    assertTrue(admitted(delta(100)).none { it }, "a tiny P-frame is media, never read as a table")
+    assertTrue(admitted(audio()).none { it }, "audio, though every AAC frame has random_access")
+    assertTrue(admitted(pat()).all { it }, "a PAT passes: the receiver needs it to read the keyframe")
   }
 
   @Test
-  fun `a connection's first packet that is a frame's tail is dropped`() {
-    val gate = SrtStartGate()
+  fun `a periodic PAT in the middle of a GOP does not open the connection`() {
     gate.connected()
-    assertFalse(gate.admits(false, continuation()))
+    assertTrue(admitted(pat()).all { it })
+    assertTrue(admitted(delta()).none { it }, "the delta frame after the PAT is still dropped")
+    assertTrue(admitted(keyframe()).all { it })
+  }
+
+  @Test
+  fun `a reconnect closes the gate again - a restart never resumes mid-GOP`() {
+    gate.connected()
+    admitted(keyframe())
+    gate.connected()
+    assertTrue(admitted(delta()).none { it })
+    assertTrue(admitted(keyframe()).all { it })
+  }
+
+  @Test
+  fun `each connection counts its own drops`() {
+    gate.connected()
+    val first = admitted(delta()).size + admitted(delta()).size
+    gate.connected()
+    val second = admitted(audio()).size
+    admitted(keyframe())
+    assertEquals(
+      listOf("never-opened" to first, "opened" to second),
+      lines.map { line -> line.fields.toMap().let { it["state"] to it["dropped"] } },
+      "the second connection's count starts again",
+    )
   }
 
   @Test
   fun `a reconnect in the middle of a frame drops that frame's tail`() {
-    val gate = SrtStartGate()
     gate.connected()
-    assertTrue(gate.admits(true, video(key = true)))
+    val frame = keyframe()
+    assertTrue(gate.admits(frame.first().buffer))
     gate.connected()
-    assertFalse(gate.admits(false, continuation()), "its head went on the old connection")
+    assertTrue(frame.drop(1).none { gate.admits(it.buffer) }, "its head went on the old connection")
   }
 
   @Test
-  fun `a keyframe's bytes behind no sync byte, or with no payload_unit_start, are not read as one`() {
-    val gate = SrtStartGate()
+  fun `a connection's first packet that is a frame's tail is dropped`() {
     gate.connected()
-    val unsynced = video(key = true).also { it.put(0, 0x46) }
-    assertTrue(gate.admits(true, unsynced), "not TS: passed as it is")
-    val unstarted = video(key = true).also { it.put(1, 0x01) }
-    assertTrue(gate.admits(true, unstarted), "no PES starts here")
-    assertFalse(gate.admits(true, video(key = false)), "neither opened the gate")
+    assertFalse(gate.admits(delta()[1].buffer))
   }
 
   @Test
-  fun `an audio frame marked random access is not a keyframe - only a video stream id opens it`() {
-    val gate = SrtStartGate()
+  fun `the gate's opening is one line - how many packets it dropped and how long it waited`() {
     gate.connected()
-    assertFalse(gate.admits(true, pes(streamId = 0xC0, randomAccess = true)))
-    assertTrue(gate.admits(true, pes(streamId = 0xEF, randomAccess = true)), "the last video stream id")
+    val dropped = delta().size + audio().size + delta(100).size
+    admitted(delta())
+    admitted(audio())
+    admitted(pat())
+    nowMs += 1_250
+    admitted(delta(100))
+    admitted(keyframe())
+    admitted(keyframe())
+    assertEquals(listOf(RecordEntry("srt-gate", listOf("state" to "opened", "dropped" to dropped, "ms" to 1_250L))), lines)
   }
 
   @Test
-  fun `a video frame with no adaptation field is no keyframe`() {
-    val gate = SrtStartGate()
+  fun `a connection that ends without opening says so - once, and only when it dropped something`() {
     gate.connected()
-    assertFalse(gate.admits(true, pes(streamId = 0xE0, randomAccess = false, adaptation = false)))
+    admitted(pat())
+    gate.connected()
+    assertEquals(emptyList(), lines, "nothing dropped, nothing to say")
+    val dropped = admitted(delta()).size
+    nowMs += 400
+    gate.closed()
+    gate.closed()
+    assertEquals(listOf(RecordEntry("srt-gate", listOf("state" to "never-opened", "dropped" to dropped, "ms" to 400L))), lines)
+    lines.clear()
+    gate.connected()
+    admitted(delta())
+    admitted(keyframe())
+    lines.clear()
+    gate.connected()
+    assertEquals(emptyList(), lines, "a connection that opened, after drops, ends with nothing more to say")
   }
 
   @Test
-  fun `the gate reads without moving the buffer - the sink sends the same bytes`() {
-    val gate = SrtStartGate()
+  fun `a keyframe's bytes behind no sync byte, or with no payload_unit_start, are not read as a frame's start`() {
     gate.connected()
-    val buffer = video(key = true)
-    buffer.position(0)
-    gate.admits(true, buffer)
-    assertEquals(0, buffer.position())
-    assertEquals(TS_PACKET * 7, buffer.remaining())
+    val first = keyframe().first().buffer
+    val noSync = ByteBuffer.wrap(first.array().copyOf()).apply { put(0, 0x00) }
+    assertFalse(gate.admits(noSync))
+    val noStart = ByteBuffer.wrap(first.array().copyOf()).apply { put(1, (get(1).toInt() and 0xBF).toByte()) }
+    assertFalse(gate.admits(noStart))
   }
 
   @Test
-  fun `an empty or short buffer, or one that is not TS, passes and never opens the gate`() {
-    val gate = SrtStartGate()
+  fun `a video PES with no random_access, or random_access with no video stream id, does not open it`() {
     gate.connected()
-    assertTrue(gate.admits(true, ByteBuffer.allocate(0)))
-    assertTrue(gate.admits(true, ByteBuffer.wrap(byteArrayOf(0x47, 0x40))))
-    assertTrue(gate.admits(true, ByteBuffer.allocate(TS_PACKET)))
-    assertFalse(gate.admits(true, video(key = false)), "still closed")
+    val first = keyframe().first().buffer
+    val noRandomAccess = ByteBuffer.wrap(first.array().copyOf()).apply { put(5, (get(5).toInt() and 0xBF).toByte()) }
+    assertFalse(gate.admits(noRandomAccess))
+    val notVideo = ByteBuffer.wrap(first.array().copyOf()).apply { put(4 + 8 + 3, 0xF0.toByte()) }
+    assertFalse(gate.admits(notVideo))
+    val noPesStart = ByteBuffer.wrap(first.array().copyOf()).apply { put(4 + 8 + 2, 0x02) }
+    assertFalse(gate.admits(noPesStart))
   }
 
   @Test
-  fun `a PES header past the first TS packet is not read - the adaptation field fills it`() {
-    val gate = SrtStartGate()
+  fun `it never moves the buffer, and an empty or short buffer is a frame's tail`() {
     gate.connected()
-    val buffer = ByteBuffer.allocate(TS_PACKET * 2)
-    buffer.put(0, 0x47)
-    buffer.put(1, 0x40)
-    buffer.put(3, 0x30)
-    buffer.put(4, 183.toByte()) // adaptation length: the whole packet
-    buffer.put(5, 0x40)
-    buffer.put(TS_PACKET, 0) // what would be "00 00 01 E0" in the next packet
-    buffer.put(TS_PACKET + 1, 0)
-    buffer.put(TS_PACKET + 2, 1)
-    buffer.put(TS_PACKET + 3, 0xE0.toByte())
-    assertTrue(gate.admits(true, buffer), "read as no PES start: a table, so it passes")
-    assertFalse(gate.admits(true, video(key = false)), "and it did not open the gate")
+    val frame = keyframe()
+    val at = frame.first().buffer.position()
+    gate.admits(frame.first().buffer)
+    assertEquals(at, frame.first().buffer.position())
+    gate.connected()
+    assertFalse(gate.admits(ByteBuffer.allocate(0)))
+    assertFalse(gate.admits(ByteBuffer.wrap(byteArrayOf(0x47, 0x40))))
   }
 
   @Test
-  fun `before any connect the gate is closed`() {
-    assertFalse(SrtStartGate().admits(true, video(key = false)))
-  }
-
-  private fun video(key: Boolean) = pes(streamId = 0xE0, randomAccess = key)
-
-  private fun audio() = pes(streamId = 0xC0, randomAccess = false)
-
-  /** One SRT payload of seven TS packets, the first a PES start as `Pes.write` makes it (PCR in the adaptation field). */
-  private fun pes(streamId: Int, randomAccess: Boolean, adaptation: Boolean = true): ByteBuffer {
-    val buffer = ByteBuffer.allocate(TS_PACKET * 7)
-    buffer.put(0x47)
-    buffer.put(0x41) // payload_unit_start, PID high bits
-    buffer.put(0x00)
-    val at: Int
-    if (adaptation) {
-      buffer.put(0x30) // adaptation field and payload
-      buffer.put(7) // flags and a PCR
-      buffer.put(((if (randomAccess) 0x40 else 0) or 0x10).toByte())
-      repeat(6) { buffer.put(0) }
-      at = 4 + 1 + 7
-    } else {
-      buffer.put(0x10) // payload only
-      at = 4
-    }
-    buffer.put(at, 0)
-    buffer.put(at + 1, 0)
-    buffer.put(at + 2, 1)
-    buffer.put(at + 3, streamId.toByte())
-    buffer.position(0)
-    return buffer
-  }
-
-  /** A PAT as `Psi.write` makes it: payload_unit_start, payload only, a pointer field, then the table. */
-  private fun table(): ByteBuffer {
-    val buffer = ByteBuffer.allocate(TS_PACKET)
-    buffer.put(0, 0x47)
-    buffer.put(1, 0x40)
-    buffer.put(3, 0x10)
-    buffer.put(4, 0) // pointer field
-    buffer.put(5, 0) // table id: PAT
-    return buffer
-  }
-
-  /** A TS packet with no payload_unit_start: a frame's later packets. */
-  private fun continuation(): ByteBuffer {
-    val buffer = ByteBuffer.allocate(TS_PACKET * 7)
-    buffer.put(0, 0x47)
-    buffer.put(1, 0x01)
-    buffer.put(3, 0x10)
-    return buffer
-  }
-
-  private companion object {
-    const val TS_PACKET = 188
+  fun `a closed sink that never connected says nothing`() {
+    gate.closed()
+    assertEquals(emptyList(), lines)
   }
 }

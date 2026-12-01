@@ -1289,15 +1289,26 @@ deadline at Cloudflare is the capture time plus the 2,000 ms latency, so a 1–2
 play time with nothing left to retransmit, and the sender sees clean egress (`dropped 0, lost 0`). This deliberately
 departs from StreamPack's sink: libsrt now stamps each packet as it is sent (`MsgCtrl` with the boundary only), so a hold
 on the phone delays the picture but keeps its whole network budget; Cloudflare gets the same bytes and PTS. The
-capture-time drop is replaced by `SrtStartGate`: each connection drops media until its first video keyframe (the TS
-packet with payload_unit_start, random_access_indicator and a video PES stream id, 0xE0–0xEF, as StreamPack 3.2.1's muxer
-writes it) and always passes the tables (PAT, PMT, SDT). A frame's later packets take its first packet's answer, and a
-reconnect drops a frame's tail whose head went on the old connection. A fresh attempt's encoder starts on an IDR (N51),
-so a clean start loses nothing; a reconnect mid-GOP waits for the next keyframe (3 s at most, N47) instead of sending
-frames the receiver cannot decode.
+capture-time drop is replaced by `SrtStartGate`: each connection drops media, audio included, until its first video
+keyframe, and always passes the tables (PAT, PMT, SDT); from the keyframe on it passes everything. It reads a frame's
+start from the buffer, never from `SrtPacket.isFirstPacketFrame`: StreamPack 3.2.1 sets that flag only when a frame
+is flushed at its first TS packet (`TS.kt:139`, `packetIndicator == 0`), so a frame of more than one TS packet never
+has it and a tiny one always does (review of `8698db4e`, C1; the first cut read the flag and would have opened only at
+a table, mid-GOP, and dropped media after a tiny P-frame). Each `TS.write` fills a fresh buffer, and only its first TS
+packet has payload_unit_start (`TS.kt:50–68`), so a frame's first SRT packet starts with the sync byte 0x47 and that
+bit. A table has no adaptation field (`Psi.write`); a PES always has one (`Pes.write`), and a keyframe is the PES whose
+adaptation field has random_access_indicator and whose stream id is video, 0xE0–0xEF (every AAC frame has
+random_access too, so the stream id decides). Any other packet, a frame's tail included, passes only once the
+connection is open, so a reconnect drops a frame's tail whose head went on the old connection. The tests build their
+packets with a line-for-line port of 3.2.1's `TS.write` (`MuxedTs`). Each connection counts what it drops and says it
+once: `srt-gate {state: opened, dropped, ms}` at the keyframe, or `srt-gate {state: never-opened, dropped, ms}` when a
+connection that dropped something ends without one (review I2). An open gate passes everything until the next
+connection, so it never closes again under one. A fresh attempt's encoder starts on an IDR (N51), so a clean start
+loses nothing; a reconnect mid-GOP waits for the next keyframe (3 s at most, N47) instead of sending frames the
+receiver cannot decode.
 
 **Open (device):** that Cloudflare no longer falls behind at a lock or a wake (diagnosis §5 step 8), and that a
-reconnect's first video packet on the wire is the keyframe.
+reconnect's first video packet on the wire is the keyframe, with one `srt-gate opened` line per connection.
 
 ### N56 — A lock or a focus change on air turned Cloudflare's lag into loss, and froze the score
 

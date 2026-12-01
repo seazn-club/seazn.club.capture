@@ -20,7 +20,12 @@ enum class NotDeliveredCause(override val wire: String) : Wire {
   /** The head has not moved for [DeliveryWatch.NOT_DELIVERED_MS] of publishing. */
   STALLED("stalled"),
 
-  /** It moves, but delivered media falls behind publishing time (the final soak's drip). */
+  /**
+   * It moves, but delivered media falls [DeliveryWatch.LAG_GROWTH_LIMIT_MS] further behind publishing time within a
+   * minute (the final soak's drip). Stall fix C, the owner's ruling R-S1: judged only when the phone's own link failed
+   * lately ([Deliveries.ownLinkFailing]); on a clean link it is waited out, with no restart, and the broadcast reads
+   * delayed ([DeliveryWatch.lagging], [Projection.viewersDelayed]).
+   */
   LAGGING("lagging"),
 }
 

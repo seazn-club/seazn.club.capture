@@ -995,7 +995,10 @@ internal object Deliveries {
    * [DeliveryWatch.restartWaitMs], 0 for the first verdict since `delivered` and doubling to 64 s, and the stream
    * publishes meanwhile. The cause split: a link that failed lately, what the operator sees as Weak signal (a cut in the
    * last [SessionMachine.POOR_UPLINK_MS], [DegradeReason.POOR_UPLINK]), is the phone's, so it restarts at once. The line
-   * carries the verdict's number since `delivered` (`count`) and its wait (`retryMs`).
+   * carries the verdict's number since `delivered` (`count`) and its wait (`retryMs`). Stall fix C (R-S1): only a
+   * `stalled` verdict, or a `lagging` one on a link that failed lately, comes here ([fetched] waits out the rest), and
+   * only outside a transition's window or once a row of holds ran out ([judged]); the restart it schedules is held the
+   * same way by the on-air tick ([waited]).
    */
   private fun notDelivered(onAir: Phase.OnAir, verdict: NotDelivered, now: Now): Step {
     val ownLinkFailing = ownLinkFailing(onAir, now)

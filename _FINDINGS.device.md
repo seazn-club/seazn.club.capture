@@ -1326,9 +1326,19 @@ plate stays LIVE and the strip's line reads "Viewers' picture is delayed" in cau
 is lost and nobody can act on it, so a phone warning may take the line; AGENTS §6). A `stalled` verdict still restarts
 on S2's ladder, but never within 10 s of a screen off or on or the activity losing or gaining the foreground; it is
 judged again at the first look after the window. The glue reports those changes (`Input.Transitioned`), and each is a
-`transition {state}` line. A per-second capture→endpoint lag over 500 ms is a `pipeline-lag {lagMs}` line, so the
-record alone shows a hold beside the change that caused it. The media threads the app owns (the SRT sink's, RTMP's) run
-at video priority, and StreamPack's own are pinned at video and audio priority.
+`transition {state}` line while paired. A per-second capture→endpoint lag over 500 ms is a `pipeline-lag {lagMs}` line,
+so the record alone shows a hold beside the change that caused it. The media threads the app owns (the SRT sink's,
+RTMP's) run at video priority, and StreamPack's own are pinned at video and audio priority.
+
+**Amended after review (the controller's rulings on the review of `8698db4e`, M1, M3, M5, M6):** `lagging` has
+hysteresis: it starts at 20 s of lag growth in the minute and ends only under 10 s, so the delayed line does not flap
+at the limit, and a failed or garbled fetch holds it as it was (a master saying nothing is live, a switch's grace and a
+new session still withdraw it); the `lagging` verdict keeps the 20 s rule. Restarts held by windows in a row are
+released after 30 s of holding (`Transitions.HOLD_LIMIT_MS`), with one `restart-released {ms}` line, so transitions
+under 10 s apart never hold a real stall for good; a released row holds nothing more, a verdict's backoff wait
+included, until a window passes or the playlist is seen delivering. `transition` lines are written only while paired
+(Paired to On air). After 10 `pipeline-lag` lines in a row a standing lag says one line per 10 s,
+`pipeline-lag {lagMs, count}`, and one `pipeline-lag {state: cleared, count}` when it clears.
 
 **Not fixed, the owner's call (R-S2, "Record it, accept"):** the score page's virtual display is in the default
 display group, so it powers off with the screen. While the phone is locked on air the score freezes in the video,

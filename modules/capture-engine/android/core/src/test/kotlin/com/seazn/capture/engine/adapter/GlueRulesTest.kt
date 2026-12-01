@@ -1214,6 +1214,28 @@ class GlueRulesTest {
   }
 
   /**
+   * N65: the media count's rule is core's ([com.seazn.capture.engine.srt.connect.MediaTally], `MediaTallyTest`); this pins
+   * the seam. One count per sink; each connection counted from its connect, after the gate's and before the socket is
+   * held; every packet the muxer hands the sink counted once, before the start gate, so a gate's drop, a full send buffer
+   * and SRT's retransmits never change it; and the Link poller's reading carries it as the media bytes.
+   */
+  @Test
+  fun `N65 the SRT sink counts every packet the muxer hands it, before the gate, and the reading carries the count`() {
+    val sink = code(glue("SeaznSrtSink.kt"))
+    assertTrue("private val media = MediaTally()" in sink, "one count per sink")
+    val open = body(sink, "override suspend fun openImpl(")
+    val counted = open.indexOf("media.connected()")
+    assertTrue(open.indexOf("startGate.connected()") in 0 until counted && counted < open.indexOf("socket = opened"), "from its connect: $open")
+    val write = body(sink, "override suspend fun write(packet: Packet)")
+    val wrote = write.indexOf("media.wrote(packet.buffer.remaining())")
+    assertTrue(write.indexOf("val held = socket ?: throw") in 0 until wrote, "a write with a socket held: $write")
+    assertTrue(wrote < write.indexOf("if (!startGate.admits(packet.buffer)) return -1"), "before the gate: $write")
+    assertEquals(1, Regex("""media\.wrote\(""").findAll(sink).count(), "once a packet")
+    val counters = body(sink, "fun counters(forAttempt: Int): LinkCounters?")
+    assertTrue("mediaBytes = media.bytes," in counters, "the reading carries it: $counters")
+  }
+
+  /**
    * Stall fix A (the on-air stall diagnosis §4 A): the media path's threads are scheduled through a lock, a wake and a
    * focus change. The threads the app owns (the SRT sink's, RTMP's) are [com.seazn.capture.engine.threads.MediaThreads]
    * at video priority, whose rule core's tests run (`MediaThreadsTest`); StreamPack's own (the encoders' output, the

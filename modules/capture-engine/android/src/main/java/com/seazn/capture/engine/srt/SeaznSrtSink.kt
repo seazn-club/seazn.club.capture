@@ -25,6 +25,7 @@ import com.seazn.capture.engine.core.Input
 import com.seazn.capture.engine.core.LinkCounters
 import com.seazn.capture.engine.core.RecordEntry
 import com.seazn.capture.engine.net.HostLookup
+import com.seazn.capture.engine.srt.connect.MediaTally
 import com.seazn.capture.engine.srt.connect.SrtBind
 import com.seazn.capture.engine.srt.connect.SrtConnection
 import com.seazn.capture.engine.srt.connect.SrtSocketPort
@@ -61,6 +62,8 @@ import kotlinx.coroutines.withContext
  * bound to the network its attempt was asked on ([SrtBind], through the JNI shim [SrtNetworkBinder]), best effort.
  * N63: each packet the start gate admits has its PCR set to its frame's DTS (PTS) less 700 ms ([TsPcrRewriter]), in
  * place, before libsrt reads it: StreamPack 3.2.1 stamps the PCR with the uptime at mux, behind which the PTS trails.
+ * N65: every packet the muxer hands it is counted before the gate ([MediaTally]), so the regulator reads the encoder's
+ * own output beside libsrt's egress, which carries retransmits and stalls when the link backs up.
  */
 class SeaznSrtSink(
   private val dispatcher: CoroutineDispatcher,
@@ -76,6 +79,7 @@ class SeaznSrtSink(
   private val startGate = SrtStartGate(line, SystemClock::elapsedRealtime)
   private val padTally = TsPadTally(line, SystemClock::elapsedRealtime) // N57: one ts-pad line per connection
   private val pcr = TsPcrRewriter(line) // N63: each PCR its frame's DTS less 700 ms; one ts-pcr line per connection
+  private val media = MediaTally() // N65: the muxer's bytes per connection, before the gate and SRT
   override val isOpenFlow = connection.isOpen
 
   @Volatile private var socket: CoroutineSrtSocket? = null
@@ -108,6 +112,7 @@ class SeaznSrtSink(
         startGate.connected() // N55: before the socket is held, so no write meets the old connection's gate
         padTally.connected()
         pcr.connected()
+        media.connected()
         socket = opened
         attemptId = id
       }
@@ -121,6 +126,7 @@ class SeaznSrtSink(
   override suspend fun write(packet: Packet): Int {
     connection.ended?.let { throw ClosedException(it) }
     val held = socket ?: throw ClosedException("SRT socket not open")
+    media.wrote(packet.buffer.remaining()) // N65: the encoder's output, whatever the gate and the link do with it
     // N55: dropped until the connection's first keyframe, never by capture time (StreamPack's `connectionTime > packet.ts`)
     if (!startGate.admits(packet.buffer)) return -1 // counted, and said when the gate opens (review I2)
     pcr.rewrite(packet.buffer) // N63: in place, so libsrt reads the new PCR; the buffer never moves
@@ -164,6 +170,7 @@ class SeaznSrtSink(
       stats.msSndBuf.takeIf { it >= 0 },
       (stats.mbpsBandwidth * 1_000_000).toLong(),
       stats.byteSndBuf.takeIf { it >= 0 }, // N62: the send buffer's bytes, for the srt-stats line
+      mediaBytes = media.bytes,
     )
   }
 

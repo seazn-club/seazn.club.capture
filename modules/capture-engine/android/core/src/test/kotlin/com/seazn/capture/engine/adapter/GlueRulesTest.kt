@@ -485,15 +485,16 @@ class GlueRulesTest {
   }
 
   /**
-   * R6: the action is on the notification only while the pairing waits, as `NotificationText.forgetShown` decides from
-   * the kind last shown and, since O12 (owner, 2026-11-15), whether that pairing is a court's, read from the same
+   * R6: the action is on the notification only while the pairing waits, as `NotificationText.actionKey` decides from
+   * the kind last shown and, since O12 (owner, 2026-11-15), whether that pairing is a court's (Leave then, owner 2026-12-01), read from the same
    * snapshot wire by `NotificationText.court` on every update; it is an explicit, immutable broadcast to the receiver.
    */
   @Test
-  fun `R6 the notification carries Forget only behind forgetShown, as an explicit immutable broadcast`() {
+  fun `R6 the notification carries its action only behind actionKey, as an explicit immutable broadcast`() {
     val keeper = glue("PairingKeeper.kt")
     val current = body(keeper, "fun current(): Notification")
-    val gate = assertNotNull(Regex("""if \(NotificationText\.forgetShown\(shownKind as\? String, court = shownCourt\)\) \{""").find(current), current)
+    assertEquals(1, Regex("""val actionKey = NotificationText\.actionKey\(shownKind as\? String, court = shownCourt\)""").findAll(current).count(), current)
+    val gate = assertNotNull(Regex("""if \(actionKey != null\) \{""").find(current), current)
     val update = body(keeper, "fun update(wire: Map<String, Any?>)")
     assertEquals(1, Regex("""val court = NotificationText\.court\(wire\)""").findAll(update).count(), update)
     assertEquals(1, Regex("""shownCourt = court\b""").findAll(update).count(), update)

@@ -76,11 +76,12 @@ once and serves every Go live of the match (A1, A5). S1 designs those screens.
 and S1 redraws this list.)
 
 Live Stream also pairs to a **court code** (court stream design,
-`docs/specs/2026-11-14-court-stream-design.md`, O1–O14): one scan per court per
+`docs/specs/2026-11-14-court-stream-design.md`, O1–O17): one scan per court per
 day, and each streamed match on the court is its own broadcast, one video per
 match. Stop ends the match, not the pairing, and the phone waits for the
 court's next streamed match. Exit (⋯ on the waiting screen, which asks first)
-is the only way off a court. A pairing is a court's exactly when native's
+is the way off a court from the screen, and, while it is connected and waiting,
+the notification's Leave is the other (O17; owner, 2026-12-01). A pairing is a court's exactly when native's
 `PairingState.isCourt` holds (the snapshot's `pairing.court`); nothing else
 decides it.
 
@@ -867,10 +868,14 @@ thermal member. Only transport trouble degrades a session.
   (`intent-ignored {intent: forget, phase: paired}`; M1 of the Batch 4
   review, the controller's ruling, 2026-10-12). Native's
   `unpair` (Home's Forget, a court's Leave) has the same guard. A court's
-  pairing carries no Forget, on the notification or on Home's Continue card
-  (O12; owner, 2026-11-15 and 2026-11-16): Exit (⋯, which asks first) is the
-  only way off a court, and a late Forget tap on one is ignored and recorded
-  with `court: true`.
+  pairing carries no Forget on Home's Continue card (O12; owner, 2026-11-15
+  and 2026-11-16), and Exit (⋯, which asks first) stays the way off a court
+  from the screen. The notification is the one exception (O17; owner,
+  2026-12-01: "show leave in notification bar if court stream is connected
+  but not live"): while a court pairing is connected and waiting its one
+  action is Leave, with no confirmation, which acts as Forget does (same
+  input, same marker, `unpaired.reason: forgotten`), and a tap ignored on a
+  court (a start in flight or awaited) is recorded with `court: true`.
 - While paired and waiting, the screen is kept on and dimmed after 30 s idle
   (Live Stream only: on Home it is not kept on; N36, open, owner 2026-10-13);
   this is the default path for a remote Go live. The foreground service and wake

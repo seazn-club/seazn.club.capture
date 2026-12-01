@@ -90,18 +90,24 @@ internal object Pairings {
    * with no phone, so that tap is ignored too. `unpair` has the same guard (P3 review m4), and both hold while a start
    * with no answer is pending a beat (N48): the server may already have started it.
    *
-   * O12 (owner, 2026-11-15): a court's notification carries no Forget, so a tap that lands on a court pairing anyway
-   * (posted before the court was known, or late) is ignored and recorded, naming the court: Exit, which asks first, is
-   * the only way off a court.
+   * O12 (owner, 2026-11-15) kept a court's notification free of the action, and Exit, which asks first, is the way off
+   * a court from the screen. The owner's ruling of 2026-12-01 ("show leave in notification bar if court stream is
+   * connected but not live") puts Leave on a court's notification while it waits, and it supersedes O12 for the
+   * notification only: a court pairing in Paired with no start awaited leaves as a stream code's Forget does, with
+   * the reason `forgotten` (JS forgets the saved court code from it, and Home shows no panel, as for any Forget) and
+   * the marker. A tap ignored on a court (a start in flight or awaited) still names the court in its line.
    */
   fun forget(phase: Phase): Step {
-    // The court is named first (P2 review m1): a court tap while a start is in flight is still a court tap.
-    if (phase is Phase.Paired && phase.pairing.isCourt) return Step(phase, listOf(line("intent-ignored", "intent" to "forget", "phase" to phase.name, "court" to true)))
-    if (phase !is Phase.Paired || phase.pairing.starts.awaited) return SessionMachine.ignored(phase, "forget")
-    val pairing = phase.pairing
-    val idle = Phase.Idle(phase.ids, phase.networkValidated, phase.micSilenced, Unpaired(UnpairReason.FORGOTTEN, pairing.name), phase.defaultNetwork)
+    val paired = phase as? Phase.Paired
+    if (paired == null || paired.pairing.starts.awaited) {
+      // The court is named first (P2 review m1): a court tap while a start is in flight is still a court tap.
+      if (paired != null && paired.pairing.isCourt) return Step(phase, listOf(line("intent-ignored", "intent" to "forget", "phase" to phase.name, "court" to true)))
+      return SessionMachine.ignored(phase, "forget")
+    }
+    val pairing = paired.pairing
+    val idle = Phase.Idle(paired.ids, paired.networkValidated, paired.micSilenced, Unpaired(UnpairReason.FORGOTTEN, pairing.name), paired.defaultNetwork)
     // The one definition, as every unpair line reads it; never true here, as Paired holds no broadcast.
-    val wasLive = "wasLive" to (phase.firstLiveEpochMs != null)
+    val wasLive = "wasLive" to (paired.firstLiveEpochMs != null)
     val commands = listOf(Command.Release, Command.WriteForgotten(pairing.name), line("unpaired", "reason" to UnpairReason.FORGOTTEN, wasLive))
     return Step(idle, commands, leftLog = pairing.beatLog)
   }

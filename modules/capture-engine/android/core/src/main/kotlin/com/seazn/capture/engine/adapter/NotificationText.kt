@@ -15,7 +15,7 @@ import java.util.Locale
  */
 object NotificationText {
   /**
-   * The eleven dictionary keys the notification shows, its Forget action's label included (R6 of the D3 findings
+   * The twelve dictionary keys the notification shows, its Forget and Leave action labels included (R6 of the D3 findings
    * design). A notification has no plate: no `ready` or `notReady` tally words.
    */
   val KEYS: List<String> =
@@ -27,6 +27,7 @@ object NotificationText {
       "stream.tally.ended",
       "stream.notification.paired",
       "stream.notification.forget",
+      "stream.notification.leave",
       "stream.status.notReadyCamera",
       "stream.status.notReadySound",
       "stream.status.notReadyNetwork",
@@ -42,6 +43,7 @@ object NotificationText {
       "stream.tally.ended" to "Ended",
       "stream.notification.paired" to "Paired · waiting for Go live",
       "stream.notification.forget" to "Forget",
+      "stream.notification.leave" to "Leave",
       "stream.status.notReadyCamera" to "Can't go live yet — the camera isn't ready",
       "stream.status.notReadySound" to "Can't go live yet — the mic isn't available",
       "stream.status.notReadyNetwork" to "Can't go live yet — no network",
@@ -61,6 +63,7 @@ object NotificationText {
           "stream.tally.ended" to "Terminado",
           "stream.notification.paired" to "Vinculado · esperando el directo",
           "stream.notification.forget" to "Olvidar",
+          "stream.notification.leave" to "Salir",
           "stream.status.notReadyCamera" to "Aún no se puede emitir: la cámara no está lista",
           "stream.status.notReadySound" to "Aún no se puede emitir: micro no disponible",
           "stream.status.notReadyNetwork" to "Aún no se puede emitir: sin red",
@@ -75,6 +78,7 @@ object NotificationText {
           "stream.tally.ended" to "Terminé",
           "stream.notification.paired" to "Associé · en attente du direct",
           "stream.notification.forget" to "Oublier",
+          "stream.notification.leave" to "Quitter",
           "stream.status.notReadyCamera" to "Pas encore de direct\u00a0: caméra non prête",
           "stream.status.notReadySound" to "Pas encore de direct\u00a0: micro indisponible",
           "stream.status.notReadyNetwork" to "Pas encore de direct\u00a0: pas de réseau",
@@ -89,6 +93,7 @@ object NotificationText {
           "stream.tally.ended" to "Beëindigd",
           "stream.notification.paired" to "Gekoppeld · wachten op de start",
           "stream.notification.forget" to "Vergeten",
+          "stream.notification.leave" to "Verlaten",
           "stream.status.notReadyCamera" to "Nog niet live: de camera is niet klaar",
           "stream.status.notReadySound" to "Nog niet live: microfoon niet bruikbaar",
           "stream.status.notReadyNetwork" to "Nog niet live: geen netwerk",
@@ -131,10 +136,18 @@ object NotificationText {
     }
 
   /**
-   * R6 of the D3 findings design: the Forget action is on the notification only while the pairing waits (the snapshot's
-   * `paired`). O12 (owner, 2026-11-15): never on a [court] pairing, where Exit, which asks first, is the only way off.
+   * R6 of the D3 findings design: the action is on the notification only while the pairing waits (the snapshot's
+   * `paired`), and its label's dictionary key is returned, or null for no action. A stream code's is Forget (R6); a
+   * [court]'s is Leave, which O12 (owner, 2026-11-15) withheld and the owner's ruling of 2026-12-01 ("show leave in
+   * notification bar if court stream is connected but not live") puts back for the notification alone. Both are the
+   * one tap and the one receiver; the core decides what a tap does (`Pairings.forget`).
    */
-  fun forgetShown(kind: String?, court: Boolean): Boolean = tallyKey(kind) == "paired" && !court
+  fun actionKey(kind: String?, court: Boolean): String? =
+    when {
+      tallyKey(kind) != "paired" -> null
+      court -> "stream.notification.leave"
+      else -> "stream.notification.forget"
+    }
 
   /** The snapshot wire's pairing is a court's (court stream spec 2026-11-14 §6.1): its `court` is not null. */
   fun court(wire: Map<String, Any?>): Boolean = (wire["pairing"] as? Map<*, *>)?.get("court") != null

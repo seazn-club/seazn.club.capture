@@ -38,6 +38,7 @@ class NotificationTextTest {
       "stream.tally.ended",
       "stream.notification.paired",
       "stream.notification.forget",
+      "stream.notification.leave",
       "stream.status.notReadyCamera",
       "stream.status.notReadySound",
       "stream.status.notReadyNetwork",
@@ -45,7 +46,7 @@ class NotificationTextTest {
     )
 
   @Test
-  fun `the words are the app's own dictionary words, exactly the eleven keys in each of the four languages`() {
+  fun `the words are the app's own dictionary words, exactly the twelve keys in each of the four languages`() {
     assertEquals(setOf("en", "es", "fr", "nl"), NotificationText.WORDS.keys)
     assertEquals(keys, NotificationText.KEYS.toSet())
     for ((language, words) in NotificationText.WORDS) {
@@ -57,23 +58,31 @@ class NotificationTextTest {
 
   /** R6 of the D3 findings design: the action is on the notification only while the pairing waits. */
   @Test
-  fun `Forget shows only while paired and waiting`() {
-    assertEquals(true, NotificationText.forgetShown("paired", court = false))
+  fun `the action shows only while paired and waiting, Forget for a stream code`() {
+    assertEquals("stream.notification.forget", NotificationText.actionKey("paired", court = false))
     val hidden = listOf("idle", "pairing", "arming", "armed", "connecting", "publishing", "degraded", "reconnecting", "ended")
     for (kind in hidden + null) {
-      assertEquals(false, NotificationText.forgetShown(kind, court = false), "$kind")
-      assertEquals(false, NotificationText.forgetShown(kind, court = true), "$kind, a court")
+      assertEquals(null, NotificationText.actionKey(kind, court = false), "$kind")
+      assertEquals(null, NotificationText.actionKey(kind, court = true), "$kind, a court")
     }
     // Every kind the wire can carry is named above, so a new one is decided here, not by default.
     val kinds = Shared.read("wire/snapshot-vectors.json").getJSONObject("vocabulary").getJSONArray("state")
     assertEquals((hidden + "paired").sorted(), (0 until kinds.length()).map(kinds::getString).sorted())
   }
 
-  /** O12 (owner, 2026-11-15): no one-tap Forget on a court's pairing; Exit, which asks first, is the only way off a court. */
+  /**
+   * Owner, 2026-12-01 ("show leave in notification bar if court stream is connected but not live"): O12 withheld the
+   * action from a court; it is back, as Leave, while the court waits. A stream code keeps Forget.
+   */
   @Test
-  fun `Forget is hidden on a court pairing, even while it waits`() {
-    assertEquals(false, NotificationText.forgetShown("paired", court = true))
-    assertEquals(true, NotificationText.forgetShown("paired", court = false))
+  fun `a court pairing that waits carries Leave, in each language the dictionary's word`() {
+    assertEquals("stream.notification.leave", NotificationText.actionKey("paired", court = true))
+    assertEquals("stream.notification.forget", NotificationText.actionKey("paired", court = false))
+    val leave = mapOf("en" to "Leave", "es" to "Salir", "fr" to "Quitter", "nl" to "Verlaten")
+    for ((language, word) in leave) {
+      assertEquals(word, NotificationText.WORDS.getValue(language).getValue("stream.notification.leave"), language)
+      assertEquals(word, dictionary(language).getString("stream.notification.leave"), language)
+    }
   }
 
   /** The caller's reading: the snapshot wire's `pairing.court`, a court exactly when it is not null. */

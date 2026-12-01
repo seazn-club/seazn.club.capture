@@ -197,7 +197,7 @@ class CaptureNotification(private val context: Context, private val language: ()
   private var shownAtMs = 0L
   private var shownKind: Any? = null
 
-  /** O12: the pairing last shown is a court's, so its notification carries no Forget. Read with [shownKind]. */
+  /** The pairing last shown is a court's, so its action is Leave and not Forget (O12, then owner 2026-12-01). Read with [shownKind]. */
   @Volatile private var shownCourt = false
 
   /** At most once every 5 s, or on a change of state word: notifications are rate-limited. Main looper. */
@@ -219,8 +219,8 @@ class CaptureNotification(private val context: Context, private val language: ()
    * T18 m2: the line runs to about 60 characters (fr, STARTING with its not-ready reason), past one
    * collapsed row, so the expanded notification shows it whole.
    *
-   * R6 of the D3 findings design: while the kind last shown is `paired`, one action, Forget, in the notification's
-   * language, except on a court's pairing (O12). [update] posts again at once on a change of kind, so the action goes the moment the pairing leaves
+   * R6 of the D3 findings design: while the kind last shown is `paired`, one action, Forget (Leave on a court's pairing; O12
+   * withheld it, and the owner's ruling of 2026-12-01 gives it back), in the notification's language. [update] posts again at once on a change of kind, so the action goes the moment the pairing leaves
    * waiting. The kind last shown lives for the process and is never reset: the service's first post for a pairing
    * carries the kind the previous pairing showed last (none in a fresh process, so no action until the first
    * `paired` update; `paired` after a Forget, which is right, as the service starts at Paired).
@@ -237,11 +237,12 @@ class CaptureNotification(private val context: Context, private val language: ()
         .setOngoing(true)
         .setOnlyAlertOnce(true)
         .setContentIntent(tap)
-    if (NotificationText.forgetShown(shownKind as? String, court = shownCourt)) {
+    val actionKey = NotificationText.actionKey(shownKind as? String, court = shownCourt)
+    if (actionKey != null) {
       val forget = Intent(context, ForgetReceiver::class.java).setAction(ForgetReceiver.ACTION)
       val tapForget = PendingIntent.getBroadcast(context, FORGET_REQUEST, forget, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
       val words = NotificationText.WORDS[lang] ?: NotificationText.WORDS.getValue("en")
-      builder.addAction(0, words.getValue(FORGET_KEY), tapForget)
+      builder.addAction(0, words.getValue(actionKey), tapForget)
     }
     return builder.build()
   }
@@ -269,6 +270,5 @@ class CaptureNotification(private val context: Context, private val language: ()
 
     /** The Forget action's PendingIntent: its own request code, apart from the content tap's 0. */
     private const val FORGET_REQUEST = 1
-    private const val FORGET_KEY = "stream.notification.forget"
   }
 }

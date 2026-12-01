@@ -645,12 +645,11 @@ internal class OverlayProcessor(
 
     /**
      * Changed by Seazn (N64): stops the encoder's draws and confirms it on this processor's GL thread within
-     * [EncoderGate.CONFIRM_MS]; false when the thread is stuck. A released processor draws nothing more: confirmed.
+     * [EncoderGate.CONFIRM_MS]; false when the thread is stuck. Review minor 8: asked only before the streamer's release
+     * (the adapter's, on the processor the streamer holds then), never after, so no released processor is asked; one
+     * would read unconfirmed (a post once its GL thread has quit is not queued), never confirmed.
      */
-    override fun shutEncoder(): Boolean {
-        if (isReleaseRequested.get()) return true
-        return encoderGate.shut { glHandler.post(it) }
-    }
+    override fun shutEncoder(): Boolean = encoderGate.shut { glHandler.post(it) }
 
     /** Changed by Seazn: fix round 1, ruling 2; the factory's [OverlayProcessorFactory.routesViewfinder]. */
     override fun routesViewfinder(): Boolean = routes()

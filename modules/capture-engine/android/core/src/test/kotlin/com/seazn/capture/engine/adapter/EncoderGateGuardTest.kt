@@ -64,6 +64,17 @@ class EncoderGateGuardTest {
     assertTrue("encoderGate.shut { glHandler.post(it) }" in shut)
   }
 
+  /**
+   * Review minor 8: the adapter asks only the processor its streamer holds, before that streamer's release, so no answer
+   * for a released processor is needed; a guard that called one confirmed would say so of a GL thread stuck before its
+   * release ran (the release is a post on that thread).
+   */
+  @Test
+  fun `the shut never answers confirmed without the GL thread's word`() {
+    val line = processor.lines().single { "override fun shutEncoder(" in it }
+    assertEquals("    override fun shutEncoder(): Boolean = encoderGate.shut { glHandler.post(it) }", line)
+  }
+
   @Test
   fun `the adapter shuts the gate before it stops a stream, in a stop and in a release, and only while it streams`() {
     for (head in listOf("override suspend fun stop(", "override suspend fun release(")) {

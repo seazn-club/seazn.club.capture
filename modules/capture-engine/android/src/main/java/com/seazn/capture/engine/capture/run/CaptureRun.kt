@@ -904,7 +904,8 @@ class CaptureRun(
    * encoder's configuration failed (CD11). Review minor 7: kept so, the controller's ruling (2026-12-01).
    *
    * The cost: a GL thread stuck in `dequeueBuffer` stays stuck after its streamer's release, with its EGL context and
-   * whatever it holds, for the life of the process. R-0ZXK's thread 14627 logged its wait once a second from 17:57:31
+   * whatever it holds, the old encoder surface's graphic buffers among them (R-0ZXK's BQDUMP: 16 of about 1.4 MB each,
+   * some 22 MB; review minor 8), for the life of the process. R-0ZXK's thread 14627 logged its wait once a second from 17:57:31
    * to the log's end at 18:31:54, through the unpair, the pair (new GL thread 21904) and all of R-S645: a release did
    * not free it. One thread a wedge: a whole rebuild leaks only a streamer whose GL thread is stuck, and the new one's
    * draws are gated before every stop. A whole rebuild of a streamer that is not stuck (no first frame for another

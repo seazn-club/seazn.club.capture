@@ -8,11 +8,13 @@ import java.util.concurrent.TimeUnit
 /**
  * N64 (b): whether the surface processor draws camera frames into the encoder's surface. StreamPack 3.2.1's stop
  * flushes the video encoder and resets it (a new input surface) before its output stops reading streaming
- * (`EncodingPipelineOutput.stopStreamUnsafe`: `stopStreamElements`, then `_isStreamingFlow.emit(false)`), and the old
- * surface leaves the processor only once the new one arrives (`StreamerPipeline`'s surface collector). A frame the GL
- * thread draws into the old surface in that gap can block it in `dequeueBuffer` for good, every buffer held by a codec
- * that will never hand one back: R-0ZXK's GL thread did (GBS 16/16), and every later post to it, the next surface
- * included, waited behind it.
+ * (`EncodingPipelineOutput.stopStreamUnsafe`: `stopStreamElements`, then `_isStreamingFlow.emit(false)`). The encoder's
+ * stop is a `MediaCodec.flush`; only after it does the reset emit no surface, which queues the old surface's removal on
+ * the GL thread, then make the new surface and add it (`resetVideoEncoder`, `StreamerPipeline`'s surface collector), so
+ * the removal is always queued before the add (review minor 8's wording). A frame the GL thread draws into the old
+ * surface between the flush and its removal can block it in `dequeueBuffer` for good, every buffer held by a codec that
+ * will never hand one back: R-0ZXK's GL thread did (GBS 16/16), and every later post to it, the next surface included,
+ * waited behind it.
  *
  * So the capture [shut]s the gate before it stops a stream, the processor asks [drawsEncoder] for each encoder output
  * of each camera frame beside the output's own `isStreaming`, and an encoder surface [added] to the processor that the

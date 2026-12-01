@@ -61,6 +61,14 @@ data class StallWatchdog(
    *   the phone throttles its own encoders for heat, which no rebuild cools (our shed lowers no rate
    *   of its own). As for the mic: the rates are still taken, and the zero test
    *   still rebuilds a picture that truly stops.
+   * @param transitionAtMs when the session's last [Transition] came (a lock, a wake, a focus change; null for none). N64
+   *   (c), the controller's ruling (2026-12-01): no rate floor is judged within [Transitions.TRANSITION_QUIET_MS] of it,
+   *   the window [LaggingCeiling] and the held restarts use. R-0ZXK's lock starved the camera (a 2,118 ms frame gap,
+   *   then 8.3 fps) and a below-floor rebuild 2.6 s after it began the wedge N64 names; a restart then starts its new
+   *   encoder on a starved phone (N56). As for the mic and the shed, the rates are still taken. Only the floor is
+   *   waived: a full stop of frames is the zero test in [tick] (no new video frame for [STALL_MS], or none at all for
+   *   [FIRST_FRAME_GRACE_MS]), which no transition reaches, so a picture that stops dead inside the window is still
+   *   rebuilt 3 s after its last frame. The cost: a picture that stays under the floor is rebuilt up to 10 s later.
    */
   fun frames(
     video: Long,
@@ -69,6 +77,7 @@ data class StallWatchdog(
     cameraTaken: Boolean,
     micSilenced: Boolean,
     shed: ShedStep? = null,
+    transitionAtMs: Long? = null,
   ): Pair<StallWatchdog, StallVerdict> {
     val previous = lastVideo
     if (previous == null || video < previous) return copy(lastVideo = video, readings = emptyList()) to StallVerdict.None
@@ -82,7 +91,7 @@ data class StallWatchdog(
     }
     val advanced = copy(lastVideo = video, lastAdvanceAtMs = nowMs, readings = pruned(kept + reading, nowMs))
     if (cameraTaken) return advanced.copy(readings = emptyList(), videoFps = null, audioFps = null) to StallVerdict.None
-    return advanced.judgeRate(nowMs, floorWaived = micSilenced || shed != null)
+    return advanced.judgeRate(nowMs, floorWaived = micSilenced || shed != null || Transitions.quiet(transitionAtMs, nowMs))
   }
 
   /** The time-based rules: the first-frame grace and the zero test, which a reopen restarts. */

@@ -561,7 +561,15 @@ internal object Transports {
     if (phase !is Phase.OnAir || phase.attemptId != input.attemptId) return Step(phase)
     val session = phase.session
     val (watchdog, verdict) =
-      phase.watchdog.frames(input.videoFrames, input.audioFrames, now.monoMs, session.camera.slateOnAir, session.micSilenced, session.device?.shed)
+      phase.watchdog.frames(
+        input.videoFrames,
+        input.audioFrames,
+        now.monoMs,
+        session.camera.slateOnAir,
+        session.micSilenced,
+        session.device?.shed,
+        session.transitionAtMs,
+      )
     var next = phase.copy(watchdog = watchdog)
     // S1: a window at the floors starts the below-floor count again.
     if (watchdog.ratedHealthy && session.belowFloor.count > 0) next = next.copy(session = session.copy(belowFloor = BelowFloorRebuilds()))

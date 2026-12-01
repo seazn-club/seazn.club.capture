@@ -23,8 +23,9 @@ enum class NotDeliveredCause(override val wire: String) : Wire {
   /**
    * It moves, but delivered media falls [DeliveryWatch.LAG_GROWTH_LIMIT_MS] further behind publishing time within a
    * minute (the final soak's drip). Stall fix C, the owner's ruling R-S1: judged only when the phone's own link failed
-   * lately ([Deliveries.ownLinkFailing]); on a clean link it is waited out, with no restart, and the broadcast reads
-   * delayed ([DeliveryWatch.lagging], [Projection.viewersDelayed]).
+   * lately ([Deliveries.ownLinkFailing]); on a clean link it is waited out for up to 3 minutes, then restarted once (the
+   * owner's ceiling, 2026-12-01, [LaggingCeiling]), and while it waits the broadcast reads delayed
+   * ([DeliveryWatch.lagging], [Projection.viewersDelayed]).
    */
   LAGGING("lagging"),
 }

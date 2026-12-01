@@ -82,7 +82,7 @@ object SnapshotWire {
       // A closed set (I2): a word outside it crosses as null, and the rest of the broadcast crosses as ever.
       "scoreUpdates" to ScoreUpdates.of(view.scoreUpdates)?.wire,
       "srtOffered" to view.srtOffered,
-      // Stall fix C (R-S1): the playlist falls behind on a clean upload, waited out with no restart.
+      // Stall fix C (R-S1): the playlist falls behind on a clean upload, waited out for up to 3 minutes, then restarted once.
       "viewersDelayed" to view.viewersDelayed,
     )
 

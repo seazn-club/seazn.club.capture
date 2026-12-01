@@ -1076,8 +1076,9 @@ records and the code, not seen on a phone.
   never packaged", and "the fix was a new session", so waiting alone has no end. A clean-link `lagging` verdict that stands on every look for 3 minutes
   (`LaggingCeiling.LAGGING_CEILING_MS`, 180,000 ms, monotonic) outside every transition window goes to this ladder
   once, through the normal path (the window and the 30 s release still apply), with one `lagging-ceiling {ms}` line.
-  A measured look that is not lagging, or a transition's window, starts the 3 minutes again; a failed fetch leaves
-  them; any judgement starts them from zero for the new connection.
+  A measured look once the delayed word is off (growth under 10 s), or a transition's window, starts the 3 minutes
+  again, and a look under 20 s while the word holds does not (round 3, the controller's); a failed fetch leaves them;
+  any judgement starts them from zero for the new connection.
 - **S1 (built).** Below-floor rebuilds: three in a row go at once, then each waits 30, 60, 120, then 240 s from the
   last, publishing the slow picture meanwhile; one window at both floors starts the count again. Session 8's 54 in
   19 min would have been about 8. The shed and silenced-mic waivers stand. `video-stalled` carries `count` and
@@ -1352,8 +1353,11 @@ F-P5-13 (`docs/specs/2026-09-11-p5-android-results.md`, shape 1) was a clean pho
 minute while Cloudflare fell about 500 s behind real time; the backlog was never packaged, and only a new session fixed
 it. A clean-link
 `lagging` verdict that stands on every look for 3 minutes outside every transition window restarts the link once,
-through the normal restart path, with one `lagging-ceiling {ms}` line (`LaggingCeiling`). The count is the verdict's,
-not the delayed word's: a look under 20 s of growth starts it again even while the word holds by hysteresis.
+through the normal restart path, with one `lagging-ceiling {ms}` line (`LaggingCeiling`). The count follows the
+delayed word: a measured look starts it again only once the word is off (growth under 10 s, its hysteresis exit), so a
+look whose growth dips under 20 s while the word holds does not. On a drip near 20 s a minute the 3 s segments' sawtooth
+put looks either side of 20 s, and a count that ended under 20 s would never reach 3 minutes while the operator read
+"delayed" for an hour (round 3, the controller's).
 
 **Not fixed, the owner's call (R-S2, "Record it, accept"):** the score page's virtual display is in the default
 display group, so it powers off with the screen. While the phone is locked on air the score freezes in the video,
@@ -1373,3 +1377,25 @@ Perfetto trace across one lock (diagnosis §5).
 
 **Open (device):** that a lock on air no longer costs the viewers' picture; that the delayed line shows and clears; that
 no restart goes inside a transition's window; and the `pipeline-lag` lines across a lock.
+
+### N57 — StreamPack 3.2.1 overwrites the adaptation field and PES header of any PES that fits one TS packet
+
+**Found reading the vendor for the SRT start gate (round 3 of the stall fix; not seen on a device).** `Pes.write`
+(`muxers/ts/packets/Pes.kt:53-59`) calls `TS.write` with `stuffingForLastPacket = true` for every frame. In `TS.write`
+(`muxers/ts/packets/TS.kt:103-123`) the stuffing branch fires when the payload still to write fits in the packet's room,
+and it puts the stuffing at the packet's byte 4 (`currentPacketFirstPosition + 4`): a length of
+`188 - payload - headerSize - 1`, a zero flags byte, then 0xFF. For a later packet of a PES that is right, since its
+header is 4 bytes. For a PES that fits its first packet, the adaptation field (random access, the PCR) and the PES
+header (`00 00 01`, the stream id and the PTS) were already written from byte 4 (`TS.kt:90-98`, `headerSize` counts
+them), so the stuffing overwrites them: the packet carries PUSI, a stuffing-only adaptation field, the raw payload
+with no PES start and no PTS, and `headerSize - 4` bytes of 0xFF after it.
+
+Which frames: any encoded frame under about 160 bytes (188 less 4, the 8-byte adaptation field and 14 of PES header on
+video). Real pictures never are, but a VBR encoder on a static picture (the slate, a still camera) makes tiny P-frames,
+and an AAC frame from a muted or silent microphone can be that small too. A demuxer has no PES start to read them from,
+so they are dropped, or worse joined to the next. The start gate is unaffected: such a frame is never a keyframe, and it
+reads as media either way. The test fixture (`MuxedTs.pes`) writes these frames well-formed and does not model this.
+
+**Open (device, routed to the build 1471 round):** play back a recording that spans a slate stretch, and a stretch
+with the microphone muted, and check the video does not freeze or stutter there and the audio does not drop out or
+click. If it does, the fix is a StreamPack change (stuffing after the header, not at byte 4), upstream or in our copy.

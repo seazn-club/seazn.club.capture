@@ -182,7 +182,8 @@ data class BroadcastView(
   val srtOffered: Boolean,
   /**
    * Stall fix C, the owner's ruling R-S1 (2026-11-30): on air with a clean upload, Cloudflare's playlist is falling behind
-   * and the phone waits it out, with no restart. The status line says the viewers' picture is delayed.
+   * and the phone waits it out for up to 3 minutes, then restarts once (the owner's ceiling, 2026-12-01). While it
+   * waits the status line says the viewers' picture is delayed.
    */
   val viewersDelayed: Boolean = false,
 ) {

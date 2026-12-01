@@ -898,7 +898,10 @@ class CaptureRun(
    * thread (N64 (b)), the streamer is released and built afresh between the two, as an unpair and a pair do in a
    * pairing: one `capture-rebuilt` line, `no-first-frame` or `gate-timeout`. Its camera, encoders and GL thread are new;
    * the pairing, the broadcast and the score page (EngineHost's, which outlives every streamer) stay. A build that fails
-   * answers the next attempt as nothing held ([nothingHeld]), as any command with nothing held is.
+   * answers the next attempt as nothing held ([nothingHeld]), as any command with nothing held is, and is told as the
+   * pair's own build failure is ([failed]): a busy camera waits for its release; anything else fails the pairing, so on
+   * air BridgeCore ends the broadcast and the pairing fatal-error, sticky for the pairing, and for the process when the
+   * encoder's configuration failed (CD11). Review minor 7: kept so, the controller's ruling (2026-12-01).
    *
    * The cost: a GL thread stuck in `dequeueBuffer` stays stuck after its streamer's release, with its EGL context and
    * whatever it holds, for the life of the process. R-0ZXK's thread 14627 logged its wait once a second from 17:57:31

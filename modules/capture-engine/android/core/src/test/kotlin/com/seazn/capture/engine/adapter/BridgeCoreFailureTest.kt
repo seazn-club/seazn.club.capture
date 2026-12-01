@@ -28,6 +28,24 @@ class BridgeCoreFailureTest : BridgeCoreTestKit() {
     assertTrue(Command.Release in platform.executed)
   }
 
+  /**
+   * N64 (a), review minor 7, kept as it is (the controller's ruling, 2026-12-01): a whole rebuild's build that fails on
+   * air, for anything but a busy camera, reaches BridgeCore as the pair's own build failure would (P11): it ends the
+   * broadcast and the pairing fatal-error, for this pairing; an encoder's failure, permanent, for the process (CD11).
+   */
+  @Test
+  fun `N64 a whole rebuild's failed build on air ends the broadcast and the pairing - an encoder's, for the process`() {
+    live()
+    core.pairFailed(platform.captureRequests.last()!!, PermanentPlatformFailure("encoder: IllegalArgumentException"))
+    scheduler.advanceBy(0)
+    assertEquals(listOf("ended", "fatal-error"), (core.current()["state"] as Map<*, *>).let { listOf(it["kind"], it["reason"]) })
+    assertTrue(Command.Release in platform.executed)
+    core.send(mapOf("kind" to "reset"))
+    scheduler.advanceBy(0)
+    pair()
+    assertEquals("ended", state(), "sticky for the process: the next pairing is refused at its ask")
+  }
+
   @Test
   fun `I4 a camera busy at open is not ready, camera - the pairing stays, and the release asks a reopen`() {
     core.start()

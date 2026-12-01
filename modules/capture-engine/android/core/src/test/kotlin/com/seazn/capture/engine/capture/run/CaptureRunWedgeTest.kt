@@ -1,5 +1,6 @@
 package com.seazn.capture.engine.capture.run
 
+import com.seazn.capture.engine.adapter.PermanentPlatformFailure
 import com.seazn.capture.engine.core.Command
 import com.seazn.capture.engine.core.ConnectFailure
 import com.seazn.capture.engine.core.Input
@@ -9,6 +10,8 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertSame
 
 /**
  * N64 (a): a stuck GL thread is left behind only by a new streamer, as an unpair and a pair did in R-0ZXK. A Rebuild the
@@ -80,6 +83,34 @@ class CaptureRunWedgeTest : CaptureRunTestKit() {
       val failed = s.told.reports.filterIsInstance<Input.ConnectFailed>().single()
       assertEquals(2 to ConnectFailure.UNHELD, failed.attemptId to failed.failure)
       assertEquals(listOf(RecordEntry("capture-unheld", listOf("action" to "connect", "attempt" to 2))), s.told.lines.filter { it.kind == "capture-unheld" })
+    }
+
+  /**
+   * Review minor 7, kept as it is (the controller's ruling, 2026-12-01): a whole rebuild whose build fails for anything
+   * but a busy camera fails the pairing as the pair's own build would (P11), mid-broadcast too, and an encoder's failure is
+   * permanent (CD11). BridgeCore then ends the broadcast and the pairing ([BridgeCoreFailureTest]); the next attempt is
+   * answered as nothing held.
+   */
+  @Test
+  fun `a whole Rebuild whose build fails, not busy, fails the pairing - an encoder's failure permanently`() =
+    runTest {
+      val s = opened()
+      does(s, connect(1))
+      val broken = IllegalStateException("camera open")
+      s.parts.builds += Built.Failed("0", null, encoder = false, error = broken)
+      does(s, Command.Rebuild(1, connect(2), whole = true))
+      assertEquals(listOf(request to broken), s.told.pairFailed.map { it.first to it.second })
+      assertEquals(listOf(2), s.told.reports.filterIsInstance<Input.ConnectFailed>().map { it.attemptId })
+      assertEquals(ConnectFailure.UNHELD, s.told.reports.filterIsInstance<Input.ConnectFailed>().single().failure)
+      val encoder = opened()
+      does(encoder, connect(1))
+      val refused = IllegalArgumentException("codec")
+      encoder.parts.builds += Built.Failed("0", null, encoder = true, error = refused)
+      does(encoder, Command.Rebuild(1, connect(2), whole = true))
+      val (asked, failure) = encoder.told.pairFailed.single()
+      assertEquals(request, asked)
+      assertIs<PermanentPlatformFailure>(failure, "process-sticky")
+      assertSame(refused, failure.cause)
     }
 
   @Test

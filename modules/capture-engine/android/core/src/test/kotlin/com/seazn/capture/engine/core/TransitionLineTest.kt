@@ -4,8 +4,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * Stall fix D (the on-air stall diagnosis §4 D): every lock, wake and focus change is a record line,
+ * Stall fix D (the on-air stall diagnosis §4 D): every lock, wake and focus change while paired is a record line,
  * `transition {state}`, held broadcast or not, so the record alone shows a stall beside the change that caused it.
+ * Review M5: never while unpaired, where a phone in a pocket on Home or in another mode would fill the record.
  */
 class TransitionLineTest {
   @Test
@@ -21,6 +22,17 @@ class TransitionLineTest {
       rig.records("transition").map { it.field("state") },
     )
     assertEquals(listOf(listOf("state")), rig.records("transition").map { line -> line.fields.map { it.first } }.distinct())
+  }
+
+  @Test
+  fun `no line while unpaired`() {
+    val rig = MachineRig()
+    rig.send(Input.Transitioned(Transition.SCREEN_OFF))
+    rig.send(Input.Transitioned(Transition.FOCUS_LOST))
+    assertEquals(emptyList(), rig.records("transition"), "idle")
+    rig.paired()
+    rig.send(Input.Transitioned(Transition.SCREEN_ON))
+    assertEquals(listOf("screen-on"), rig.records("transition").map { it.field("state") }, "paired")
   }
 
   @Test

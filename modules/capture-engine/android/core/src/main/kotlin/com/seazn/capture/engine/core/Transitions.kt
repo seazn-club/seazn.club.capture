@@ -27,9 +27,11 @@ internal object Transitions {
 
   /**
    * A held broadcast keeps when its last transition came; with none held there is nothing a window could hold. Stall fix
-   * D: every transition is a `transition {state}` line, held broadcast or not.
+   * D: every transition while paired (Paired to On air, [beating]) is a `transition {state}` line, held broadcast or not;
+   * unpaired there is nothing for it to explain (review M5).
    */
   fun heard(phase: Phase, transition: Transition, now: Now): Step {
+    if (phase.beating == null) return Step(phase)
     val line = listOf(Command.Record(RecordEntry("transition", listOf("state" to transition.wire))))
     val session = phase.session ?: return Step(phase, line)
     return Step(phase.withSession(session.copy(transitionAtMs = now.monoMs)), line)

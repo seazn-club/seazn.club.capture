@@ -1801,3 +1801,81 @@ other byte of the 95.4 MB changed. ffmpeg decodes the rewritten file to the same
   ruling the clock out: a lag spike above the lead plus the steady lag still arrives late, so a loss there does not
   clear the PCR.
 - The live player and the recording play with sound in step (the PTS did not move).
+
+### N64 — A stall restart at a lock left the GL thread waiting on the old encoder for good, and no restart after it had video
+
+**Status:** built (the controller's three-part ruling, 2026-12-01, after the dead-video diagnosis), on the same branch
+as N63. Device-unproven: the next lock round is owed (below).
+**Where:** capture app · `OverlayProcessor` · `StreamerAdapter.Parts.stop` · `CaptureRun.reconnect` ·
+`StallWatchdog.frames` · StreamPack 3.2.1 `EncodingPipelineOutput.stopStreamUnsafe`
+
+**Seen:** R-0ZXK (build 1531, NE2211, 2026-12-01, a stream code; the ledger's and the phone's logcat): live at 17:55:05.
+At 17:57:27 the lock (focus lost) starved the camera: the encoder's input fell to 10 fps, a 2,118 ms frame gap, then
+`video-stalled {below-floor}` at 8.3 fps and a restart (attempt 2) at 17:57:29.6, the activity paused. From 17:57:30 the
+app's GL thread (tid 14627) waited in `dequeueBuffer` on the video encoder's input (`GraphicBufferSource`) for good:
+`waitForFreeSlotThenRelock TIMED_OUT … custom timeout -1 … acquiredCount=16` with `mMaxAcquiredBufferCount=16`, a line
+a second from 17:57:31.007, 2,058 of them, to the log's end at 18:31:54. No video frame reached the sink after it: 50
+restarts about every 5 s, each with the SRT start gate never open and `video-stalled {no-first-frame}`, through the
+screen on (17:57:40), focus back (17:57:45) and a camera reconfigure (17:57:46), until `hold-expired {cause:
+video-stalled}` ended the broadcast at 18:00:32. A start by hand at 18:01:19 never went live. An unpair and a pair
+cleared it with no app restart: the new streamer's GL thread (tid 21904, from 18:06:25.8) drew, and R-S645 went live in
+the same process at 18:06:46. The old thread was still waiting at the log's end, 34 minutes on.
+
+**Why:** a stall restart (`Command.Rebuild`) stopped the stream and started it again on the streamer held. 3.2.1's stop
+(`EncodingPipelineOutput.stopStreamUnsafe`, `EncodingPipelineOutput.kt:781-796`) flushes the surface encoder
+(`MediaCodecEncoder.kt:216`) and resets it to a new input surface (`resetVideoEncoder`), and only then says it no longer
+streams (`_isStreamingFlow.emit(false)`, :795); the old surface leaves the processor only once the new one arrives
+(`StreamerPipeline.kt:596-606`, both posted to the GL thread). Meanwhile `onFrameAvailable` kept drawing into the old
+surface, whose output still read streaming. The lock had starved the codec's drain (the diagnosis read its stash go 11
+to 16 from 17:57:28.87), so the codec held all 16 buffers, the reset never handed them back, and the GL thread's next
+draw waited for a free one with no timeout. Every later post to that thread (the old surface's removal, the new encoder
+surface, the viewfinder's show and hide) queued behind it, so no restart's encoder had a frame. A new streamer has a new
+processor and a new GL thread, which is why the pairing cleared it. The SurfaceView's `BufferQueue has been abandoned`
+at 17:57:29.53 is the paused activity's own view, a red herring (the diagnosis).
+
+**So:** three parts, the controller's ruling (2026-12-01):
+
+- (b) Prevention: the overlay processor draws a camera frame into an encoder output only through a gate
+  (`EncoderGate`), checked beside the output's own `isStreaming`. Before it stops a stream that is streaming
+  (`Parts.stop`, and `Parts.release`), the adapter shuts it and confirms it on the processor's GL thread: a no-op posted
+  there and waited for, at most `EncoderGate.CONFIRM_MS`, 500 ms (the controller's value: the processor's own bound for
+  a caller off its GL thread). The next encoder surface the processor is given, which the stop's reset makes, opens it.
+  The viewfinder and the proof reader never read it, so the operator's picture and the score layer go on; the proof's
+  in-video fact follows the gate. A stop of a stream that is not streaming is not gated: StreamPack resets no encoder
+  then, so no new surface would open it. Nor is a stop StreamPack makes on its own (an endpoint that closes, an
+  encoder's error): (a) is its recovery.
+- (a) Recovery: a stall rebuild after a rebuild for no first frame, with no frame since (`Session.firstFrameMissed`,
+  across attempts and drops), is whole (`Command.Rebuild.whole`), and so is a Rebuild or a new session whose stop could
+  not confirm the gate. The capture stops the attempt, releases the streamer, builds it afresh and connects the next
+  attempt, as an unpair and a pair do; the pairing, the broadcast and the score page stay (the page is the engine's and
+  outlives every streamer). One `capture-rebuilt {action}` line says why, `no-first-frame` or `gate-timeout`: a kind
+  capture-record.v1 already allows, its allow-list text naming both words. The cost: a release does not free a GL
+  thread stuck in `dequeueBuffer` (R-0ZXK's 14627, above), so a wedge leaks one thread and its EGL context for the life
+  of the process. A whole rebuild of a streamer that is not stuck leaks nothing.
+- (c) Waiver: no rate floor is judged within 10 s of a lock, a wake or a focus change (`Transitions.TRANSITION_QUIET_MS`,
+  the window `LaggingCeiling` and the held restarts use), so R-0ZXK's 2 s dip and 8.3 fps would have restarted nothing;
+  the rates are still taken. Only the floor is waived. A full stop of frames is the tick's zero test, untouched: no new
+  video frame for 3 s (`no-video`), or none at all 5 s after a connect (`no-first-frame`). The cost: a picture that
+  stays under the floor after a transition is rebuilt up to 10 s later.
+
+Tests: `StallWatchdogTest` (9 s, a millisecond under 10 s, 10 s and 11 s after a transition, and none; the zero tests
+inside the window), `BelowFloorRebuildTest` (the machine passes the transition: the first below-floor rebuild is 10 s
+after it), `WedgeRebuildTest` (R-0ZXK's shape: no-video, then no-first-frame twice, the second whole; whole again until
+a frame; one no-first-frame forgotten after frames; a drop between keeps it), `CaptureRunWedgeTest` (a whole Rebuild,
+and a gate timeout on a Rebuild and a new session, release and build before the start; a confirmed gate stays cheap; a
+failed build answers the connect as nothing held), `EncoderGateTest` (the gate and its 500 ms bound, on a thread of its
+own), and `EncoderGateGuardTest` (the processor's and the adapter's wiring, read from their sources, since JVM tests
+cannot run either).
+
+**Device-only:** that the gate keeps the GL thread out of `dequeueBuffer` at a stop; that a whole rebuild brings video
+back mid-broadcast with the score page kept; that a lock no longer restarts; and what the confirm costs a stop on a
+healthy GL thread (a frame or two is the expectation).
+
+**Device check owed (the next lock round):**
+
+- A lock on air that starves the camera as R-0ZXK's did: no below-floor restart within 10 s of the transition, and the
+  picture back on its own.
+- If a restart happens at a stop: video returns within one connect, with no run of `no-first-frame`; logcat shows no
+  `waitForFreeSlotThenRelock TIMED_OUT` on the GL thread.
+- If `capture-rebuilt {no-first-frame}` or `{gate-timeout}` appears: video returns after it, the broadcast stays held,
+  and the score page stays on the preview and in the video.

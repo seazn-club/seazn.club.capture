@@ -22,15 +22,19 @@ internal data class Muxed(val buffer: ByteBuffer, val isFirstPacketFrame: Boolea
 internal class MuxedTs {
   private val counters = mutableMapOf<Int, Int>()
 
-  fun pes(pid: Int, streamId: Int, size: Int, key: Boolean, pcr: Boolean = pid == VIDEO_PID): List<Muxed> {
+  fun pes(pid: Int, streamId: Int, size: Int, key: Boolean, pcr: Boolean = pid == VIDEO_PID): List<Muxed> =
+    pes(pid, streamId, ByteArray(size) { (it % 251).toByte() }, key, pcr)
+
+  /** The same, carrying [body] as the frame, so a test can demux the frame back (N57). */
+  fun pes(pid: Int, streamId: Int, body: ByteArray, key: Boolean, pcr: Boolean = pid == VIDEO_PID): List<Muxed> {
     val flags = ((if (key) 1 shl 6 else 0) or (if (pcr) 1 shl 4 else 0)).toByte()
     val adaptation = ByteBuffer.wrap(if (pcr) byteArrayOf(7, flags, 0, 0, 0, 0, 0x7E, 0) else byteArrayOf(1, flags))
-    val payloadLength = size + 5 + 3
+    val payloadLength = body.size + 5 + 3
     val header =
       ByteBuffer.wrap(
         byteArrayOf(0, 0, 1, streamId.toByte(), (payloadLength shr 8).toByte(), payloadLength.toByte(), 0x81.toByte(), 0x80.toByte(), 5, 0x21, 0, 1, 0, 1),
       )
-    val payload = ByteBuffer.wrap(ByteArray(size) { (it % 251).toByte() })
+    val payload = ByteBuffer.wrap(body)
     return write(pid, payload, adaptation, header, stuffingForLastPacket = true)
   }
 

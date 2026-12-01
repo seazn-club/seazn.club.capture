@@ -35,7 +35,8 @@ class CaptureEndpointFactory(
   @Volatile private var rtmp: RtmpEndpoint? = null
 
   override fun create(context: Context, dispatcherProvider: IDispatcherProvider): IEndpointInternal {
-    val srt = CompositeEndpoint(TsMuxer().apply { addService(service) }, sink)
+    val muxed = CompositeEndpoint(TsMuxer().apply { addService(service) }, sink)
+    val srt = PaddedTsEndpoint(muxed, sink::padded) // N57: no frame fits one TS packet, which 3.2.1 mangles
     val rtmpEndpoint = RtmpEndpointFactory().create(context, RtmpDispatcherProvider(dispatcherProvider, rtmpIo))
     rtmp = rtmpEndpoint as? RtmpEndpoint
     return CountingEndpoint(RoutingEndpoint(srt, rtmpEndpoint), tally, clock, encoder)

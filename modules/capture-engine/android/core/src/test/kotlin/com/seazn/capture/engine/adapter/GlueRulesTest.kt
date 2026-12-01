@@ -1160,6 +1160,38 @@ class GlueRulesTest {
   }
 
   /**
+   * N57: the pad's rule is core's ([TsPad], `TsPadTest`) and its count is [com.seazn.capture.engine.srt.connect.TsPadTally]'s
+   * (`TsPadTallyTest`); this pins the seam. The SRT path, and only it, is wrapped: TsMuxer and our sink inside, the
+   * router and the counting outside. A small AVC frame is padded by the key flag's rule and a small AAC one by the fill
+   * rule; anything else, or nothing to pad, goes on as it came. A padded frame goes on as StreamPack's own copy, the
+   * added bytes are read before the encoder's frame is closed, and that frame is closed once, in a `finally`, by this
+   * endpoint alone. The sink counts each connection from its connect, after the gate's, and says it at its close.
+   */
+  @Test
+  fun `N57 the SRT path pads a frame that fits one TS packet, closes the encoder's frame once, and counts per connection`() {
+    val factory = code(glue("CaptureEndpointFactory.kt"))
+    assertTrue("val srt = PaddedTsEndpoint(muxed, sink::padded)" in factory, factory)
+    assertTrue("val muxed = CompositeEndpoint(TsMuxer().apply { addService(service) }, sink)" in factory, "the TS path inside")
+    assertTrue("CountingEndpoint(RoutingEndpoint(srt, rtmpEndpoint), tally, clock, encoder)" in factory, "RTMPS outside it")
+    val write = body(code(glue("PaddedTsEndpoint.kt")), "override suspend fun write(frame: Frame, streamPid: Int)")
+    assertTrue("== MediaFormat.MIMETYPE_VIDEO_AVC" in write && "== MediaFormat.MIMETYPE_AUDIO_AAC" in write, write)
+    assertTrue("if (video) TsPad.h264(frame.rawBuffer, frame.isKeyFrame) else if (audio) TsPad.aac(frame.rawBuffer) else null" in write, write)
+    assertTrue("?: return inner.write(frame, streamPid)" in write, "unpadded frames go on as they came")
+    val added = write.indexOf("val added = bigger.remaining() - frame.rawBuffer.remaining()")
+    val tried = write.indexOf("inner.write(frame.copy(rawBuffer = bigger), streamPid)")
+    val closed = write.indexOf("} finally {\n      frame.close()\n    }")
+    val said = write.indexOf("padded(video, added)")
+    assertTrue(added in 0 until tried && tried < closed && closed < said, "read, write the copy, close in finally, then count: $write")
+    assertEquals(1, Regex("""\.close\(\)""").findAll(write).count(), "the encoder's frame, once")
+    val sink = code(glue("SeaznSrtSink.kt"))
+    val open = body(sink, "override suspend fun openImpl(")
+    val gate = open.indexOf("startGate.connected()")
+    assertTrue(gate >= 0 && gate < open.indexOf("padTally.connected()"), "each connection counted from its connect: $open")
+    assertTrue("padTally.closed()" in body(sink, "override suspend fun close()"))
+    assertTrue("fun padded(video: Boolean, added: Int) = padTally.padded(video, added)" in sink)
+  }
+
+  /**
    * Stall fix A (the on-air stall diagnosis §4 A): the media path's threads are scheduled through a lock, a wake and a
    * focus change. The threads the app owns (the SRT sink's, RTMP's) are [com.seazn.capture.engine.threads.MediaThreads]
    * at video priority, whose rule core's tests run (`MediaThreadsTest`); StreamPack's own (the encoders' output, the

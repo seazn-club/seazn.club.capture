@@ -33,6 +33,7 @@ import com.seazn.capture.engine.core.BitrateMode
 import com.seazn.capture.engine.core.CameraTouch
 import com.seazn.capture.engine.core.Command
 import com.seazn.capture.engine.core.Encode
+import com.seazn.capture.engine.core.GateConfirm
 import com.seazn.capture.engine.core.MeterPoint
 import com.seazn.capture.engine.core.PanCentre
 import com.seazn.capture.engine.core.PairRequest
@@ -383,22 +384,24 @@ class StreamerAdapter(
       rtmps.end()
       dump?.stopped()
       val held = current.value ?: return true
-      val confirmed = gateEncoder(held)
+      val gate = gateEncoder(held)
       quietly("stop") { held.stopStream() }
       quietly("close") { held.close() }
-      return confirmed
+      // Review minor 2: read after the stop and the close, not at the confirm's bound: a GL thread that was slow has run
+      // the no-op by now, and only a stuck one has not.
+      return gate?.confirmed ?: true
     }
 
     /**
      * N64 (b): before a stop flushes the encoder, the processor stops drawing into it, confirmed on its GL thread
      * ([EncoderGated]); the next encoder surface, which the stop's reset makes, opens it again. Only while the stream is
      * streaming: StreamPack's stop of one that is not resets no encoder and adds no surface, so a gate shut then would
-     * never open. True when confirmed or nothing was shut; false when the GL thread is stuck. A stop StreamPack makes on
-     * its own (an endpoint that closes, an encoder's error) is not gated: N64 (a)'s whole rebuild is its recovery.
+     * never open. Null when nothing was shut. A stop StreamPack makes on its own (an endpoint that closes, an encoder's
+     * error) is not gated: N64 (a)'s whole rebuild is its recovery.
      */
-    private fun gateEncoder(held: SingleStreamer): Boolean {
-      if (!held.isStreamingFlow.value) return true
-      val gated = held.videoInput.processor as? EncoderGated ?: return true
+    private fun gateEncoder(held: SingleStreamer): GateConfirm? {
+      if (!held.isStreamingFlow.value) return null
+      val gated = held.videoInput.processor as? EncoderGated ?: return null
       return gated.shutEncoder()
     }
 

@@ -42,7 +42,7 @@ class EncoderGateTest {
   @Test
   fun `shut and confirmed, nothing is drawn into the encoder until a new surface is added`() {
     val gate = EncoderGate()
-    assertTrue(gate.shut(running), "the GL thread ran the no-op")
+    assertTrue(gate.shut(running).confirmed, "the GL thread ran the no-op")
     assertFalse(gate.drawsEncoder(streaming = true), "the old surface is being flushed")
     gate.added(Any())
     assertTrue(gate.drawsEncoder(streaming = true), "the encoder's new surface")
@@ -66,7 +66,7 @@ class EncoderGateTest {
   fun `a frame being drawn when the gate shuts is waited for - the confirm comes after it`() {
     val gate = EncoderGate()
     gl.execute { Thread.sleep(200) } // a frame's draw, slow
-    val (confirmed, ms) = timed { gate.shut(running) }
+    val (confirmed, ms) = timed { gate.shut(running).confirmed }
     assertTrue(confirmed, "200 ms is inside the bound")
     assertTrue(ms >= 150, "the confirm waited for the draw before it: $ms ms")
   }
@@ -75,27 +75,46 @@ class EncoderGateTest {
   fun `a GL thread stuck in a draw is not confirmed after 500 ms, and the gate stays shut`() {
     val gate = EncoderGate()
     gl.execute { Thread.sleep(5_000) } // R-0ZXK's dequeueBuffer, for the test's purposes
-    val (confirmed, ms) = timed { gate.shut(running) }
-    assertFalse(confirmed)
+    val (confirm, ms) = timed { gate.shut(running) }
+    assertFalse(confirm.confirmed)
     assertTrue(ms in 500L..2_000L, "the bound is 500 ms: $ms")
     assertEquals(500L, EncoderGate.CONFIRM_MS)
     assertFalse(gate.drawsEncoder(streaming = true))
+    Thread.sleep(300)
+    assertFalse(confirm.confirmed, "read again later, still stuck")
+  }
+
+  /**
+   * Review minor 2: 500 ms cannot tell a slow GL thread from a stuck one (lock starvation holds one for 0.3 to 2 s), so
+   * the confirm is read again after the stop and the close, and a thread that has run the no-op by then was slow.
+   */
+  @Test
+  fun `a GL thread slow past the bound is not confirmed at it, and is when read again once it has caught up`() {
+    val gate = EncoderGate()
+    gl.execute { Thread.sleep(900) } // a draw held up past the bound, then done
+    val confirm = gate.shut(running)
+    assertFalse(confirm.confirmed, "500 ms in, the draw still runs")
+    gl.submit {}.get(5, TimeUnit.SECONDS) // the GL thread ran a later post: the no-op before it too
+    assertTrue(confirm.confirmed, "slow, not stuck")
+    assertFalse(gate.drawsEncoder(streaming = true), "shut all the same, until a new surface")
   }
 
   @Test
-  fun `a GL thread that has quit refuses the post - not confirmed, at once`() {
+  fun `a GL thread that has quit refuses the post - not confirmed, at once, nor ever`() {
     val gate = EncoderGate()
-    val (confirmed, ms) = timed { gate.shut { false } }
-    assertFalse(confirmed)
+    val (confirm, ms) = timed { gate.shut { false } }
+    assertFalse(confirm.confirmed)
     assertTrue(ms < 400, "no wait for a post that was never queued: $ms")
     assertFalse(gate.drawsEncoder(streaming = true))
+    gl.submit {}.get(5, TimeUnit.SECONDS)
+    assertFalse(confirm.confirmed, "a no-op never queued never runs")
   }
 
   @Test
   fun `a second stop before the new surface confirms again, and one new surface opens it`() {
     val gate = EncoderGate()
-    assertTrue(gate.shut(running))
-    assertTrue(gate.shut(running))
+    assertTrue(gate.shut(running).confirmed)
+    assertTrue(gate.shut(running).confirmed)
     assertFalse(gate.drawsEncoder(streaming = true))
     gate.added(Any())
     assertTrue(gate.drawsEncoder(streaming = true))
@@ -119,12 +138,12 @@ class EncoderGateTest {
     val gate = EncoderGate()
     val old = Any()
     gate.added(old) // the encoder's first surface
-    assertTrue(gate.shut(running))
+    assertTrue(gate.shut(running).confirmed)
     gate.added(old) // the same surface again, after a removeAll
     assertFalse(gate.drawsEncoder(streaming = true), "the old surface is the one being flushed")
     gate.added(Any()) // the reset's new surface
     assertTrue(gate.drawsEncoder(streaming = true))
-    assertTrue(gate.shut(running))
+    assertTrue(gate.shut(running).confirmed)
     gate.added(old)
     assertFalse(gate.drawsEncoder(streaming = true), "never again, however many resets since")
   }

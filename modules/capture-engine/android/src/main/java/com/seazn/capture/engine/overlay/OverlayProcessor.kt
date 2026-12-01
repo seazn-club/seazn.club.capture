@@ -36,6 +36,7 @@ import androidx.annotation.IntRange
 import androidx.concurrent.futures.CallbackToFutureAdapter
 import com.google.common.util.concurrent.ListenableFuture
 import com.seazn.capture.engine.core.EncoderGate
+import com.seazn.capture.engine.core.GateConfirm
 import com.seazn.capture.engine.core.OverlayOutput
 import com.seazn.capture.engine.core.OverlayTargets
 import com.seazn.capture.engine.core.QuadFaults
@@ -644,12 +645,12 @@ internal class OverlayProcessor(
     }
 
     /**
-     * Changed by Seazn (N64): stops the encoder's draws and confirms it on this processor's GL thread within
-     * [EncoderGate.CONFIRM_MS]; false when the thread is stuck. Review minor 8: asked only before the streamer's release
-     * (the adapter's, on the processor the streamer holds then), never after, so no released processor is asked; one
-     * would read unconfirmed (a post once its GL thread has quit is not queued), never confirmed.
+     * Changed by Seazn (N64): stops the encoder's draws and confirms it on this processor's GL thread, waiting at most
+     * [EncoderGate.CONFIRM_MS]; never confirmed while the thread is stuck. Review minor 8: asked only before the
+     * streamer's release (the adapter's, on the processor the streamer holds then), never after, so no released
+     * processor is asked; one would read unconfirmed (a post once its GL thread has quit is not queued), never confirmed.
      */
-    override fun shutEncoder(): Boolean = encoderGate.shut { glHandler.post(it) }
+    override fun shutEncoder(): GateConfirm = encoderGate.shut { glHandler.post(it) }
 
     /** Changed by Seazn: fix round 1, ruling 2; the factory's [OverlayProcessorFactory.routesViewfinder]. */
     override fun routesViewfinder(): Boolean = routes()

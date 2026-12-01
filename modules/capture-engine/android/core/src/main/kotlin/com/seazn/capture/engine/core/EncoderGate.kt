@@ -31,20 +31,16 @@ class EncoderGate {
   /**
    * Shuts the gate, then confirms it on the GL thread: [post] queues a no-op there and says whether it was queued (false
    * for a thread that has quit). Once the no-op has run, every frame drawn before it is done and every frame after it
-   * reads the gate shut. True when it ran within [CONFIRM_MS]; false when it was not queued, or did not run in time:
-   * the GL thread is stuck in a draw, and only a new streamer has a new one. Shut either way, until [added]. Blocks the
+   * reads the gate shut. Returns once it has run or [CONFIRM_MS] has passed, whichever is first; the answer, the
+   * [GateConfirm], is read when the capture needs it (review minor 2). Never confirmed: the no-op was not queued, or the
+   * GL thread is stuck in a draw, and only a new streamer has a new one. Shut either way, until [added]. Blocks the
    * caller, never the GL thread: for at most a frame or two on a healthy one, [CONFIRM_MS] on a stuck one.
    */
-  fun shut(post: (Runnable) -> Boolean): Boolean {
+  fun shut(post: (Runnable) -> Boolean): GateConfirm {
     shut = true
-    val ran = CountDownLatch(1)
-    if (!post(Runnable { ran.countDown() })) return false
-    return try {
-      ran.await(CONFIRM_MS, TimeUnit.MILLISECONDS)
-    } catch (e: InterruptedException) {
-      Thread.currentThread().interrupt()
-      false
-    }
+    val confirm = GateConfirm()
+    if (post(confirm.noOp)) confirm.await(CONFIRM_MS)
+    return confirm
   }
 
   /**
@@ -70,5 +66,31 @@ class EncoderGate {
      * frame or two (33 to 66 ms at 30 fps); one stuck in `dequeueBuffer` never does.
      */
     const val CONFIRM_MS = 500L
+  }
+}
+
+/**
+ * One [EncoderGate.shut]'s confirm, read when it is needed. Review minor 2: [EncoderGate.CONFIRM_MS] cannot tell a GL
+ * thread that is slow (lock starvation holds one for 0.3 to 2 s) from one that is stuck, so the capture reads [confirmed]
+ * again after the stop and the close, which take their own time: a thread that has run the no-op by then was slow, and
+ * only one that has not is stuck. A no-op the thread never queued (it had quit) never runs.
+ */
+class GateConfirm internal constructor() {
+  private val ran = CountDownLatch(1)
+
+  /** What the shut posts to the GL thread. */
+  internal val noOp = Runnable { ran.countDown() }
+
+  /** Whether the GL thread has run the no-op by now: every frame it draws from then on reads the gate shut. */
+  val confirmed: Boolean
+    get() = ran.count == 0L
+
+  /** Waits at most [ms] for the no-op, on the caller's thread; an interrupt ends the wait and is kept. */
+  internal fun await(ms: Long) {
+    try {
+      ran.await(ms, TimeUnit.MILLISECONDS)
+    } catch (e: InterruptedException) {
+      Thread.currentThread().interrupt()
+    }
   }
 }

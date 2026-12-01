@@ -72,7 +72,7 @@ class EncoderGateGuardTest {
   @Test
   fun `the shut never answers confirmed without the GL thread's word`() {
     val line = processor.lines().single { "override fun shutEncoder(" in it }
-    assertEquals("    override fun shutEncoder(): Boolean = encoderGate.shut { glHandler.post(it) }", line)
+    assertEquals("    override fun shutEncoder(): GateConfirm = encoderGate.shut { glHandler.post(it) }", line)
   }
 
   @Test
@@ -84,10 +84,19 @@ class EncoderGateGuardTest {
       assertTrue(shut >= 0 && stop > shut, "$head: the gate before the stop")
     }
     val gate = partsFun("private fun gateEncoder(")
-    val streaming = gate.indexOf("if (!held.isStreamingFlow.value) return true")
+    val streaming = gate.indexOf("if (!held.isStreamingFlow.value) return null")
     val asked = gate.indexOf("shutEncoder()")
     assertTrue(streaming >= 0 && asked > streaming, "a stream not streaming resets no encoder and adds no surface: never shut")
     assertTrue("held.videoInput.processor as? EncoderGated" in gate, "the processor the streamer holds now")
-    assertTrue("return confirmed" in partsFun("override suspend fun stop("), "the stop says whether it was confirmed")
+  }
+
+  /** Review minor 2: the stop's answer is the confirm read after the stop and the close, so a slow GL thread is not stuck. */
+  @Test
+  fun `the stop reads the confirm after the stop and the close, not at its bound`() {
+    val stop = partsFun("override suspend fun stop(")
+    val closed = stop.indexOf("quietly(\"close\") { held.close() }")
+    val read = stop.indexOf("return gate?.confirmed ?: true")
+    assertTrue(closed >= 0 && read > closed, "read once the close is done")
+    assertEquals(1, Regex("""\.confirmed""").findAll(stop).count(), "read once, there")
   }
 }

@@ -8,7 +8,8 @@ import kotlin.test.assertTrue
 
 /**
  * Stall fix C, the owner's ruling R-S1 (2026-11-30, "Wait, don't restart"): with a clean upload, Cloudflare falling
- * behind (a `lagging` verdict) is waited out. No restart, and the broadcast says its viewers' picture is delayed. A
+ * behind (a `lagging` verdict) is waited out, and the broadcast says its viewers' picture is delayed. No restart for up
+ * to 3 minutes of that, then one ([LaggingCeiling], the owner's ceiling, 2026-12-01, tested in [LaggingCeilingTest]). A
  * `stalled` verdict restarts as before, but never within [Transitions.TRANSITION_QUIET_MS] of a lock, a wake or a focus
  * change: it waits for the window to pass and is judged again at the next look.
  */

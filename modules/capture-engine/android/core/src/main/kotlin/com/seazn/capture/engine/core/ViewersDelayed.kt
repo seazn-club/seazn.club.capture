@@ -1,8 +1,10 @@
 package com.seazn.capture.engine.core
 
 /**
- * Stall fix C, the owner's ruling R-S1 (2026-11-30, "Wait, don't restart"): the record says when the held broadcast's
- * viewers' picture starts and stops reading delayed ([Projection.viewersDelayed]), with `viewers-delayed {state}`:
+ * Stall fix C, the owner's ruling R-S1 (2026-11-30, "Wait, don't restart", with the owner's 3-minute ceiling of
+ * 2026-12-01, [LaggingCeiling], whose restart throws away what Cloudflare holds): the record says when the held
+ * broadcast's viewers' picture starts and stops reading delayed ([Projection.viewersDelayed]), with
+ * `viewers-delayed {state}`:
  * `started` with how far the playlist fell behind in the last minute (`lagGrowthMs`), and `ended` when the playlist
  * stops falling behind, an outage or a verdict takes the line, or the broadcast ends. Called on every step the machine
  * takes, as [ViewersConfirmed] is.

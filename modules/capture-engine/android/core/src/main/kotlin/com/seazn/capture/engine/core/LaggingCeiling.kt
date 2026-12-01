@@ -7,13 +7,16 @@ package com.seazn.capture.engine.core
  * [LAGGING_CEILING_MS] outside every transition window goes to judgement once, as a `lagging` verdict through the normal
  * restart path ([Deliveries.judged]: the window and M3's release still apply), with one `lagging-ceiling {ms}` line.
  *
- * The count follows the word, never the raw verdict (pre-merge item 1; its start on the word is the implementer's
- * reading of that brief, for the controller to confirm): the word starts at 20 s of growth in a minute and ends only
+ * The count follows the word, never the raw verdict (pre-merge item 1; the controller's ruling, 2026-12-01: it starts
+ * whenever the word holds, after a transition's window too): the word starts at 20 s of growth in a minute and ends only
  * under 10 s, so a drip of 10–20 s a minute holds it with no `lagging` verdict at all, and a ceiling that waited for one
- * would leave "delayed" up for the rest of the match. The word holding starts the count or keeps it; a measured look
- * once the word is off, or a transition's window, starts it again; a look with no evidence (a failed fetch, a master
- * that says nothing is live) leaves it. Once due it goes at the next measured look while the word holds ([verdict]). A
- * restart's new session has no word, and its first measured look ends the count.
+ * would leave "delayed" up for the rest of the match. A drip at 10–20 s a minute from the start never starts the word,
+ * so the ceiling never covers it. The word holding starts the count or keeps it; a measured look once the word is off,
+ * or a transition's window, starts it again; a look with no evidence (a failed fetch, a master that says nothing is
+ * live) leaves it. Once due it goes at the next measured look while the word holds ([verdict]); on a link that failed
+ * lately it restarts through the stuck ladder, like any verdict there (the controller's ruling, 2026-12-01). The restart
+ * throws away what Cloudflare holds, as any restart does. A restart's new session has no word, and its first measured
+ * look ends the count.
  */
 internal object LaggingCeiling {
   /** The owner's 3 minutes, on the monotonic clock. */

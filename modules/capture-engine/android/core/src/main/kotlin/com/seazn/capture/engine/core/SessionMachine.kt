@@ -955,10 +955,11 @@ internal object Deliveries {
 
   /**
    * Stall fix C, R-S1 ("Wait, don't restart"): a clean upload whose playlist falls behind is waited out, with no
-   * restart; the picture reads delayed ([Projection.viewersDelayed]). A restart throws away what Cloudflare holds.
-   * Review I1 (the owner's ruling, 2026-12-01): until the delayed word has held [LaggingCeiling.LAGGING_CEILING_MS];
-   * then it is judged, once, on the watch's own `lagging` verdict or, on a drip under its 20 s, the ceiling's
-   * ([LaggingCeiling.verdict]). The new connection has no word, so its first measured look ends the count.
+   * restart until the ceiling; the picture reads delayed ([Projection.viewersDelayed]). A restart throws away what
+   * Cloudflare holds, the ceiling's included. Review I1 (the owner's ruling, 2026-12-01): the wait lasts until the
+   * delayed word has held [LaggingCeiling.LAGGING_CEILING_MS]; then it is judged, once, on the watch's own `lagging`
+   * verdict or, on a drip under its 20 s, the ceiling's ([LaggingCeiling.verdict]). The new connection has no word, so
+   * its first measured look ends the count.
    */
   private fun looked(onAir: Phase.OnAir, verdict: NotDelivered?, commands: List<Command>, now: Now): Step {
     val ceiling = LaggingCeiling.due(onAir.session, now.monoMs)

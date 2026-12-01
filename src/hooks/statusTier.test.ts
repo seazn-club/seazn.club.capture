@@ -32,8 +32,9 @@ const ROUTINE: readonly LineKey[] = [
   'stream.status.startDraining', // getting ready, going live shortly
   // Owner, 2026-11-26: the upload is connected and the viewers' picture is being confirmed; nobody needs to act yet.
   'stream.status.viewersPending', // connected, getting viewers' picture ready
-  // Stall fix C (R-S1, owner 2026-11-30): Cloudflare is behind on a clean upload, and the phone waits it out. Nothing is
-  // lost and nobody can act on it: the ruling is "Wait, don't restart". Progress, said in caution orange.
+  // Stall fix C (R-S1, owner 2026-11-30): Cloudflare is behind on a clean upload, and the phone waits it out, up to 3
+  // minutes, then restarts once (owner, 2026-12-01). Nothing is lost while it waits and nobody can act on it.
+  // Progress, said in caution orange.
   'stream.status.viewersDelayed', // viewers' picture is delayed
 ];
 

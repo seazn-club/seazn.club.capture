@@ -1081,8 +1081,9 @@ records and the code, not seen on a phone.
   3, the controller's); a failed fetch leaves them; any judgement starts them from zero for the new connection. Before
   merge the ceiling went only on a raw `lagging` verdict (20 s of growth) once due, so a drip of 10–20 s a minute held
   the word with no restart; a due ceiling now goes at the next measured look while the word holds, and the word alone
-  starts the count, after a window too (pre-merge item 1, the controller's brief, closing re-review round 3's Minor 3;
-  the word alone starting the count is the implementer's reading of that brief).
+  starts the count, after a window too (pre-merge item 1, closing re-review round 3's Minor 3; the controller's rulings,
+  2026-12-01: the count starts whenever the delayed word holds, "whenever the delayed line has been on for 3 minutes",
+  and a due ceiling on a poor link restarts through the stuck ladder).
 - **S1 (built).** Below-floor rebuilds: three in a row go at once, then each waits 30, 60, 120, then 240 s from the
   last, publishing the slow picture meanwhile; one window at both floors starts the count again. Session 8's 54 in
   19 min would have been about 8. The shed and silenced-mic waivers stand. `video-stalled` carries `count` and
@@ -1323,8 +1324,9 @@ receiver cannot decode.
 reconnect's first video packet on the wire is the keyframe, with one `srt-gate opened` line per connection.
 
 **Device check (build 1487, record R-NDKT, 2026-12-01; `docs/specs/2026-11-29-stage-a-device-results.md`):** one
-`srt-gate opened` on each of the run's two connections (dropped 12 and 8 packets, after 477 and 435 ms), so each
-connection opened at its keyframe as built: confirmed. Cloudflare still fell behind at a lock, by less than before: the
+`srt-gate opened` on each of the run's two connections (dropped 12 and 8 packets, after 477 and 435 ms): the gate's own
+line says each connection opened once, at its keyframe; no wire capture checked that the first packet sent was the
+keyframe. Cloudflare still fell behind at a lock, by less than before: the
 recording lost about 3 s at the first lock and about 13 s across the third (24 s locked), and nothing at three Homes;
 R-2Q5Q lost about 106 of 314 s (N56). The encoder held 30 fps in and out through the third lock and the regulator saw
 no drops, so whether the phone or Cloudflare held the media there is unproven: the record has no per-second egress
@@ -1342,9 +1344,10 @@ The score freeze is accepted (R-S2, the owner's, same day). Device check open.
 link clean. DeliveryWatch's `lagging` rule then restarted a healthy link about 20 s into the lag, which threw away
 the media Cloudflare was holding: about 104 of the 106 s lost in 314 s. The restart at 22:38:18 went during a lock.
 
-**So (R-S1, "Wait, don't restart"):** a `lagging` verdict with the own link healthy is waited out, with no restart: the
-plate stays LIVE and the strip's line reads "Viewers' picture is delayed" in caution orange, a routine line (nothing
-is lost and nobody can act on it, so a phone warning may take the line; AGENTS §6). A `stalled` verdict still restarts
+**So (R-S1, "Wait, don't restart"):** a `lagging` verdict with the own link healthy is waited out, with no restart
+until the ceiling below: the plate stays LIVE and the strip's line reads "Viewers' picture is delayed" in caution
+orange, a routine line (nothing is lost while it waits and nobody can act on it, so a phone warning may take the line;
+AGENTS §6; at the ceiling the restart does throw away what Cloudflare holds). A `stalled` verdict still restarts
 on S2's ladder, but never within 10 s of a screen off or on or the activity losing or gaining the foreground; it is
 judged again at the first look after the window. The glue reports those changes (`Input.Transitioned`), and each is a
 `transition {state}` line while paired. A per-second capture→endpoint lag over 500 ms is a `pipeline-lag {lagMs}` line,
@@ -1373,9 +1376,15 @@ its hysteresis exit), so a look whose growth dips under 20 s while the word hold
 minute the 3 s segments' sawtooth put looks either side of 20 s, and a count that ended under 20 s would never reach 3
 minutes while the operator read "delayed" for an hour (round 3, the controller's). For the same reason the ceiling
 never waits for a raw `lagging` verdict (20 s of growth): a drip of 10–20 s a minute holds the word with none, so once
-due it goes at the next measured look while the word holds (`LaggingCeiling.verdict`; pre-merge item 1, the
-controller's brief, closing re-review round 3's Minor 3, which found it held "delayed" with no restart). The word
-alone starting the count, after a window too, is the implementer's reading of that brief.
+due it goes at the next measured look while the word holds (`LaggingCeiling.verdict`; pre-merge item 1, closing
+re-review round 3's Minor 3, which found it held "delayed" with no restart). The controller's rulings (2026-12-01): the
+count starts whenever the word holds, after a transition's window too ("whenever the delayed line has been on for 3
+minutes"; cost if wrong: a restart a few seconds earlier than a stricter reading); and a due ceiling on a link that
+failed lately restarts through the stuck ladder, like any verdict there, since a poor link with viewers 3 minutes
+behind should restart (cost if wrong: one extra restart on a bad link). The word starts at 20 s of growth and ends
+under 10 s, so a drip that stays at 10–20 s a minute from the start never starts the word, and the ceiling never covers
+it (`LaggingCeilingTest`'s drip after restart pins that no second restart comes). At the ceiling the restart throws
+away what Cloudflare holds, as any restart does: that is its price for ending the wait.
 
 **Not fixed, the owner's call (R-S2, "Record it, accept"):** the score page's virtual display is in the default
 display group, so it powers off with the screen. While the phone is locked on air the score freezes in the video,
@@ -1401,15 +1410,17 @@ the recording (`c6ed4f91…`, 400.45 s for about 466 s connected) lost about 60 
 start and three Homes nothing; the first lock about 3 s; the third lock (24 s) about 13 s while locked and about 25 s
 at its stalled restart; the camera app's slate about 17 of 43 s (N57); about 2 s at the stop.
 
-- Home ×3: no not-delivered and no restart (R-2Q5Q's first `lagging` restart, 22:36:32, came during its second Home).
+- Home ×3: no not-delivered and no restart (R-2Q5Q's first `lagging` restart, 22:36:32, ended a stall that began at
+  22:36:12, during its first Home; its second and third Homes had no reconnect of their own).
 - One restart: `not-delivered {cause: stalled, stalledMs: 20290, lagGrowthMs: 33393}` at 09:27:42.75, 10.7 s after
   the third lock's focus-gained, so outside the window, as R-S1 has it; outage 1955 ms, `delivered` at 09:27:51.3.
-  No restart went inside a window.
+  The window's hold was not exercised: no `restart-held` line, and the one restart came 0.75 s after the window closed.
 - `transition` lines: confirmed (focus-lost and focus-gained at each Home, screen-off and screen-on at each lock).
 - `pipeline-lag` lines: confirmed, 515, 508 and 929 ms at the first Home, up to 1101 ms at the locks, 1909 ms (with
   `tick-late 1275` and `frames-gap 1013`) when the camera app took the camera.
-- The delayed word: seen with its hysteresis, `viewers-delayed started` at 09:27:30.6 (`lagGrowthMs` 21198) after the
-  third lock, and again 09:28:36.1 to 09:29:08.5 after the camera app.
+- The delayed word: started and ended episodes only, `viewers-delayed started` at 09:27:30.6 (`lagGrowthMs` 21198)
+  after the third lock, and again 09:28:36.1 to 09:29:08.5 after the camera app; no hold at 10–20 s of growth, the
+  hysteresis's own band, was observed.
 - The lagging ceiling: not exercised (no 3-minute drip).
 - The encoder held 30 fps in and out through the third lock (OplusFeedbackInfo), so the 20 s playlist stall before the
   restart was downstream of the encoder.

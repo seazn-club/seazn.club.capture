@@ -369,8 +369,9 @@ export const LINE_TIER: Readonly<Record<LineKey, LineTier>> = {
   // so it always wins the line (urgent), and a caption never hides it (spec 2026-11-24 §3a).
   'stream.status.viewersUnconfirmed': 'urgent',
   // Stall fix C, R-S1 (owner, 2026-11-30, "Wait, don't restart"): Cloudflare is behind on a clean upload and the phone
-  // waits it out. Nothing is lost and nobody can act on it, so it is plain progress (routine) by the rule above, never a
-  // failure: a phone warning may take the line. It is drawn in caution orange (`CAUTION_LINES`), as the backup link's line is.
+  // waits it out, for up to 3 minutes of the line, then restarts once (the owner's ceiling, 2026-12-01). Nothing is lost
+  // while it waits and nobody can act on it, so it is plain progress (routine) by the rule above, never a failure: a
+  // phone warning may take the line. It is drawn in caution orange (`CAUTION_LINES`), as the backup link's line is.
   'stream.status.viewersDelayed': 'routine',
   'stream.status.fellBack': 'urgent',
   'stream.status.weakSignal': 'urgent',

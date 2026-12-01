@@ -6,12 +6,12 @@ folder (`capture-*` and `fixtures/capture-*`) at one commit, and nothing here is
 services' contracts there too (`relay-job.v1`, the compositor's); they are not the phone's and stay behind (owner,
 2026-10-26, amending §3.1).
 
-Vendored from web `e85a504bcacb6dac23d75acf841dd54debf0b301` on 2026-11-30: 13 schemas and 396 fixtures. That commit
-is on the web branch `feat/sponsor-airtime-web`, not yet on web main (the controller's ruling, so the phone's sponsor
-airtime branch could build against it). It added `capture-sponsor-proof.v1` (a sponsor proof's upload and its answers)
-with its 32 fixtures and `capture-overlay-title.v1` (the score page's title channel: its words, the moment id and
-`MAX_LENGTH`) with its 30, and moved no other vendored file. **A re-pin is owed before that branch merges:** once the web
-merges it, vendor web main's merge commit with `pnpm contracts:vendor` and move the pin test to it. Before it, on
+Vendored from web `037b21927088a2816b51b718c705eaa91645001a` on 2026-12-01: 13 schemas and 396 fixtures, web main's
+merge of PR #1339 (`feat/sponsor-airtime-web`). Its contracts are byte-identical to the branch commit first vendored
+here on 2026-11-30, `e85a504bcacb6dac23d75acf841dd54debf0b301` (the controller's ruling, so the phone's sponsor airtime
+branch could build against it before the web merged). It added `capture-sponsor-proof.v1` (a sponsor proof's upload
+and its answers) with its 32 fixtures and `capture-overlay-title.v1` (the score page's title channel: its words, the
+moment id and `MAX_LENGTH`) with its 30, and moved no other vendored file. Before it, on
 2026-11-30, `cb03490fccb68330f4a6827fa03b7c7168ad43e4`, web main's merge of Stage A (PR #1328), whose contracts are
 byte-identical to the PR head first vendored here (`e20916c777`): only the record contract moved, no longer listing
 `overlayUrl`, with three new fixtures. The pins between it and the one below are in this folder's git history.

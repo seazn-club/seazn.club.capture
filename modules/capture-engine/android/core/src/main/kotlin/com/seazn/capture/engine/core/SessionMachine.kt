@@ -949,15 +949,16 @@ internal object Deliveries {
     // A restart already waits: the looks inside its wait say nothing more.
     if (waiting != null) return Step(updated, commands)
     val measured = watch.lags.lastOrNull() != session.delivery.lags.lastOrNull()
-    return looked(updated.copy(session = LaggingCeiling.counted(next, verdict, measured, now.monoMs)), verdict, commands, now)
+    val counted = LaggingCeiling.counted(next, measured, now.monoMs)
+    return looked(updated.copy(session = counted), LaggingCeiling.verdict(counted, verdict, measured, now.monoMs), commands, now)
   }
 
   /**
    * Stall fix C, R-S1 ("Wait, don't restart"): a clean upload whose playlist falls behind is waited out, with no
    * restart; the picture reads delayed ([Projection.viewersDelayed]). A restart throws away what Cloudflare holds.
-   * Review I1 (the owner's ruling, 2026-12-01): until it has stood [LaggingCeiling.LAGGING_CEILING_MS]; then it is
-   * judged, once. The new connection's first look cannot be lagging (its growth starts at zero), so it starts the count
-   * again from zero.
+   * Review I1 (the owner's ruling, 2026-12-01): until the delayed word has held [LaggingCeiling.LAGGING_CEILING_MS];
+   * then it is judged, once, on the watch's own `lagging` verdict or, on a drip under its 20 s, the ceiling's
+   * ([LaggingCeiling.verdict]). The new connection has no word, so its first measured look ends the count.
    */
   private fun looked(onAir: Phase.OnAir, verdict: NotDelivered?, commands: List<Command>, now: Now): Step {
     val ceiling = LaggingCeiling.due(onAir.session, now.monoMs)

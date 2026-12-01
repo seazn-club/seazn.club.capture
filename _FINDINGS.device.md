@@ -1073,12 +1073,16 @@ records and the code, not seen on a phone.
   verdict on a link cut in the last 30 s restarts as before.
   **Amended again by the owner** (2026-12-01, "Restart after 3 min (Rec)", after reading F-P5-13; review I1): F-P5-13's
   clean phone gained about one segment a minute while Cloudflare fell about 500 s behind real time, "the backlog was
-  never packaged", and "the fix was a new session", so waiting alone has no end. A clean-link `lagging` verdict that stands on every look for 3 minutes
-  (`LaggingCeiling.LAGGING_CEILING_MS`, 180,000 ms, monotonic) outside every transition window goes to this ladder
-  once, through the normal path (the window and the 30 s release still apply), with one `lagging-ceiling {ms}` line.
-  A measured look once the delayed word is off (growth under 10 s), or a transition's window, starts the 3 minutes
-  again, and a look under 20 s while the word holds does not (round 3, the controller's); a failed fetch leaves them;
-  any judgement starts them from zero for the new connection.
+  never packaged", and "the fix was a new session", so waiting alone has no end. The delayed word that holds for 3
+  minutes (`LaggingCeiling.LAGGING_CEILING_MS`, 180,000 ms, monotonic) outside every transition window goes to this
+  ladder once, as a `lagging` verdict through the normal path (the window and the 30 s release still apply), with one
+  `lagging-ceiling {ms}` line. The word holding starts the 3 minutes; a measured look once the word is off (growth
+  under 10 s), or a transition's window, starts them again, and a look under 20 s while the word holds does not (round
+  3, the controller's); a failed fetch leaves them; any judgement starts them from zero for the new connection. Before
+  merge the ceiling went only on a raw `lagging` verdict (20 s of growth) once due, so a drip of 10–20 s a minute held
+  the word with no restart; a due ceiling now goes at the next measured look while the word holds, and the word alone
+  starts the count, after a window too (pre-merge item 1, the controller's brief, closing re-review round 3's Minor 3;
+  the word alone starting the count is the implementer's reading of that brief).
 - **S1 (built).** Below-floor rebuilds: three in a row go at once, then each waits 30, 60, 120, then 240 s from the
   last, publishing the slow picture meanwhile; one window at both floors starts the count again. Session 8's 54 in
   19 min would have been about 8. The shed and silenced-mic waivers stand. `video-stalled` carries `count` and
@@ -1353,13 +1357,16 @@ said.
 **Ceiling, the owner's ruling (2026-12-01, "Restart after 3 min (Rec)", review I1):** waiting has a ceiling, because
 F-P5-13 (`docs/specs/2026-09-11-p5-android-results.md`, shape 1) was a clean phone whose playlist gained about one segment a
 minute while Cloudflare fell about 500 s behind real time; the backlog was never packaged, and only a new session fixed
-it. A clean-link
-`lagging` verdict that stands on every look for 3 minutes outside every transition window restarts the link once,
-through the normal restart path, with one `lagging-ceiling {ms}` line (`LaggingCeiling`). The count follows the
-delayed word: a measured look starts it again only once the word is off (growth under 10 s, its hysteresis exit), so a
-look whose growth dips under 20 s while the word holds does not. On a drip near 20 s a minute the 3 s segments' sawtooth
-put looks either side of 20 s, and a count that ended under 20 s would never reach 3 minutes while the operator read
-"delayed" for an hour (round 3, the controller's).
+it. The delayed word that holds for 3 minutes outside every transition window restarts the link once, through the
+normal restart path as a `lagging` verdict, with one `lagging-ceiling {ms}` line (`LaggingCeiling`). The count follows
+the word: the word holding starts it, and a measured look starts it again only once the word is off (growth under 10 s,
+its hysteresis exit), so a look whose growth dips under 20 s while the word holds does not. On a drip near 20 s a
+minute the 3 s segments' sawtooth put looks either side of 20 s, and a count that ended under 20 s would never reach 3
+minutes while the operator read "delayed" for an hour (round 3, the controller's). For the same reason the ceiling
+never waits for a raw `lagging` verdict (20 s of growth): a drip of 10–20 s a minute holds the word with none, so once
+due it goes at the next measured look while the word holds (`LaggingCeiling.verdict`; pre-merge item 1, the
+controller's brief, closing re-review round 3's Minor 3, which found it held "delayed" with no restart). The word
+alone starting the count, after a window too, is the implementer's reading of that brief.
 
 **Not fixed, the owner's call (R-S2, "Record it, accept"):** the score page's virtual display is in the default
 display group, so it powers off with the screen. While the phone is locked on air the score freezes in the video,

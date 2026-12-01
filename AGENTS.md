@@ -539,15 +539,17 @@ Three rules travel with these tokens:
   programme phase) is red at once, as before. The backup link, remote and
   console starts, rejoins and court codes take the same stages; trouble stays
   TROUBLE whatever the stage. Settings' LIVE plate reads the same latch.
-  A clean upload whose playlist falls behind is waited out for up to 3
-  minutes, then restarted once (the owner's ruling R-S1, 2026-11-30, and the
-  owner's ceiling, 2026-12-01; N56): while it waits the plate stays red LIVE and the
+  A clean upload whose playlist falls behind is waited out, then restarted
+  once when the delay has held 3 minutes outside the 10 s after a lock, a wake
+  or a focus change (the owner's ruling R-S1, 2026-11-30, and the owner's
+  ceiling, 2026-12-01; N56; `LaggingCeiling`): while it waits the plate stays red LIVE and the
   line says "Viewers' picture is delayed" (`stream.status.viewersDelayed`),
   routine, in the caution tone, so an urgent line or an advisory caption (Not
   charging, heat) takes the line over it. It starts at 20 s of lag growth in a
   minute and ends only under 10 s, and a failed playlist fetch holds it
-  (`DeliveryWatch.lagging`; review M1, the controller's). It is never shown in
-  an outage or a not-delivered session, whose lines are their own.
+  (`DeliveryWatch.lagging`; review M1, the controller's). The 3 minutes count
+  while it holds, so a slower drip that keeps it up is restarted too. It is
+  never shown in an outage or a not-delivered session, whose lines are their own.
 - Every QR carries the Seazn logo in the centre at error correction H
   (`src/domain/qr/seaznQr.ts`); the app draws it from a pure plan, at a whole
   number of dp per module. Nobody screenshots a QR; the app adds no screenshot

@@ -6,10 +6,12 @@ import kotlin.test.assertTrue
 
 /**
  * Review I1, the owner's ruling (2026-12-01, "Restart after 3 min (Rec)", after F-P5-13): R-S1 waits out a clean-link
- * `lagging` verdict, but one that stands on every look for [LaggingCeiling.LAGGING_CEILING_MS] outside every transition
- * window restarts the link once, through the normal restart path, with one `lagging-ceiling {ms}` line. The delayed word
- * ending (growth under 10 s, its hysteresis exit), or a transition's window, starts the count again; a look whose growth
- * dips under 20 s while the word holds does not (round 3, the controller's). After the restart it starts from zero.
+ * lag, but the delayed word that holds for [LaggingCeiling.LAGGING_CEILING_MS] outside every transition window restarts
+ * the link once, through the normal restart path, with one `lagging-ceiling {ms}` line. The count follows the word, not
+ * the raw `lagging` verdict: a drip of 10–20 s a minute holds the word with no verdict, and still restarts (pre-merge
+ * item 1). The word ending (growth under 10 s, its hysteresis exit), or a transition's window, starts the count again; a
+ * look whose growth dips under 20 s while the word holds does not (round 3, the controller's). After the restart it
+ * starts from zero.
  */
 class LaggingCeilingTest {
   private val masterUrl = Configs.PLAYBACK_URL + "?clientBandwidthHint=0.1"
@@ -85,10 +87,11 @@ class LaggingCeilingTest {
     driven.run(LaggingCeiling.LAGGING_CEILING_MS - 5_000)
     assertEquals(0, rig.restarts(), "waited out under 3 minutes (R-S1)")
     driven.runUntil(15_000) { rig.restarts() == 1 }
-    // The count is the verdict's, not the delayed word's: a look just after the word starts can dip under 20 s of growth
-    // (the playlist's 3 s sawtooth) and start it again, so it goes a few seconds after 3 minutes of the word.
+    // The count is the delayed word's: it starts at the look the word starts, and a look whose growth dips under 20 s
+    // while the word holds (the playlist's 3 s sawtooth) does not start it again, so it goes at the first measured look
+    // 3 minutes on: within one 2 s poll, which the rig's 500 ms steps see.
     val ms = rig.mono - startedAt
-    assertTrue(ms >= LaggingCeiling.LAGGING_CEILING_MS && ms < LaggingCeiling.LAGGING_CEILING_MS + 10_000, "went at $ms ms")
+    assertTrue(ms >= LaggingCeiling.LAGGING_CEILING_MS && ms < LaggingCeiling.LAGGING_CEILING_MS + 3_000, "went at $ms ms")
     val line = rig.records("lagging-ceiling").single()
     assertTrue((line.field("ms") as Long) >= LaggingCeiling.LAGGING_CEILING_MS)
     assertEquals(NotDeliveredCause.LAGGING, rig.records("not-delivered").single().field("cause"), "the normal restart path")
@@ -140,6 +143,44 @@ class LaggingCeilingTest {
     assertEquals(1, rig.records("lagging-ceiling").size)
   }
 
+  /** 1.5 s of media a 2 s look: 15 s a minute behind, inside the word's 10–20 s band, so no raw verdict once settled. */
+  private val DRIP_15_S_A_MINUTE = 0.5
+
+  @Test
+  fun `a drip at 10 to 20 s a minute holds the word with no lagging verdict, and restarts once 3 minutes after the word starts`() {
+    val driven = driven()
+    val rig = driven.rig
+    val startedAt = driven.lagging()
+    driven.perLook = DRIP_15_S_A_MINUTE
+    driven.runUntil(LaggingCeiling.LAGGING_CEILING_MS + 15_000) { rig.restarts() == 1 }
+    val ms = rig.mono - startedAt
+    assertTrue(ms >= LaggingCeiling.LAGGING_CEILING_MS - 500 && ms < LaggingCeiling.LAGGING_CEILING_MS + 3_000, "went at $ms ms")
+    val restart = rig.records("not-delivered").single()
+    assertEquals(NotDeliveredCause.LAGGING, restart.field("cause"), "the normal restart path")
+    val growth = restart.field("lagGrowthMs") as Long
+    assertTrue(growth >= DeliveryWatch.LAG_CLEAR_MS && growth < DeliveryWatch.LAG_GROWTH_LIMIT_MS, "the word's growth, under a verdict's 20 s: $growth")
+    assertEquals(1, rig.records("lagging-ceiling").size)
+    assertEquals(1, rig.records("viewers-delayed").count { it.field("state") == "started" }, "delayed throughout, until the restart")
+    driven.run(2 * LaggingCeiling.LAGGING_CEILING_MS)
+    assertEquals(1, rig.restarts(), "once: the new connection's drip never reaches the word again")
+  }
+
+  @Test
+  fun `after a transition's window the word alone starts the count again, with no lagging verdict`() {
+    val driven = driven()
+    val rig = driven.rig
+    driven.lagging()
+    driven.perLook = DRIP_15_S_A_MINUTE
+    driven.run(90_000)
+    val watch = (rig.phase as Phase.OnAir).session.delivery
+    assertTrue(watch.lagging && watch.lagGrowthMs!! < DeliveryWatch.LAG_GROWTH_LIMIT_MS, "the word holds under 20 s of growth")
+    rig.send(Input.Transitioned(Transition.FOCUS_GAINED))
+    val windowEnd = rig.mono + Transitions.TRANSITION_QUIET_MS
+    driven.runUntil(LaggingCeiling.LAGGING_CEILING_MS + 30_000) { rig.restarts() == 1 }
+    val ms = rig.mono - windowEnd
+    assertTrue(ms >= LaggingCeiling.LAGGING_CEILING_MS && ms < LaggingCeiling.LAGGING_CEILING_MS + 3_000, "${ms} ms after the window")
+  }
+
   @Test
   fun `a transition's window starts the count again`() {
     val driven = driven()
@@ -153,19 +194,35 @@ class LaggingCeilingTest {
   }
 
   @Test
-  fun `a failed fetch leaves the count, and a measured look ends it only once the word is off`() {
+  fun `the count follows the word - a failed fetch leaves it, and a measured look ends it only once the word is off`() {
     val lagging = (driven().rig.phase as Phase.OnAir).session.copy(laggingSinceMs = 1_000)
     val worded = lagging.copy(delivery = lagging.delivery.copy(lagging = true))
-    assertEquals(1_000L, LaggingCeiling.counted(lagging, null, measured = false, nowMs = 50_000).laggingSinceMs)
-    assertEquals(1_000L, LaggingCeiling.counted(worded, null, measured = true, nowMs = 50_000).laggingSinceMs, "the word holds")
-    assertEquals(null, LaggingCeiling.counted(lagging, null, measured = true, nowMs = 50_000).laggingSinceMs, "the word is off")
-    val stalled = NotDelivered(NotDeliveredCause.STALLED, 20_000, null)
-    assertEquals(null, LaggingCeiling.counted(lagging, stalled, measured = true, nowMs = 50_000).laggingSinceMs)
-    val lag = NotDelivered(NotDeliveredCause.LAGGING, 0, 25_000)
-    assertEquals(1_000L, LaggingCeiling.counted(lagging, lag, measured = true, nowMs = 50_000).laggingSinceMs, "a row keeps its start")
-    assertEquals(50_000L, LaggingCeiling.counted(lagging.copy(laggingSinceMs = null), lag, measured = true, nowMs = 50_000).laggingSinceMs)
+    assertEquals(1_000L, LaggingCeiling.counted(lagging, measured = false, nowMs = 50_000).laggingSinceMs, "a look with no evidence")
+    assertEquals(1_000L, LaggingCeiling.counted(worded, measured = true, nowMs = 50_000).laggingSinceMs, "the word holds: a row keeps its start")
+    assertEquals(null, LaggingCeiling.counted(lagging, measured = true, nowMs = 50_000).laggingSinceMs, "the word is off")
+    val unstarted = worded.copy(laggingSinceMs = null)
+    assertEquals(50_000L, LaggingCeiling.counted(unstarted, measured = true, nowMs = 50_000).laggingSinceMs, "the word starts it")
+    assertEquals(50_000L, LaggingCeiling.counted(unstarted, measured = false, nowMs = 50_000).laggingSinceMs, "at any look the word holds")
+    assertEquals(null, LaggingCeiling.counted(worded.copy(transitionAtMs = 45_000), measured = true, nowMs = 50_000).laggingSinceMs, "a window")
     assertEquals(false, LaggingCeiling.due(lagging, 180_999))
     assertEquals(true, LaggingCeiling.due(lagging, 181_000))
+  }
+
+  @Test
+  fun `the verdict judged is the watch's own, else the ceiling's - due, the word holding, at a measured look`() {
+    val onAir = (driven().rig.phase as Phase.OnAir).session
+    val watch = onAir.delivery.copy(lags = listOf(LagPoint(0, 1_000), LagPoint(60_000, 16_000)), sinceAdvanceMs = 2_000, lagging = true)
+    val due = onAir.copy(delivery = watch, laggingSinceMs = 1_000)
+    val ceiling = NotDelivered(NotDeliveredCause.LAGGING, 2_000, 15_000)
+    assertEquals(ceiling, LaggingCeiling.verdict(due, null, measured = true, nowMs = 181_000))
+    assertEquals(null, LaggingCeiling.verdict(due, null, measured = false, nowMs = 181_000), "a look with no evidence")
+    assertEquals(null, LaggingCeiling.verdict(due.copy(delivery = watch.copy(lagging = false)), null, measured = true, nowMs = 181_000), "the word is off")
+    assertEquals(null, LaggingCeiling.verdict(due, null, measured = true, nowMs = 180_999), "not yet due")
+    assertEquals(null, LaggingCeiling.verdict(due.copy(laggingSinceMs = null), null, measured = true, nowMs = 181_000), "no count")
+    val stalled = NotDelivered(NotDeliveredCause.STALLED, 20_000, 15_000)
+    assertEquals(stalled, LaggingCeiling.verdict(due, stalled, measured = true, nowMs = 181_000), "a stall is its own cause")
+    val lag = NotDelivered(NotDeliveredCause.LAGGING, 2_000, 25_000)
+    assertEquals(lag, LaggingCeiling.verdict(due.copy(laggingSinceMs = null), lag, measured = true, nowMs = 181_000), "the watch's own")
   }
 
   @Test

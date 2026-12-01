@@ -1,0 +1,21 @@
+{
+  "about": "N62 and N57: the srt-stats and ts-pad lines exactly as native's SessionRecord writes them (EgressLinesVectorsTest builds each from SrtStats and TsPadTally and compares), and as the web's record contract must admit them (egressLines.contract.test.ts validates each against the vendored contracts/capture-record.v1.json). at is 2026-11-25T12:00:00.000Z, epoch 1795608000000.",
+  "lines": [
+    {
+      "why": "srt-stats, one steady second with a send-buffer byte reading",
+      "line": "{\"at\":\"2026-11-25T12:00:00.000Z\",\"kind\":\"srt-stats\",\"attempt\":1,\"sinceLastMs\":1000,\"sent\":285,\"dropped\":0,\"lost\":1,\"count\":2,\"ms\":40,\"sendBufferMs\":120,\"bytes\":64000,\"egressBps\":3000000}"
+    },
+    {
+      "why": "srt-stats at a connect's own instant with no byte reading and no round trip: no bytes key, a null rate and a null ms",
+      "line": "{\"at\":\"2026-11-25T12:00:00.000Z\",\"kind\":\"srt-stats\",\"attempt\":2,\"sinceLastMs\":0,\"sent\":1,\"dropped\":3,\"lost\":0,\"count\":0,\"ms\":null,\"sendBufferMs\":-12,\"egressBps\":null}"
+    },
+    {
+      "why": "ts-pad, a connection that padded both streams",
+      "line": "{\"at\":\"2026-11-25T12:00:00.000Z\",\"kind\":\"ts-pad\",\"count\":2,\"bytes\":172,\"ms\":4000,\"source\":\"both\"}"
+    },
+    {
+      "why": "ts-pad, a connection that padded audio only, from its first frame",
+      "line": "{\"at\":\"2026-11-25T12:00:00.000Z\",\"kind\":\"ts-pad\",\"count\":1,\"bytes\":30,\"ms\":0,\"source\":\"audio\"}"
+    }
+  ]
+}

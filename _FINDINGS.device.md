@@ -1331,7 +1331,7 @@ recording lost about 3 s at the first lock and about 13 s across the third (24 s
 R-2Q5Q lost about 106 of 314 s (N56). The encoder held 30 fps in and out through the third lock and the regulator saw
 no drops, so whether the phone or Cloudflare held the media there is unproven: the record has no per-second egress
 line around a transition. **Open:** that line, in the next PR (the owner's ruling, 2026-12-01, "merge now and do one
-more fix"). Built on `fix/stall-egress-slate` as N62's `srt-stats`; device-unproven.
+more fix"). Built on `fix/stall-egress-slate` as N62's `srt-stats`; run on the phone in R-QDX4.
 
 ### N56 — A lock or a focus change on air turned Cloudflare's lag into loss, and froze the score
 
@@ -1426,7 +1426,7 @@ at its stalled restart; the camera app's slate about 17 of 43 s (N57); about 2 s
   restart was downstream of the encoder.
 
 **Still open:** whether the phone or Cloudflare holds the media at a lock (no per-second egress line around a
-transition; the next PR, the owner's ruling, 2026-12-01; built as N62's `srt-stats`, device-unproven); the main-looper
+transition; the next PR, the owner's ruling, 2026-12-01; built as N62's `srt-stats`, run on the phone in R-QDX4); the main-looper
 question above; R-S2's freeze and the delayed line's colour on the strip were not recorded in this round.
 
 ### N57 — StreamPack 3.2.1 overwrites the adaptation field and PES header of any PES that fits one TS packet

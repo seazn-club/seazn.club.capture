@@ -8,11 +8,13 @@ import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.EGLContext
 import android.opengl.EGLDisplay
+import android.opengl.EGLExt
 import android.opengl.EGLSurface
 import android.opengl.GLES20
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
+import com.seazn.capture.engine.core.ProofSwapTag
 import com.seazn.capture.engine.core.ScoreLayerPicture
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.CountDownLatch
@@ -31,6 +33,10 @@ import java.util.concurrent.atomic.AtomicReference
  *   thread, and every one puts back the draw surface, the read surface and the viewport it found, whatever throws.
  * - At most one capture is in flight, so the reader's two images always leave the swap a free buffer. A capture asked
  *   for while one is in flight, or one that fails on the GL thread, is answered at once with no picture.
+ * - Each swap is tagged with its own number ([ProofSwapTag]), set as the buffer's presentation time, which the image
+ *   carries as its timestamp. An image is answered only under the capture in flight with its tag; any other (an
+ *   earlier capture's, late, or one the tag never reached) is closed unanswered, and the capture in flight waits for
+ *   its own image or is timed out. A tag the driver refuses is no picture.
  * - [answer] is called once a capture, on the GL thread or the reader's: `(ticket, picture or null, inVideo, glMs)`,
  *   glMs the GL thread's whole milliseconds, rounded up, or null when it did not finish. A throw on the reader's thread
  *   answers no picture. Every image is closed.
@@ -39,7 +45,7 @@ import java.util.concurrent.atomic.AtomicReference
  */
 internal class OverlayProofReader(private val answer: (ticket: Long, picture: ScoreLayerPicture?, inVideo: Boolean, glMs: Long?) -> Unit) {
   /** One capture in flight: its ticket, whether its frame's score was in the video, and its GL time once known. */
-  private class Pending(val ticket: Long, val inVideo: Boolean, val startedMs: Long) {
+  private class Pending(val ticket: Long, val tag: Long, val inVideo: Boolean, val startedMs: Long) {
     val glDone = CountDownLatch(1)
 
     @Volatile var glMs: Long? = null
@@ -51,6 +57,9 @@ internal class OverlayProofReader(private val answer: (ticket: Long, picture: Sc
   private var thread: HandlerThread? = null
   private var handler: Handler? = null
   private val inFlight = AtomicReference<Pending?>(null)
+
+  /** The last swap's tag; the GL thread's alone. */
+  private var lastTag = 0L
 
   /**
    * GL thread, the processor's context current: the image reader, its thread, and an EGL window surface over it on the
@@ -92,12 +101,13 @@ internal class OverlayProofReader(private val answer: (ticket: Long, picture: Sc
    */
   fun capture(ticket: Long, layer: OverlayLayer, inVideo: Boolean) {
     val started = SystemClock.elapsedRealtimeNanos()
-    val pending = Pending(ticket, inVideo, started / NANOS_PER_MS)
+    lastTag = ProofSwapTag.next(lastTag)
+    val pending = Pending(ticket, lastTag, inVideo, started / NANOS_PER_MS)
     if (surface == EGL14.EGL_NO_SURFACE || !claim(pending)) {
       answer(ticket, null, inVideo, null)
       return
     }
-    val drawn = drawAside(layer)
+    val drawn = drawAside(layer, pending.tag)
     if (!drawn) {
       inFlight.compareAndSet(pending, null)
       pending.glDone.countDown()
@@ -145,10 +155,10 @@ internal class OverlayProofReader(private val answer: (ticket: Long, picture: Sc
   }
 
   /**
-   * The draw on the proof surface, then the surfaces and the viewport put back as they were, whatever throws. True when
-   * the swap took the frame.
+   * The draw on the proof surface, tagged [tag], then the surfaces and the viewport put back as they were, whatever
+   * throws. True when the swap took the frame; false, with no swap, when the tag is refused.
    */
-  private fun drawAside(layer: OverlayLayer): Boolean {
+  private fun drawAside(layer: OverlayLayer, tag: Long): Boolean {
     val draw = EGL14.eglGetCurrentSurface(EGL14.EGL_DRAW)
     val read = EGL14.eglGetCurrentSurface(EGL14.EGL_READ)
     val context = EGL14.eglGetCurrentContext()
@@ -161,6 +171,7 @@ internal class OverlayProofReader(private val answer: (ticket: Long, picture: Sc
       GLES20.glClearColor(0f, 0f, 0f, 0f)
       GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
       layer.draw()
+      if (!EGLExt.eglPresentationTimeANDROID(display, surface, tag)) return false
       return EGL14.eglSwapBuffers(display, surface)
     } catch (_: Throwable) {
       return false
@@ -173,7 +184,10 @@ internal class OverlayProofReader(private val answer: (ticket: Long, picture: Sc
     }
   }
 
-  /** The reader's thread: the newest image, copied and closed, then the proof's JPEG, then the answer. */
+  /**
+   * The reader's thread: the newest image; when it is the capture in flight's swap, copied and closed, then the proof's
+   * JPEG, then the answer. Any other image is closed unanswered and leaves the capture in flight as it was.
+   */
   private fun onImage(reader: ImageReader) {
     val image =
       try {
@@ -181,7 +195,14 @@ internal class OverlayProofReader(private val answer: (ticket: Long, picture: Sc
       } catch (_: Throwable) {
         null
       } ?: return
-    val pending = inFlight.get()
+    val held = inFlight.get()
+    val own =
+      try {
+        ProofSwapTag.isOwn(image.timestamp, held?.tag)
+      } catch (_: Throwable) {
+        false
+      }
+    val pending = if (own) held else null
     val pixels =
       try {
         if (pending == null) null else groundedPixels(image)

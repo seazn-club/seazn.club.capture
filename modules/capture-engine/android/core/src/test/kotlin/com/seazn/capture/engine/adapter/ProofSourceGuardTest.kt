@@ -65,6 +65,26 @@ class ProofSourceGuardTest {
     assertTrue(calls >= 1, "the reader makes the picture")
   }
 
+  /**
+   * Fix wave item 1: an image is answered only under the capture whose swap made it. The reader tags each swap before
+   * it swaps, answers no picture when the tag is refused, and checks an image's tag before it reads a pixel of it.
+   */
+  @Test
+  fun `the reader tags each swap and checks an image's tag before it builds a picture`() {
+    val text = reader.readText()
+    val tag = text.indexOf("if (!EGLExt.eglPresentationTimeANDROID(display, surface, tag)) return false")
+    val swap = text.indexOf("return EGL14.eglSwapBuffers(display, surface)")
+    assertTrue(tag >= 0, "the reader tags the swap, and a refused tag is no picture")
+    assertTrue(swap > tag, "the tag is set before the swap")
+    val onImage = text.substring(text.indexOf("private fun onImage("))
+    val check = onImage.indexOf("ProofSwapTag.isOwn(")
+    val pixels = onImage.indexOf("groundedPixels(image)")
+    assertTrue(check >= 0, "the reader checks an image's tag")
+    assertTrue(pixels > check, "the tag is checked before the image's pixels are read")
+    assertTrue("val pending = if (own) held else null" in onImage, "an image not the capture in flight's answers nobody")
+    assertEquals(1, Regex("""groundedPixels\(image\)""").findAll(text).count(), "one read of an image's pixels")
+  }
+
   @Test
   fun `the picture's constructor is private`() {
     val text = picture.readText()

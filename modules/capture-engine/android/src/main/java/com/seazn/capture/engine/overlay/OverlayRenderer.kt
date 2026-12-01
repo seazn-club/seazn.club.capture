@@ -18,7 +18,8 @@
 // renamed OverlayRenderer and made internal; render() takes the quad to draw over the camera (null: none), draws it
 // after the camera and before the timestamp and swap, catches its throw and puts back the camera's GL state;
 // its two console debug lines go through StreamPack's Logger. An output may be the viewfinder, swapped without
-// blocking and with no presentation time.
+// blocking and with no presentation time. After the sponsor proof's draw on its own surface, resumeAfterAside puts
+// the camera's state back and has the next render make its output current again.
 package com.seazn.capture.engine.overlay
 
 import android.graphics.Bitmap
@@ -287,6 +288,27 @@ internal class OverlayRenderer(private val onQuadFault: (Throwable) -> Unit) {
      * and scissor only when the output surface changes, so anything the quad changed would persist. Put all of it back.
      */
     private fun restoreCameraState(outputSurface: OutputSurface) {
+        restoreCameraProgram()
+        val rect = outputSurface.viewPortRect
+        GLES20.glViewport(rect.left, rect.top, rect.width(), rect.height())
+        GLES20.glScissor(rect.left, rect.top, rect.width(), rect.height())
+    }
+
+    /**
+     * Changed by Seazn (sponsor airtime): after a draw on a surface of another's (the sponsor proof's), what the camera's
+     * draw needs is put back, and the next render makes its output surface current again and sets its viewport and
+     * scissor, whatever surface that draw left current. GL thread only.
+     */
+    fun resumeAfterAside() {
+        checkInitializedOrThrow(mInitialized, true)
+        checkGlThreadOrThrow(mGlThread)
+        drainGlErrors()
+        mCurrentSurface = null
+        restoreCameraProgram()
+    }
+
+    /** Changed by Seazn: the program, attributes, blend and texture the camera's draw assumes; not the viewport. */
+    private fun restoreCameraProgram() {
         GLES20.glDisable(GLES20.GL_BLEND)
         GLES20.glDisable(GLES20.GL_SCISSOR_TEST) // never enabled by StreamPack: glScissor alone does nothing
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0) // the camera's attribute pointers are client-side arrays
@@ -298,9 +320,6 @@ internal class OverlayRenderer(private val onQuadFault: (Throwable) -> Unit) {
         for (i in 0 until mMaxVertexAttribs) {
             GLES20.glDisableVertexAttribArray(i) // use() enables the camera program's own again
         }
-        val rect = outputSurface.viewPortRect
-        GLES20.glViewport(rect.left, rect.top, rect.width(), rect.height())
-        GLES20.glScissor(rect.left, rect.top, rect.width(), rect.height())
         // Program, aPosition (and aTextureCoord and its sampler on unit 0), the identity uTransMatrix, alpha 1.
         requireNotNull(mCurrentProgram).use()
         // GL_TEXTURE0 active, with the camera's external texture bound.

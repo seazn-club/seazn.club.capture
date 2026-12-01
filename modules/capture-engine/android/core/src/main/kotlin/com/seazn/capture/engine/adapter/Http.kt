@@ -6,6 +6,7 @@ import com.seazn.capture.engine.core.Environment
 import com.seazn.capture.engine.core.FetchResult
 import com.seazn.capture.engine.core.HeartbeatResponse
 import com.seazn.capture.engine.core.Input
+import com.seazn.capture.engine.core.ProofAnswer
 import com.seazn.capture.engine.core.StartAnswer
 import java.net.URLEncoder
 
@@ -72,6 +73,9 @@ object HttpRequests {
   /** §10: the same auth and body as `start` (web ask: `{phone}`); never retried by the engine, called on a tap only. */
   fun scoringLink(url: String, bearer: String, body: String): HttpRequest = post(url, bearer, body)
 
+  /** Sponsor airtime: posted as [scoringLink] is, the tok in `Authorization: Bearer` alone; the body is [Bodies.sponsorProofBody]'s. */
+  fun sponsorProof(url: String, bearer: String, body: String): HttpRequest = post(url, bearer, body)
+
   private fun post(url: String, bearer: String, body: String): HttpRequest =
     HttpRequest("POST", url, listOf("Authorization" to "Bearer $bearer", "Content-Type" to "application/json", "Cache-Control" to "no-store"), body)
 }
@@ -128,4 +132,11 @@ object HttpAnswers {
         is HttpOutcome.Answered -> Bodies.start(outcome.status, outcome.body, Bodies.retryAfter(outcome.retryAfter))
       },
     )
+
+  /** A sponsor proof's answer, the one reader [Bodies.sponsorProof]; no answer at all is a retry with no status. */
+  fun sponsorProof(outcome: HttpOutcome): ProofAnswer =
+    when (outcome) {
+      is HttpOutcome.Failed -> ProofAnswer.Retry(null, null)
+      is HttpOutcome.Answered -> Bodies.sponsorProof(outcome.status, outcome.body, Bodies.retryAfter(outcome.retryAfter))
+    }
 }

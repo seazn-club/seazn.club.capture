@@ -16,12 +16,15 @@
  */
 // Changed by Seazn: draws one overlay quad into the outputs `targets()` names. Adapted from StreamPack 3.2.1's
 // DefaultSurfaceProcessorFactory (in DefaultSurfaceProcessor.kt): it makes an OverlayProcessor with the overlay's
-// source and targets, and names StreamPack's internal GL thread name itself.
+// source and targets, and names StreamPack's internal GL thread name itself. Sponsor airtime: each processor also
+// gets the score frames and the proof reader's answer.
 package com.seazn.capture.engine.overlay
 
 import android.content.Context
 import android.graphics.SurfaceTexture
 import com.seazn.capture.engine.core.OverlayTargets
+import com.seazn.capture.engine.core.ScoreFrames
+import com.seazn.capture.engine.core.ScoreLayerPicture
 import io.github.thibaultbee.streampack.core.elements.processing.video.ISurfaceProcessor
 import io.github.thibaultbee.streampack.core.elements.processing.video.ISurfaceProcessorInternal
 import io.github.thibaultbee.streampack.core.elements.utils.av.video.DynamicRangeProfile
@@ -49,13 +52,17 @@ interface OverlaySurfaceSource {
 /**
  * Our copy of StreamPack's `DefaultSurfaceProcessorFactory`: each processor it makes draws [source]'s picture into
  * the outputs [targets] names, read once a camera frame on the GL thread (it must not block). A source that never
- * draws, or [OverlayTargets.NONE], is the camera alone.
+ * draws, or [OverlayTargets.NONE], is the camera alone. Sponsor airtime: every processor writes its camera frames'
+ * facts to [frames] and captures the score layer alone when they ask, its reader answering through [proofAnswer]
+ * (spec §6.4.3).
  */
 @OptIn(InternalStreamPackApi::class)
 class OverlayProcessorFactory(
   private val source: OverlaySurfaceSource,
   private val targets: () -> OverlayTargets,
   private val routed: () -> Boolean,
+  private val frames: ScoreFrames,
+  private val proofAnswer: (ticket: Long, picture: ScoreLayerPicture?, inVideo: Boolean, glMs: Long?) -> Unit,
 ) :
   ISurfaceProcessor.Factory {
   override fun create(
@@ -69,6 +76,8 @@ class OverlayProcessorFactory(
       source,
       targets,
       ::routesViewfinder,
+      frames,
+      proofAnswer,
     )
 
   /**

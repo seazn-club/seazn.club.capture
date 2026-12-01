@@ -143,7 +143,7 @@ class OverlayPolicyTest {
     assertNull(out.load)
     assertEquals("host", out.field("overlay-refused", "reason"))
     // Nothing the page could say draws it, nor gets it a reload.
-    for (signal in listOf(PageSignal.Ready, PageSignal.Alive(1), PageSignal.Fresh, PageSignal.Failed)) {
+    for (signal in listOf(PageSignal.Ready, PageSignal.Alive, PageSignal.Fresh, PageSignal.Failed)) {
       val (after, out) = state.signal(signal, 1_000)
       assertEquals(OverlayWord.REFUSED, out.word, "$signal")
       assertFalse(out.drawPreview || out.drawEncoder, "$signal")
@@ -184,7 +184,7 @@ class OverlayPolicyTest {
     assertFalse(later.drawEncoder)
     assertEquals(OverlayWord.READY, later.word)
     assertEquals(emptyList(), later.lines)
-    assertFalse(still.signal(PageSignal.Alive(1), 400).second.drawEncoder)
+    assertFalse(still.signal(PageSignal.Alive, 400).second.drawEncoder)
     // A waiting answer with no overlay changes nothing either while the broadcast is held.
     assertEquals(OverlayWord.READY, ready.config(null, 500, from = waitingWhileHeld).second.word)
     assertNoUrl()
@@ -283,11 +283,11 @@ class OverlayPolicyTest {
     assertTrue(stale.tick(89_999).second.drawEncoder)
     assertFalse(stale.tick(90_000).second.drawEncoder)
     // An alive within 30 s keeps it ready, and resets the count.
-    val (alive, _) = start.signal(PageSignal.Alive(1), 20_000)
+    val (alive, _) = start.signal(PageSignal.Alive, 20_000)
     assertEquals(OverlayWord.READY, alive.tick(49_999).second.word)
     assertEquals(OverlayWord.STALE, alive.tick(50_000).second.word)
     // An alive after silence made it stale brings it back.
-    val (_, back) = stale.signal(PageSignal.Alive(4), 40_000)
+    val (_, back) = stale.signal(PageSignal.Alive, 40_000)
     assertEquals(OverlayWord.READY, back.word)
     assertEquals(listOf("overlay-fresh"), back.kinds())
   }
@@ -305,7 +305,7 @@ class OverlayPolicyTest {
   @Test
   fun `an alive does not undo a stale the page said`() {
     val (stale, _) = ready().signal(PageSignal.Stale, 1_000)
-    val (still, a) = stale.signal(PageSignal.Alive(2), 10_000)
+    val (still, a) = stale.signal(PageSignal.Alive, 10_000)
     assertEquals(OverlayWord.STALE, a.word)
     assertEquals(emptyList(), a.lines)
     assertFalse(still.tick(61_000).second.drawEncoder, "the 60 s ran from the page's stale")
@@ -448,7 +448,7 @@ class OverlayPolicyTest {
     val (_, again) = reloading.signal(PageSignal.Failed, 4_000)
     assertEquals(listOf("overlay-failed"), again.kinds())
     // A signal while failed draws nothing and moves nothing: a second failure report is not a second attempt.
-    for (signal in listOf(PageSignal.Fresh, PageSignal.Ready, PageSignal.Alive(9), PageSignal.Failed)) {
+    for (signal in listOf(PageSignal.Fresh, PageSignal.Ready, PageSignal.Alive, PageSignal.Failed)) {
       val (_, late) = failed.signal(signal, 1_500)
       assertEquals(OverlayWord.FAILED, late.word, "$signal")
       assertFalse(late.drawPreview || late.drawEncoder, "$signal")
@@ -465,7 +465,7 @@ class OverlayPolicyTest {
     assertFalse(out.drawEncoder)
     assertEquals(url, out.load)
     // Nothing but ready draws it: an alive or a fresh from a page that has not said ready is not one.
-    assertFalse(state.signal(PageSignal.Alive(3), 8_000).second.drawEncoder)
+    assertFalse(state.signal(PageSignal.Alive, 8_000).second.drawEncoder)
     assertFalse(state.signal(PageSignal.Fresh, 8_000).second.drawEncoder)
     assertTrue(state.signal(PageSignal.Ready, 9_000).second.drawEncoder)
   }
@@ -520,7 +520,7 @@ class OverlayPolicyTest {
     val (said, s) = silent.signal(PageSignal.Stale, 40_000)
     assertEquals(OverlayWord.STALE, s.word)
     assertEquals(emptyList(), s.lines, "already stale: no second line")
-    val (still, a) = said.signal(PageSignal.Alive(5), 50_000)
+    val (still, a) = said.signal(PageSignal.Alive, 50_000)
     assertEquals(OverlayWord.STALE, a.word, "only fresh ends a stale the page said")
     // The 60 s still run from when the silence reached 30 s.
     assertTrue(still.tick(89_999).second.drawEncoder)
@@ -648,6 +648,77 @@ class OverlayPolicyTest {
     val (_, ignored) = failed.config(null, 500, from = waitingWhileHeld)
     assertEquals(OverlayWord.FAILED, ignored.word)
     assertNoUrl()
+  }
+
+  /** Spec §6.3, cross-check I4: a card word is not health. It changes nothing in the policy, whatever the page's word. */
+  @Test
+  fun `a card word is not hearing the page`() {
+    val (carded, c) = ready().signal(PageSignal.CardOn("43:sponsor.over_end"), 29_000)
+    assertEquals(OverlayWord.READY, c.word)
+    assertEquals(emptyList(), c.lines)
+    val (_, s) = carded.tick(31_000)
+    assertEquals(OverlayWord.STALE, s.word, "stale by silence, as with no card word")
+    assertEquals(listOf("overlay-stale"), s.kinds())
+    assertEquals(ready().tick(31_000), carded.tick(31_000), "the same state and out as a page that wrote no card word")
+  }
+
+  @Test
+  fun `a card word on a silent-stale page does not make it fresh`() {
+    val (stale, _) = ready().tick(30_000)
+    val (on, a) = stale.signal(PageSignal.CardOn("scene:starting:179606160"), 40_000)
+    assertEquals(OverlayWord.STALE, a.word)
+    assertEquals(emptyList(), a.lines)
+    val (off, b) = on.signal(PageSignal.CardOff("scene:starting:179606160"), 50_000)
+    assertEquals(OverlayWord.STALE, b.word)
+    assertEquals(emptyList(), b.lines)
+    assertEquals(stale, off)
+    // Still removed at 60 s of stale, counted from the silence.
+    assertTrue(off.tick(89_999).second.drawEncoder)
+    assertEquals(listOf("overlay-removed"), off.tick(90_000).second.kinds())
+  }
+
+  @Test
+  fun `a card word while loading changes nothing`() {
+    val (loading, _) = OverlayPolicy.initial().config(phone, 0)
+    for (signal in listOf(PageSignal.CardOn("43:sponsor.over_end"), PageSignal.CardOff("43:sponsor.over_end"))) {
+      val (after, out) = loading.signal(signal, 1_000)
+      assertEquals(loading, after, "$signal")
+      assertEquals(OverlayWord.LOADING, out.word)
+      assertFalse(out.drawPreview || out.drawEncoder, "$signal is no ready")
+      assertNull(out.load)
+      assertEquals(emptyList(), out.lines)
+    }
+    // No ready within 30 s is still a failure: a card word was not one.
+    val (_, late) = loading.signal(PageSignal.CardOn("43:sponsor.over_end"), 1_000).first.tick(30_000)
+    assertEquals(OverlayWord.FAILED, late.word)
+  }
+
+  @Test
+  fun `a card word on a refused page changes nothing`() {
+    val (refused, _) = OverlayPolicy.initial().config(phone, 0).first.signal(PageSignal.DisplayRefused, 500)
+    for (signal in listOf(PageSignal.CardOn("43:sponsor.over_end"), PageSignal.CardOff("43:sponsor.over_end"))) {
+      val (after, out) = refused.signal(signal, 1_000)
+      assertEquals(refused, after, "$signal")
+      assertEquals(OverlayWord.REFUSED, out.word)
+      assertEquals(emptyList(), out.lines)
+    }
+  }
+
+  @Test
+  fun `a card word between two alives changes no health`() {
+    val id = "43:sponsor.over_end"
+    val withCards =
+      listOf(PageSignal.Alive to 10_000L, PageSignal.CardOn(id) to 12_000L, PageSignal.CardOff(id) to 15_000L, PageSignal.Alive to 20_000L)
+    val plain = listOf(PageSignal.Alive to 10_000L, PageSignal.Alive to 20_000L)
+    fun run(steps: List<Pair<PageSignal, Long>>): Pair<OverlayState, List<String>> {
+      var state = ready()
+      val kinds = mutableListOf<String>()
+      for ((signal, at) in steps) state = state.signal(signal, at).also { kinds += it.second.kinds() }.first
+      for (at in listOf(49_999L, 50_000L)) state = state.tick(at).also { kinds += it.second.kinds() }.first
+      return state to kinds
+    }
+    assertEquals(run(plain), run(withCards))
+    assertEquals(listOf("overlay-stale"), run(withCards).second, "stale 30 s after the last alive, not the card word")
   }
 
   private companion object {

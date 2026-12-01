@@ -12,13 +12,16 @@ import com.seazn.capture.engine.core.PairRequest
 import com.seazn.capture.engine.core.PairingName
 import com.seazn.capture.engine.core.Phase
 import com.seazn.capture.engine.core.Pose
+import com.seazn.capture.engine.core.ProofAnswer
 import com.seazn.capture.engine.core.Projection
 import com.seazn.capture.engine.core.Readiness
 import com.seazn.capture.engine.core.RecordEntry
 import com.seazn.capture.engine.core.Scheduler
+import com.seazn.capture.engine.core.ScoreLayerPicture
 import com.seazn.capture.engine.core.SessionRecord
 import com.seazn.capture.engine.core.Snapshot
 import com.seazn.capture.engine.core.SnapshotSink
+import com.seazn.capture.engine.core.SponsorProof
 import com.seazn.capture.engine.core.shown
 import com.seazn.capture.engine.core.UnpairReason
 import com.seazn.capture.engine.core.Unpaired
@@ -78,6 +81,13 @@ class BridgeCore(
 
   /** Stage A, Task 7: the score page's policy against the session. Its URL is protected the moment it is seen. */
   private val overlay = OverlayDriver(platform, engine::log) { url -> record.protect(listOf(url)) }
+
+  /**
+   * Sponsor airtime (spec §6.4): one proof per sponsor card, captured from the score layer alone and posted to the code's
+   * `sponsor-proofs` route under the pairing's tok, by native alone (AGENTS §2: not a bridge call). Nothing of it is in the
+   * snapshot, the store or a record line but its `sponsor-proof` words.
+   */
+  private val proofs = ProofDriver(platform.scoreLayer, engine::log, ::postProof, clock::monotonicMs)
   private val phone by lazy { pairings.phone(appVersion, model) }
 
   /** The pairing the last notice saw, by identity (P5): a re-scan of the same code is a new pairing. */
@@ -240,7 +250,23 @@ class BridgeCore(
    * the next publish, within a tick; the outputs drawn on change at once.
    */
   fun overlaySignal(epoch: Long, signal: PageSignal) {
-    guarded.schedule(0) { overlaid("signal") { overlay.signal(epoch, signal, engine.phase, clock.monotonicMs()) } }
+    guarded.schedule(0) {
+      overlaid("signal") { overlay.signal(epoch, signal, engine.phase, clock.monotonicMs()) }
+      // Sponsor airtime: a card word is the proof's too, after the overlay's, and only from the page now served: a
+      // released or replaced page's word is no card.
+      if (signal is PageSignal.CardOn || signal is PageSignal.CardOff) {
+        proofed("card") { if (overlay.serves(epoch)) proofs.card(signal, clock.monotonicMs(), clock.wallMs()) }
+      }
+    }
+  }
+
+  /**
+   * Sponsor airtime (spec §6.4.3), from any thread (a GL thread or the proof reader's): the score layer's picture for
+   * the capture [ticket] named, or null when it failed; whether that frame's score went into a streaming encoder; and
+   * the GL thread's time for it. An unknown or late ticket is the policy's to ignore.
+   */
+  fun scoreLayerPicture(ticket: Long, picture: ScoreLayerPicture?, inVideo: Boolean, glMs: Long?) {
+    guarded.schedule(0) { proofed("picture") { proofs.picture(ticket, picture, inVideo, glMs, clock.monotonicMs(), clock.wallMs()) } }
   }
 
   /** From any thread: a failure the glue caught on its own scope (CD9). */
@@ -478,9 +504,28 @@ class BridgeCore(
           executed(command)
         } finally {
           overlaid("release") { overlay.release() }
+          // Sponsor airtime: the pairing's proofs go with it, the one in flight too (`unpaired`); never kept past it.
+          proofed("release") { proofs.release() }
         }
       }
       else -> executed(command)
+    }
+  }
+
+  /**
+   * Sponsor airtime (spec §6.4 item 4): one proof posted to the held pairing's code, under its tok, which rides
+   * `Authorization: Bearer` alone. [ask] answers it once, whatever happens. The answer is read on the scheduler thread,
+   * and dropped, with no line, when the pairing it was posted for is no longer held, by identity, or has ended ([holds]):
+   * an earlier pairing's answer never reaches this pairing's queue. With no pairing nothing is posted: the next publish
+   * finds none and drops the queue.
+   */
+  private fun postProof(proof: SponsorProof, answer: (ProofAnswer) -> Unit) {
+    val pairing = engine.phase.pairing ?: return
+    val request = pairing.request
+    ask({ HttpRequests.sponsorProof("${request.codeUrl}/sponsor-proofs", pairing.token, Bodies.sponsorProofBody(proof)) }) { outcome ->
+      guarded.schedule(0) {
+        proofed("answer") { if (holds(request)) answer(HttpAnswers.sponsorProof(outcome)) }
+      }
     }
   }
 
@@ -547,6 +592,9 @@ class BridgeCore(
     held = engine.phase.holdsBroadcast
     // Stage A, Task 7: every publish feeds the overlay policy (a tick is one, twice a second), and its word goes up.
     overlaid("publish") { overlay.publish(engine.phase, clock.monotonicMs()) }
+    // Sponsor airtime: every publish, in every phase, ticks the proof policy and its queue (each tick is one, twice a
+    // second), so a card's 60 s, a capture's 500 ms, a retry's wait and a proof's 30 min are each read within a tick.
+    proofed("publish") { proofs.publish(engine.phase, machine.state, clock.monotonicMs(), clock.wallMs()) }
     val snapshot = machine.copy(pairing = machine.pairing?.copy(overlay = overlay.word))
     val facts = read()
     val peak = maxOf(heldPeak, facts.audioLevel.takeIf { it.isFinite() } ?: 0.0)
@@ -609,6 +657,19 @@ class BridgeCore(
       block()
     } catch (failure: Exception) {
       errors.line(clock.monotonicMs(), "overlay $action: ${failure.javaClass.simpleName}")?.let(engine::log)
+    }
+  }
+
+  /**
+   * Sponsor airtime: a proof never stops the stream or ends the pairing. A throw from the proof's policy, queue or reader
+   * is an `engine-error` line by its class name alone (a message, or a proof's `toString`, could carry the sid and the
+   * moment id), and the snapshot, the session and the camera go on.
+   */
+  private inline fun proofed(action: String, block: () -> Unit) {
+    try {
+      block()
+    } catch (failure: Exception) {
+      errors.line(clock.monotonicMs(), "proof $action: ${failure.javaClass.simpleName}")?.let(engine::log)
     }
   }
 

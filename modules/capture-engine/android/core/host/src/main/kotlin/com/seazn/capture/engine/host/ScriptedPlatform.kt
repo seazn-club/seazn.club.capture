@@ -14,6 +14,7 @@ import com.seazn.capture.engine.core.Input
 import com.seazn.capture.engine.core.LinkCounters
 import com.seazn.capture.engine.core.OverlayTargets
 import com.seazn.capture.engine.core.PairRequest
+import com.seazn.capture.engine.core.ScoreLayerReader
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -106,6 +107,14 @@ class ScriptedPlatform(private val server: ScriptedServer, private val write: (S
   override fun overlayTargets(targets: OverlayTargets) = diagnostic("overlay targets $targets")
 
   override fun overlayRoute(routed: Boolean) = diagnostic("overlay route $routed")
+
+  /** Sponsor airtime: the host draws no score, so it reads none: a capture is never answered, and nothing is in video. */
+  override val scoreLayer: ScoreLayerReader =
+    object : ScoreLayerReader {
+      override fun read(ticket: Long) = Unit
+
+      override fun inVideoTotalMs(): Long = 0
+    }
 
   fun shutdown() {
     executor.shutdownNow()

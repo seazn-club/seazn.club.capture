@@ -1,0 +1,4 @@
+{
+  "code": "too_large",
+  "message": "The image is over 64 KiB."
+}

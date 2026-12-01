@@ -4,6 +4,9 @@ import android.graphics.SurfaceTexture
 import com.seazn.capture.engine.adapter.PageOrder
 import com.seazn.capture.engine.core.OverlayTargets
 import com.seazn.capture.engine.core.PairingPage
+import com.seazn.capture.engine.core.ScoreFrames
+import com.seazn.capture.engine.core.ScoreLayerPicture
+import com.seazn.capture.engine.core.ScoreLayerReader
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -24,8 +27,25 @@ import kotlinx.coroutines.flow.StateFlow
  * Why a class (fix round 1, 5b): core cannot name `SurfaceTexture` or the factory's `OverlaySurfaceSource`, so this is
  * the one adapter from the pure `PairingPage` to the seam the processor factory takes.
  */
-class PairingOverlay(make: () -> ScoreOverlayHost) : OverlaySurfaceSource {
+class PairingOverlay(
+  private val answered: (ticket: Long, picture: ScoreLayerPicture?, inVideo: Boolean, glMs: Long?) -> Unit,
+  make: () -> ScoreOverlayHost,
+) : OverlaySurfaceSource, ScoreLayerReader {
   private val slot = PairingPage(make)
+
+  /**
+   * Sponsor airtime (spec §6.4.1): the score layer's frame facts, one for the engine's life, which every processor
+   * writes once a camera frame on its GL thread: the capture asked for, and the in-video total.
+   */
+  val scoreFrames = ScoreFrames()
+
+  /** Sponsor airtime: a proof reader's answer, from a GL thread or the reader's own, to the session; it never blocks. */
+  fun answer(ticket: Long, picture: ScoreLayerPicture?, inVideo: Boolean, glMs: Long?) = answered(ticket, picture, inVideo, glMs)
+
+  /** Sponsor airtime, the scheduler thread: the next camera frame with the score's picture captures it. Returns at once. */
+  override fun read(ticket: Long) = scoreFrames.ask(ticket)
+
+  override fun inVideoTotalMs(): Long = scoreFrames.inVideoTotalMs()
 
   @Volatile private var aimed = OverlayTargets.NONE
   @Volatile private var routes = false

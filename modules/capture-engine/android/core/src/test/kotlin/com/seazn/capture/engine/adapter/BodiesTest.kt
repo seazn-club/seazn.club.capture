@@ -2,6 +2,8 @@ package com.seazn.capture.engine.adapter
 
 import com.seazn.capture.engine.core.*
 import java.net.URLEncoder
+import java.time.Instant
+import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -1129,6 +1131,155 @@ class BodiesTest {
     assertEquals(2, labelled, "rows whose label is kept")
   }
 
+  @Test
+  fun `sponsor proof answers read as the vectors say`() {
+    val rows = Shared.read("wire/sponsor-proof-vectors.json").getJSONArray("answers")
+    assertEquals(15, rows.length())
+    for (i in 0 until rows.length()) {
+      val row = rows.getJSONObject(i)
+      val why = row.getString("why")
+      val body = if (row.has("rawBody")) row.getString("rawBody") else row.getJSONObject("body").toString()
+      val retry = Bodies.retryAfter(row.optString("retryAfter").takeIf { it.isNotEmpty() })
+      assertEquals(row.getString("expected"), proofKind(Bodies.sponsorProof(row.getInt("status"), body, retry)), why)
+    }
+  }
+
+  @Test
+  fun `a 2xx that is no JSON object is a retry, never stored`() {
+    for (body in listOf(PORTAL, "", "[]", "\"stored\"", """{"result":"stor""")) {
+      for (status in listOf(200, 201)) {
+        assertEquals(ProofAnswer.Retry(status, null), Bodies.sponsorProof(status, body, null), "$status $body")
+      }
+    }
+    // The bare shape on the other status is not this route's answer either: 201 is stored, 200 is resent.
+    assertEquals(ProofAnswer.Retry(200, null), Bodies.sponsorProof(200, """{"result":"stored"}""", null))
+    assertEquals(ProofAnswer.Retry(201, null), Bodies.sponsorProof(201, """{"result":"resent"}""", null))
+    assertEquals(ProofAnswer.Retry(204, null), Bodies.sponsorProof(204, "", null))
+  }
+
+  @Test
+  fun `429 carries its Retry-After`() {
+    assertEquals(ProofAnswer.Retry(429, 30), Bodies.sponsorProof(429, refusal("rate_limited"), 30))
+    // A proxy's 429 with no word is still the rate's, and no header is no wait of its own.
+    assertEquals(ProofAnswer.Retry(429, null), Bodies.sponsorProof(429, PORTAL, null))
+    // Only a 429 waits a Retry-After: a 503's goes to the backoff alone.
+    assertEquals(ProofAnswer.Retry(503, null), Bodies.sponsorProof(503, refusal("unavailable"), 30))
+  }
+
+  @Test
+  fun `401 is refused with its status`() {
+    assertEquals(ProofAnswer.Refused(401), Bodies.sponsorProof(401, refusal("code_ended"), null))
+    // A word the phone does not know, or no word, is read by its status alone (the contract's rule).
+    assertEquals(ProofAnswer.Refused(401), Bodies.sponsorProof(401, PORTAL, null))
+    assertEquals(ProofAnswer.Refused(418), Bodies.sponsorProof(418, refusal("teapot"), 5))
+  }
+
+  @Test
+  fun `no answer is a retry with no status`() {
+    assertEquals(ProofAnswer.Retry(null, null), HttpAnswers.sponsorProof(HttpOutcome.Failed("SocketTimeoutException")))
+    assertEquals(ProofAnswer.Stored, HttpAnswers.sponsorProof(HttpOutcome.Answered(201, """{"result":"stored"}""")))
+    assertEquals(ProofAnswer.Retry(429, 7), HttpAnswers.sponsorProof(HttpOutcome.Answered(429, refusal("rate_limited"), " 7 ")))
+    // A 3xx is no answer of this route (the client follows none), so it is retried, never dropped.
+    assertEquals(ProofAnswer.Retry(302, null), Bodies.sponsorProof(302, "", null))
+  }
+
+  @Test
+  fun `every word in the contract's statuses maps - 429 Retry, other 4xx Refused, 5xx Retry`() {
+    val defs = JSONObject(Vendored.text("capture-sponsor-proof.v1.json")).getJSONObject("\$defs")
+    val statuses = defs.getJSONObject("statuses").getJSONObject("properties")
+    assertEquals(11, statuses.length())
+    val retryable = defs.getJSONObject("retryable").getJSONArray("prefixItems").let { a -> (0 until a.length()).map { a.getJSONObject(it).getString("const") } }
+    assertEquals(listOf("rate_limited", "unavailable"), retryable)
+    for (word in statuses.keys()) {
+      val status = statuses.getJSONObject(word).getInt("const")
+      val got = Bodies.sponsorProof(status, refusal(word), null)
+      when {
+        status == 429 -> assertIs<ProofAnswer.Retry>(got, word)
+        status in 400..499 -> assertEquals(ProofAnswer.Refused(status), got, word)
+        status in 500..599 -> assertIs<ProofAnswer.Retry>(got, word)
+        else -> throw AssertionError("$word: $status is no refusal status")
+      }
+      assertEquals(word in retryable, got is ProofAnswer.Retry, word)
+    }
+  }
+
+  private fun proofKind(answer: ProofAnswer): String =
+    when (answer) {
+      ProofAnswer.Stored -> "stored"
+      ProofAnswer.Resent -> "resent"
+      is ProofAnswer.Refused -> "refused"
+      is ProofAnswer.Retry -> "retry"
+    }
+
+  // Task 4: the proof's body, built as the contract's request vectors hold it.
+
+  @Test
+  fun `sponsor proof body is each request vector the contract accepts`() {
+    val rows = Shared.read("wire/sponsor-proof-vectors.json").getJSONArray("requests")
+    var built = 0
+    for (i in 0 until rows.length()) {
+      val row = rows.getJSONObject(i)
+      if (!row.optBoolean("contractValid", true)) continue
+      val body = row.getJSONObject("body")
+      val image =
+        if (body.isNull("image")) null
+        else ScoreLayerPicture.ofScoreLayer(Base64.getDecoder().decode(body.getString("image")), 16, 9) ?: error("${row.getString("why")}: no picture")
+      val proof =
+        SponsorProof(
+          sid = body.getString("sid"),
+          momentId = body.getString("momentId"),
+          capturedAtEpochMs = Instant.parse(body.getString("capturedAt")).toEpochMilli(),
+          inVideoAtCapture = body.getBoolean("inVideoAtCapture"),
+          onAirMs = body.getLong("onAirMs"),
+          inVideoMs = body.getLong("inVideoMs"),
+          image = image,
+        )
+      val written = JSONObject(Bodies.sponsorProofBody(proof))
+      assertTrue(written.similar(body), "${row.getString("why")}: $written")
+      assertEquals(body.keySet(), written.keySet(), "the contract's keys exactly")
+      built += 1
+    }
+    assertEquals(3, built, "the full proof, the null image and the server's own refusal")
+  }
+
+  @Test
+  fun `a null image writes null`() {
+    val written = Bodies.sponsorProofBody(PROOF.copy(image = null))
+    assertTrue(""""image":null""" in written, written)
+    assertTrue(JSONObject(written).isNull("image"))
+  }
+
+  @Test
+  fun `a 40 KiB image encodes with no line break`() {
+    val bytes = ByteArray(40 * 1_024) { (it * 31).toByte() }.also { it[0] = 0xFF.toByte(); it[1] = 0xD8.toByte() }
+    val written = Bodies.sponsorProofBody(PROOF.copy(image = ScoreLayerPicture.ofScoreLayer(bytes, 320, 180)))
+    assertFalse('\n' in written || '\r' in written, "no line break anywhere")
+    val image = JSONObject(written).getString("image")
+    assertTrue(Regex("[A-Za-z0-9+/]+={0,2}").matches(image), "standard base64, padded")
+    assertTrue(bytes.contentEquals(Base64.getDecoder().decode(image)))
+  }
+
+  @Test
+  fun `the body never holds the tok`() {
+    val tok = "tok-9c4e2a7f1b"
+    val body = Bodies.sponsorProofBody(PROOF)
+    val request = HttpRequests.sponsorProof("https://stg.seazn.club/api/v1/capture/codes/c-1/sponsor-proofs", tok, body)
+    assertFalse(tok in body)
+    assertEquals("POST", request.method)
+    assertEquals(body, request.body)
+    assertEquals(listOf("Authorization" to "Bearer $tok"), request.headers.filter { tok in it.second }, "the bearer header alone")
+    assertEquals(HttpRequests.scoringLink(request.url, tok, body), request, "posted as scoringLink is")
+    assertFalse(tok in request.toString())
+  }
+
+  @Test
+  fun `capturedAt is UTC with milliseconds`() {
+    val written = JSONObject(Bodies.sponsorProofBody(PROOF.copy(capturedAtEpochMs = Instant.parse("2026-11-30T18:00:05.007Z").toEpochMilli())))
+    assertEquals("2026-11-30T18:00:05.007Z", written.getString("capturedAt"))
+    val whole = JSONObject(Bodies.sponsorProofBody(PROOF.copy(capturedAtEpochMs = Instant.parse("2026-11-30T18:00:05Z").toEpochMilli())))
+    assertEquals("2026-11-30T18:00:05.000Z", whole.getString("capturedAt"))
+  }
+
   private fun answeredBeat(status: Int, body: String): HeartbeatResponse.Answered = assertIs<HeartbeatResponse.Answered>(Bodies.beat(status, body, null, Environment.STAGING))
 
   private fun wire(rig: MachineRig): String = WireJson.encode(SnapshotWire.of(rig.snapshot, PlatformFacts(), RecordCounters(0, 0)))
@@ -1137,6 +1288,9 @@ class BodiesTest {
     const val SID = "3f9a2c7e-8b14-4d5e-a6f7-0c1d2e3f4a5b"
     const val OTHER = "7e2f9c1d-5b3a-4d4e-8f60-1b2c3d4e5f60"
     val NO_REPLY = BeatReply(null, null, null, null, null)
+
+    /** A made-up proof with no picture: the sid and the moment are the vectors' kind of value, never a real one. */
+    val PROOF = SponsorProof("5f2c8a1e-3b4d-4e6f-8a9b-0c1d2e3f4a5b", "43:sponsor.over_end", 1_796_000_000_000L, true, 8_000, 7_400, null)
 
     /** A captive portal's sign-in page, answered 200 to any request (I1). */
     const val PORTAL = "<!doctype html><html><body><form action=\"/login\">Sign in to Ground Wi-Fi</form></body></html>"

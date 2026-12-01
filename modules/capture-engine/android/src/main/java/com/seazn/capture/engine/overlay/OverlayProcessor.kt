@@ -20,11 +20,15 @@
 // output (an encoder's surface) gets the quad when `targets()` names the encoder, a quad's throw drops only the
 // quad and is said once a run, and at its release the source is detached; the factory moved out. It also has an
 // output of its own, the viewfinder, fed by an input of its own, the camera's preview target, when the factory routes
-// the viewfinder through it: each preview frame is drawn there alone, never into the encoder.
+// the viewfinder through it: each preview frame is drawn there alone, never into the encoder. Sponsor airtime: each
+// camera frame tells the score frames whether the overlay had a picture and went into a streaming encoder, and a
+// capture they hand back is read from the overlay's texture alone by the proof reader, made at the overlay's start and
+// released at its stop.
 package com.seazn.capture.engine.overlay
 
 import android.graphics.Bitmap
 import android.graphics.SurfaceTexture
+import android.os.SystemClock
 import android.util.Size
 import android.view.Surface
 import androidx.annotation.IntRange
@@ -33,6 +37,8 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.seazn.capture.engine.core.OverlayOutput
 import com.seazn.capture.engine.core.OverlayTargets
 import com.seazn.capture.engine.core.QuadFaults
+import com.seazn.capture.engine.core.ScoreFrames
+import com.seazn.capture.engine.core.ScoreLayerPicture
 import com.seazn.capture.engine.core.ViewfinderRetry
 import com.seazn.capture.engine.core.ViewfinderSlot
 import io.github.thibaultbee.streampack.core.elements.interfaces.ISnapshotable
@@ -62,6 +68,9 @@ internal class OverlayProcessor(
     private val source: OverlaySurfaceSource,
     private val targets: () -> OverlayTargets,
     private val routes: () -> Boolean,
+    // Changed by Seazn (sponsor airtime): the frame facts this processor writes, and where a proof reader's answer goes.
+    private val frames: ScoreFrames,
+    private val proofAnswer: (ticket: Long, picture: ScoreLayerPicture?, inVideo: Boolean, glMs: Long?) -> Unit,
 ) : ISurfaceProcessorInternal, SurfaceTexture.OnFrameAvailableListener, ISnapshotable, ViewfinderOutput {
     override var isMuted: Boolean = false
 
@@ -70,6 +79,9 @@ internal class OverlayProcessor(
     // Changed by Seazn (GL thread only): the overlay's texture, null until made or once released, and the run's throws.
     private var layer: OverlayLayer? = null
     private val faults = QuadFaults()
+
+    // Changed by Seazn (sponsor airtime; GL thread only): the score layer's reader, null until made, or when it failed.
+    private var proofReader: OverlayProofReader? = null
 
     // Changed by Seazn (GL thread only): the viewfinder, an output of our own beside StreamPack's, and the camera's
     // preview target that feeds it, an input of our own beside StreamPack's (see [previewInput]). StreamPack never sees
@@ -369,6 +381,9 @@ internal class OverlayProcessor(
             }
         }
 
+        // Changed by Seazn (sponsor airtime): this frame's facts, and the capture asked for, after the encoder's frames.
+        proofFrame(quad, quad != null && !isMuted && frameTargets.drawsOn(OverlayOutput.ENCODER) && isStreaming())
+
         // Surface, size and transform matrix for JPEG Surface if exists
         if (pendingSnapshots.isNotEmpty()) {
             try {
@@ -498,6 +513,60 @@ internal class OverlayProcessor(
         } catch (t: Throwable) {
             Logger.w(TAG, "Overlay attach failed", t)
         }
+        startProofReader()
+    }
+
+    /**
+     * Changed by Seazn (sponsor airtime; GL thread): the score layer's reader, after the layer. One that fails to start
+     * leaves no reader: every capture then times out in the session's policy (unproven). The camera's state is put back
+     * either way.
+     */
+    private fun startProofReader() {
+        val reader = OverlayProofReader(proofAnswer)
+        try {
+            reader.start()
+            proofReader = reader
+        } catch (t: Throwable) {
+            Logger.w(TAG, "Proof reader failed", t)
+        } finally {
+            resumeCamera()
+        }
+    }
+
+    /** Changed by Seazn (sponsor airtime; GL thread): whether any StreamPack output (an encoder's surface) is streaming. */
+    private fun isStreaming(): Boolean =
+        surfaceOutputs.any { it is SurfaceOutput && it.isStreaming() }
+
+    /**
+     * Changed by Seazn (sponsor airtime; GL thread): tells the score frames this camera frame's facts, and captures the
+     * overlay alone when they hand back a ticket. A throw costs the proof its picture, never the camera's frame; the
+     * camera's GL state is put back after a capture whatever it did.
+     */
+    private fun proofFrame(quad: OverlayLayer?, inVideo: Boolean) {
+        val ticket =
+            try {
+                frames.frame(SystemClock.uptimeMillis(), hasPicture = quad != null, inVideo = inVideo)
+            } catch (t: Throwable) {
+                onQuadFault(t)
+                null
+            } ?: return
+        val reader = proofReader ?: return
+        try {
+            reader.capture(ticket, checkNotNull(quad), inVideo)
+        } catch (t: Throwable) {
+            onQuadFault(t)
+        } finally {
+            resumeCamera()
+        }
+    }
+
+    /** Changed by Seazn (sponsor airtime; GL thread): the camera's state back after a draw on the proof's surface. */
+    private fun resumeCamera() {
+        try {
+            renderer.resumeAfterAside()
+        } catch (t: Throwable) {
+            onQuadFault(t)
+        }
     }
 
     /**
@@ -508,6 +577,9 @@ internal class OverlayProcessor(
     private fun stopOverlay() {
         val made = layer ?: return
         layer = null
+        // Changed by Seazn (sponsor airtime): the proof reader goes before the texture it draws.
+        proofReader?.release()
+        proofReader = null
         try {
             source.detach(made.surfaceTexture)
         } catch (t: Throwable) {

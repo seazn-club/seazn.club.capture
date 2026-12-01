@@ -1,0 +1,213 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://seazn.club/contracts/capture-sponsor-proof.v1.json",
+  "title": "Seazn capture sponsor proof, v1: POST /api/v1/capture/codes/{code}/sponsor-proofs",
+  "description": "The phone's proof that a sponsor card was in its video (sponsor airtime proof spec 2026-11-30 §6.2, §6.4, §7.2): POST /api/v1/capture/codes/{code}/sponsor-proofs with Authorization: Bearer <tok> (the pairing's tok, only ever in that header: never in the body, a URL or a log line), Content-Type: application/json, and ONE proof per request: the body is this schema, strict (any other key is refused). The phone posts one proof for each sponsor card the overlay page announced (capture-overlay-title.v1's card-on and card-off) while it held the broadcast sid and drew the score into its own video (scoreSource \"phone\"). Answers ($defs.ok): 201 stored, the proof is stored (its times, and its picture when image is not null); 200 resent, a proof for this (sid, momentId) is already stored: the first proof stands, this one is stored nowhere, and the phone treats it as done, so a re-send after a lost answer is harmless and a second phone cannot replace the first. Refusals ($defs.refusal, the capture envelope {code, message}) carry a word from $defs.statuses, which gives each word its HTTP status; $defs.retryable lists the words worth retrying. A proof whose inVideoMs is greater than its onAirMs breaks a rule JSON Schema cannot state (it cannot compare two fields): this file admits it, and the server refuses it 400 invalid_item. The retry rule: every 4xx except 429 is final (drop the proof, never retry it); 429 carries Retry-After (wait at least that long); a 5xx, or no answer, may be retried. Every answer is sent Cache-Control: private, no-store. The image is the score layer alone, the overlay page's own picture over a flat ground: never a camera pixel, the screen, the status bar, a notification, another app or this app's UI. The server never logs the tok or the image. Vendored into the capture repo; its sha256, parity with its zod twin and its fixtures are pinned by apps/web/src/server/api-v1/__tests__/capture-contract.test.ts.",
+  "type": "object",
+  "properties": {
+    "sid": {
+      "description": "The broadcast session the phone held when the card was on air (the beat's sid). It must be a broadcast paired through this code (404 no_session otherwise).",
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "momentId": {
+      "description": "The card's moment, exactly as the title word carried it: capture-overlay-title.v1's $defs.momentId, [A-Za-z0-9:._-], 1 to 80 characters. An id outside that charset or bound fails this schema (422 invalid); one inside it that is no moment the server mints is 400 invalid_moment.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9:._-]{1,80}$"
+    },
+    "capturedAt": {
+      "description": "The phone's wall clock at the captured frame (or at the moment it tried to capture one): an RFC 3339 date-time with seconds, any offset (the beat's `at`); the server normalises it to UTC. Forensic only: it never enters the credit. More than 10 minutes AHEAD of the server's clock is 422 invalid; behind is accepted, since a proof may be held offline and sent up to 30 minutes after its broadcast ends.",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+    },
+    "inVideoAtCapture": {
+      "description": "Whether the captured frame's score layer went into a streaming encoder output (the viewers' picture) at the moment of capture.",
+      "type": "boolean"
+    },
+    "onAirMs": {
+      "description": "How long the card was on air on the phone: card-on to card-off (or to the phone's own cap) on its monotonic clock, whole milliseconds, 0 to 60000.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60000
+    },
+    "inVideoMs": {
+      "description": "Of onAirMs, how long the score layer was in the streaming encoder's output, whole milliseconds, 0 to 60000, and never more than onAirMs. A proof whose inVideoMs is greater than its onAirMs breaks a rule this schema cannot state (JSON Schema cannot compare two fields), so the file admits it and the server refuses it 400 invalid_item, final. 0 means the card was never in the video: the airing credits nothing, picture or not.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60000
+    },
+    "image": {
+      "description": "The score layer alone as a JPEG (the overlay page's own picture over a flat ground: never a camera pixel, the screen, the status bar, another app or this app's UI), in standard base64 (RFC 4648 §4: A-Z, a-z, 0-9, + and /, padded with =, no line breaks): at most 65536 bytes decoded (413 too_large), starting with FF D8 and carrying a frame header, baseline SOF0 or progressive SOF2 alike (415 not_jpeg), at most 640 × 360 and not 0 either way by that header (422 invalid). An image that passes this schema is checked in that order and the first check to fail answers: 413, then 415, then 422. The server reads the markers only as far as the first frame header and never decodes the picture. An empty string is refused by this schema (422 invalid), never read as a zero-byte picture. null when the capture failed: the proof still carries its times, so \"not in video\" is never lost to a failed capture.",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$",
+          "contentEncoding": "base64",
+          "contentMediaType": "image/jpeg"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "sid",
+    "momentId",
+    "capturedAt",
+    "inVideoAtCapture",
+    "onAirMs",
+    "inVideoMs",
+    "image"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "ok": {
+      "description": "The proof's answer, the bare shape (never an {ok, data} envelope): 201 {\"result\":\"stored\"} or 200 {\"result\":\"resent\"}. A 2xx with any other body is not an answer of this route: retry it as no answer.",
+      "type": "object",
+      "properties": {
+        "result": {
+          "description": "stored (201): this proof was stored. resent (200): a proof for this (sid, momentId) was already stored and stands; this one was stored nowhere. Either way the phone is done with it.",
+          "type": "string",
+          "enum": [
+            "stored",
+            "resent"
+          ]
+        }
+      },
+      "required": [
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "refusal": {
+      "description": "Every refusal, the capture envelope {code, message}: 401 code_ended (a missing, malformed or wrong Bearer, an unknown code, or a code that no longer serves a proof: as for a record, an active or finishing code serves one, an ended one while the broadcast it opened before the end is still open, and for 24 h after; one sentence, no oracle); 404 not_a_stream_code (a malformed code); 400 invalid_moment (momentId fits this schema but is no moment the server mints: neither a break card's <seq>:sponsor.<breakKind> for a break kind the engine declares nor a carousel showing's scene:<sceneId>:<bucket>); 400 invalid_item (the body breaks a rule this schema cannot state: inVideoMs greater than onAirMs); 404 no_session (sid is not a broadcast paired through this code (another code's sid answers the same, so nothing is learned), or it is a composed session (scoreSource \"server\": the compositor proves its own showings, and the phone makes no proof)); 410 too_late (the broadcast ended more than 30 minutes ago (the phone drops a held proof at the same mark)); 413 too_large (the body is over 90112 bytes, or the image decodes to more than 65536 bytes (64 KiB); the server stops reading at the cap, before it parses anything, so an over-cap body is 413 whatever it holds); 415 not_jpeg (the image is not one the server reads as a JPEG: one that starts with the JPEG start-of-image marker FF D8 and carries a frame header (SOF) with its height and width. A frame header is any T.81 SOFn marker, FF C0-C3, C5-C7, C9-CB or CD-CF, so baseline SOF0 and progressive SOF2 alike; FF C4 (DHT), C8 and CC are not frame headers. An image that ends before its frame header's width is read is not_jpeg too); 422 invalid (the body is not JSON or fails this schema (an extra key, a value off its bound, a malformed field), capturedAt is more than 10 minutes ahead of the server's clock (behind is accepted), or the JPEG's frame header says it is wider than 640 or taller than 360 (640 × 360), or 0 wide or 0 tall); 429 rate_limited (more than 240 proofs an hour for this code, a bucket of its own; with Retry-After); 503 unavailable (a fault on the server (its database or its picture store); retry). A word the phone does not know is read by its status alone. The proof's own words, as the record has its own: the shared capture refusal words are not this route's.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "The machine word the phone keys on: one of $defs.statuses' words, a closed list.",
+          "type": "string",
+          "enum": [
+            "code_ended",
+            "not_a_stream_code",
+            "invalid_moment",
+            "invalid_item",
+            "no_session",
+            "too_late",
+            "too_large",
+            "not_jpeg",
+            "invalid",
+            "rate_limited",
+            "unavailable"
+          ]
+        },
+        "message": {
+          "description": "A plain English developer string; the phone never shows it. It never quotes the image or the tok.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "statuses": {
+      "description": "Each refusal word's HTTP status, as a schema of constants: read $defs.statuses.properties.<word>.const. Exactly these eleven words; the server answers each with this status and no other.",
+      "type": "object",
+      "properties": {
+        "code_ended": {
+          "description": "a missing, malformed or wrong Bearer, an unknown code, or a code that no longer serves a proof: as for a record, an active or finishing code serves one, an ended one while the broadcast it opened before the end is still open, and for 24 h after; one sentence, no oracle",
+          "type": "number",
+          "const": 401
+        },
+        "not_a_stream_code": {
+          "description": "a malformed code",
+          "type": "number",
+          "const": 404
+        },
+        "invalid_moment": {
+          "description": "momentId fits this schema but is no moment the server mints: neither a break card's <seq>:sponsor.<breakKind> for a break kind the engine declares nor a carousel showing's scene:<sceneId>:<bucket>",
+          "type": "number",
+          "const": 400
+        },
+        "invalid_item": {
+          "description": "the body breaks a rule this schema cannot state: inVideoMs greater than onAirMs",
+          "type": "number",
+          "const": 400
+        },
+        "no_session": {
+          "description": "sid is not a broadcast paired through this code (another code's sid answers the same, so nothing is learned), or it is a composed session (scoreSource \"server\": the compositor proves its own showings, and the phone makes no proof)",
+          "type": "number",
+          "const": 404
+        },
+        "too_late": {
+          "description": "the broadcast ended more than 30 minutes ago (the phone drops a held proof at the same mark)",
+          "type": "number",
+          "const": 410
+        },
+        "too_large": {
+          "description": "the body is over 90112 bytes, or the image decodes to more than 65536 bytes (64 KiB); the server stops reading at the cap, before it parses anything, so an over-cap body is 413 whatever it holds",
+          "type": "number",
+          "const": 413
+        },
+        "not_jpeg": {
+          "description": "the image is not one the server reads as a JPEG: one that starts with the JPEG start-of-image marker FF D8 and carries a frame header (SOF) with its height and width. A frame header is any T.81 SOFn marker, FF C0-C3, C5-C7, C9-CB or CD-CF, so baseline SOF0 and progressive SOF2 alike; FF C4 (DHT), C8 and CC are not frame headers. An image that ends before its frame header's width is read is not_jpeg too",
+          "type": "number",
+          "const": 415
+        },
+        "invalid": {
+          "description": "the body is not JSON or fails this schema (an extra key, a value off its bound, a malformed field), capturedAt is more than 10 minutes ahead of the server's clock (behind is accepted), or the JPEG's frame header says it is wider than 640 or taller than 360 (640 × 360), or 0 wide or 0 tall",
+          "type": "number",
+          "const": 422
+        },
+        "rate_limited": {
+          "description": "more than 240 proofs an hour for this code, a bucket of its own; with Retry-After",
+          "type": "number",
+          "const": 429
+        },
+        "unavailable": {
+          "description": "a fault on the server (its database or its picture store); retry",
+          "type": "number",
+          "const": 503
+        }
+      },
+      "required": [
+        "code_ended",
+        "not_a_stream_code",
+        "invalid_moment",
+        "invalid_item",
+        "no_session",
+        "too_late",
+        "too_large",
+        "not_jpeg",
+        "invalid",
+        "rate_limited",
+        "unavailable"
+      ],
+      "additionalProperties": false
+    },
+    "retryable": {
+      "description": "The refusal words worth retrying, exactly two: rate_limited (429, after its Retry-After) and unavailable (503). Read $defs.retryable.prefixItems[*].const. 429 is the only retryable 4xx: every other 4xx is final, and the phone drops the proof. A 5xx with no word (a proxy's), or no answer at all, is retried too.",
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "string",
+          "const": "rate_limited"
+        },
+        {
+          "type": "string",
+          "const": "unavailable"
+        }
+      ],
+      "items": {
+        "not": {}
+      },
+      "minItems": 2,
+      "maxItems": 2
+    }
+  }
+}

@@ -576,6 +576,8 @@ internal object Transports {
     val commands = mutableListOf<Command>()
     if (watchdog.advancing(now.monoMs)) {
       if (next.framesAtMs == null) next = next.copy(framesAtMs = now.monoMs)
+      // N64 (a): a frame came, so the next stall rebuild is a cheap one again.
+      if (next.session.firstFrameMissed) next = next.copy(session = next.session.copy(firstFrameMissed = false))
       if (next.session.liveSinceEpochMs == null) {
         // Re-review of d006c2dd, item 3: going live says the start's failures the minute held back.
         val (retries, held) = next.session.retries.said(phase.transport)
@@ -824,7 +826,8 @@ internal object Timers {
    * from the last frame; for `no-first-frame`, from the connect; and when `rebaselined` is true, from
    * our own camera reopen, which is not a frame (carry 7), or for a switch from the tap or the last
    * frame before it ([Devices.switched]). S1: a below-floor rebuild also says how many in a row it is (`count`) and how
-   * long the next must wait (`retryMs`, [BelowFloorRebuilds.waitMs]).
+   * long the next must wait (`retryMs`, [BelowFloorRebuilds.waitMs]). N64 (a): a rebuild after one for no first frame,
+   * with no frame since ([Session.firstFrameMissed]), is whole ([Command.Rebuild.whole]); the capture says so.
    */
   fun rebuild(onAir: Phase.OnAir, verdict: StallVerdict.Rebuild, now: Now): Step {
     val outage = onAir.outage ?: Transports.outageFor(onAir.session, onAir.transport, now, ReconnectCause.VIDEO_STALLED)
@@ -839,7 +842,9 @@ internal object Timers {
         "audioFps" to verdict.audioFps,
       ) + listOfNotNull(floor?.let { "count" to it.count }, floor?.let { "retryMs" to BelowFloorRebuilds.waitMs(it.count + 1) })
     val stalled = Command.Record(RecordEntry("video-stalled", fields))
-    val step = Transports.replace(onAir, onAir.session, outage, now) { Command.Rebuild(onAir.attemptId, it) }
+    val whole = onAir.session.firstFrameMissed
+    val session = onAir.session.copy(firstFrameMissed = verdict.cause == StallCause.NO_FIRST_FRAME)
+    val step = Transports.replace(onAir, session, outage, now) { Command.Rebuild(onAir.attemptId, it, whole) }
     return step.copy(commands = listOf(stalled) + step.commands)
   }
 }

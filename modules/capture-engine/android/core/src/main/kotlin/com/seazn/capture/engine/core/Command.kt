@@ -20,8 +20,13 @@ sealed interface Command {
 
   data class Disconnect(val attemptId: Int) : Command
 
-  /** Stop the stream and start it again, video pipeline included (F-P5-6, F-P5-9). */
-  data class Rebuild(val previousAttemptId: Int, val next: Connect) : Command
+  /**
+   * Stop the stream and start it again, video pipeline included (F-P5-6, F-P5-9). N64 (a): [whole] when the attempt
+   * before this one already rebuilt for no first frame and none has come since ([Session.firstFrameMissed]), so the
+   * capture releases the streamer and builds it afresh before the connect, a new GL thread with it, as an unpair and a
+   * pair do; otherwise it stops the stream and starts it again on the streamer it holds.
+   */
+  data class Rebuild(val previousAttemptId: Int, val next: Connect, val whole: Boolean = false) : Command
 
   /** Close this ingest session and open a fresh one, because viewers are not receiving it (F-P5-13). */
   data class StartNewSession(val previousAttemptId: Int, val next: Connect) : Command

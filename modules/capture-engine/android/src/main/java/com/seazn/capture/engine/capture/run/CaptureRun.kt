@@ -650,7 +650,7 @@ class CaptureRun(
       is Command.Orient -> orient(command.side)
       is Command.Connect -> connect(command)
       is Command.Disconnect -> disconnect(command.attemptId)
-      is Command.Rebuild -> reconnect(command.previousAttemptId, command.next)
+      is Command.Rebuild -> reconnect(command.previousAttemptId, command.next, command.whole)
       is Command.StartNewSession -> reconnect(command.previousAttemptId, command.next)
       is Command.SetBitrate -> parts.bitrate(command.bps)
       is Command.SetMaxBw -> parts.maxBw(command.attemptId, command.bytesPerSecond)
@@ -810,7 +810,10 @@ class CaptureRun(
   private suspend fun timedOut(id: Int, start: Job) {
     signals.connectFailed(id, TimeoutException("start timed out after $START_BOUND_MS ms"))?.let(calls.report)
     start.cancel()
-    if (withTimeoutOrNull(ABANDON_MS) { start.join() } != null) return stopHeld(id)
+    if (withTimeoutOrNull(ABANDON_MS) { start.join() } != null) {
+      stopHeld(id)
+      return
+    }
     letGo(id)
     val opening = releases
     start.invokeOnCompletion { serial.submit { if (attempt == null && releases == opening) parts.stop() } }
@@ -866,14 +869,15 @@ class CaptureRun(
    * a late open of an attempt it gave up on with `Disconnect(n)` (AttemptSignals passes the open through,
    * Task 19 I1); by then that endpoint was replaced, and the one held is a newer attempt's, on air.
    */
-  private suspend fun disconnect(id: Int) {
-    if (attempt != id) return
-    stopHeld(id)
+  private suspend fun disconnect(id: Int): Boolean {
+    if (attempt != id) return true
+    return stopHeld(id)
   }
 
-  private suspend fun stopHeld(id: Int) {
+  /** False when the stop's encoder gate was not confirmed on the GL thread ([CaptureParts.stop]): it is stuck. */
+  private suspend fun stopHeld(id: Int): Boolean {
     letGo(id)
-    parts.stop()
+    return parts.stop()
   }
 
   /** Attempt [id]'s endpoint is no longer the run's: its close is asked for, and no drop. */
@@ -888,8 +892,28 @@ class CaptureRun(
     stoppedThrough = maxOf(stoppedThrough, id)
   }
 
-  private suspend fun reconnect(previous: Int, next: Command.Connect) {
-    disconnect(previous)
+  /**
+   * A Rebuild or a new session: the attempt held is stopped and the next connected. N64 (a): when the machine marks the
+   * Rebuild [whole] (a stall after one for no first frame), or the stop could not confirm the encoder gate on the GL
+   * thread (N64 (b)), the streamer is released and built afresh between the two, as an unpair and a pair do in a
+   * pairing: one `capture-rebuilt` line, `no-first-frame` or `gate-timeout`. Its camera, encoders and GL thread are new;
+   * the pairing, the broadcast and the score page (EngineHost's, which outlives every streamer) stay. A build that fails
+   * answers the next attempt as nothing held ([nothingHeld]), as any command with nothing held is.
+   *
+   * The cost: a GL thread stuck in `dequeueBuffer` stays stuck after its streamer's release, with its EGL context and
+   * whatever it holds, for the life of the process. R-0ZXK's thread 14627 logged its wait once a second from 17:57:31
+   * to the log's end at 18:31:54, through the unpair, the pair (new GL thread 21904) and all of R-S645: a release did
+   * not free it. One thread a wedge: a whole rebuild leaks only a streamer whose GL thread is stuck, and the new one's
+   * draws are gated before every stop. A whole rebuild of a streamer that is not stuck (no first frame for another
+   * reason) leaks nothing; those go once each 5 s first-frame grace plus a connect, inside the broadcast's hold.
+   */
+  private suspend fun reconnect(previous: Int, next: Command.Connect, whole: Boolean = false) {
+    val confirmed = disconnect(previous)
+    val why = if (whole) "no-first-frame" else if (!confirmed) "gate-timeout" else null
+    if (why != null) {
+      rebuild(why)
+      if (!parts.held) return nothingHeld(next)
+    }
     connect(next)
   }
 

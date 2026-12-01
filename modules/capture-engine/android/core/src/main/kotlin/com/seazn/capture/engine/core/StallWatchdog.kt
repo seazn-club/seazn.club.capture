@@ -214,3 +214,30 @@ data class BelowFloorRebuilds(val count: Int = 0, val lastAtMs: Long? = null) {
     }
   }
 }
+
+/**
+ * N64 (a), review minor 6: the session's whole rebuilds ([Command.Rebuild.whole]) in a row with no frame between, and
+ * when the last went. Before a broadcast's first frame there is no hold ([Transports.outageFor]), so a streamer that never
+ * gave a first frame was released and built afresh at every stall, a first-frame grace and a connect apart (about 6 s),
+ * for as long as the operator waited, the preview going with each release. The first goes at once: R-0ZXK's stuck GL
+ * thread needs one new streamer. Each after it waits [waitMs] from the last, S1's ladder, and the stalls between are cheap
+ * rebuilds, as before N64. A frame starts the count again. On air the hold bounds them too.
+ */
+data class WholeRebuilds(val count: Int = 0, val lastAtMs: Long? = null) {
+  /** Whether a stall rebuild after one for no first frame may be whole now. */
+  fun mayRebuild(nowMs: Long): Boolean = lastAtMs?.let { nowMs - it >= waitMs(count + 1) } ?: true
+
+  fun rebuilt(nowMs: Long): WholeRebuilds = WholeRebuilds(count + 1, nowMs)
+
+  companion object {
+    /** A whole rebuild that did not bring a frame is no likelier to at once: one free, not [BelowFloorRebuilds]' three. */
+    private const val FREE_REBUILDS = 1
+
+    /** The wait after the last for whole rebuild [rebuild] in a row (1 for the first): none, then 30, 60, 120 and 240 s on. */
+    fun waitMs(rebuild: Int): Long {
+      if (rebuild <= FREE_REBUILDS) return 0
+      val doublings = (rebuild - FREE_REBUILDS - 1).coerceAtMost(3)
+      return minOf(BelowFloorRebuilds.FIRST_WAIT_MS shl doublings, BelowFloorRebuilds.MAX_WAIT_MS)
+    }
+  }
+}

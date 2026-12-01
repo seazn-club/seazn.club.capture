@@ -905,7 +905,9 @@ class CaptureRun(
    * to the log's end at 18:31:54, through the unpair, the pair (new GL thread 21904) and all of R-S645: a release did
    * not free it. One thread a wedge: a whole rebuild leaks only a streamer whose GL thread is stuck, and the new one's
    * draws are gated before every stop. A whole rebuild of a streamer that is not stuck (no first frame for another
-   * reason) leaks nothing; those go once each 5 s first-frame grace plus a connect, inside the broadcast's hold.
+   * reason) leaks nothing. Review minor 6: the machine spaces them ([com.seazn.capture.engine.core.WholeRebuilds]: the
+   * first at once, then 30, 60, 120 and 240 s from the last, cheap rebuilds between), since before the broadcast's first
+   * frame no hold ends them; on air the hold does too.
    */
   private suspend fun reconnect(previous: Int, next: Command.Connect, whole: Boolean = false) {
     val confirmed = disconnect(previous)

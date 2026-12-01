@@ -165,10 +165,13 @@ data class Session(
   val belowFloor: BelowFloorRebuilds = BelowFloorRebuilds(),
   /**
    * N64 (a): the last stall rebuild was for no first frame, and no encoded frame has come since, across attempts and
-   * drops; the next stall rebuild is then a whole one ([Command.Rebuild.whole]). A frame clears it, and so does a stall
-   * rebuild for another cause (a camera reopen's), since that one was whole already or had frames before it.
+   * drops; the next stall rebuild is then a whole one ([Command.Rebuild.whole]) once [wholeRebuilds] gives it its turn.
+   * A frame clears it, and so does a stall rebuild for another cause (a camera reopen's), since that one was whole
+   * already or had frames before it.
    */
   val firstFrameMissed: Boolean = false,
+  /** N64 (a), review minor 6: whole rebuilds in a row with no frame between, spaced ([WholeRebuilds]); a frame clears it. */
+  val wholeRebuilds: WholeRebuilds = WholeRebuilds(),
   /** S2: not-delivered verdicts since the playlist last showed delivery (`delivered`), the backoff's step. */
   val deliveryRestarts: Int = 0,
   val camera: CameraState = CameraState.OWN,

@@ -576,8 +576,10 @@ internal object Transports {
     val commands = mutableListOf<Command>()
     if (watchdog.advancing(now.monoMs)) {
       if (next.framesAtMs == null) next = next.copy(framesAtMs = now.monoMs)
-      // N64 (a): a frame came, so the next stall rebuild is a cheap one again.
-      if (next.session.firstFrameMissed) next = next.copy(session = next.session.copy(firstFrameMissed = false))
+      // N64 (a): a frame came, so the next stall rebuild is a cheap one again, and whole ones start their spacing again.
+      if (next.session.firstFrameMissed || next.session.wholeRebuilds.count > 0) {
+        next = next.copy(session = next.session.copy(firstFrameMissed = false, wholeRebuilds = WholeRebuilds()))
+      }
       if (next.session.liveSinceEpochMs == null) {
         // Re-review of d006c2dd, item 3: going live says the start's failures the minute held back.
         val (retries, held) = next.session.retries.said(phase.transport)
@@ -827,7 +829,8 @@ internal object Timers {
    * our own camera reopen, which is not a frame (carry 7), or for a switch from the tap or the last
    * frame before it ([Devices.switched]). S1: a below-floor rebuild also says how many in a row it is (`count`) and how
    * long the next must wait (`retryMs`, [BelowFloorRebuilds.waitMs]). N64 (a): a rebuild after one for no first frame,
-   * with no frame since ([Session.firstFrameMissed]), is whole ([Command.Rebuild.whole]); the capture says so.
+   * with no frame since ([Session.firstFrameMissed]), is whole ([Command.Rebuild.whole]); the capture says so. Review
+   * minor 6: once its turn has come ([WholeRebuilds]); until then it is a cheap one.
    */
   fun rebuild(onAir: Phase.OnAir, verdict: StallVerdict.Rebuild, now: Now): Step {
     val outage = onAir.outage ?: Transports.outageFor(onAir.session, onAir.transport, now, ReconnectCause.VIDEO_STALLED)
@@ -842,8 +845,13 @@ internal object Timers {
         "audioFps" to verdict.audioFps,
       ) + listOfNotNull(floor?.let { "count" to it.count }, floor?.let { "retryMs" to BelowFloorRebuilds.waitMs(it.count + 1) })
     val stalled = Command.Record(RecordEntry("video-stalled", fields))
-    val whole = onAir.session.firstFrameMissed
-    val session = onAir.session.copy(firstFrameMissed = verdict.cause == StallCause.NO_FIRST_FRAME)
+    val spacing = onAir.session.wholeRebuilds
+    val whole = onAir.session.firstFrameMissed && spacing.mayRebuild(now.monoMs)
+    val session =
+      onAir.session.copy(
+        firstFrameMissed = verdict.cause == StallCause.NO_FIRST_FRAME,
+        wholeRebuilds = if (whole) spacing.rebuilt(now.monoMs) else spacing,
+      )
     val step = Transports.replace(onAir, session, outage, now) { Command.Rebuild(onAir.attemptId, it, whole) }
     return step.copy(commands = listOf(stalled) + step.commands)
   }

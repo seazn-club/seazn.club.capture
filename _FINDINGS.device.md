@@ -1962,3 +1962,93 @@ both locks and the Home press.
   `waitForFreeSlotThenRelock TIMED_OUT` on the GL thread. Not exercised: no restart happened.
 - If `capture-rebuilt {no-first-frame}` or `{gate-timeout}` appears: video returns after it, the broadcast stays held,
   and the score page stays on the preview and in the video. Not exercised: none appeared.
+
+### N65 — VBR sent 1.4 to 1.6 times its target, so the regulator raised into a choke and fell to the floor
+
+**Status:** built (the owner's "Ok", 2026-12-01, to correcting the encoder's target for its measured overshoot and
+raising only into room the link has shown; VBR stays), on `fix/regulator-overshoot`, stacked on N63's branch. The
+numbers are the controller's within the brief; two rulings are proposed, below. Device-unproven: the round on the same
+Wi-Fi is owed (below).
+**Where:** capture app · `BitrateRegulator` · `SessionMachine` (`Transports.link`, `connectCommand`) · `LinkMeter` ·
+`SeaznSrtSink` · `MediaTally`
+
+**Seen:** R-SRRA (build 1549, NE2211, a stream code, 2026-12-01; the ledger's, and the development-only TS tap's
+per-second sizes, marked "tap"): on air 21:15:11.5 to 21:20:02.1. The regulator climbed 1.5M, 1.8M, 2.16M, 2.592M and
+raised to 3.0M at 21:15:51.5 on an interval's egress of 3,246,774 b/s. At 2.592M the tap read 391 to 455 kB a second
+(3.1 to 3.6 Mb/s), and at 3.0M 413 to 512 kB (3.3 to 4.1 Mb/s), with seconds of 681 kB at 21:16:14 and 809 kB at
+21:16:22 (tap). The link choked at 21:16:24 to 26 (93 lost, 54 dropped). At 21:17:48 to 58, in lock 2, with the target
+1.8M, the egress read 2.7 to 3.1 Mb/s, the send buffer reached 2 s, with 44 to 274 drops and 17 to 195 losses a
+second, and the regulator went from 1.8M to the 500k floor. The tap read the encoder at about 1.84 Mb/s for 1.35M, 2.6
+to 3.0 for 1.8M and about 0.8 for 0.5M: 1.4 to 1.6 times its target. The owner's "why blurry": the rate sat at the floor
+after lock 2's choke (from 21:17:54) and again after the camera came back at 21:19:25.
+
+**Why:** the regulator's target was the encoder's, and VBR on a busy picture sends well over it. A raise was tested on
+the egress its target produced (F-P5-7), so 2.592M passed with 3.25 Mb/s out and the next step asked for 3.0M, which
+sent 3.3 to 4.1 Mb/s into a link that had carried 3.25; a cut halved a target whose output was already 1.5 times it.
+libsrt's `byteSentTotal`, the regulator's only measure, counts retransmits and SRT's headers, and stops growing when the
+link backs up, so it cannot tell the encoder's output from the link's state.
+
+**Not CBR:** constant bitrate would hold the encoder to its target, and the owner's A/B ruled it out for broadcast: on
+the relay it cost 15 points of CPU (65% to 80%), 27 fps for 30 and 567 dropped frames, the ladder stepping down
+([capture tuning §8](docs/specs/2026-11-24-capture-tuning.md), record R-NBM8;
+[encoder diagnostics](docs/specs/2026-11-25-encoder-diagnostics.md)); the brief adds that c2.qti's CBR skips about 6% of
+frames and starves I-frames (not re-measured here). The switch stays, off by default.
+
+**So:**
+
+1. The SRT sink counts every packet the muxer hands it, before the start gate and the send (`MediaTally`): the
+   encoder's own output, video and audio as TS, whatever the link does. `LinkMeter` makes it a rate beside egress
+   (`LinkSample.mediaBps`). RTMPS has none: there the ratio holds what SRT measured, or 1.0.
+2. The regulator's target is the desired output, 500k to 3000k as before. The encoder is asked the desired output over
+   the measured ratio of its output to its target (`askedFor`). Each reading's sample, media over the target asked,
+   held to 1.0 to 2.0, moves the ratio a tenth of the way to it (about 10 s at the 1 s poller), only while our camera's
+   frames flow (a frame in the last second, `FRAMES_FLOWING_MS`; never the slate, a reopen or a switch) and 2 s after
+   the encoder's target or the frames last changed (`RATIO_SETTLE_MS`). A move of the desired output asks exactly; the
+   ratio alone re-asks at 5% off (`ASK_STEP_PERCENT`), as a `bitrate` line with reason `overshoot`; a connect asks
+   exactly. Cuts, the gate, N53's caps and `afterDrop` act on the desired output, unchanged. `SetBitrate`,
+   `SRTO_MAXBW` and the connect carry the target asked.
+3. Within a minute of a cut (`ROOM_WINDOW_MS`), a raise takes the output to no more than 90% (`ROOM_PERCENT`) of the most
+   egress the link carried cleanly in that minute; a reading with drops, loss or a backlog is carried by no one. Outside
+   the minute a raise probes, as F-P5-7 tests it. The room never caps under two floors, so recovery from the floor is
+   N53's alone. A new network forgets what the old link carried.
+4. The `bitrate` line names the encoder's target (`target`) when it is not `to`, and the ratio (`headroom`, in tenths,
+   as every decimal the record writes) when it is not 1.0. Both are the record contract's keys already, as numbers, so
+   no contract change: `scrub/bitrate-lines.json` holds the lines, pinned to `SessionRecord` in Kotlin and validated
+   against the vendored contract in TypeScript. `to` and `target` give the ratio exactly where the tenths do not.
+
+**Replay (by hand, a closed loop, `BitrateRegulatorReplayTest`):** a reading a second from 21:15:11.5, an encoder that
+sends 1.5 times what it is asked, and a link that carries cleanly up to 3,246,774 b/s and chokes past it. The encoder is
+never asked 3.0M: the desired output reaches 3.0M at about 21:15:52, with the encoder asked about 2.03M and its output
+about 3.04 Mb/s, under the carry, through 21:17:36, with no cut. The regulator before N65, in the same model, asks the
+encoder 2.592M, sends 3.9 Mb/s and cuts. So the brief's "no raise to 3.0M at 21:15:51" holds for the encoder, not for
+the output: the link had then carried 3.25 Mb/s and failed nothing, so the room does not bind and a raise probes. The
+model leaves out VBR's single seconds over its mean (the tap's 681 and 809 kB at 3.0M asked would be about 3.6 and 4.3
+Mb/s at 2.03M): whether a 3.0M output holds on that link is the device check's.
+
+**Proposed rulings (the controller's to make):**
+
+- The 500k floor is the encoder's: it is never asked under it, so the picture at the floor is no worse than before, and
+  its output is the ratio's over it (about 0.8 Mb/s at 1.6). The desired output's floor stays 500k, so R-RTRF's floor
+  cuts, N53's low cap and the link-stuck watch read as before. The other choice, a floor on the output, would ask the
+  encoder about 310k at the floor on a busy picture.
+- The room binds only within a minute of a cut, and never under two floors. The brief's rule as written, a raise only
+  when the step's output fits under a share of the best clean carry, never raises at all once the output tracks the
+  desired output: clean egress is bounded by what is offered, so a 20% step never fits under 90% of it (R-SRRA's
+  seconds ran 6 to 20% over their mean, tap). Within a minute of a cut it also duplicates F-P5-7's failed-rate cap,
+  80% of the rate that failed, which is usually the tighter; it binds alone where a link choked on a rate it never
+  carried cleanly.
+- N53's floor recovery is unchanged (owner direction 3): the ledger's floor periods (21:17:54 to the Camera app at
+  21:19:01, and after 21:19:25) fit its 60 s low-cap hold and the slate, and the regulator's per-reading lines are not
+  in the ledger, so no defect is shown.
+
+**Limits:** audio is in the measured output, so the ratio moves a few per cent with the target; the cut's sizing by
+egress and the gate keep their 115% and audio terms on the desired output, a little conservative now; `SRTO_MAXBW`
+follows the encoder's target, as it did (F-P5-11), so against the output it is unchanged.
+
+**Device-only:** that the encoder's output follows the target asked within a second or two (`SetBitrate` is
+`MediaCodec`'s `PARAMETER_KEY_VIDEO_BITRATE`, which c2.qti may apply late); that the sink's count matches the tap's
+bytes; how far a busy picture's seconds run over the desired output.
+
+**Device check owed:** a round on R-SRRA's Wi-Fi with a busy picture: the `bitrate` lines' `headroom` reads about 1.4 to
+1.6 and `target` under `to`; the egress stays under what the link carries, with no choke (no drops, no 2 s send buffer)
+and no floor through the round, locks included; and the picture's rate holds near 3.0M where the link carries it.

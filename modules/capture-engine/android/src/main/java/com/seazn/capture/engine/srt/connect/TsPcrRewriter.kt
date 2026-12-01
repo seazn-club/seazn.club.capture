@@ -4,15 +4,17 @@ import com.seazn.capture.engine.core.RecordEntry
 import java.nio.ByteBuffer
 
 /**
- * N63: each PCR the SRT sink sends is the frame's own decode time less [LEAD_MS], so every access unit reaches the
- * receiver before its DTS on the PCR's timeline, as ISO/IEC 13818-1 requires. StreamPack 3.2.1 stamps the PCR with the
+ * N63: each PCR the SRT sink sends is the frame's own decode time less [LEAD_MS], so an access unit reaches the receiver
+ * before its DTS on the PCR's timeline, as ISO/IEC 13818-1 requires, while its lag between the camera and the muxer stays
+ * within the lead of the steady lag: a frame whose lag rises more than that (a spike at a lock) still arrives late on
+ * it, where under the muxer's own clock every frame arrived late. StreamPack 3.2.1 stamps the PCR with the
  * uptime at mux (`Pes.write`: `TimeUtils.currentTime()`, Pes.kt:35–39) while the PES carries the capture time, so on the
  * wire the PTS always trails the PCR: R-903R's tap measured 10 to 863 ms, about 106 on average, and most at a lock, a
  * focus change and the slate. This rewrites the bytes in place on their way to libsrt, without forking StreamPack.
  *
  * The rule, for each whole 188-byte TS packet from the buffer's position whose adaptation field carries a PCR
  * (PCR_flag): when the same packet starts a PES (payload_unit_start, `00 00 01`) whose header holds a PTS, the PCR's
- * 33-bit 90 kHz base becomes its DTS, or its PTS when it has no DTS, less 45,000 (500 ms), wrapped to 33 bits, with the
+ * 33-bit 90 kHz base becomes its DTS, or its PTS when it has no DTS, less 63,000 (700 ms), wrapped to 33 bits, with the
  * 6 reserved bits set and extension 0. PTS, DTS, payloads, tables and packets with no PCR are never touched, and neither
  * is the buffer's position or limit. 3.2.1 puts the PCR on the first video stream only (`TsMuxer.addStreams`:
  * `pcrPid`), and on the first TS packet of each of its PES, whose header always fits beside it: a PES small enough to
@@ -142,11 +144,16 @@ class TsPcrRewriter(private val line: (RecordEntry) -> Unit) {
 
   companion object {
     /**
-     * How far each PCR runs ahead of its frame's decode time. ffmpeg's MPEG-TS muxer leads by its `-muxdelay`, 0.7 s by
-     * default (ffmpeg 9 on a libx264 stream: every PCR 700 ms before its PTS); 500 ms keeps that convention well inside
-     * SRT's 2,000 ms latency. The controller's choice (the PCR fix brief, 2026-12-01), not the owner's.
+     * How far each PCR runs ahead of its frame's decode time: ffmpeg's MPEG-TS muxer's `-muxdelay` default, which OBS
+     * keeps, and which Cloudflare already takes from those encoders (ffmpeg 9 on a libx264 stream puts every DTS 700 ms
+     * after its PCR; with no B-frames, as here, that DTS is the PTS). The lead is decoder buffering on top of SRT's own
+     * delay, not a share of it, so it costs end-to-end delay one for one. The trade is 200 ms more delay than the first
+     * cut's 500 ms for margin against lag spikes: a frame whose lag rises more than the lead above the steady lag still
+     * arrives late on the PCR's timeline, and R-S645 lost about 4 s at a lock's start, where the pipeline's lag jumped
+     * about 0.47 s on top of its steady lag, close to 500 ms. The controller's ruling (2026-12-01, after R-S645), not
+     * the owner's.
      */
-    const val LEAD_MS = 500L
+    const val LEAD_MS = 700L
     private const val TICKS_PER_MS = 90L
     private const val LEAD_TICKS = LEAD_MS * TICKS_PER_MS
     private const val MASK_33 = 0x1FFFFFFFFL

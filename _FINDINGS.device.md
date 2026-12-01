@@ -1302,7 +1302,7 @@ deadline at Cloudflare is the capture time plus the 2,000 ms latency, so a 1–2
 play time with nothing left to retransmit, and the sender sees clean egress (`dropped 0, lost 0`). This deliberately
 departs from StreamPack's sink: libsrt now stamps each packet as it is sent (`MsgCtrl` with the boundary only), so a hold
 on the phone delays the picture but keeps its whole network budget; Cloudflare gets the same bytes and PTS (since N63,
-on `fix/ts-pcr`, every PCR in those bytes is rewritten to its frame's PTS less 500 ms, after this gate). The
+every PCR in those bytes is rewritten to its frame's PTS less 700 ms, after this gate). The
 capture-time drop is replaced by `SrtStartGate`: each connection drops media, audio included, until its first video
 keyframe, and always passes the tables (PAT, PMT, SDT); from the keyframe on it passes everything. It reads a frame's
 start from the buffer, never from `SrtPacket.isFirstPacketFrame`: StreamPack 3.2.1 sets that flag only when a frame
@@ -1712,9 +1712,10 @@ PCR, by 10 to 863 ms: N63 rewrites the PCR, and the next tap round tests whether
 
 ### N63 — StreamPack 3.2.1 stamps each PCR with the time it muxes, so every frame's PTS trails its PCR
 
-**Status:** built on `fix/ts-pcr` (from `fix/stall-egress-slate` at `6fa23e46`; the owner's "Ok", 2026-12-01, to fixing
-the stream clock, then one more TS-tap round). Core's tests and an offline run over R-903R's tap only: device-unproven.
-Whether the PCR is why Cloudflare's recording loses a lock is open: the next tap round tests it.
+**Status:** built (the owner's "Ok", 2026-12-01, to fixing the stream clock, then one more TS-tap round), first with a
+500 ms lead, then 700 ms (the controller's ruling after R-S645, below). On the device the rewrite held (R-0ZXK's tap) and
+one lock lost about 4 s, where it had lost 26 to 37 s (R-S645); one lock is not proof, and the 700 ms lead is
+device-unproven. Whether the PCR is why Cloudflare's recording loses a lock is open.
 **Where:** capture app · `SeaznSrtSink.write` · `TsPcrRewriter` · StreamPack 3.2.1 `Pes.write`
 
 **Seen:** R-903R (build 1527, the development-only TS tap on `spike/ts-tap`, NE2211, 2026-12-01 16:26–16:33Z,
@@ -1725,9 +1726,10 @@ one file of the bytes the sink handed libsrt after the pad and the start gate (9
 is continuous through both locks and the slate: 30 video and 47 AAC frames every second, PTS in 33 ms steps, continuity
 errors only at the reconnects, and a full decode with no error (10,127 video and 15,880 AAC frames). `srt-stats` through
 lock 1 read 2.1 to 3.4 Mbps, a round trip of 11 to 62 ms with acknowledgements flowing, losses retransmitted and nothing
-dropped. So the phone sent a clean, continuous stream that Cloudflare's SRT receiver acknowledged, and the recording
-still has nothing from a lock's start to the reconnect: the ledger reads that loss as Cloudflare's, after SRT's receive,
-for locks 1 and 2.
+dropped; lock 2's `srt-stats` are not cited (the ledger reads lock 1's alone, and logcat carries no record line), so
+for lock 2 the clean sending rests on the tap alone. So the phone sent a clean, continuous stream that Cloudflare's SRT
+receiver acknowledged at lock 1, and the recording still has nothing from a lock's start to the reconnect: the ledger
+reads that loss as Cloudflare's, after SRT's receive, for lock 1 on both readings and for lock 2 on the tap's.
 
 In the same bytes (offline, the tap's own scan): all 10,127 PCRs are on the video PID, each in the first TS packet of a
 video PES whose header carries a PTS and no DTS, and every PCR is ahead of its PTS, by 10.4 to 863.4 ms, about 106 ms
@@ -1743,13 +1745,19 @@ and lock 1 (0.48 s, 37 s lost) but not lock 2 (0.15 s, yet lost), so it is a can
 
 **So:** the SRT sink rewrites each PCR before libsrt reads it, without forking StreamPack (`TsPcrRewriter`). For each
 whole TS packet whose adaptation field carries a PCR and which starts a PES with a PTS, the PCR's 90 kHz base becomes
-the PES's DTS, or its PTS when it has none (always, from 3.2.1), less 500 ms, wrapped to 33 bits, with the reserved bits
+the PES's DTS, or its PTS when it has none (always, from 3.2.1), less 700 ms, wrapped to 33 bits, with the reserved bits
 set and extension 0. It writes in place on StreamPack's pooled buffer after the start gate (N55), so the send is
 unchanged and libsrt, and the spike's tap, read the new PCR; PTS, DTS, payloads, tables and audio are never touched
-(3.2.1 puts the PCR on the first video stream only, `TsMuxer.kt:357`). RTMPS has no PCR and is not touched. The 500 ms is
-ffmpeg's convention (its MPEG-TS muxer leads by `-muxdelay`, 0.7 s by default: ffmpeg 9 on a libx264 test stream put
-every PCR exactly 700 ms before its PTS), trimmed to stay well inside SRT's 2,000 ms latency; the controller's choice, not
-the owner's. A PCR with no PES timestamp beside it moves by the offset the last rewrite applied, so the clock keeps its
+(3.2.1 puts the PCR on the first video stream only, `TsMuxer.kt:357`). RTMPS has no PCR and is not touched. The 700 ms is
+ffmpeg's MPEG-TS muxer's `-muxdelay` default, which OBS keeps and Cloudflare already takes from those encoders (ffmpeg 9
+on a libx264 test stream put every DTS exactly 700 ms after its PCR; with no B-frames that DTS is the PTS). The lead is
+decoder buffering on top of SRT's own delay, not a share of it, so it adds its length to the end-to-end delay. A frame
+reaches the receiver before its DTS on the PCR's timeline only while its lag between the camera and the muxer stays
+within the lead of the steady lag: a lag spike above the lead plus the steady lag still arrives late on it (R-903R's
+lag reached 0.71 s at the slate and 0.86 s at its peak), where under the muxer's clock every frame arrived late. The first
+cut was 500 ms; R-S645 (below) lost about 4 s at a lock's start, where the lag jumped about 0.47 s on top of its steady
+lag, close to that margin, so the controller ruled 700 ms (2026-12-01): 200 ms more delay for margin against lag spikes,
+the controller's ruling, not the owner's. A PCR with no PES timestamp beside it moves by the offset the last rewrite applied, so the clock keeps its
 lead and its order (with none yet it passes as it came); 3.2.1 never writes one: a PES small enough to fit one TS packet
 loses its PCR flag to the stuffing (N57), and `TsPcrRewriterTest` proves no fallback over every frame size from 1 to 400
 bytes. The 33-bit wrap is handled and is no corner: R-903R's last PCR was 118 s short of 2^33 (the phone's uptime at 90 kHz wraps every 26.5 hours).
@@ -1763,17 +1771,33 @@ seam pinned in `GlueRulesTest` (`N63 …`), and two real `ts-pcr` lines in `scru
 SessionRecord's output (`EgressLinesVectorsTest`) and validated against the vendored contract
 (`egressLines.contract.test.ts`).
 
-**Offline check against R-903R's bytes (scratchpad only, not committed):** the rewriter, run over the tap write by write
-as the sink handed libsrt, rewrote all 10,127 PCRs with no fallback (`ts-pcr {count: 10127, ms: 863, failed: 0}`); each
-new PCR is its PTS less exactly 500 ms, none goes backwards, and no other byte of the 95.4 MB changed. ffmpeg decodes the
-rewritten file to the same frames as the tap (26,007 identical `framemd5` lines, no error either way).
+**Offline check against R-903R's bytes (scratchpad only, not committed), at the first cut's 500 ms:** the rewriter, run
+over the tap write by write as the sink handed libsrt, rewrote all 10,127 PCRs with no fallback
+(`ts-pcr {count: 10127, ms: 863, failed: 0}`); each new PCR is its PTS less exactly 500 ms, none goes backwards, and no
+other byte of the 95.4 MB changed. ffmpeg decodes the rewritten file to the same frames as the tap (26,007 identical
+`framemd5` lines, no error either way). The PCR fix's review read the same rewritten file further: two video gaps of
+0.73 to 1.02 s at the slate still arrive late on the new PCR, and the PCR intervals over ISO's 100 ms fell from 65 to
+16 (the review's reading, not re-run here).
 
-**Device check owed (the next tap round, local `spike/ts-tap-pcr`, never merged):**
+**Device rounds (build 1531, local `spike/ts-tap-pcr` at the 500 ms lead, NE2211, 2026-12-01, the ledger's):**
 
-- The tap: every PCR is its PTS less 500 ms (45,000 at 90 kHz), extension 0, and the rest of each write is the muxer's.
+- R-0ZXK (17:54–18:03Z): the tap's first file read every PCR its PTS less 0.50 s, each second; the connection's line
+  read `ts-pcr {count: 4298, ms: 2073, failed: 0}` (3.2.1's PCR had run up to 2.07 s ahead of its PTS). The round then
+  lost its video to a stall restart at a lock (N64), which says nothing of the PCR.
+- R-S645 (live 18:06:46 to the operator's stop at 18:11:00, one SRT connection, no stall or restart): Cloudflare's
+  recording `67f1f8a3…` is 244.0 s of 254.7 s on air, about 10.7 s (4%) lost, against R-QDX4's 13% and R-903R's 24%,
+  read against the score page's match timer: about 4 s at the lock's start (the remaining ~20 s of the lock recorded),
+  none at a Home, about 6 s around the camera handover at the slate, about 1 s at the ends. At the lock's start the tap
+  shows the encoder's backlog, then a burst (45 frames in a second, 1.57 s of PTS), the pipeline's lag up about 0.47 s,
+  and the rewritten PCR still its PTS less 0.500 s exactly. One lock only: not yet proof.
+
+**Device check owed (the next tap round, at 700 ms):**
+
+- The tap: every PCR is its PTS less 700 ms (63,000 at 90 kHz), extension 0, and the rest of each write is the muxer's.
 - The record: one `ts-pcr` per connection with `failed: 0`, its `ms` the old defect's size (about 100 steady, hundreds
   across a lock).
-- Cloudflare's recording continuous through a lock, a focus change and the slate: no span lost from a lock's start to
-  the next reconnect. If it still loses them, the PCR was not the cause, and N62's question stays open with the stream's
-  own clock ruled out.
+- Cloudflare's recording continuous through several locks, a focus change and the slate: no span lost from a lock's
+  start to the next reconnect. If it still loses them, compare each lost span's `pipeline-lag` with the lead before
+  ruling the clock out: a lag spike above the lead plus the steady lag still arrives late, so a loss there does not
+  clear the PCR.
 - The live player and the recording play with sound in step (the PTS did not move).

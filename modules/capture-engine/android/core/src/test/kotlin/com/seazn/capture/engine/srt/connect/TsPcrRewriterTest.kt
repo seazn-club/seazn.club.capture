@@ -16,7 +16,7 @@ import kotlin.test.assertTrue
 /**
  * N63: StreamPack 3.2.1 stamps each video PES's PCR with the uptime at mux (`Pes.write`, `TimeUtils.currentTime()`) while
  * its PTS is the frame's capture time, so on the wire the PTS trails the PCR (R-903R: by 10 to 863 ms). The sink rewrites
- * each PCR to the frame's DTS, or its PTS when it has none, less 500 ms, at the 90 kHz base with extension 0, before
+ * each PCR to the frame's DTS, or its PTS when it has none, less 700 ms, at the 90 kHz base with extension 0, before
  * libsrt reads the bytes. The packets are [MuxedTs]'s, a port of 3.2.1's `TS.write`, with the clocks 3.2.1 writes. Every
  * expected value here is worked by hand from the inputs (90 kHz = µs × 9 / 100), never by the rewriter.
  */
@@ -46,13 +46,13 @@ class TsPcrRewriterTest {
   private fun said() = lines.map { it.kind to it.fields }
 
   @Test
-  fun `a video frame's PCR becomes its PTS less 500 ms, extension 0, and no other byte of the frame moves`() {
+  fun `a video frame's PCR becomes its PTS less 700 ms, extension 0, and no other byte of the frame moves`() {
     val frame = video(wallUs = 10_700_011, ptsUs = 10_000_000) // PCR base 963,000 ext 297; PTS 900,000
     assertEquals(963_000L to 297, pcrOf(frame.first().buffer), "the fixture writes 3.2.1's wall-clock PCR")
     assertTrue(frame.size >= 2, "6,000 bytes is several SRT packets: ${frame.size}")
     val before = copies(frame)
     rewrite(frame)
-    assertContentEquals(bytes(0x00, 0x06, 0x85, 0xEC, 0x7E, 0x00), pcrBytes(frame.first().buffer), "base 855,000: 900,000 less 45,000")
+    assertContentEquals(bytes(0x00, 0x06, 0x62, 0xC4, 0x7E, 0x00), pcrBytes(frame.first().buffer), "base 837,000: 900,000 less 63,000")
     val after = copies(frame)
     for (i in before.indices) {
       for (j in before[i].indices) {
@@ -63,10 +63,10 @@ class TsPcrRewriterTest {
   }
 
   @Test
-  fun `with a DTS, the PCR is the DTS less 500 ms, never the PTS`() {
+  fun `with a DTS, the PCR is the DTS less 700 ms, never the PTS`() {
     val frame = rewrite(video(wallUs = 20_300_000, ptsUs = 20_100_000, dtsUs = 20_000_000)) // DTS 1,800,000
-    assertEquals(1_755_000L to 0, pcrOf(frame.first().buffer))
-    assertContentEquals(bytes(0x00, 0x0D, 0x63, 0xBC, 0x7E, 0x00), pcrBytes(frame.first().buffer))
+    assertEquals(1_737_000L to 0, pcrOf(frame.first().buffer))
+    assertContentEquals(bytes(0x00, 0x0D, 0x40, 0x94, 0x7E, 0x00), pcrBytes(frame.first().buffer))
   }
 
   @Test
@@ -87,37 +87,37 @@ class TsPcrRewriterTest {
     pcr.connected()
     // PTS 95,443,717,600 µs = 8,589,934,584 = 2^33 - 8; the PCR 200 ms on, 18,000 ticks later, has wrapped to 17,992
     val frame = rewrite(video(wallUs = 95_443_917_600, ptsUs = 95_443_717_600))
-    assertEquals(8_589_889_584L to 0, pcrOf(frame.first().buffer), "2^33 - 8 - 45,000")
-    assertContentEquals(bytes(0xFF, 0xFF, 0xA8, 0x18, 0x7E, 0x00), pcrBytes(frame.first().buffer))
+    assertEquals(8_589_871_584L to 0, pcrOf(frame.first().buffer), "2^33 - 8 - 63,000")
+    assertContentEquals(bytes(0xFF, 0xFF, 0x84, 0xF0, 0x7E, 0x00), pcrBytes(frame.first().buffer))
     pcr.closed()
     assertEquals(listOf("ts-pcr" to listOf("count" to 1, "ms" to 200L, "failed" to 0)), said(), "200 ms behind, never 2^33 ticks")
   }
 
   @Test
-  fun `a DTS under 500 ms wraps the PCR to the top of 33 bits, never below 0`() {
+  fun `a DTS under 700 ms wraps the PCR to the top of 33 bits, never below 0`() {
     val frame = rewrite(video(wallUs = 400_000, ptsUs = 100_000)) // PTS 9,000
-    assertEquals(8_589_898_592L to 0, pcrOf(frame.first().buffer), "2^33 + 9,000 - 45,000")
-    assertContentEquals(bytes(0xFF, 0xFF, 0xB9, 0xB0, 0x7E, 0x00), pcrBytes(frame.first().buffer))
+    assertEquals(8_589_880_592L to 0, pcrOf(frame.first().buffer), "2^33 + 9,000 - 63,000")
+    assertContentEquals(bytes(0xFF, 0xFF, 0x96, 0x88, 0x7E, 0x00), pcrBytes(frame.first().buffer))
   }
 
   @Test
   fun `a PCR with no PES timestamp beside it moves by the last offset, is counted, and the PCR stays monotonic`() {
     pcr.connected()
-    val first = rewrite(video(wallUs = 10_700_000, ptsUs = 10_000_000)) // 963,000 -> 855,000: offset -108,000
-    val bare = video(wallUs = 10_733_000, ptsUs = 10_400_000).first().buffer // PCR 965,970; its PTS would give 891,000
+    val first = rewrite(video(wallUs = 10_700_000, ptsUs = 10_000_000)) // 963,000 -> 837,000: offset -126,000
+    val bare = video(wallUs = 10_733_000, ptsUs = 10_400_000).first().buffer // PCR 965,970; its PTS would give 873,000
     bare.put(1, (bare.get(1).toInt() and 0xBF).toByte()) // no payload_unit_start: no PES starts here
     pcr.rewrite(bare)
     val third = rewrite(video(wallUs = 10_766_000, ptsUs = 10_066_000)) // PTS 905,940
     val clocks = listOf(pcrOf(first.first().buffer).first, pcrOf(bare).first, pcrOf(third.first().buffer).first)
-    assertEquals(listOf(855_000L, 857_970L, 860_940L), clocks, "965,970 less 108,000 between the two rewrites")
-    assertContentEquals(bytes(0x00, 0x06, 0x8B, 0xB9, 0x7E, 0x00), pcrBytes(bare))
+    assertEquals(listOf(837_000L, 839_970L, 842_940L), clocks, "965,970 less 126,000 between the two rewrites")
+    assertContentEquals(bytes(0x00, 0x06, 0x68, 0x91, 0x7E, 0x00), pcrBytes(bare))
     pcr.closed()
     assertEquals(listOf("ts-pcr" to listOf("count" to 2, "ms" to 700L, "failed" to 1)), said())
   }
 
   @Test
   fun `a PES start with no timestamp, or no start code, is the fallback too`() {
-    pcr.rewrite(video(wallUs = 10_700_000, ptsUs = 10_000_000).first().buffer) // offset -108,000
+    pcr.rewrite(video(wallUs = 10_700_000, ptsUs = 10_000_000).first().buffer) // offset -126,000
     val noTimestamp = video(wallUs = 10_733_000, ptsUs = 10_400_000).first().buffer
     noTimestamp.put(4 + 8 + 7, 0x00) // PTS_DTS_flags 00
     val noStartCode = video(wallUs = 10_733_000, ptsUs = 10_400_000).first().buffer
@@ -126,7 +126,7 @@ class TsPcrRewriterTest {
     forbidden.put(4 + 8 + 7, 0x40) // PTS_DTS_flags 01, which ISO/IEC 13818-1 forbids
     for (bare in listOf(noTimestamp, noStartCode, forbidden)) {
       pcr.rewrite(bare)
-      assertEquals(857_970L to 0, pcrOf(bare), "965,970 less 108,000")
+      assertEquals(839_970L to 0, pcrOf(bare), "965,970 less 126,000")
     }
   }
 
@@ -145,13 +145,13 @@ class TsPcrRewriterTest {
   @Test
   fun `the offset outlives a reconnect, so a new connection's first fallback still keeps the lead, and the counts do not`() {
     pcr.connected()
-    rewrite(video(wallUs = 10_700_000, ptsUs = 10_000_000)) // offset -108,000
+    rewrite(video(wallUs = 10_700_000, ptsUs = 10_000_000)) // offset -126,000
     pcr.rewrite(video(wallUs = 10_710_000, ptsUs = 10_400_000).first().buffer.apply { put(1, (get(1).toInt() and 0xBF).toByte()) })
     pcr.connected()
     val bare = video(wallUs = 10_733_000, ptsUs = 10_400_000).first().buffer
     bare.put(1, (bare.get(1).toInt() and 0xBF).toByte())
     pcr.rewrite(bare)
-    assertEquals(857_970L to 0, pcrOf(bare))
+    assertEquals(839_970L to 0, pcrOf(bare))
     pcr.closed()
     assertEquals(
       listOf("ts-pcr" to listOf("count" to 1, "ms" to 700L, "failed" to 1), "ts-pcr" to listOf("count" to 0, "ms" to null, "failed" to 1)),
@@ -178,35 +178,35 @@ class TsPcrRewriterTest {
 
   @Test
   fun `a timestamp that does not fit the packet after its adaptation field is the fallback, never read past it`() {
-    pcr.rewrite(video(wallUs = 10_700_000, ptsUs = 10_000_000).first().buffer) // offset -108,000
+    pcr.rewrite(video(wallUs = 10_700_000, ptsUs = 10_000_000).first().buffer) // offset -126,000
     val pts = widened(length = 170, timestamps = 0x80) // the PES at 175: its PTS would end at 189
     pcr.rewrite(pts)
-    assertEquals(857_970L to 0, pcrOf(pts), "965,970 less 108,000")
+    assertEquals(839_970L to 0, pcrOf(pts), "965,970 less 126,000")
     val dts = widened(length = 165, timestamps = 0xC0) // the PES at 170: its PTS ends at 184, its DTS would at 189
     pcr.rewrite(dts)
-    assertEquals(857_970L to 0, pcrOf(dts))
+    assertEquals(839_970L to 0, pcrOf(dts))
   }
 
   @Test
   fun `a timestamp that ends on the packet's last byte is read`() {
-    pcr.rewrite(video(wallUs = 10_700_000, ptsUs = 10_000_000).first().buffer) // offset -108,000
+    pcr.rewrite(video(wallUs = 10_700_000, ptsUs = 10_000_000).first().buffer) // offset -126,000
     val pts = widened(length = 169, timestamps = 0x80) // the PES at 174: its PTS is bytes 183 to 187
     stamp(10_066_000, 0b0010).forEachIndexed { i, b -> pts.put(183 + i, b) } // 905,940
     pcr.rewrite(pts)
-    assertEquals(860_940L to 0, pcrOf(pts), "905,940 less 45,000")
+    assertEquals(842_940L to 0, pcrOf(pts), "905,940 less 63,000")
     val dts = widened(length = 164, timestamps = 0xC0) // the PES at 169: its DTS is bytes 183 to 187
     stamp(10_100_000, 0b0001).forEachIndexed { i, b -> dts.put(183 + i, b) } // 909,000
     pcr.rewrite(dts)
-    assertEquals(864_000L to 0, pcrOf(dts), "909,000 less 45,000; the fallback would give 860,940")
+    assertEquals(846_000L to 0, pcrOf(dts), "909,000 less 63,000; the fallback would give 842,940")
   }
 
   @Test
   fun `a packet with only an adaptation field starts no PES, whatever follows it`() {
-    pcr.rewrite(video(wallUs = 10_700_000, ptsUs = 10_000_000).first().buffer) // offset -108,000
+    pcr.rewrite(video(wallUs = 10_700_000, ptsUs = 10_000_000).first().buffer) // offset -126,000
     val packet = video(wallUs = 10_733_000, ptsUs = 10_400_000).first().buffer
     packet.put(3, (packet.get(3).toInt() and 0xCF or 0x20).toByte()) // adaptation field only: the PES header after it is not payload
     pcr.rewrite(packet)
-    assertEquals(857_970L to 0, pcrOf(packet))
+    assertEquals(839_970L to 0, pcrOf(packet))
   }
 
   @Test
@@ -217,7 +217,7 @@ class TsPcrRewriterTest {
       (0 until 240).map { i ->
         val ptsUs = 60_000_000L + i * 33_333L
         val frame = rewrite(video(wallUs = ptsUs + leadsMs[i % leadsMs.size] * 1_000, ptsUs = ptsUs, size = 2_000, key = i % 60 == 0))
-        assertEquals(ptsUs * 9 / 100 - 45_000, pcrOf(frame.first().buffer).first, "frame $i: its PTS less 500 ms")
+        assertEquals(ptsUs * 9 / 100 - 63_000, pcrOf(frame.first().buffer).first, "frame $i: its PTS less 700 ms")
         pcrOf(frame.first().buffer).first
       }
     assertEquals(clocks.sorted(), clocks, "never backwards")
@@ -246,7 +246,7 @@ class TsPcrRewriterTest {
     val muxed = ts.pes(32, VIDEO, 688, key = false, pcr = true, pcrUs = 94_980_928_101, ptsUs = 94_980_754_434).first().buffer
     assertContentEquals(real.copyOfRange(4, 26), ByteArray(22) { muxed.get(4 + it) }, "adaptation field, PCR and PES header")
     pcr.rewrite(muxed)
-    assertContentEquals(bytes(0xFE, 0xC1, 0xC3, 0xD9, 0xFE, 0x00), pcrBytes(muxed), "8,548,267,899 less 45,000: 8,548,222,899")
+    assertContentEquals(bytes(0xFE, 0xC1, 0xA0, 0xB1, 0xFE, 0x00), pcrBytes(muxed), "8,548,267,899 less 63,000: 8,548,204,899")
   }
 
   @Test
@@ -258,14 +258,14 @@ class TsPcrRewriterTest {
     assertEquals(188, two.position())
     assertEquals(376, two.limit())
     assertEquals(963_000L to 0, pcrOf(two), "the packet before the position is not the sink's to send")
-    assertEquals(891_000L to 0, pcrOf(two, at = 188), "the packet at the position: 936,000 less 45,000")
+    assertEquals(873_000L to 0, pcrOf(two, at = 188), "the packet at the position: 936,000 less 63,000")
     val cut = ByteBuffer.wrap(video(wallUs = 10_700_000, ptsUs = 10_000_000).first().buffer.array().copyOf(187))
     pcr.rewrite(cut)
     assertEquals(963_000L to 0, pcrOf(cut), "a packet cut short is left as it came")
     val skewed = ByteBuffer.wrap(ByteArray(1) + video(wallUs = 10_700_000, ptsUs = 10_000_000).first().buffer.array().copyOf(188))
     skewed.position(1)
     pcr.rewrite(skewed)
-    assertEquals(855_000L to 0, pcrOf(skewed, at = 1), "a position off 188's grid still reads its packet")
+    assertEquals(837_000L to 0, pcrOf(skewed, at = 1), "a position off 188's grid still reads its packet")
   }
 
   @Test
@@ -307,17 +307,17 @@ class TsPcrRewriterTest {
 
   @Test
   fun `an original PCR is read to its last bit, so the fallback's offset is exact`() {
-    rewrite(video(wallUs = 10_700_012, ptsUs = 10_000_000)) // PCR 963,001, odd: 855,000 less it is -108,001
+    rewrite(video(wallUs = 10_700_012, ptsUs = 10_000_000)) // PCR 963,001, odd: 837,000 less it is -126,001
     val bare = video(wallUs = 10_733_000, ptsUs = 10_400_000).first().buffer // PCR 965,970
     bare.put(1, (bare.get(1).toInt() and 0xBF).toByte())
     pcr.rewrite(bare)
-    assertEquals(857_969L to 0, pcrOf(bare), "965,970 less 108,001")
+    assertEquals(839_969L to 0, pcrOf(bare), "965,970 less 126,001")
   }
 
   @Test
   fun `a PCR with no connection held is rewritten but never said`() {
     val frame = rewrite(video(wallUs = 10_700_000, ptsUs = 10_000_000))
-    assertEquals(855_000L to 0, pcrOf(frame.first().buffer))
+    assertEquals(837_000L to 0, pcrOf(frame.first().buffer))
     pcr.closed()
     pcr.connected()
     pcr.closed()

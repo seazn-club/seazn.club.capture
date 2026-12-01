@@ -59,7 +59,7 @@ import kotlinx.coroutines.withContext
  * encoder. It logs nothing: a failure leaves as an [Input] through [AttemptSignals], whose `toString`
  * masks the platform's text (m7), and the record masks the secrets in it (CD6). N49: before its connect, the socket is
  * bound to the network its attempt was asked on ([SrtBind], through the JNI shim [SrtNetworkBinder]), best effort.
- * N63: each packet the start gate admits has its PCR set to its frame's DTS (PTS) less 500 ms ([TsPcrRewriter]), in
+ * N63: each packet the start gate admits has its PCR set to its frame's DTS (PTS) less 700 ms ([TsPcrRewriter]), in
  * place, before libsrt reads it: StreamPack 3.2.1 stamps the PCR with the uptime at mux, behind which the PTS trails.
  */
 class SeaznSrtSink(
@@ -75,7 +75,7 @@ class SeaznSrtSink(
   private val binding = SrtBind(SrtNetworkBinder, line)
   private val startGate = SrtStartGate(line, SystemClock::elapsedRealtime)
   private val padTally = TsPadTally(line, SystemClock::elapsedRealtime) // N57: one ts-pad line per connection
-  private val pcr = TsPcrRewriter(line) // N63: each PCR its frame's DTS less 500 ms; one ts-pcr line per connection
+  private val pcr = TsPcrRewriter(line) // N63: each PCR its frame's DTS less 700 ms; one ts-pcr line per connection
   override val isOpenFlow = connection.isOpen
 
   @Volatile private var socket: CoroutineSrtSocket? = null

@@ -136,6 +136,8 @@ reaches a log, an error or the session record; the phone's preview with the comp
    pairing, reading whichever fixture the court is streaming; replacing or withdrawing the court code revokes it. The
    page reloads as each match arrives (§6.2 item 3), not because of the key.
 8. **Score page** follows §7. In phone mode it writes no sponsor records (today's poll writes them even for a preview).
+   _Superseded for the airing log only (sponsor airtime design, 2026-11-30): in phone mode the page reports sponsor
+   airings at `host=phone`; it still writes no assignment it does not write today._
 9. **Seazn-hosted: the camera input becomes the output** (decision 22). Today a Seazn match goes phone → Cloudflare
    input 1 → compositor → input 2 (`programme`) → Seazn player and recording → Bunny. In Stage A it goes phone → input
    1 → Seazn player and recording → Bunny: one Cloudflare input per match and no compositor machine. The Bunny step is
@@ -205,7 +207,8 @@ So any sport's design works on the phone, the compositor, OBS and YoloBox:
   left to the builder) and fresh again. Carried in a way that works with no app bridge for other hosts (left to the
   builder).
 - **Host mode** in the URL (e.g. `host=phone`): no delay setting; no sponsor records; serves a private fixture when the
-  key allows.
+  key allows. _Superseded for the airing log only (sponsor airtime design, 2026-11-30): host mode reports sponsor
+  airings at `host=phone`; it still writes no assignment it does not write today._
 - No links, pop-ups, audio, autoplay video, or navigation.
 - Any CSS animation is allowed (decision 7).
 

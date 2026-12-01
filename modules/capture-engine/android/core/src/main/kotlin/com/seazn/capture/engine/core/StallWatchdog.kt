@@ -38,6 +38,11 @@ data class StallWatchdog(
   val readings: List<FrameReading> = emptyList(),
   val videoFps: Double? = null,
   val audioFps: Double? = null,
+  /**
+   * Review minor 9: since when a transition's window has waived the floor for readings under it, in a row; null with no
+   * row. The row ends at a reading at the floors or one judged outside every window ([frames]).
+   */
+  val floorWaivedSinceMs: Long? = null,
 ) {
   /** S1: the last window judged met both floors ([BelowFloorRebuilds] starts its count again). */
   val ratedHealthy: Boolean
@@ -69,6 +74,11 @@ data class StallWatchdog(
    *   waived: a full stop of frames is the zero test in [tick] (no new video frame for [STALL_MS], or none at all for
    *   [FIRST_FRAME_GRACE_MS]), which no transition reaches, so a picture that stops dead inside the window is still
    *   rebuilt 3 s after its last frame. The cost: a picture that stays under the floor is rebuilt up to 10 s later.
+   *   Review minor 9: transitions under 10 s apart (a phone locked and woken again and again) would keep every reading
+   *   inside a window, so the waiver holds [Transitions.HOLD_LIMIT_MS] in a row at most, the limit the held restarts
+   *   have (review M3): counted from the first reading it waived ([floorWaivedSinceMs]), after which each reading under
+   *   the floor is judged while the row lasts. A reading at the floors, or one judged outside every window, ends the row.
+   *   A mic or shed waiver has no such limit, as before.
    */
   fun frames(
     video: Long,
@@ -91,7 +101,7 @@ data class StallWatchdog(
     }
     val advanced = copy(lastVideo = video, lastAdvanceAtMs = nowMs, readings = pruned(kept + reading, nowMs))
     if (cameraTaken) return advanced.copy(readings = emptyList(), videoFps = null, audioFps = null) to StallVerdict.None
-    return advanced.judgeRate(nowMs, floorWaived = micSilenced || shed != null || Transitions.quiet(transitionAtMs, nowMs))
+    return advanced.judgeRate(nowMs, floorWaived = micSilenced || shed != null, transitionAtMs)
   }
 
   /** The time-based rules: the first-frame grace and the zero test, which a reopen restarts. */
@@ -123,16 +133,20 @@ data class StallWatchdog(
       audioFps = null,
     )
 
-  private fun judgeRate(nowMs: Long, floorWaived: Boolean): Pair<StallWatchdog, StallVerdict> {
+  /** [floorWaived]: the mic's or the shed's, unbounded; a transition at [transitionAtMs] waives for one row at most. */
+  private fun judgeRate(nowMs: Long, floorWaived: Boolean, transitionAtMs: Long?): Pair<StallWatchdog, StallVerdict> {
     val base = readings.firstOrNull()?.takeIf { it.atMs <= nowMs - WINDOW_MS } ?: return this to StallVerdict.None
     val last = readings.last()
     val seconds = (last.atMs - base.atMs) / 1_000.0
     val video = oneDecimal((last.video - base.video) / seconds)
     val audio = oneDecimal((last.audio - base.audio) / seconds)
     val rated = copy(videoFps = video, audioFps = audio)
-    if (video >= VIDEO_FLOOR_FPS && audio >= AUDIO_FLOOR_FPS) return rated to StallVerdict.None
+    if (video >= VIDEO_FLOOR_FPS && audio >= AUDIO_FLOOR_FPS) return rated.copy(floorWaivedSinceMs = null) to StallVerdict.None
     if (floorWaived) return rated to StallVerdict.None
-    return rated to StallVerdict.Rebuild(StallCause.BELOW_FLOOR, 0, video, audio)
+    val starved = StallVerdict.Rebuild(StallCause.BELOW_FLOOR, 0, video, audio)
+    if (!Transitions.quiet(transitionAtMs, nowMs)) return rated.copy(floorWaivedSinceMs = null) to starved
+    val row = rated.copy(floorWaivedSinceMs = floorWaivedSinceMs ?: nowMs)
+    return row to if (nowMs - row.floorWaivedSinceMs!! < Transitions.HOLD_LIMIT_MS) StallVerdict.None else starved
   }
 
   /** Keeps the newest reading and the latest one at least [WINDOW_MS] older, which a rate is taken over. */

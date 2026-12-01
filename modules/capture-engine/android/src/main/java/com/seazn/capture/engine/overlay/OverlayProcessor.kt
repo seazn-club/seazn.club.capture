@@ -212,8 +212,9 @@ internal class OverlayProcessor(
             if (!surfaceOutputs.map { it.targetSurface }.contains(surfaceOutput.targetSurface)) {
                 renderer.registerOutputSurface(surfaceOutput.targetSurface)
                 surfaceOutputs.add(surfaceOutput)
-                // Changed by Seazn (N64): StreamPack adds only encoder surfaces, so this is the encoder after a reset.
-                encoderGate.added()
+                // Changed by Seazn (N64): StreamPack adds only encoder surfaces; one the gate never had is the encoder
+                // after a reset (review minor 3: a re-add of the same surface opens nothing).
+                encoderGate.added(surfaceOutput.targetSurface)
             } else {
                 Logger.w(TAG, "Surface already added")
             }

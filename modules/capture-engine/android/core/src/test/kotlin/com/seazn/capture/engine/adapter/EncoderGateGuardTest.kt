@@ -50,10 +50,10 @@ class EncoderGateGuardTest {
   }
 
   @Test
-  fun `a new encoder surface opens the gate, after it is registered`() {
+  fun `a new encoder surface opens the gate, after it is registered - by its surface, so a re-add opens nothing`() {
     val add = processorFun("override fun addOutputSurface(")
     val registered = add.indexOf("surfaceOutputs.add(surfaceOutput)")
-    val opened = add.indexOf("encoderGate.added()")
+    val opened = add.indexOf("encoderGate.added(surfaceOutput.targetSurface)")
     assertTrue(registered >= 0 && opened > registered, "opened once the new surface is the processor's")
     assertTrue(add.indexOf("Surface already added") > opened, "a surface already held opens nothing")
   }

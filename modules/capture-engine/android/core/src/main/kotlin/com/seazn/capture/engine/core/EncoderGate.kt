@@ -1,5 +1,7 @@
 package com.seazn.capture.engine.core
 
+import java.util.Collections
+import java.util.WeakHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -13,8 +15,9 @@ import java.util.concurrent.TimeUnit
  * included, waited behind it.
  *
  * So the capture [shut]s the gate before it stops a stream, the processor asks [drawsEncoder] for each encoder output
- * of each camera frame beside the output's own `isStreaming`, and a new encoder surface [added] to the processor opens
- * it again. The viewfinder and the proof reader never read it: the operator's picture and the score layer go on.
+ * of each camera frame beside the output's own `isStreaming`, and an encoder surface [added] to the processor that the
+ * gate has never had opens it again. The viewfinder and the proof reader never read it: the operator's picture and the
+ * score layer go on.
  * Pure but for the GL thread's post, which the processor hands in; one per processor.
  */
 class EncoderGate {
@@ -42,9 +45,20 @@ class EncoderGate {
     }
   }
 
-  /** A new encoder surface was added to the processor: the encoder after the reset may be drawn into. */
-  fun added() {
-    shut = false
+  /**
+   * Every encoder surface the processor was given, held weakly (a released one goes with its last reference), by
+   * identity: `android.view.Surface` keeps `Object`'s equals and hashCode. Guarded by itself; read on the GL thread.
+   */
+  private val seen: MutableSet<Any> = Collections.newSetFromMap(WeakHashMap())
+
+  /**
+   * An encoder surface was added to the processor. Review minor 3: it opens the gate only when the gate has never had it,
+   * the encoder after a reset. StreamPack re-adds the surfaces it already gave (`VideoInput.updateOutputSurfaces`:
+   * removeAll, then the same ones again, at a source's or a config's change), and an add posted before a shut can land
+   * after it; either is the surface being flushed, and opens nothing.
+   */
+  fun added(surface: Any) {
+    synchronized(seen) { if (seen.add(surface)) shut = false }
   }
 
   companion object {

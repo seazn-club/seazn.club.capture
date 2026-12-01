@@ -44,7 +44,7 @@ class EncoderGateTest {
     val gate = EncoderGate()
     assertTrue(gate.shut(running), "the GL thread ran the no-op")
     assertFalse(gate.drawsEncoder(streaming = true), "the old surface is being flushed")
-    gate.added()
+    gate.added(Any())
     assertTrue(gate.drawsEncoder(streaming = true), "the encoder's new surface")
   }
 
@@ -97,15 +97,35 @@ class EncoderGateTest {
     assertTrue(gate.shut(running))
     assertTrue(gate.shut(running))
     assertFalse(gate.drawsEncoder(streaming = true))
-    gate.added()
+    gate.added(Any())
     assertTrue(gate.drawsEncoder(streaming = true))
   }
 
   @Test
   fun `a surface added while open leaves it open - the encoder's first surface, before air`() {
     val gate = EncoderGate()
-    gate.added()
-    gate.added()
+    gate.added(Any())
+    gate.added(Any())
     assertTrue(gate.drawsEncoder(streaming = true))
+  }
+
+  /**
+   * Review minor 3: StreamPack re-adds the surfaces it already gave (`VideoInput.updateOutputSurfaces`: removeAll, then
+   * the same ones again, at a source's or a config's change), and an add posted before a shut can land after it. Neither
+   * is the encoder after a reset: only a surface the gate has never had opens it.
+   */
+  @Test
+  fun `a surface the gate has had before opens nothing - only one it never had does`() {
+    val gate = EncoderGate()
+    val old = Any()
+    gate.added(old) // the encoder's first surface
+    assertTrue(gate.shut(running))
+    gate.added(old) // the same surface again, after a removeAll
+    assertFalse(gate.drawsEncoder(streaming = true), "the old surface is the one being flushed")
+    gate.added(Any()) // the reset's new surface
+    assertTrue(gate.drawsEncoder(streaming = true))
+    assertTrue(gate.shut(running))
+    gate.added(old)
+    assertFalse(gate.drawsEncoder(streaming = true), "never again, however many resets since")
   }
 }

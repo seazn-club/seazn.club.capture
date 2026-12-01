@@ -162,6 +162,9 @@ class RecordingPlatform : Platform {
     routeHeld += if (::core.isInitialized) core.broadcastHeld() else null
   }
 
+  /** Sponsor airtime: the score layer's reader, played; it answers through [core], as the glue's does. */
+  override val scoreLayer = FakeScoreLayer { core }
+
   /** The attempt the platform last connected. */
   val attempt: Int
     get() = connected!!

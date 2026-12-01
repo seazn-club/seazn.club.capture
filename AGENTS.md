@@ -217,6 +217,13 @@ page in the main repo, not here. Do not grow the app to accommodate them.
   it was scrubbed before it was written (`SessionRecord.append`). It carries
   no session state, the core and its machine never hear it, and it is never
   on the failure path. These are the only three such calls.
+- **Native owns the sponsor proof upload, as it owns the beat** (sponsor
+  airtime design, 2026-11-30). The trigger (the score page's `card-on` and
+  `card-off` title words), the score layer, the credential and the sid are all
+  native's already: native captures one proof per sponsor card and posts it to
+  the code's `sponsor-proofs` route under the pairing's token on its own. It is
+  not a bridge call and not a fourth such call: JavaScript never asks for a
+  proof, never sees one, and the snapshot carries nothing of it.
 - **Never build a second state machine in TypeScript.** The aggregate lives in
   native. The TS layer is a _projection_ of native events. Two authorities
   disagree at 3-1 in the 40th over. The rule is about the capture session.
@@ -746,6 +753,12 @@ D2 §4.1, which stands for the reason it was made: no second render path).
 - A phone that cannot draw the score (iOS, a refused display, an encoder that
   refuses) sends viewers no score and does not report whether it can (owner,
   2026-11-29, decision 20). Android only.
+- **The phone may read back only the score layer, in native, for a sponsor
+  proof** (sponsor airtime design, 2026-11-30): a 320 × 180 copy of the score
+  page's texture alone (`OverlayProofReader`), never a camera pixel, the
+  screen or this app's UI. The proof is a credential-free image, but it goes
+  only to its route, held in memory, never in a file, a record line, a log
+  line or the snapshot.
 - What went in 2026-10-08 and stays gone (D2 §4.1; PD2): the old transparent
   WebView over the camera, `react-native-webview`, the Settings "Score
   preview" switch and its stored field, the score-ahead and preview-failed

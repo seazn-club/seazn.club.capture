@@ -13,6 +13,7 @@ import com.seazn.capture.engine.core.Command
 import com.seazn.capture.engine.core.OverlayTargets
 import com.seazn.capture.engine.core.PairRequest
 import com.seazn.capture.engine.core.RecordEntry
+import com.seazn.capture.engine.core.ScoreLayerReader
 import com.seazn.capture.engine.http.HttpPort
 import com.seazn.capture.engine.overlay.PairingOverlay
 import com.seazn.capture.engine.realtime.NudgeLink
@@ -80,6 +81,9 @@ class AndroidPlatform(
 
   /** Task 7, fix round 1: the viewfinder's route, never moved while a broadcast is held; the preview follows it. */
   override fun overlayRoute(routed: Boolean) = overlay.route(routed)
+
+  /** Sponsor airtime: the pairing's overlay reads the score layer, over the frames every processor writes. */
+  override val scoreLayer: ScoreLayerReader = overlay
 
   /** CD37: BridgeCore decides when; the capture opens for the pairing it was asked for, or closes. */
   override fun capture(wanted: Boolean, request: PairRequest?) {

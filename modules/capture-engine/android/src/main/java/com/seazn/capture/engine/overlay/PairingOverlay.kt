@@ -6,6 +6,7 @@ import com.seazn.capture.engine.core.OverlayTargets
 import com.seazn.capture.engine.core.PairingPage
 import com.seazn.capture.engine.core.ScoreFrames
 import com.seazn.capture.engine.core.ScoreLayerPicture
+import com.seazn.capture.engine.core.ScoreLayerReader
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -27,9 +28,9 @@ import kotlinx.coroutines.flow.StateFlow
  * the one adapter from the pure `PairingPage` to the seam the processor factory takes.
  */
 class PairingOverlay(
-  private val answered: (ticket: Long, picture: ScoreLayerPicture?, inVideo: Boolean, glMs: Long?) -> Unit = { _, _, _, _ -> },
+  private val answered: (ticket: Long, picture: ScoreLayerPicture?, inVideo: Boolean, glMs: Long?) -> Unit,
   make: () -> ScoreOverlayHost,
-) : OverlaySurfaceSource {
+) : OverlaySurfaceSource, ScoreLayerReader {
   private val slot = PairingPage(make)
 
   /**
@@ -38,8 +39,13 @@ class PairingOverlay(
    */
   val scoreFrames = ScoreFrames()
 
-  /** Sponsor airtime: a proof reader's answer, from a GL thread or the reader's own; it never blocks. */
+  /** Sponsor airtime: a proof reader's answer, from a GL thread or the reader's own, to the session; it never blocks. */
   fun answer(ticket: Long, picture: ScoreLayerPicture?, inVideo: Boolean, glMs: Long?) = answered(ticket, picture, inVideo, glMs)
+
+  /** Sponsor airtime, the scheduler thread: the next camera frame with the score's picture captures it. Returns at once. */
+  override fun read(ticket: Long) = scoreFrames.ask(ticket)
+
+  override fun inVideoTotalMs(): Long = scoreFrames.inVideoTotalMs()
 
   @Volatile private var aimed = OverlayTargets.NONE
   @Volatile private var routes = false

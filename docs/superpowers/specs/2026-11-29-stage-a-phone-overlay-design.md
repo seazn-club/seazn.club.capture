@@ -50,6 +50,10 @@ Quoted and dated. Everything not listed here is the controller's proposal, marke
 | 22  | **Seazn-hosted matches use the phone overlay too.** Supersedes decision 10: the compositor is used by no destination in Stage A                                                                                                                                                                                                                              | "No Seazn Hosted also using the Phone Overlay", 2026-11-29                                                                                   |
 | 23  | **One replay per match on Seazn-hosted**, however long the phone was away: the web joins the recording parts before the move to Bunny                                                                                                                                                                                                                        | "A, add it and start the plan", 2026-11-29                                                                                                   |
 
+Decision 5 is superseded (sponsor airtime design, 2026-11-30): the phone records an airing proof for each sponsor
+card, a picture of the score layer alone, and the organiser is no longer told that none is recorded
+(`docs/superpowers/specs/2026-11-30-sponsor-airtime-proof-design.md`).
+
 Decision 15 is its **own project** in the web repo (controller's split). Stage A sets only the rules every overlay page
 must follow (§7), so any sport's design works on the phone, the compositor, OBS and YoloBox without an app change.
 
@@ -114,10 +118,12 @@ reaches a log, an error or the session record; the phone's preview with the comp
    destination: YouTube, pasted or Seazn. The compositor's code is kept unchanged so a per-match choice can be offered later. How today's `stream_mode`
    setting and its "Camera only" label are hidden or retired is left to the builder; nothing is migrated.
 2. **Fixed for a broadcast.** The session records the source it started with.
-3. **Sponsors:** a match with sponsors uses Phone too (decision 5); no airing proof is recorded.
+3. **Sponsors:** a match with sponsors uses Phone too (decision 5); no airing proof is recorded. _Superseded (sponsor
+   airtime design, 2026-11-30): the phone records an airing proof per sponsor card._
 4. **Say plainly** where the organiser sets up streaming: the score is drawn by the Seazn Android app; a camera or
    encoder without it shows no score; viewers see no reconnect screen if the phone drops; sponsors are shown but no
-   airing proof is recorded.
+   airing proof is recorded. _Superseded in its last clause (sponsor airtime design, 2026-11-30): the organiser is no
+   longer told that no airing proof is recorded._
 5. _(Reserved: the per-match choice, when the compositor is offered again.)_
 6. **Telling the phone.** A new field `scoreSource`: `"server"` or `"phone"`, in the descriptor and in the waiting
    answers, with `overlayUrl` beside it in both, so the preview is right before Go live. The descriptor decides for its

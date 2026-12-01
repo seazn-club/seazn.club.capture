@@ -5,6 +5,7 @@ import com.seazn.capture.engine.core.Environment
 import com.seazn.capture.engine.core.LinkCounters
 import com.seazn.capture.engine.core.OverlayTargets
 import com.seazn.capture.engine.core.PairRequest
+import com.seazn.capture.engine.core.ScoreLayerReader
 
 /** What a platform gives [BridgeCore]. Android's is the glue (Task 33); the JVM host's is scripted (Task 21). */
 interface Platform {
@@ -58,6 +59,12 @@ interface Platform {
    * on a change only. Each change is one re-set of the preview, so none is sent while a broadcast is held.
    */
   fun overlayRoute(routed: Boolean)
+
+  /**
+   * Sponsor airtime (spec §6.4.2): the score layer's reader, for the session's proofs. Read once, when [BridgeCore] is
+   * built; its answers come back through [BridgeCore.scoreLayerPicture].
+   */
+  val scoreLayer: ScoreLayerReader
 }
 
 /** What the score page host is told. [Load]'s URL is a credential: its `toString` masks it. */

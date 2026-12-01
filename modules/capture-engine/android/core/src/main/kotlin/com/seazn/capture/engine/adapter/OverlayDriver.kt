@@ -111,6 +111,12 @@ internal class OverlayDriver(
    * What the page said while serving the load numbered [from]. Heard only for the last load ordered: a released host's
    * late word, or one for a load since replaced (a ready, a refusal), is no word of the page now asked for.
    */
+  /**
+   * Sponsor airtime: a word tagged [epoch] comes from the page now served, the last load ordered and not blanked since.
+   * A released, blanked or replaced page's word is not.
+   */
+  fun serves(epoch: Long): Boolean = loaded && epoch == serving
+
   fun signal(from: Long, signal: PageSignal, phase: Phase, nowMs: Long) {
     if (from != serving) return
     apply(OverlayPolicy.onSignal(state, signal, nowMs))

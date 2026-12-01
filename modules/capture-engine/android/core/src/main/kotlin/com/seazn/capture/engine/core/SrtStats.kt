@@ -7,10 +7,16 @@ package com.seazn.capture.engine.core
  *
  * While on air on SRT, each link reading ([Input.Link], about once a second) writes libsrt's own sender counters as one
  * `srt-stats` line, from a [Transition], a connection's start or a `pipeline-lag` line ([Input.PipelineLagged]) until
- * [WINDOW_MS] after the last of them. Outside those windows nothing extra is written. At most one line per [LINE_MS]: a
- * sooner reading (a queue that bunched two) is held, and its counts ride the next line, so no second's sending is lost
- * and each line says how long it covers. A window survives a reconnect; each connection's counters start at zero, so a
- * connect counts from its own zero.
+ * [WINDOW_MS] after the last of them. Outside those windows nothing extra is written. A reading under [BUNCHED_MS] after
+ * the last line (a queue that bunched two) is held, and its counts ride the next line, so no second's sending is lost
+ * and each line says how long it covers. The hold is that short because a reading's time is when the engine's queue
+ * reached it: at the busy moments the window is for, a delayed reading can land 700 ms after the one before, and a
+ * one-second hold would merge two seconds there (review minor 1, the controller's). A window survives a reconnect; each
+ * connection's counters start at zero, so a connect counts from its own zero.
+ *
+ * A standing pipeline lag (a line every 10 s) or a reconnect loop keeps a window open for as long as it lasts, about
+ * 3,600 lines an hour. So past [STRETCH_LINES] lines in one stretch (from a window opening while none was open until it
+ * closes) a line is written only [CAPPED_MS] after the last, carrying the readings held since (review minor 2).
  *
  * capture-record.v1 has no key of its own for most of these, so each takes the contract's key that fits (never a new
  * one, which the web refuses): `sent` packets sent, `dropped` sender drops (libsrt's too-late ones and our full send
@@ -27,9 +33,12 @@ data class SrtStats(
   val fromAtMs: Long = 0,
   /** When the last line was written; null before the first. */
   val lineAtMs: Long? = null,
+  /** The lines written since a window last opened while none was open. */
+  val stretchLines: Int = 0,
 ) {
-  /** A transition or a `pipeline-lag` line at [nowMs]: lines until [WINDOW_MS] after it. */
-  fun opened(nowMs: Long): SrtStats = copy(untilMs = nowMs + WINDOW_MS)
+  /** A transition or a `pipeline-lag` line at [nowMs]: lines until [WINDOW_MS] after it; a closed window starts a stretch. */
+  fun opened(nowMs: Long): SrtStats =
+    copy(untilMs = nowMs + WINDOW_MS, stretchLines = if (nowMs > (untilMs ?: Long.MIN_VALUE)) 0 else stretchLines)
 
   /** A connection's start at [nowMs]: it opens the window, and its counters start at zero, never at the last one's. */
   fun connected(nowMs: Long): SrtStats = opened(nowMs).copy(from = null)
@@ -43,9 +52,10 @@ data class SrtStats(
     if (transport != Transport.SRT || until == null || nowMs > until) return copy(from = null) to null
     val base = from ?: before.last ?: return copy(from = counters, fromAtMs = nowMs) to null
     val baseAtMs = if (from != null) fromAtMs else before.lastAtMs
-    if (lineAtMs?.let { nowMs - it < LINE_MS } == true) return copy(from = base, fromAtMs = baseAtMs) to null
+    val gapMs = if (stretchLines >= STRETCH_LINES) CAPPED_MS else BUNCHED_MS
+    if (lineAtMs?.let { nowMs - it < gapMs } == true) return copy(from = base, fromAtMs = baseAtMs) to null
     val line = line(base, counters, attemptId, nowMs - baseAtMs)
-    return copy(from = counters, fromAtMs = nowMs, lineAtMs = nowMs) to line
+    return copy(from = counters, fromAtMs = nowMs, lineAtMs = nowMs, stretchLines = stretchLines + 1) to line
   }
 
   private fun line(base: LinkCounters, now: LinkCounters, attemptId: Int, spanMs: Long): RecordEntry {
@@ -75,8 +85,12 @@ data class SrtStats(
     /** The brief's "until 30 s after the last of them". */
     const val WINDOW_MS = 30_000L
 
-    /** The brief's "at most one per second". */
-    const val LINE_MS = 1_000L
+    /** A reading this soon after the last line was bunched by the queue: held (review minor 1, the controller's). */
+    const val BUNCHED_MS = 500L
+
+    /** A stretch's lines before the cap, about two minutes of them, and the cap's one line per 10 s (review minor 2). */
+    const val STRETCH_LINES = 120
+    const val CAPPED_MS = 10_000L
 
     /** An opener ([Input.PipelineLagged]) heard in [phase]: the window opens on a broadcast held, else nothing. */
     fun heard(phase: Phase, now: Now): Step {

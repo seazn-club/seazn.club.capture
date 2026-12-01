@@ -116,23 +116,78 @@ class SrtStatsLineTest {
     assertEquals(2, rig.lines().size, "30.5 s is past it")
   }
 
+  /** Drives [SrtStats] alone, its window open from 0, through [steady]'s readings at [times], the meter moving with each. */
+  private fun pureLines(times: List<Long>): List<Map<String, Any?>> {
+    var stats = SrtStats().opened(0)
+    var meter = LinkMeter(LinkCounters(0, 0, 0, 0, 0, null, null, null), 0)
+    val out = mutableListOf<Map<String, Any?>>()
+    times.forEachIndexed { i, t ->
+      val counters = steady(i + 1L)
+      val (next, line) = stats.read(meter, counters, 1, Transport.SRT, t)
+      stats = next
+      meter = meter.read(counters, t).first
+      line?.let { out += it.fields.toMap() }
+    }
+    return out
+  }
+
   @Test
-  fun `at most one line a second, and a held reading's counts ride the next line`() {
-    val rig = MachineRig().live()
-    rig.send(Input.Link(1, steady(1)))
-    rig.advance(500)
-    rig.send(Input.Link(1, steady(2))) // 500 ms after the line: held
-    rig.advance(500)
-    rig.send(Input.Link(1, steady(3))) // 1 s after the line: two readings' worth
-    rig.send(Input.Link(1, steady(4))) // the same instant, a second call: held
-    rig.advance(1_000)
-    rig.send(Input.Link(1, steady(5)))
+  fun `a reading on a jittered grid, 1000 ms give or take 300, writes one line each, however its input was delayed`() {
+    val lines = pureLines(listOf(1_000, 1_700, 3_000, 3_700, 5_000, 6_000))
+    assertEquals(listOf(1_000L, 700L, 1_300L, 700L, 1_300L, 1_000L), lines.map { it["sinceLastMs"] })
+    assertEquals(List(6) { 285L }, lines.map { it["sent"] }, "each reading's own second")
+    // 375,000 bytes a reading: 3,000,000,000 bit-ms over each span.
+    assertEquals(listOf(3_000_000L, 4_285_714L, 2_307_692L, 4_285_714L, 2_307_692L, 3_000_000L), lines.map { it["egressBps"] })
+  }
+
+  @Test
+  fun `a bunched reading, under 500 ms after the last line, is held and its counts ride the next line`() {
+    val lines = pureLines(listOf(1_000, 1_300, 1_300, 1_800))
+    assertEquals(2, lines.size, "300 ms and 300 ms again after the line: held, twice")
+    // From steady(1) at 1,000 to steady(4) at 1,800: 855 packets and 1,125,000 bytes in 800 ms.
+    assertEquals(listOf(800L, 855L, 11_250_000L), lines[1].let { listOf(it["sinceLastMs"], it["sent"], it["egressBps"]) })
+  }
+
+  @Test
+  fun `a reading 500 ms after the last line is written`() {
+    assertEquals(listOf(1_000L, 500L), pureLines(listOf(1_000, 1_500)).map { it["sinceLastMs"] })
+  }
+
+  @Test
+  fun `a standing pipeline lag holds the window open, and past 120 lines in the stretch it writes one line per 10 s`() {
+    val rig = steadyRig().live() // the connect's window, and its first reading
+    repeat(60) {
+      rig.send(Input.PipelineLagged) // a standing lag says one line per 10 s (PipelineLag)
+      rig.advance(10_000)
+    }
+    // 601 readings a second apart, every one in the window: lines at the first 120, then at the 130th, 140th, ...,
+    // 600th, 48 more.
     val lines = rig.lines().map { it.fields.toMap() }
-    assertEquals(3, lines.size)
-    // From steady(1) to steady(3): 750,000 bytes, 570 packets, 4 retransmits and 2 lost in 1,000 ms.
-    assertEquals(listOf(570L, 4L, 2L, 6_000_000L, 1_000L), lines[1].let { listOf(it["sent"], it["count"], it["lost"], it["egressBps"], it["sinceLastMs"]) })
-    assertEquals(listOf(570L, 6_000_000L, 1_000L), lines[2].let { listOf(it["sent"], it["egressBps"], it["sinceLastMs"]) }, "from steady(3)")
-    assertTrue(lines.all { it["sinceLastMs"] as Long >= 1_000 })
+    assertEquals(168, lines.size)
+    assertEquals(List(119) { 1_000L } + List(48) { 10_000L }, lines.drop(1).map { it["sinceLastMs"] }, "the first counts from the connect")
+    assertEquals(listOf(2_850L, 3_000_000L), lines[120].let { listOf(it["sent"], it["egressBps"]) }, "ten readings' worth, the rate over 10 s")
+  }
+
+  @Test
+  fun `a window that closed starts a new stretch, one line a second again`() {
+    val rig = steadyRig().live()
+    repeat(13) {
+      rig.send(Input.PipelineLagged)
+      rig.advance(10_000)
+    }
+    rig.advance(60_000) // 30 s after the last opener the window closes
+    val before = rig.lines().size
+    check(rig.lines().takeLast(2).all { it.field("sinceLastMs") == 10_000L }) { "capped before it closed" }
+    rig.send(Input.Transitioned(Transition.SCREEN_OFF))
+    rig.advance(45_000)
+    assertEquals(List(30) { steadySecond() }, rig.lines().drop(before).map { it.fields })
+  }
+
+  @Test
+  fun `an opener at the window's last instant continues its stretch, and one after it starts a new one`() {
+    val capped = SrtStats(untilMs = 30_000, lineAtMs = 29_000, stretchLines = 120)
+    assertEquals(120, capped.opened(30_000).stretchLines, "a reading there is still in the window")
+    assertEquals(0, capped.opened(30_001).stretchLines)
   }
 
   @Test
@@ -166,13 +221,12 @@ class SrtStatsLineTest {
     rig.send(Input.Connected(3)) // at the line's instant (the rig steps 500 ms at a time)
     check(rig.onAir.attemptId == 3)
     val before = rig.lines().size
-    rig.advance(500)
-    rig.send(Input.Link(3, steady(1))) // 500 ms after the line: held, from attempt 3's zero
+    rig.send(Input.Link(3, steady(1))) // bunched with the line: held, from attempt 3's zero
     rig.advance(1_000)
     rig.send(Input.Link(3, steady(2)))
     val added = rig.lines().drop(before).map { it.fields.toMap() }
-    // steady(2) counted from zero over the 1,500 ms since the connect: 570 packets, and 750,000 bytes is 4,000,000 bps.
-    assertEquals(listOf(listOf<Any?>(3, 1_500L, 570L, 4_000_000L)), added.map { listOf(it["attempt"], it["sinceLastMs"], it["sent"], it["egressBps"]) })
+    // steady(2) counted from zero over the 1,000 ms since the connect: 570 packets, and 750,000 bytes is 6,000,000 bps.
+    assertEquals(listOf(listOf<Any?>(3, 1_000L, 570L, 6_000_000L)), added.map { listOf(it["attempt"], it["sinceLastMs"], it["sent"], it["egressBps"]) })
   }
 
   @Test

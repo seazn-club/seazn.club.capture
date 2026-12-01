@@ -6,7 +6,17 @@ folder (`capture-*` and `fixtures/capture-*`) at one commit, and nothing here is
 services' contracts there too (`relay-job.v1`, the compositor's); they are not the phone's and stay behind (owner,
 2026-10-26, amending §3.1).
 
-Vendored from web `3ec69fc714e851de8539c88c8ab9f7e17bcd300c` on 2026-11-13: 10 schemas and 268 fixtures, the merge of
+Vendored from web `e85a504bcacb6dac23d75acf841dd54debf0b301` on 2026-11-30: 13 schemas and 396 fixtures. That commit
+is on the web branch `feat/sponsor-airtime-web`, not yet on web main (the controller's ruling, so the phone's sponsor
+airtime branch could build against it). It added `capture-sponsor-proof.v1` (a sponsor proof's upload and its answers)
+with its 32 fixtures and `capture-overlay-title.v1` (the score page's title channel: its words, the moment id and
+`MAX_LENGTH`) with its 30, and moved no other vendored file. **A re-pin is owed before that branch merges:** once the web
+merges it, vendor web main's merge commit with `pnpm contracts:vendor` and move the pin test to it. Before it, on
+2026-11-30, `cb03490fccb68330f4a6827fa03b7c7168ad43e4`, web main's merge of Stage A (PR #1328), whose contracts are
+byte-identical to the PR head first vendored here (`e20916c777`): only the record contract moved, no longer listing
+`overlayUrl`, with three new fixtures. The pins between it and the one below are in this folder's git history.
+
+Before those, `3ec69fc714e851de8539c88c8ab9f7e17bcd300c` on 2026-11-13: 10 schemas and 268 fixtures, the merge of
 web PR #1207 into main (its contracts are byte-identical to the PR's `17a33079f1`, first vendored here). It changed the day read
 (`capture-matchday-day.v1`) additively: each row gains `round_tag`, `home_slot` and `away_slot`, each approval gains
 `waiting` (`stage_complete` or null), and the day gains `can_call` (a code minted with "Call matches to courts");
@@ -44,6 +54,8 @@ descriptor schema's prose and fifteen fixtures' RTMPS host to `live.cloudflare.c
 | `capture-matchday-approval.v1.json` | An approval's review, its approve and their answers                        |
 | `capture-matchday-call.v1.json`     | A free court's candidates, the call's preview, the call and its Undo       |
 | `capture-matchday-realtime.v1.json` | The Match Day realtime door's subscriber token and its refusals            |
+| `capture-sponsor-proof.v1.json`     | A sponsor proof's upload, its answers (stored, resent) and its refusals    |
+| `capture-overlay-title.v1.json`     | The score page's title channel: its words, the moment id and `MAX_LENGTH`  |
 | `fixtures/<contract>/…`             | The web's own fixtures for each, in the web's tree                         |
 | `VENDORED.json`                     | The web commit and the sha256 of every file above, written by the script   |
 

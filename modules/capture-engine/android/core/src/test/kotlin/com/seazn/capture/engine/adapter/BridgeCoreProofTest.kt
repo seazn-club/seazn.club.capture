@@ -243,6 +243,40 @@ class BridgeCoreProofTest : BridgeCoreTestKit() {
     assertEquals(moment, bodies().single().getString("momentId"), "the first clear publish sends it")
   }
 
+  /**
+   * Court stream O5 (fix wave item 3): a court's Stop ends the match, not the pairing. A proof held while the broadcast
+   * was in trouble is still the court's, and goes once the match is stopped and nothing is held: never dropped.
+   */
+  @Test
+  fun `on a court code a proof held when the match is stopped is posted after it`() {
+    serve()
+    core.start()
+    core.report(Input.Network(true))
+    ready()
+    pair(wire = PairWire.valid() + ("court" to "Court 2"))
+    scheduler.advanceBy(Engine.TICK_MS)
+    core.send(mapOf("kind" to "start"))
+    scheduler.advanceBy(1_500)
+    assertEquals("publishing", state())
+    signal(PageSignal.Ready)
+    signal(PageSignal.CardOn(moment))
+    platform.throwOnConnect = IllegalStateException("no route")
+    platform.dropCurrent()
+    scheduler.advanceBy(0)
+    assertTrue(state() != "publishing", "the drop holds the broadcast in trouble: ${state()}")
+    scheduler.advanceBy(2_000)
+    signal(PageSignal.CardOff(moment))
+    repeat(4) { scheduler.advanceBy(Engine.TICK_MS) }
+    assertEquals(emptyList(), posts(), "held while the broadcast is in trouble: ${state()}")
+    core.send(mapOf("kind" to "stop"))
+    scheduler.advanceBy(0)
+    assertEquals("paired", state(), "a court's Stop ends the match, not the pairing")
+    assertNotNull((core.current()["pairing"] as Map<*, *>)["court"], "still the court's pairing")
+    repeat(4) { scheduler.advanceBy(Engine.TICK_MS) }
+    assertEquals(moment, bodies().single().getString("momentId"), "the held proof goes after the match")
+    assertTrue(lines().none { it.getString("kind") == "sponsor-proof" && it.optString("result") == "dropped" }, "${results()}")
+  }
+
   @Test
   fun `an answer after unpair is dropped and writes no sent line`() {
     onAir()
@@ -394,6 +428,8 @@ class BridgeCoreProofTest : BridgeCoreTestKit() {
     platform.unanswered = { it.url == proofUrl }
     card()
     assertEquals(1, posts().size)
+    // The check reads what the pairing really wrote: an empty store would pass it with nothing checked.
+    assertTrue(store.files.isNotEmpty(), "the pairing wrote nothing to the private store: nothing was checked")
     val image = Base64.getEncoder().encodeToString(FakeScoreLayer.JPEG)
     for ((name, text) in store.files) {
       for (word in listOf(moment, image, "sponsor", "proof")) {

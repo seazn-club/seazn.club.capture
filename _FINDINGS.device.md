@@ -1403,7 +1403,8 @@ Which frames: any encoded frame under about 160 bytes (188 less 4, the 8-byte ad
 video). Real pictures never are, but a VBR encoder on a static picture (the slate, a still camera) makes tiny P-frames,
 and an AAC frame from a muted or silent microphone can be that small too. A demuxer has no PES start to read them from,
 so they are dropped, or worse joined to the next. The start gate is unaffected: such a frame is never a keyframe, and it
-reads as media either way. The test fixture (`MuxedTs.pes`) writes these frames well-formed and does not model this.
+reads as media either way. The test fixture models it: `MuxedTs` ports the stuffing branch as 3.2.1 has it, from byte
+4 (`MuxedTs.kt:69-81`), so the gate's tests meet a tiny frame (`delta(100)`) as StreamPack sends it, mangled.
 
 **Open (device, routed to the build 1471 round):** play back a recording that spans a slate stretch, and a stretch
 with the microphone muted, and check the video does not freeze or stutter there and the audio does not drop out or

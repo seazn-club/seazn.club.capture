@@ -1,5 +1,5 @@
 {
-  "about": "N62 and N57: the srt-stats and ts-pad lines exactly as native's SessionRecord writes them (EgressLinesVectorsTest builds each from SrtStats and TsPadTally and compares), and as the web's record contract must admit them (egressLines.contract.test.ts validates each against the vendored contracts/capture-record.v1.json). at is 2026-11-25T12:00:00.000Z, epoch 1795608000000.",
+  "about": "N62, N57 and N63: the srt-stats, ts-pad and ts-pcr lines exactly as native's SessionRecord writes them (EgressLinesVectorsTest builds each from SrtStats, TsPadTally and TsPcrRewriter and compares), and as the web's record contract must admit them (egressLines.contract.test.ts validates each against the vendored contracts/capture-record.v1.json). at is 2026-11-25T12:00:00.000Z, epoch 1795608000000.",
   "lines": [
     {
       "why": "srt-stats, one steady second with a send-buffer byte reading",
@@ -16,6 +16,14 @@
     {
       "why": "ts-pad, a connection that padded audio only, from its first frame",
       "line": "{\"at\":\"2026-11-25T12:00:00.000Z\",\"kind\":\"ts-pad\",\"count\":1,\"bytes\":30,\"ms\":0,\"source\":\"audio\"}"
+    },
+    {
+      "why": "ts-pcr, a connection that rewrote two video PCRs, the PTS 706 ms behind at most, with no fallback",
+      "line": "{\"at\":\"2026-11-25T12:00:00.000Z\",\"kind\":\"ts-pcr\",\"count\":2,\"ms\":706,\"failed\":0}"
+    },
+    {
+      "why": "ts-pcr, a connection whose one PCR had no PES timestamp beside it and no offset yet: none rewritten, a null ms",
+      "line": "{\"at\":\"2026-11-25T12:00:00.000Z\",\"kind\":\"ts-pcr\",\"count\":0,\"ms\":null,\"failed\":1}"
     }
   ]
 }

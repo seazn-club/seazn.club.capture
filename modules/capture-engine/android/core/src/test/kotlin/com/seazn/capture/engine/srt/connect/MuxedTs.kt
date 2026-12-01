@@ -15,27 +15,69 @@ internal data class Muxed(val buffer: ByteBuffer, val isFirstPacketFrame: Boolea
  * - `Pes.write` (Pes.kt:34–60): an adaptation field (`AdaptationField`: length, flags with random_access = keyframe,
  *   and on the PCR stream only the PCR flag and 6 PCR bytes; `TsMuxer` makes the first video stream `pcrPid`, so audio
  *   gets [1, flags]) and the PES header (`PesHeader`: 00 00 01 id, length, 0x81, 0x80, 5, PTS). Never a DTS: 3.2.1's
- *   `MediaCodecEncoder.createFrame` passes `dtsInUs = null`.
+ *   `MediaCodecEncoder.createFrame` passes `dtsInUs = null`; [dtsUs] builds the header `PesHeader` writes when one is
+ *   given (0xC0, 10, PTS then DTS), for N63's rule.
+ * - The clocks, in microseconds as 3.2.1 takes them: the PCR is `AdaptationField.addClockReference` of [pcrUs] (3.2.1
+ *   passes `TimeUtils.currentTime()`, the uptime at mux), and PTS and DTS are `PesHeader.addTimestamp`; both through
+ *   `TSTimeUtils` (90 kHz base masked to 33 bits, 27 MHz extension). At 0 they are the bytes this fixture always wrote.
  * - `Psi.write` (Psi.kt:41): the table as payload, no adaptation field, no stuffing flag.
  * Each emitted buffer is a copy of bytes [0, limit), as `TSOutputCallback.writePacket` rewinds it for the sink.
  */
 internal class MuxedTs {
   private val counters = mutableMapOf<Int, Int>()
 
-  fun pes(pid: Int, streamId: Int, size: Int, key: Boolean, pcr: Boolean = pid == VIDEO_PID): List<Muxed> =
-    pes(pid, streamId, ByteArray(size) { (it % 251).toByte() }, key, pcr)
+  fun pes(
+    pid: Int,
+    streamId: Int,
+    size: Int,
+    key: Boolean,
+    pcr: Boolean = pid == VIDEO_PID,
+    pcrUs: Long = 0,
+    ptsUs: Long = 0,
+    dtsUs: Long? = null,
+  ): List<Muxed> = pes(pid, streamId, ByteArray(size) { (it % 251).toByte() }, key, pcr, pcrUs, ptsUs, dtsUs)
 
   /** The same, carrying [body] as the frame, so a test can demux the frame back (N57). */
-  fun pes(pid: Int, streamId: Int, body: ByteArray, key: Boolean, pcr: Boolean = pid == VIDEO_PID): List<Muxed> {
+  fun pes(
+    pid: Int,
+    streamId: Int,
+    body: ByteArray,
+    key: Boolean,
+    pcr: Boolean = pid == VIDEO_PID,
+    pcrUs: Long = 0,
+    ptsUs: Long = 0,
+    dtsUs: Long? = null,
+  ): List<Muxed> {
     val flags = ((if (key) 1 shl 6 else 0) or (if (pcr) 1 shl 4 else 0)).toByte()
-    val adaptation = ByteBuffer.wrap(if (pcr) byteArrayOf(7, flags, 0, 0, 0, 0, 0x7E, 0) else byteArrayOf(1, flags))
-    val payloadLength = body.size + 5 + 3
+    val adaptation = ByteBuffer.wrap(if (pcr) byteArrayOf(7, flags) + clockReference(pcrUs) else byteArrayOf(1, flags))
+    val headerData = if (dtsUs == null) timestamp(ptsUs, 0b0010) else timestamp(ptsUs, 0b0011) + timestamp(dtsUs, 0b0001)
+    val payloadLength = body.size + headerData.size + 3
+    val timestamps = if (dtsUs == null) 0x80 else 0xC0
     val header =
       ByteBuffer.wrap(
-        byteArrayOf(0, 0, 1, streamId.toByte(), (payloadLength shr 8).toByte(), payloadLength.toByte(), 0x81.toByte(), 0x80.toByte(), 5, 0x21, 0, 1, 0, 1),
+        byteArrayOf(0, 0, 1, streamId.toByte(), (payloadLength shr 8).toByte(), payloadLength.toByte(), 0x81.toByte(), timestamps.toByte(), headerData.size.toByte()) +
+          headerData,
       )
     val payload = ByteBuffer.wrap(body)
     return write(pid, payload, adaptation, header, stuffingForLastPacket = true)
+  }
+
+  /** 3.2.1's `AdaptationField.addClockReference`: base >> 1 as an int, then the base's low bit, 6 reserved ones, the extension. */
+  private fun clockReference(us: Long): ByteArray {
+    val base = (us * 9 / 100) and MASK_33
+    val extension = us * 27 % 300
+    val high = base shr 1
+    val low = ((base and 1) shl 15) or (0b111111L shl 9) or (extension and 0x1FF)
+    return byteArrayOf((high shr 24).toByte(), (high shr 16).toByte(), (high shr 8).toByte(), high.toByte(), (low shr 8).toByte(), low.toByte())
+  }
+
+  /** 3.2.1's `PesHeader.addTimestamp`: the four prefix bits, then the 33-bit 90 kHz value in 3, 15 and 15 bits, each with a marker. */
+  private fun timestamp(us: Long, prefix: Int): ByteArray {
+    val value = (us * 9 / 100) and MASK_33
+    val first = ((prefix and 0xF) shl 4) or ((value shr 29) and 0xE).toInt() or 1
+    val middle = ((value shr 14) and 0xFFFE) or 1
+    val last = ((value shl 1) and 0xFFFE) or 1
+    return byteArrayOf(first.toByte(), (middle shr 8).toByte(), middle.toByte(), (last shr 8).toByte(), last.toByte())
   }
 
   /** A PAT, PMT or SDT: [table] after the pointer field. */
@@ -107,5 +149,6 @@ internal class MuxedTs {
     const val PAT_PID = 0
     const val VIDEO = 0xE0
     const val AUDIO = 0xC0
+    private const val MASK_33 = 0x1FFFFFFFFL // TSTimeUtils.PCR_BASE_MASK
   }
 }

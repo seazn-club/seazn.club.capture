@@ -1066,6 +1066,11 @@ records and the code, not seen on a phone.
   16, 32, then 64 s before its restart, staying at 64, and publishes meanwhile; `delivered` resets it and cancels a
   waiting restart. A link cut in the last 30 s (Weak signal) restarts at once. The line carries `count` and `retryMs`.
   The 20 s verdict stays as the safety net.
+  **Amended by R-S1** (owner, 2026-11-30, "Wait, don't restart"; stall fix C, N56): a `lagging` verdict with the own
+  link healthy no longer restarts at all. It is waited out, and the broadcast reads "Viewers' picture is delayed"
+  (`broadcast.viewersDelayed`, `viewers-delayed {state}` lines). Only `stalled` restarts, on this ladder, and never
+  within 10 s of a lock, a wake or a focus change (`Transitions.TRANSITION_QUIET_MS`; a `restart-held` line). A lagging
+  verdict on a link cut in the last 30 s restarts as before.
 - **S1 (built).** Below-floor rebuilds: three in a row go at once, then each waits 30, 60, 120, then 240 s from the
   last, publishing the slow picture meanwhile; one window at both floors starts the count again. Session 8's 54 in
   19 min would have been about 8. The shed and silenced-mic waivers stand. `video-stalled` carries `count` and
@@ -1293,3 +1298,42 @@ frames the receiver cannot decode.
 
 **Open (device):** that Cloudflare no longer falls behind at a lock or a wake (diagnosis §5 step 8), and that a
 reconnect's first video packet on the wire is the keyframe.
+
+### N56 — A lock or a focus change on air turned Cloudflare's lag into loss, and froze the score
+
+**Status:** fixed on `feat/stage-a-phone-overlay` (stall fix A, C and D; C under the owner's ruling R-S1, 2026-11-30).
+The score freeze is accepted (R-S2, the owner's, same day). Device check open.
+**Where:** capture app · `SessionMachine` (`Deliveries.fetched`, the on-air tick) · `DeliveryWatch.lagging` ·
+`Transitions` · `TransitionWatch` · `PipelineLag` · `MediaThreads` · `ScoreOverlayHost`
+
+**Seen:** R-2Q5Q (N55's run). Each starvation (N55) left Cloudflare's playlist behind real time with the phone's own
+link clean. DeliveryWatch's `lagging` rule then restarted a healthy link about 20 s into the lag, which threw away
+the media Cloudflare was holding: about 104 of the 106 s lost in 314 s. The restart at 22:38:18 went during a lock.
+
+**So (R-S1, "Wait, don't restart"):** a `lagging` verdict with the own link healthy is waited out, with no restart: the
+plate stays LIVE and the strip's line reads "Viewers' picture is delayed" in caution orange, a routine line (nothing
+is lost and nobody can act on it, so a phone warning may take the line; AGENTS §6). A `stalled` verdict still restarts
+on S2's ladder, but never within 10 s of a screen off or on or the activity losing or gaining the foreground; it is
+judged again at the first look after the window. The glue reports those changes (`Input.Transitioned`), and each is a
+`transition {state}` line. A per-second capture→endpoint lag over 500 ms is a `pipeline-lag {lagMs}` line, so the
+record alone shows a hold beside the change that caused it. The media threads the app owns (the SRT sink's, RTMP's) run
+at video priority, and StreamPack's own are pinned at video and audio priority.
+
+**Not fixed, the owner's call (R-S2, "Record it, accept"):** the score page's virtual display is in the default
+display group, so it powers off with the screen. While the phone is locked on air the score freezes in the video,
+reads stale at 30 s and leaves the video at 60 s (`OverlayPolicy`), and comes back when the screen does. A display of
+its own group needs a system permission on stock Android. Operator guidance: keep the phone unlocked on the Live
+Stream screen during a match.
+
+**Found while fixing it, not fixed (routed):** StreamPack 3.2.1 builds its encoders inside `withContextMutex` on
+`dispatcherProvider.default` (`EncodingPipelineOutput.kt:951`, `Dispatchers.Default`), and `MediaCodecEncoder` calls
+`setCallback` with no handler (`MediaCodecEncoder.kt:125`). A codec created on a thread with no Looper delivers its
+callbacks on the main looper (AOSP `MediaCodec`, from memory: no Android source is installed here), so every encoded
+frame's `onOutputBufferAvailable`, and the audio encoder's `onInputBufferAvailable` that drives the microphone read, waits
+for the main thread before it reaches the video-priority threads. The main thread is busiest at exactly a lock, a wake
+or a focus change. This fits N55's "output not taken for up to 2 s" and "microphone overran" better than thread
+priority does. Fixing it means a codec built on a Looper thread of its own, a StreamPack change; prove it first with a
+Perfetto trace across one lock (diagnosis §5).
+
+**Open (device):** that a lock on air no longer costs the viewers' picture; that the delayed line shows and clears; that
+no restart goes inside a transition's window; and the `pipeline-lag` lines across a lock.

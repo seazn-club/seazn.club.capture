@@ -245,7 +245,7 @@ class SessionRecord(
    */
   private fun masked(text: String, values: List<String>): String {
     val replaced = values.fold(text) { acc, secret -> acc.replace(secret, MASK) }
-    return if (revealed(replaced, values)) MASK else replaced
+    return if (revealed(replaced, values)) MASK else replaced.replace(KEY_QUERY_VALUE, "$1$MASK")
   }
 
   /**
@@ -273,8 +273,8 @@ class SessionRecord(
     // The key sets are `scrub/allow-list.json`'s, each key with its reason there; ScrubParityTest
     // holds these to it, and scrub.ts keeps the same sets. Add a key there, here and in JS.
 
-    /** Public by construction: every viewer's player and every overlay browser source holds them. */
-    val PUBLIC_URL_KEYS = setOf("url", "overlayUrl")
+    /** Public by construction: every viewer's player holds them. */
+    val PUBLIC_URL_KEYS = setOf("url")
 
     /** Free text from a library or the platform, which can quote a URL or a key. Masked by value. */
     val TEXT_KEYS = setOf("message", "problems")
@@ -282,15 +282,18 @@ class SessionRecord(
     /** Closed words: each side's vocabulary, measurements' labels and tags that name no secret. */
     val PLAIN_KEYS =
       setOf(
-        "action", "answer", "appVersion", "attempt", "cause", "claim", "count", "delivery", "endReason", "error", "exit",
+        "action", "answer", "appVersion", "attempt", "cause", "claim", "codecLevel", "count", "delivery", "endReason", "entropy", "error", "exit",
         "failure", "field", "from", "host", "intent", "key", "kind", "lastEnd", "lock", "mode", "ms", "notReady", "op",
-        "phase", "pickSource", "problem", "reason", "refusal", "result", "retryAfterS", "rootError", "route", "scene",
+        "phase", "pickSource", "problem", "profile", "reason", "refusal", "result", "retryAfterS", "rootError", "route", "scene",
         "shed", "side", "sid", "site", "slot", "source", "startFailed", "state", "status", "tag", "to", "tokenTag",
         "transport", "word",
       )
 
-    /** Never written, whatever the value, and never allowed onto the lists above. A line never carries a code. */
-    val NEVER = setOf("tok", "token", "code", "passphrase", "streamKey", "streamId", "bearer", "authorization", "playbackUrl")
+    /**
+     * Never written, whatever the value, and never allowed onto the lists above. A line never carries a code. The score
+     * page's `overlayUrl` carries a credential from Stage A on, so it is here, not with the public URLs.
+     */
+    val NEVER = setOf("tok", "token", "code", "passphrase", "streamKey", "streamId", "bearer", "authorization", "playbackUrl", "overlayUrl")
 
     /** Keys every line starts with. A field under one of them is written as `field_<key>` (CD7). */
     val RESERVED_KEYS = setOf("at", "kind", "level")
@@ -313,6 +316,15 @@ class SessionRecord(
      * JS does not (review M1). The port's digits are ASCII for the reason [PLAIN_WORD]'s are.
      */
     private val PUBLIC_URL = Regex("^[Hh][Tt][Tt][Pp][Ss]://[^/?#@ \\t\\n\\x0B\\f\\r:]+(:[0-9]+)?(/[^?# \\t\\n\\x0B\\f\\r]*)?$")
+
+    /**
+     * S6 of the web's record contract (`$defs.secretS6`, web e20916c777, Stage A): a URL query's `key=` value, the
+     * score page's credential, is masked in free text whether or not it is held, since the server drops a line that
+     * shows one. The name's case and the six whitespace characters are spelled out as scrub.ts spells them (`\x0B`,
+     * not Java's `\v` class), so both sides cut the same value, wider than the web's `[^\s&#]`: what is left after
+     * `key=` is the mask and then whitespace, `&`, `#` or the end, never secret-shaped. A mask is masked again, unchanged.
+     */
+    private val KEY_QUERY_VALUE = Regex("([?&][Kk][Ee][Yy]=)[^ \\t\\n\\x0B\\f\\r&#]+")
 
     /** What `android.net.Uri.encode` leaves raw and `URLEncoder` does not. `*` is raw in both. */
     private val COMPONENT_RAW = listOf("%7E" to "~", "%21" to "!", "%27" to "'", "%28" to "(", "%29" to ")")

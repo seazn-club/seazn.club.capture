@@ -58,6 +58,33 @@ class SessionConfigTest {
     }
   }
 
+  /** Stage A, Task 7, carry 8: on Seazn the watch URL's path carries a Cloudflare token (web T7). */
+  @Test
+  fun `the watch URL and the score page's URL are the descriptor's secrets, and print nowhere`() {
+    val watch = "https://customer-x.cloudflarestream.com/eyJhbGciOiJSUzI1NiJ9.e30.c2ln/manifest/video.m3u8"
+    val page = "https://stg.seazn.club/overlay/fixtures/f1?k=ovl-made-up-1"
+    val descriptor =
+      BroadcastDescriptor(Configs.srt, Configs.rtmps, mapOf(Transport.SRT to 183, Transport.RTMPS to 180), watch, "A v B", 300, "realtime", ScoreOverlay(ScoreSource.PHONE, page))
+    assertTrue(watch in descriptor.secrets() && page in descriptor.secrets(), "protected with the answer, before any line")
+    assertFalse(Configs.descriptor().secrets().any { it.isBlank() })
+    val held = Configs.valid()
+    val config = SessionConfig(held.sid, held.token, held.primary, held.fallback, held.holdWindowSeconds, watch, held.heartbeatUrl, held.appVersion, ScoreOverlay(ScoreSource.PHONE, page))
+    for (printed in listOf(descriptor.toString(), config.toString())) {
+      assertFalse(watch in printed || "eyJhbGciOiJSUzI1NiJ9" in printed, printed)
+      assertFalse(page in printed || "ovl-made-up-1" in printed, printed)
+    }
+  }
+
+  @Test
+  fun `the snapshot's broadcast never prints its watch URL`() {
+    val watch = "https://customer-x.cloudflarestream.com/eyJhbGciOiJSUzI1NiJ9.e30.c2ln/manifest/video.m3u8"
+    val view = BroadcastView("sess_42", Cause.AUTOMATIC, watch, "A v B", mapOf(Transport.SRT to 183, Transport.RTMPS to 180), 300, "realtime", srtOffered = true)
+    val printed = view.toString()
+    assertFalse(watch in printed || "eyJhbGciOiJSUzI1NiJ9" in printed, printed)
+    assertTrue("sess_42" in printed && "A v B" in printed, "the rest still prints: $printed")
+    assertEquals(watch, view.playbackUrl, "the field itself is untouched: JS reads it")
+  }
+
   @Test
   fun `an RTMPS url that carries its key never prints it - the url is masked`() {
     val keyed = RtmpsTarget(Configs.rtmps.url + Configs.STREAM_KEY, Configs.STREAM_KEY)

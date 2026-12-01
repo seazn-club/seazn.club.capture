@@ -173,7 +173,9 @@ class Engine(
 
   /**
    * Protects an input's secrets before any line can carry them: the token at a pair, and the code in
-   * free text only (M3); the credentials at an open code answer. The exception, when protecting threw.
+   * free text only (M3); the credentials at an open code answer; and the score page's link in any answer's waiting
+   * fields (Stage A final review M2), a beat's or a code answer's, before a Hold and whether or not one comes. The
+   * exception, when protecting threw.
    */
   private fun protectFailure(input: Input): Exception? =
     try {
@@ -182,10 +184,27 @@ class Engine(
         is Input.CodeAnswered -> (input.answer as? CodeAnswer.Open)?.descriptor?.let { record.protect(it.secrets(), notInUrls = it.streamIds()) }
         else -> Unit
       }
+      waitingPage(input)?.let { record.protect(listOf(it)) }
       null
     } catch (failure: Exception) {
       failure
     }
+
+  /** The score page's link an input's waiting fields carry, if any (M2). */
+  private fun waitingPage(input: Input): String? {
+    val waiting =
+      when (input) {
+        is Input.HeartbeatAnswered -> (input.response as? HeartbeatResponse.Answered)?.reply?.waiting
+        is Input.CodeAnswered ->
+          when (val answer = input.answer) {
+            is CodeAnswer.Open -> answer.waiting
+            is CodeAnswer.Waiting -> answer.waiting
+            else -> null
+          }
+        else -> null
+      }
+    return waiting?.scoreOverlay?.url?.takeIf { it.isNotBlank() }
+  }
 
   private fun engineError(failure: Exception): Command = Command.Record(RecordEntry("engine-error", listOf("message" to failure.toString())))
 

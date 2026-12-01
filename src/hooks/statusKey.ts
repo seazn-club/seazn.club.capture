@@ -1,4 +1,11 @@
-import type { AutoRefusal, Cause, LastEnd, NotReady, Refusal } from '@/domain/session/Pairing';
+import type {
+  AutoRefusal,
+  Cause,
+  LastEnd,
+  NotReady,
+  OverlayWord,
+  Refusal,
+} from '@/domain/session/Pairing';
 import type {
   DegradeReason,
   EndReason,
@@ -158,8 +165,42 @@ const CAMERA_LINES: Readonly<Record<Kind, CameraLines | null>> = {
 export function selectStatusKey(snapshot: EngineSnapshot): StatusKey {
   const lines = CAMERA_LINES[snapshot.state.kind];
   const camera = lines === null || snapshot.camera === null ? null : lines[snapshot.camera];
-  return camera ?? stateKey(snapshot);
+  if (camera !== null) return camera;
+  const key = stateKey(snapshot);
+  return OVERLAY_YIELDS.has(key) ? (overlayKey(snapshot) ?? key) : key;
 }
+
+/**
+ * Stage A task 4: native's score overlay word, as a line. A score that is stale, or that the phone cannot draw, is
+ * said in plain words (orange, `CAUTION_LINES`); `off`, `loading` and `ready` say nothing.
+ */
+const OVERLAY_LINES: Readonly<Partial<Record<OverlayWord, StatusKey>>> = {
+  stale: 'stream.status.scoreStale',
+  failed: 'stream.status.scoreUnavailable',
+  refused: 'stream.status.scoreUnavailable',
+};
+
+/**
+ * The calm lines a score line may replace: waiting for Go live, the court's Next lines and nothing-next, and Live.
+ * Anything else (trouble, a hold, a refusal, a stop, the camera) is the machinery's own and outranks the score. It
+ * omits Connecting, Going live and Rejoining on purpose: there the score is not yet on the picture viewers see, so
+ * its staleness is not news until the broadcast is up. A hand-kept list, not derived from `LINE_TIER`: the routine
+ * tier also holds the pairing and starting lines, which are no place for a score.
+ */
+const OVERLAY_YIELDS: ReadonlySet<StatusKey> = new Set<StatusKey>([
+  'stream.status.waitingGoLive',
+  'stream.status.courtNext',
+  'stream.status.courtNextAt',
+  'stream.status.courtNone',
+  'stream.status.live',
+]);
+
+const OVERLAY_LINES_SET: ReadonlySet<StatusKey> = new Set(Object.values(OVERLAY_LINES));
+
+const overlayKey = (snapshot: EngineSnapshot): StatusKey | null => {
+  const word = snapshot.pairing?.overlay;
+  return word === undefined ? null : (OVERLAY_LINES[word] ?? null);
+};
 
 /** Each state's own line. A table, exempt from the line count (AGENTS §12). */
 function stateKey(snapshot: EngineSnapshot): StatusKey {
@@ -177,6 +218,8 @@ function stateKey(snapshot: EngineSnapshot): StatusKey {
     case 'connecting':
       return 'stream.status.connecting';
     case 'publishing':
+      // Stall fix C (R-S1): a delayed picture is news on air; a court's next match is not.
+      if (snapshot.broadcast?.viewersDelayed === true) return 'stream.status.viewersDelayed';
       return nextKey(snapshot) ?? 'stream.status.live';
     case 'degraded':
       return DEGRADED[state.reason];
@@ -256,6 +299,11 @@ const CALM_ON_AIR: ReadonlySet<StatusKey> = new Set<StatusKey>([
   // A court's live line names the next match (court stream §6.2); Back's "hold Stop" stands in for it as for Live.
   'stream.status.courtNextAt',
   'stream.status.courtNext',
+  // Stage A task 4: Back's refusal is the operator's own action and always shows, over a score line too.
+  'stream.status.scoreStale',
+  'stream.status.scoreUnavailable',
+  // Stall fix C: a delayed picture is still live; Back's "hold Stop" stands in for it as for Live.
+  'stream.status.viewersDelayed',
 ]);
 
 /** Every sentence the strip's one message line can say as its status: a status key, or Back's refusal. */
@@ -320,6 +368,11 @@ export const LINE_TIER: Readonly<Record<LineKey, LineTier>> = {
   // 60 s on air and nothing confirms the viewers' picture: the operator should check the match page. A request to act,
   // so it always wins the line (urgent), and a caption never hides it (spec 2026-11-24 §3a).
   'stream.status.viewersUnconfirmed': 'urgent',
+  // Stall fix C, R-S1 (owner, 2026-11-30, "Wait, don't restart"): Cloudflare is behind on a clean upload and the phone
+  // waits it out, for up to 3 minutes of the line, then restarts once (the owner's ceiling, 2026-12-01). Nothing is lost
+  // while it waits and nobody can act on it, so it is plain progress (routine) by the rule above, never a failure: a
+  // phone warning may take the line. It is drawn in caution orange (`CAUTION_LINES`), as the backup link's line is.
+  'stream.status.viewersDelayed': 'routine',
   'stream.status.fellBack': 'urgent',
   'stream.status.weakSignal': 'urgent',
   'stream.status.notDelivered': 'urgent',
@@ -343,6 +396,8 @@ export const LINE_TIER: Readonly<Record<LineKey, LineTier>> = {
   'stream.status.endedOperator': 'urgent',
   'stream.status.endedFatal': 'urgent',
   'stream.status.engineSilent': 'urgent',
+  'stream.status.scoreStale': 'urgent',
+  'stream.status.scoreUnavailable': 'urgent',
   'stream.leaveOnAir': 'urgent',
 };
 
@@ -364,15 +419,23 @@ const CONFIRMABLE: ReadonlySet<StatusKey> = new Set<StatusKey>([
  * once confirmed. A display rule over native's line; native's state is untouched (AGENTS §2).
  */
 export function airLineKey(key: StatusKey, stage: AirStage): StatusKey {
+  // Stage A task 4: no confirmed picture matters more than a stale score, but a score line still beats Going live.
+  if (stage === 'unconfirmed' && OVERLAY_LINES_SET.has(key))
+    return 'stream.status.viewersUnconfirmed';
   if (stage === 'live' || !CONFIRMABLE.has(key)) return key;
   return stage === 'goingLive'
     ? 'stream.status.viewersPending'
     : 'stream.status.viewersUnconfirmed';
 }
 
-/** The lines the strip draws in caution orange (owner's mock, 2026-11-26): the 60 s warning alone. */
+/** The lines the strip draws in caution orange (owner's mock, 2026-11-26): the 60 s warning, and the faults below. */
 export const CAUTION_LINES: ReadonlySet<LineKey> = new Set<LineKey>([
   'stream.status.viewersUnconfirmed',
+  // Stall fix C (R-S1): the viewers see the picture late. LIVE stays red; the line says so in orange.
+  'stream.status.viewersDelayed',
+  // Stage A task 4: a score that is stale or cannot be drawn is a fault, orange and never red.
+  'stream.status.scoreStale',
+  'stream.status.scoreUnavailable',
 ]);
 
 /** The column's sentence: the status line, or Back's refusal over a calm one. */

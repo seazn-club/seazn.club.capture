@@ -20,7 +20,8 @@ export interface Logger {
   /**
    * F15: a scoring link's secret (`dl_...`) reached JS. From now on it never reaches the record. A bucket of its own
    * (the newest `LINK_SECRETS`, deduplicated by value), so a link never evicts the pairing token `protect` holds, and
-   * it does NOT put a session in hand: free text stays masked as `release` left it (N7).
+   * it does NOT put a session in hand: free text stays masked as `release` left it (N7). Stage A, Task 7: a broadcast's
+   * watch URL, whose path can be a token, goes in the same bucket (`protectWatchUrls`), for the same reasons.
    */
   protectLink(secret: string): void;
   /**

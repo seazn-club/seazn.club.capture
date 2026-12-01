@@ -59,8 +59,11 @@ class CapturePreviewView(context: Context, appContext: AppContext) : ExpoView(co
 
   private val failed = CoroutineExceptionHandler { _, t -> failed("follow", t) }
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main + failed)
-  private val sixteenNine = SixteenNineBinding(scope) { id, kind -> listed(id, kind) }
+  private val sixteenNine = SixteenNineBinding(scope, ::onAir) { id, kind -> listed(id, kind) }
   private var following: Job? = null
+
+  /** Stage A, Task 7 (carry 5): while attached, a move of the session's viewfinder route sets the preview again. */
+  private var rerouting: Job? = null
 
   /** Between our attach and detach. `isAttachedToWindow` still reads true inside `onDetachedFromWindow`. */
   private var attached = false
@@ -227,7 +230,31 @@ class CapturePreviewView(context: Context, appContext: AppContext) : ExpoView(co
           }
         }
       }
+    rerouting?.cancel()
+    rerouting = scope.launch { EngineHost.overlay(context).routeHandOvers.collect { rerouted() } }
   }
+
+  /** The bound camera's route is read again; a throw is one `preview-failed` line, and the next move tries again. */
+  private suspend fun rerouted() {
+    try {
+      sixteenNine.reroute(::onAir)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      failed("reroute", e)
+    }
+  }
+
+  /**
+   * Fix round 2: read under the camera's turn when the reroute runs, not when it was queued; on air it does nothing,
+   * and the broadcast's end hands the route over again. A throw reads as on air: no re-set is the safe side.
+   */
+  private fun onAir(): Boolean =
+    try {
+      EngineHost.core(context).broadcastHeld()
+    } catch (e: Exception) {
+      true
+    }
 
   /** The camera whose sizes last failed to read: the line is written once per camera (review M2), not on every ask. */
   @Volatile private var sizesFailed: String? = null
@@ -259,6 +286,8 @@ class CapturePreviewView(context: Context, appContext: AppContext) : ExpoView(co
     seamRelease = null
     following?.cancel()
     following = null
+    rerouting?.cancel()
+    rerouting = null
     attached = false
     report("detach")
     super.onDetachedFromWindow()

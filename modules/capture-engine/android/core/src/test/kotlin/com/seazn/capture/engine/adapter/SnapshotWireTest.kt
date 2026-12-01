@@ -224,6 +224,32 @@ class SnapshotWireTest {
           bare(SnapshotState.Paired, 1_790_000_010_000).copy(pairing = PairingView(name, true, waiting(), starting = true), ready = allReady, camera = CameraState.OWN)
         SnapshotWire.of(snapshot, PlatformFacts(survivesBackground = true), clean)
       },
+      // Stage A task 3: the overlay policy's word, one case per word that is not the base's "off".
+      "paired-overlay-loading" to {
+        val view = PairingView(name, true, waiting(), overlay = OverlayWord.LOADING)
+        val snapshot = bare(SnapshotState.Paired, 1790000020000).copy(pairing = view, ready = allReady, camera = CameraState.OWN)
+        SnapshotWire.of(snapshot, PlatformFacts(survivesBackground = true), clean)
+      },
+      "paired-overlay-ready" to {
+        val view = PairingView(name, true, waiting(), overlay = OverlayWord.READY)
+        val snapshot = bare(SnapshotState.Paired, 1790000021000).copy(pairing = view, ready = allReady, camera = CameraState.OWN)
+        SnapshotWire.of(snapshot, PlatformFacts(survivesBackground = true), clean)
+      },
+      "paired-overlay-stale" to {
+        val view = PairingView(name, true, waiting(), overlay = OverlayWord.STALE)
+        val snapshot = bare(SnapshotState.Paired, 1790000022000).copy(pairing = view, ready = allReady, camera = CameraState.OWN)
+        SnapshotWire.of(snapshot, PlatformFacts(survivesBackground = true), clean)
+      },
+      "paired-overlay-failed" to {
+        val view = PairingView(name, true, waiting(), overlay = OverlayWord.FAILED)
+        val snapshot = bare(SnapshotState.Paired, 1790000023000).copy(pairing = view, ready = allReady, camera = CameraState.OWN)
+        SnapshotWire.of(snapshot, PlatformFacts(survivesBackground = true), clean)
+      },
+      "paired-overlay-refused" to {
+        val view = PairingView(name, true, waiting(), overlay = OverlayWord.REFUSED)
+        val snapshot = bare(SnapshotState.Paired, 1790000024000).copy(pairing = view, ready = allReady, camera = CameraState.OWN)
+        SnapshotWire.of(snapshot, PlatformFacts(survivesBackground = true), clean)
+      },
       // Spec 2026-11-24-capture-tuning §2: the operator's capture choices, each off its default.
       "paired-tuned" to {
         val tuned = PairingView(name, true, waiting(), tuning = Tuning(matchSound = false, constantBitrate = true))
@@ -293,7 +319,7 @@ class SnapshotWireTest {
   @Test
   fun `carries 3, 5, 6 each native snapshot becomes the shared wire`() {
     val cases = cases()
-    assertEquals(25, cases.size, "the vector file's twenty-five cases")
+    assertEquals(30, cases.size, "the vector file's thirty cases")
     assertEquals(cases.map { it.first }.toSet(), builders.keys, "one builder per case")
     for ((name, expected) in cases) assertJsonEquals(expected, JSONObject(WireJson.encode(builders.getValue(name)())), name)
   }
@@ -363,6 +389,8 @@ class SnapshotWireTest {
     assertEquals(vocabulary("scoreUpdates"), ScoreUpdates.entries.map { it.wire })
     // E2 (2026-11-17): capture-beat.v1's six autoRefusal words, which cross as the server wrote them.
     assertEquals(vocabulary("autoRefusal"), AutoRefusal.entries.map { it.wire })
+    // Stage A task 3: the overlay policy's six words.
+    assertEquals(vocabulary("overlay"), OverlayWord.entries.map { it.wire })
   }
 
   private fun telemetry(device: DeviceSample?): Map<*, *> =
@@ -585,6 +613,7 @@ class SnapshotWireTest {
       "pairing.name.tokenTag" to { s -> s.pairingName { copy(tokenTag = "95e90931") } },
       "pairing.automatic" to { s -> s.pairing { copy(automatic = false) } },
       "pairing.starting" to { s -> s.pairing { copy(starting = false) } },
+      "pairing.overlay" to { s -> s.pairing { copy(overlay = OverlayWord.READY) } },
       "pairing.tuning.matchSound" to { s -> s.pairing { copy(tuning = tuning.copy(matchSound = false)) } },
       "pairing.tuning.constantBitrate" to { s -> s.pairing { copy(tuning = tuning.copy(constantBitrate = true)) } },
       "pairing.waiting.label" to { s -> s.waiting { copy(label = "Sample CC v Example Town") } },
@@ -606,6 +635,7 @@ class SnapshotWireTest {
       "broadcast.maxDurationMinutes" to { s -> s.broadcast { copy(maxDurationMinutes = 240) } },
       "broadcast.scoreUpdates" to { s -> s.broadcast { copy(scoreUpdates = "polled") } },
       "broadcast.srtOffered" to { s -> s.broadcast { copy(srtOffered = false) } },
+      "broadcast.viewersDelayed" to { s -> s.broadcast { copy(viewersDelayed = true) } },
       "ready.camera" to { s -> s.ready { copy(camera = false) } },
       "ready.sound" to { s -> s.ready { copy(sound = false) } },
       "ready.network" to { s -> s.ready { copy(network = false) } },
@@ -643,6 +673,8 @@ class SnapshotWireTest {
       "language" to ("the notification's: JS already holds it" to { s -> s.snap { copy(language = "nl") } }),
       "device.charging" to ("a copy: the projection sets the snapshot's charging from it, and that crosses" to { s -> s.device { copy(charging = false) } }),
       "device.shed" to ("a copy: the projection sets the snapshot's shed from it, and that crosses" to { s -> s.device { copy(shed = ShedStep.ENCODE) } }),
+      "pairing.waiting.scoreOverlay.source" to ("only the policy's word crosses (pairing.overlay); the source is read by the policy, not sent" to { s -> s.waiting { copy(scoreOverlay = ScoreOverlay(ScoreSource.PHONE, "https://stg.seazn.club/overlay/made-up")) } }),
+      "pairing.waiting.scoreOverlay.url" to ("a credential: it never crosses the bridge" to { s -> s.waiting { copy(scoreOverlay = ScoreOverlay(ScoreSource.SERVER, "https://stg.seazn.club/overlay/made-up-2")) } }),
       "pairing.waiting.stageFor" to ("the match the stage was read with: the engine's own check against a beat's label, never shown" to { s -> s.waiting { copy(stageFor = "Sample CC v Example Town") } }),
     )
 

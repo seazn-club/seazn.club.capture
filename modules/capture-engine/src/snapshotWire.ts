@@ -5,6 +5,7 @@ import type {
   LastEnd,
   NextMatch,
   NotReady,
+  OverlayWord,
   PairingInfo,
   Readiness,
   Refusal,
@@ -95,6 +96,8 @@ export const WIRE_VOCABULARY = {
     'competition_frozen',
     'match_stopped',
   ]),
+  // Stage A task 3: the score overlay's word; an unknown one reads `off`.
+  overlay: new Set(['off', 'loading', 'ready', 'stale', 'failed', 'refused']),
   // T46 (capture-beat.v1, vendored at web 55d5bcc87d).
   relayOutput: new Set(['connecting', 'connected', 'backoff']),
   programmePhase: new Set(['waiting', 'live', 'frozen', 'reconnecting', 'final']),
@@ -386,6 +389,8 @@ function toPairing(value: Wire): PairingInfo | undefined {
     next: toNext(value.next),
     autoRefusal: toAutoRefusal(value.autoRefusal),
     starting: value.starting,
+    // Display only, never guessed into a malformed pairing: a word outside the six, or none, is off.
+    overlay: word<OverlayWord>('overlay', value.overlay) ?? 'off',
   };
 }
 
@@ -411,6 +416,9 @@ function toBroadcast(value: Wire): BroadcastInfo | undefined {
     maxDurationMinutes,
     scoreUpdates: word<ScoreUpdates>('scoreUpdates', value.scoreUpdates) ?? null,
     srtOffered,
+    // Stall fix C (R-S1): display only, as the overlay word is. Anything but true reads as not delayed, and the
+    // broadcast stands.
+    viewersDelayed: value.viewersDelayed === true,
   };
 }
 

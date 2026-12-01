@@ -45,6 +45,12 @@ export type AutoRefusal =
   // itself; the desk's Go live or this phone's hold does.
   | 'match_stopped';
 
+/**
+ * The score overlay's state, native's word (Stage A task 3): whether the phone is drawing the web score page into its
+ * video. Only the word crosses; the page's URL is a credential and stays native. An unknown word reads `off`.
+ */
+export type OverlayWord = 'off' | 'loading' | 'ready' | 'stale' | 'failed' | 'refused';
+
 /** What the snapshot names the pairing by, and its waiting fields (amendment, The engine port). */
 export type PairingInfo = {
   readonly code: string;
@@ -82,6 +88,8 @@ export type PairingInfo = {
    * Task 13, P2). Native's fact (AGENTS §2): Go live shows "Starting…" and cannot be held until it clears.
    */
   readonly starting: boolean;
+  /** The score overlay's word (Stage A task 3), native's fact. Display only; `off` while nothing is drawn. */
+  readonly overlay: OverlayWord;
 };
 
 /** The broadcast's non-secret fields, while one is held. `cred` never crosses the bridge (A1, A5). */
@@ -99,6 +107,12 @@ export type BroadcastInfo = {
    */
   readonly scoreUpdates: ScoreUpdates | null;
   readonly srtOffered: boolean;
+  /**
+   * Stall fix C, the owner's ruling R-S1 (2026-11-30): on air with a clean upload, Cloudflare's playlist is falling
+   * behind and native waits it out, for up to 3 minutes, then restarts the link once (the owner's ceiling,
+   * 2026-12-01). Native's judgement; the line only says it.
+   */
+  readonly viewersDelayed: boolean;
 };
 
 /** A refused or failed start, until the next start or the end of the pairing. */

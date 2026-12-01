@@ -1066,6 +1066,24 @@ records and the code, not seen on a phone.
   16, 32, then 64 s before its restart, staying at 64, and publishes meanwhile; `delivered` resets it and cancels a
   waiting restart. A link cut in the last 30 s (Weak signal) restarts at once. The line carries `count` and `retryMs`.
   The 20 s verdict stays as the safety net.
+  **Amended by R-S1** (owner, 2026-11-30, "Wait, don't restart"; stall fix C, N56): a `lagging` verdict with the own
+  link healthy no longer restarts at all. It is waited out, and the broadcast reads "Viewers' picture is delayed"
+  (`broadcast.viewersDelayed`, `viewers-delayed {state}` lines). Only `stalled` restarts, on this ladder, and never
+  within 10 s of a lock, a wake or a focus change (`Transitions.TRANSITION_QUIET_MS`; a `restart-held` line). A lagging
+  verdict on a link cut in the last 30 s restarts as before.
+  **Amended again by the owner** (2026-12-01, "Restart after 3 min (Rec)", after reading F-P5-13; review I1): F-P5-13's
+  clean phone gained about one segment a minute while Cloudflare fell about 500 s behind real time, "the backlog was
+  never packaged", and "the fix was a new session", so waiting alone has no end. The delayed word that holds for 3
+  minutes (`LaggingCeiling.LAGGING_CEILING_MS`, 180,000 ms, monotonic) outside every transition window goes to this
+  ladder once, as a `lagging` verdict through the normal path (the window and the 30 s release still apply), with one
+  `lagging-ceiling {ms}` line. The word holding starts the 3 minutes; a measured look once the word is off (growth
+  under 10 s), or a transition's window, starts them again, and a look under 20 s while the word holds does not (round
+  3, the controller's); a failed fetch leaves them; any judgement starts them from zero for the new connection. Before
+  merge the ceiling went only on a raw `lagging` verdict (20 s of growth) once due, so a drip of 10–20 s a minute held
+  the word with no restart; a due ceiling now goes at the next measured look while the word holds, and the word alone
+  starts the count, after a window too (pre-merge item 1, closing re-review round 3's Minor 3; the controller's rulings,
+  2026-12-01: the count starts whenever the delayed word holds, "whenever the delayed line has been on for 3 minutes",
+  and a due ceiling on a poor link restarts through the stuck ladder).
 - **S1 (built).** Below-floor rebuilds: three in a row go at once, then each waits 30, 60, 120, then 240 s from the
   last, publishing the slow picture meanwhile; one window at both floors starts the count again. Session 8's 54 in
   19 min would have been about 8. The shed and silenced-mic waivers stand. `video-stalled` carries `count` and
@@ -1265,3 +1283,258 @@ characters.
 - The 20:03 relay freeze was 1 s. The phone showed 9 s because it learns of it from the beat, at the beat's interval.
 - The relay's CPU was at 80 to 96% all run, with `overlay_half_rate` on from 19:55:41 and 357 frames dropped. That is
   independent of the phone: relay-side, seaznstream's.
+
+### N55 — Packets stamped with the capture time spent SRT's latency on the phone, and a restart began mid-GOP
+
+**Status:** fixed on `feat/stage-a-phone-overlay` (stall fix B; the controller's, within the diagnosis's "needs no owner
+ruling"). Device check open.
+**Where:** capture app · `SeaznSrtSink` (`msgCtrl`, `write`) · `SrtStartGate`
+
+**Seen:** build 1470 (`11f8c8a9`), NE2211, record R-2Q5Q against control R-9DR4, 2026-11-29. At every lock, wake and
+app-focus change on air the app's media threads were starved for 0.3–2 s: the encoder's output was not taken for up to
+2 s and then released 42–50 a second, the microphone overran by 220–1159 ms, and 13–20 fps reached the encoder while the
+camera held 30. The control and the quiet stretches, foreground and background, had none of it. The restart at
+22:38:18, during a lock, dropped 1.58 s of frames at the sink (`frames-gap 1584`) and started its connection mid-GOP.
+
+**So:** our sink was StreamPack's `SrtSink`, which sends each packet with `srcTime` = the frame's capture time and
+drops every packet captured before the connection (`connectionTime > packet.ts`). With the capture time, SRT's TSBPD
+deadline at Cloudflare is the capture time plus the 2,000 ms latency, so a 1–2 s hold on the phone arrives at or past its
+play time with nothing left to retransmit, and the sender sees clean egress (`dropped 0, lost 0`). This deliberately
+departs from StreamPack's sink: libsrt now stamps each packet as it is sent (`MsgCtrl` with the boundary only), so a hold
+on the phone delays the picture but keeps its whole network budget; Cloudflare gets the same bytes and PTS. The
+capture-time drop is replaced by `SrtStartGate`: each connection drops media, audio included, until its first video
+keyframe, and always passes the tables (PAT, PMT, SDT); from the keyframe on it passes everything. It reads a frame's
+start from the buffer, never from `SrtPacket.isFirstPacketFrame`: StreamPack 3.2.1 sets that flag only when a frame
+is flushed at its first TS packet (`TS.kt:139`, `packetIndicator == 0`), so a frame of more than one TS packet never
+has it and a tiny one always does (review of `8698db4e`, C1; the first cut read the flag and would have opened only at
+a table, mid-GOP, and dropped media after a tiny P-frame). Each `TS.write` fills a fresh buffer, and only its first TS
+packet has payload_unit_start (`TS.kt:50–68`), so a frame's first SRT packet starts with the sync byte 0x47 and that
+bit. A table has no adaptation field (`Psi.write`); a PES always has one (`Pes.write`), and a keyframe is the PES whose
+adaptation field has random_access_indicator and whose stream id is video, 0xE0–0xEF (every AAC frame has
+random_access too, so the stream id decides). Any other packet, a frame's tail included, passes only once the
+connection is open, so a reconnect drops a frame's tail whose head went on the old connection. The tests build their
+packets with a line-for-line port of 3.2.1's `TS.write` (`MuxedTs`). Each connection counts what it drops and says it
+once: `srt-gate {state: opened, dropped, ms}` at the keyframe, or `srt-gate {state: never-opened, dropped, ms}` when a
+connection that dropped something ends without one (review I2). An open gate passes everything until the next
+connection, so it never closes again under one. A fresh attempt's encoder starts on an IDR (N51), so a clean start
+loses nothing; a reconnect mid-GOP waits for the next keyframe (3 s at most, N47) instead of sending frames the
+receiver cannot decode.
+
+**Open (device):** that Cloudflare no longer falls behind at a lock or a wake (diagnosis §5 step 8), and that a
+reconnect's first video packet on the wire is the keyframe, with one `srt-gate opened` line per connection.
+
+**Device check (build 1487, record R-NDKT, 2026-12-01; `docs/specs/2026-11-29-stage-a-device-results.md`):** one
+`srt-gate opened` on each of the run's two connections (dropped 12 and 8 packets, after 477 and 435 ms): the gate's own
+line says each connection opened once, at its keyframe; no wire capture checked that the first packet sent was the
+keyframe. Cloudflare still fell behind at a lock, by less than before: the
+recording lost about 3 s at the first lock and about 13 s across the third (24 s locked), and nothing at three Homes;
+R-2Q5Q lost about 106 of 314 s (N56). The encoder held 30 fps in and out through the third lock and the regulator saw
+no drops, so whether the phone or Cloudflare held the media there is unproven: the record has no per-second egress
+line around a transition. **Open:** that line, in the next PR (the owner's ruling, 2026-12-01, "merge now and do one
+more fix").
+
+### N56 — A lock or a focus change on air turned Cloudflare's lag into loss, and froze the score
+
+**Status:** fixed on `feat/stage-a-phone-overlay` (stall fix A, C and D; C under the owner's ruling R-S1, 2026-11-30).
+The score freeze is accepted (R-S2, the owner's, same day). Device check open.
+**Where:** capture app · `SessionMachine` (`Deliveries.fetched`, the on-air tick) · `DeliveryWatch.lagging` ·
+`Transitions` · `TransitionWatch` · `PipelineLag` · `MediaThreads` · `ScoreOverlayHost`
+
+**Seen:** R-2Q5Q (N55's run). Each starvation (N55) left Cloudflare's playlist behind real time with the phone's own
+link clean. DeliveryWatch's `lagging` rule then restarted a healthy link about 20 s into the lag, which threw away
+the media Cloudflare was holding: about 104 of the 106 s lost in 314 s. The restart at 22:38:18 went during a lock.
+
+**So (R-S1, "Wait, don't restart"):** a `lagging` verdict with the own link healthy is waited out, with no restart
+until the ceiling below: the plate stays LIVE and the strip's line reads "Viewers' picture is delayed" in caution
+orange, a routine line (nothing is lost while it waits and nobody can act on it, so a phone warning may take the line;
+AGENTS §6; at the ceiling the restart does throw away what Cloudflare holds). A `stalled` verdict still restarts
+on S2's ladder, but never within 10 s of a screen off or on or the activity losing or gaining the foreground; it is
+judged again at the first look after the window. The glue reports those changes (`Input.Transitioned`), and each is a
+`transition {state}` line while paired. A per-second capture→endpoint lag over 500 ms is a `pipeline-lag {lagMs}` line,
+so the record alone shows a hold beside the change that caused it. The media threads the app owns (the SRT sink's,
+RTMP's) run at video priority, and StreamPack's own are pinned at video and audio priority.
+
+**Amended after review (the controller's rulings on the review of `8698db4e`, M1, M3, M5, M6):** `lagging` has
+hysteresis: it starts at 20 s of lag growth in the minute and ends only under 10 s, so the delayed line does not flap
+at the limit, and a failed or garbled fetch holds it as it was (a master saying nothing is live, a switch's grace and a
+new session still withdraw it); the `lagging` verdict keeps the 20 s rule. Restarts held by windows in a row are
+released after 30 s of holding (`Transitions.HOLD_LIMIT_MS`), with one `restart-released {ms}` line, so transitions
+under 10 s apart never hold a real stall for good; a released row holds nothing more, a verdict's backoff wait
+included, until a window passes or the playlist is seen delivering. `transition` lines are written only while paired
+(Paired to On air). Once 10 seconds within 60 passed 500 ms, in a row or not (round 3, the controller's: a lag over
+and under the limit each second is capped too), a lag says one line per 10 s, `pipeline-lag {lagMs, count}`, and a run
+of more than 10 in a row ends with one `pipeline-lag {state: cleared, count, lagMs}`, its `lagMs` the largest not yet
+said.
+
+**Ceiling, the owner's ruling (2026-12-01, "Restart after 3 min (Rec)", review I1):** waiting has a ceiling, because
+F-P5-13 (`docs/specs/2026-09-11-p5-android-results.md`, shape 1) was a clean phone whose playlist gained about one segment a
+minute while Cloudflare fell about 500 s behind real time; the backlog was never packaged, and only a new session fixed
+it. The delayed word that holds for 3 minutes outside every transition window restarts the link once, through the
+normal restart path as a `lagging` verdict, with one `lagging-ceiling {ms}` line (`LaggingCeiling`). The count follows
+the word: the word holding starts it, and a measured look starts it again only once the word is off (growth under 10 s,
+its hysteresis exit), so a look whose growth dips under 20 s while the word holds does not. On a drip near 20 s a
+minute the 3 s segments' sawtooth put looks either side of 20 s, and a count that ended under 20 s would never reach 3
+minutes while the operator read "delayed" for an hour (round 3, the controller's). For the same reason the ceiling
+never waits for a raw `lagging` verdict (20 s of growth): a drip of 10–20 s a minute holds the word with none, so once
+due it goes at the next measured look while the word holds (`LaggingCeiling.verdict`; pre-merge item 1, closing
+re-review round 3's Minor 3, which found it held "delayed" with no restart). The controller's rulings (2026-12-01): the
+count starts whenever the word holds, after a transition's window too ("whenever the delayed line has been on for 3
+minutes"; cost if wrong: a restart a few seconds earlier than a stricter reading); and a due ceiling on a link that
+failed lately restarts through the stuck ladder, like any verdict there, since a poor link with viewers 3 minutes
+behind should restart (cost if wrong: one extra restart on a bad link). The word starts at 20 s of growth and ends
+under 10 s, so a drip that stays at 10–20 s a minute from the start never starts the word, and the ceiling never covers
+it (`LaggingCeilingTest`'s drip after restart pins that no second restart comes). At the ceiling the restart throws
+away what Cloudflare holds, as any restart does: that is its price for ending the wait.
+
+**Not fixed, the owner's call (R-S2, "Record it, accept"):** the score page's virtual display is in the default
+display group, so it powers off with the screen. While the phone is locked on air the score freezes in the video,
+reads stale at 30 s and leaves the video at 60 s (`OverlayPolicy`), and comes back when the screen does. A display of
+its own group needs a system permission on stock Android. Operator guidance: keep the phone unlocked on the Live
+Stream screen during a match.
+
+**Found while fixing it, not fixed (routed):** StreamPack 3.2.1 builds its encoders inside `withContextMutex` on
+`dispatcherProvider.default` (`EncodingPipelineOutput.kt:951`, `Dispatchers.Default`), and `MediaCodecEncoder` calls
+`setCallback` with no handler (`MediaCodecEncoder.kt:125`). A codec created on a thread with no Looper delivers its
+callbacks on the main looper (AOSP `MediaCodec`, from memory: no Android source is installed here), so every encoded
+frame's `onOutputBufferAvailable`, and the audio encoder's `onInputBufferAvailable` that drives the microphone read, waits
+for the main thread before it reaches the video-priority threads. The main thread is busiest at exactly a lock, a wake
+or a focus change. This fits N55's "output not taken for up to 2 s" and "microphone overran" better than thread
+priority does. Fixing it means a codec built on a Looper thread of its own, a StreamPack change; prove it first with a
+Perfetto trace across one lock (diagnosis §5).
+
+**Open (device):** that a lock on air no longer costs the viewers' picture; that the delayed line shows and clears; that
+no restart goes inside a transition's window; and the `pipeline-lag` lines across a lock.
+
+**Device check (build 1487, record R-NDKT, 2026-12-01, 467 s on air; `docs/specs/2026-11-29-stage-a-device-results.md`):**
+the recording (`c6ed4f91…`, 400.45 s for about 466 s connected) lost about 60 s, 13% (R-2Q5Q: 106 of 314 s, 34%): the
+start and three Homes nothing; the first lock about 3 s; the third lock (24 s) about 13 s while locked and about 25 s
+at its stalled restart; the camera app's slate about 17 of 43 s (N57); about 2 s at the stop.
+
+- Home ×3: no not-delivered and no restart (R-2Q5Q's first `lagging` restart, 22:36:32, ended a stall that began at
+  22:36:12, during its first Home; its second and third Homes had no reconnect of their own).
+- One restart: `not-delivered {cause: stalled, stalledMs: 20290, lagGrowthMs: 33393}` at 09:27:42.75, 10.7 s after
+  the third lock's focus-gained, so outside the window, as R-S1 has it; outage 1955 ms, `delivered` at 09:27:51.3.
+  The window's hold was not exercised: no `restart-held` line, and the one restart came 0.75 s after the window closed.
+- `transition` lines: confirmed (focus-lost and focus-gained at each Home, screen-off and screen-on at each lock).
+- `pipeline-lag` lines: confirmed, 515, 508 and 929 ms at the first Home, up to 1101 ms at the locks, 1909 ms (with
+  `tick-late 1275` and `frames-gap 1013`) when the camera app took the camera.
+- The delayed word: started and ended episodes only, `viewers-delayed started` at 09:27:30.6 (`lagGrowthMs` 21198)
+  after the third lock, and again 09:28:36.1 to 09:29:08.5 after the camera app; no hold at 10–20 s of growth, the
+  hysteresis's own band, was observed.
+- The lagging ceiling: not exercised (no 3-minute drip).
+- The encoder held 30 fps in and out through the third lock (OplusFeedbackInfo), so the 20 s playlist stall before the
+  restart was downstream of the encoder.
+
+**Still open:** whether the phone or Cloudflare holds the media at a lock (no per-second egress line around a
+transition; the next PR, the owner's ruling, 2026-12-01); the main-looper question above; R-S2's freeze and the delayed
+line's colour on the strip were not recorded in this round.
+
+### N57 — StreamPack 3.2.1 overwrites the adaptation field and PES header of any PES that fits one TS packet
+
+**Found reading the vendor for the SRT start gate (round 3 of the stall fix; not seen on a device).** `Pes.write`
+(`muxers/ts/packets/Pes.kt:53-59`) calls `TS.write` with `stuffingForLastPacket = true` for every frame. In `TS.write`
+(`muxers/ts/packets/TS.kt:103-123`) the stuffing branch fires when the payload still to write fits in the packet's room,
+and it puts the stuffing at the packet's byte 4 (`currentPacketFirstPosition + 4`): a length of
+`188 - payload - headerSize - 1`, a zero flags byte, then 0xFF. For a later packet of a PES that is right, since its
+header is 4 bytes. For a PES that fits its first packet, the adaptation field (random access, the PCR) and the PES
+header (`00 00 01`, the stream id and the PTS) were already written from byte 4 (`TS.kt:90-98`, `headerSize` counts
+them), so the stuffing overwrites them: the packet carries PUSI, a stuffing-only adaptation field, the raw payload
+with no PES start and no PTS, and `headerSize - 4` bytes of 0xFF after it.
+
+Which frames: any encoded frame under about 160 bytes (188 less 4, the 8-byte adaptation field and 14 of PES header on
+video). Real pictures never are, but a VBR encoder on a static picture (the slate, a still camera) makes tiny P-frames,
+and an AAC frame from a muted or silent microphone can be that small too. A demuxer has no PES start to read them from,
+so they are dropped, or worse joined to the next. The start gate is unaffected: such a frame is never a keyframe, and it
+reads as media either way. The test fixture models it: `MuxedTs` ports the stuffing branch as 3.2.1 has it, from byte
+4 (`MuxedTs.kt:69-81`), so the gate's tests meet a tiny frame (`delta(100)`) as StreamPack sends it, mangled.
+
+**Open (device, routed to the build 1471 round):** play back a recording that spans a slate stretch, and a stretch
+with the microphone muted, and check the video does not freeze or stutter there and the audio does not drop out or
+click. If it does, the fix is a StreamPack change (stuffing after the header, not at byte 4), upstream or in our copy.
+
+**Device check (build 1487, the round meant as 1471, record R-NDKT, 2026-12-01):** another app took our camera on air
+(focus-lost 09:27:55.7, `camera-lost` device to busy at 09:27:57.8) and the slate went up; Cloudflare's camera ingest
+read errored at 09:28:01.2 (`server-delivery`), 3 s after the slate began. In the recording the slate plays, but its
+43 s (09:27:54 to 09:28:37) show as 26 s: about 17 s lost. That fits this finding (a still slate under VBR makes tiny
+P-frames) and does not prove it: no frame sizes were read. The muted-microphone stretch was not run. **Open:** the
+slate frame-size fix, in the next PR (the owner's ruling, 2026-12-01, "merge now and do one more fix").
+
+### N58 — Live Stream has no control to switch cameras, so Stage A's camera-switch checks cannot run on a device
+
+**Status:** open, a product call. Older than Stage A: plan A's results reserved the intent with no control ("reserved,
+not a defect", `docs/specs/2026-09-30-s1-plan-a-results.md`, item 10).
+**Where:** `CaptureEnginePort.ts` (`switchCamera`) · `FakeCaptureEngine.ts` · core `IntentMapping.kt` →
+`Input.SwitchCamera` → `Command.SwitchCamera` (the capture run) · nothing in `src/` or `app/`
+
+**Seen:** Stage A's device check, step 3 (build 1468, 2026-11-30): the camera-switch step could not be run, since
+nothing on the Live Stream screen switches cameras.
+
+**So:** the intent is wired from the port through native's capture run, and no screen sends it: an inert seam (AGENTS
+§13, class 1), by design since S1. Stage A's device list wanted two things from a switch, the score back on the preview
+within 1 s of a switch with a static page (the final review's M6, the controller's ruling) and the preview's size after
+a switch (Task 5b). Both stay unproven on a device until a control exists; the switch itself is covered only by the
+core tests that drive `Command.SwitchCamera`.
+
+### N59 — On air without a score page, Home or a lock still recreates the camera session
+
+**Status:** fixed for the routed path (a page held, Stage A's default) on `feat/stage-a-phone-overlay` (`4ea9baf8`,
+`11f8c8a9`) and seen on builds 1470 and 1487. The direct path is open, a follow-up after #81 (the controller's ruling,
+2026-11-30: it is the behaviour before Stage A, N28; cost if wrong: an organiser with a refused page gets the old ~3 s
+cut).
+**Where:** `SixteenNinePreview` (`stopPreview`, `resetPreview`, `settle`) · core `HiddenViewfinder.keepsCamera`,
+`KeptPreview` (`Viewfinder.kt`) · StreamPack 3.2.1 `PreviewView.stopPreview`, `CameraController.removeOutput`
+
+**Seen:** build 1468, record R-5J2F (2026-11-30), on air. The app going to the background at 17:08:19 closed the camera
+session with both its outputs; the camera came back at 17:08:41 with one. At 17:09:04 a not-delivered (stalled,
+`stalledMs` 20116, `lagGrowthMs` 21728) reconnected (outage 1914 ms), which cut about 3.3 s from the recording. The lock
+at 17:09:40 closed it again, back at 17:09:45 with a refused configure (N61). The recording's clock ran 1:1 through the
+background, so the camera kept capturing and the cut was the reconnect's.
+
+**So:** StreamPack's `PreviewView` stops and resets the preview when its window goes invisible. The reset removes the
+camera's preview output, which recreates the camera session, the encoder's surface with it, and the return's set
+recreates it again: the N28 and N32 pattern, not a Stage A regression (main's camera wrapper delegates the same way).
+Routed, the camera's preview output is the processor's own input, which outlives the window. So on air, with the camera
+as the streamer's source, the stop and the reset only hide the viewfinder (`HiddenViewfinder.keepsCamera`), the return's
+set finds the same output already added, and the skipped stop and reset are paid once at the broadcast's end
+(`KeptPreview.settle`; a reset that throws stays owed, `11f8c8a9`).
+
+On the device: R-2Q5Q (build 1470) created the session once, at 22:34:46, and not again until 22:41:05, after the stop,
+across three Homes and four locks. R-NDKT (build 1487, its logcat) created it at pairing and not again across three
+Homes and three locks, until another app took the camera at 09:27:57.8. Neither had a crash or a "Can't release video
+source output surface".
+
+**Not fixed:** direct (no page held: a refused page or display, or a phone that cannot draw), the viewfinder is the
+window's own surface, which goes with the window, so Home or a lock on air still recreates the session twice (the
+review of `4ea9baf8`, Minor 2, by read; not run on a device since build 1468).
+
+### N60 — A broadcast started by hand is not stopped after the result, as designed
+
+**Status:** by design, not a defect (A4).
+**Where:** the server's automatic stop · the console's "Stream the match automatically" switch · the phone's Automatic
+switch
+
+**Seen:** build 1468, the YouTube run (2026-11-30). After the match was decided the panel read "Match decided — still
+streaming", and the broadcast went on until the website's Stop at 17:22:31 (R-5J2F).
+
+**So:** A4 (`docs/specs/2026-10-01-s1-amendment-stable-code-design.md`): Seazn stops a broadcast about 3 minutes after
+the result is saved only when the console's per-fixture switch ("Stream the match automatically") and the phone's
+Automatic switch are both on. That broadcast was started by hand with the console's switch off, so nothing stops it, and
+the panel says so.
+
+### N61 — After Stop, the camera HAL refuses the owed camera reset every time
+
+**Status:** open, harmless on a stream code: Stop unpairs (A3), so no preview is left to show. Recorded, not fixed.
+**Where:** `SixteenNinePreview.settle` (`real.stopPreview()`, `real.resetPreview()`) · core `KeptPreview` · the
+NE2211's camera HAL (`CameraDeviceClient.endConfigure`)
+
+**Seen:** builds 1470 and 1487. After the operator's Stop the kept stop and reset are paid (N59), and the recreate's
+configure is refused: `endConfigure: Camera 0: Unsupported set of inputs/outputs provided`, at 22:41:05 (R-2Q5Q), after
+the control run R-9DR4's stop too, and at 09:29:36.8 (R-NDKT, its logcat). The same refusal came at the unlock's
+recreate on air in R-5J2F (17:09:45, build 1468, before the routed fix; that set held the encoder's surface and the
+processor's preview input), and once at the pairing's first configure in R-NDKT's logcat (09:20:33.2), with another
+configure straight after it and the camera running.
+
+**So:** the refused reset stays owed (`11f8c8a9`) and is paid by the next hand-over or reset. Its cause is unproven.
+**Open:** on a court code, Stop ends the match and keeps the court (O5), so a preview stays on the screen after it.
+Whether the refused reset leaves that preview, or the next match's, broken is not known: that path was not run on a
+device.

@@ -7,6 +7,7 @@ import com.seazn.capture.engine.core.CommandSink
 import com.seazn.capture.engine.core.Engine
 import com.seazn.capture.engine.core.Environment
 import com.seazn.capture.engine.core.Input
+import com.seazn.capture.engine.core.PageSignal
 import com.seazn.capture.engine.core.PairRequest
 import com.seazn.capture.engine.core.PairingName
 import com.seazn.capture.engine.core.Phase
@@ -74,6 +75,9 @@ class BridgeCore(
   init {
     markerLines.forEach(engine::log)
   }
+
+  /** Stage A, Task 7: the score page's policy against the session. Its URL is protected the moment it is seen. */
+  private val overlay = OverlayDriver(platform, engine::log) { url -> record.protect(listOf(url)) }
   private val phone by lazy { pairings.phone(appVersion, model) }
 
   /** The pairing the last notice saw, by identity (P5): a re-scan of the same code is a new pairing. */
@@ -229,6 +233,15 @@ class BridgeCore(
    * decides whether it acts (`Pairings.forget`: only while paired and waiting).
    */
   fun forget() = report(Input.Forget)
+
+  /**
+   * Stage A, Task 7, from any thread (the page host's main thread): what the pairing's score page said, from the host
+   * made at the [epoch]th Hold (fix round 1: a released host's late word is dropped). Its word reaches the snapshot at
+   * the next publish, within a tick; the outputs drawn on change at once.
+   */
+  fun overlaySignal(epoch: Long, signal: PageSignal) {
+    guarded.schedule(0) { overlaid("signal") { overlay.signal(epoch, signal, engine.phase, clock.monotonicMs()) } }
+  }
 
   /** From any thread: a failure the glue caught on its own scope (CD9). */
   fun failure(t: Throwable) {
@@ -449,12 +462,23 @@ class BridgeCore(
       is Command.WriteForgotten -> stored("write", PairingStore.FORGOTTEN) { pairings.writeForgotten(command.name) }
       Command.Hold -> {
         poseReleased = false
-        executed(command)
+        // Fix round 2: the pairing holds its page whatever the platform's own Hold throws (a host make among it); the
+        // glue makes the host at the first load if the Hold could not.
+        try {
+          executed(command)
+        } finally {
+          overlay.hold()
+        }
       }
       Command.Release -> {
         forgetPose()
         poseReleased = true
-        executed(command)
+        // Stage A: the page host goes with the Release, whatever the platform's own release throws.
+        try {
+          executed(command)
+        } finally {
+          overlaid("release") { overlay.release() }
+        }
       }
       else -> executed(command)
     }
@@ -515,14 +539,19 @@ class BridgeCore(
     }
   }
 
-  private fun published(snapshot: Snapshot) {
+  private fun published(machine: Snapshot) {
     // PV22: Phase.holdsService is Paired or a broadcast held, the wake lock's span: one definition.
     ticks.observe(clock.monotonicMs(), wakeHeld = engine.phase.holdsService)?.let(engine::log)
+    // Device finding on PR #81: read before the overlay hands the route over, so the glue's reroute at a broadcast's
+    // end reads it over and pays a hidden viewfinder's kept stop and reset (core KeptPreview).
+    held = engine.phase.holdsBroadcast
+    // Stage A, Task 7: every publish feeds the overlay policy (a tick is one, twice a second), and its word goes up.
+    overlaid("publish") { overlay.publish(engine.phase, clock.monotonicMs()) }
+    val snapshot = machine.copy(pairing = machine.pairing?.copy(overlay = overlay.word))
     val facts = read()
     val peak = maxOf(heldPeak, facts.audioLevel.takeIf { it.isFinite() } ?: 0.0)
     val wire = wire(snapshot, facts.copy(audioLevel = peak, deliveryCheckedAtMs = checkedAtMs))
     language = snapshot.language
-    held = engine.phase.holdsBroadcast
     current = wire
     // Review C4a m-1: a tick can move the phase with no input behind it, such as an outage hold that ran
     // out; the capture follows the phase. Posted, never run inside the snapshot sink (CD31).
@@ -569,6 +598,19 @@ class BridgeCore(
       // process (Failures.permanent) and never ends a pairing: it is counted and said as any facts failure is.
       factFailed(failure)
     }
+
+  /**
+   * Stage A (spec §6.2.4): the score page never stops the stream. A throw from the overlay's policy or the platform's
+   * page host is an `engine-error` line, by the class name alone (a message could quote the page), and the snapshot,
+   * the session and the camera go on.
+   */
+  private inline fun overlaid(action: String, block: () -> Unit) {
+    try {
+      block()
+    } catch (failure: Exception) {
+      errors.line(clock.monotonicMs(), "overlay $action: ${failure.javaClass.simpleName}")?.let(engine::log)
+    }
+  }
 
   private fun factFailed(failure: Throwable): PlatformFacts {
     factsFailures += 1

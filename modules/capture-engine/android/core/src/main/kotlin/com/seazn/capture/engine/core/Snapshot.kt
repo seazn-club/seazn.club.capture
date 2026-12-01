@@ -161,9 +161,15 @@ data class PairingView(
   val starting: Boolean = false,
   /** Spec 2026-11-24-capture-tuning §2: the pairing's capture choices, which JS reconciles its stored ones against. */
   val tuning: Tuning = Tuning.DEFAULT,
+  /** Stage A task 3: the overlay policy's word for the score page. Only the word crosses; the URL is native's. OFF while no policy runs (task 7 wires it). */
+  val overlay: OverlayWord = OverlayWord.OFF,
 )
 
-/** The broadcast's non-secret fields: no ingest URL, stream id, key or passphrase. */
+/**
+ * The broadcast's fields JS reads: no ingest URL, stream id, key or passphrase. [playbackUrl] is a credential (its path
+ * carries the watch token): JS needs it for the viewers' picture check, so it crosses the bridge, but it never prints
+ * ([toString]) and native's record masks it by the descriptor's secrets (`BroadcastDescriptor.secrets`).
+ */
 data class BroadcastView(
   val sid: String,
   val cause: Cause,
@@ -174,7 +180,17 @@ data class BroadcastView(
   val scoreUpdates: String,
   /** A18: false when the server offered RTMPS alone; Diagnostics shows "RTMPS only" (the A18 amendment note in `docs/specs/2026-10-01-s1-amendment-stable-code-design.md`). */
   val srtOffered: Boolean,
-)
+  /**
+   * Stall fix C, the owner's ruling R-S1 (2026-11-30): on air with a clean upload, Cloudflare's playlist is falling behind
+   * and the phone waits it out for up to 3 minutes, then restarts once (the owner's ceiling, 2026-12-01). While it
+   * waits the status line says the viewers' picture is delayed.
+   */
+  val viewersDelayed: Boolean = false,
+) {
+  override fun toString(): String =
+    "BroadcastView(sid=$sid, cause=$cause, playbackUrl=***, label=$label, holdWindowSeconds=$holdWindowSeconds, " +
+      "maxDurationMinutes=$maxDurationMinutes, scoreUpdates=$scoreUpdates, srtOffered=$srtOffered, viewersDelayed=$viewersDelayed)"
+}
 
 data class ReadyView(val camera: Boolean, val sound: Boolean, val network: Boolean, val held: Boolean) {
   companion object {

@@ -38,20 +38,28 @@ class BroadcastDescriptor(
   val label: String,
   val maxDurationMinutes: Int,
   val scoreUpdates: String,
+  /** Stage A: the session shape's `scoreSource` with its `overlayUrl`; null when either is absent or unreadable. Read by the broadcast (arm onward): for a session the descriptor's overlay wins, and [CodeAnswer.Open.waiting]'s copy serves the waiting phase only. A credential: [ScoreOverlay] prints no URL. */
+  val scoreOverlay: ScoreOverlay? = null,
 ) {
   /** A18: false when the server sent no SRT, so the engine publishes RTMPS with no fallback. */
   val srtOffered: Boolean
     get() = primary.transport == Transport.SRT || fallback?.transport == Transport.SRT
 
-  /** The secrets the record must never carry. Blank ones are no secret. */
+  /**
+   * The secrets the record must never carry. Blank ones are no secret. Stage A, Task 7: the watch URL, whose path carries
+   * a Cloudflare token on a Seazn-hosted broadcast (web T7), and the score page's URL, which carries its key; protected
+   * with the answer, before any line could quote them. The snapshot still hands the watch URL to JS, for the hidden What
+   * viewers see.
+   * The playback URL is masked by this secrets(), not by the shared scrub vectors (`SessionConfig.secrets`, P5).
+   */
   fun secrets(): List<String> =
-    listOfNotNull(primary, fallback)
+    (listOfNotNull(primary, fallback)
       .flatMap {
         when (it) {
           is SrtTarget -> listOf(it.passphrase, it.streamId)
           is RtmpsTarget -> listOf(it.streamKey)
         }
-      }
+      } + listOfNotNull(playbackUrl, scoreOverlay?.url))
       .filter { it.isNotBlank() }
 
   /** The SRT stream ids: secrets everywhere but inside a public URL, whose path may hold one. */
@@ -59,7 +67,7 @@ class BroadcastDescriptor(
 
   /** Plan B's publish plan for broadcast [sid], with the pairing's token and beat URL. */
   fun config(sid: String, pairing: PairingState): SessionConfig =
-    SessionConfig(sid, pairing.token, primary, fallback, holdWindowSeconds, playbackUrl, pairing.request.heartbeatUrl, pairing.phone.appVersion)
+    SessionConfig(sid, pairing.token, primary, fallback, holdWindowSeconds, playbackUrl, pairing.request.heartbeatUrl, pairing.phone.appVersion, scoreOverlay)
 
   override fun toString(): String = "BroadcastDescriptor(primary=$primary, fallback=$fallback, label=$label)"
 }

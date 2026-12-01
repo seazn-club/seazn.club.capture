@@ -102,6 +102,7 @@ const OVER_NARROW: Readonly<Record<string, readonly string[]>> = {
     'stream.status.courtNextAt',
     'stream.status.holdingNotDelivered',
     'stream.status.notReadyHeld',
+    'stream.status.scoreStale',
     'stream.status.stoppedBySeazn',
     'stream.status.stoppedHoldWindow',
     'stream.status.stoppedNoSignal',
@@ -120,6 +121,7 @@ const OVER_NARROW: Readonly<Record<string, readonly string[]>> = {
     'stream.status.notReadySound',
     'stream.status.refusedNoMatch',
     'stream.status.refusedUnknown',
+    'stream.status.scoreStale',
     'stream.status.startRetrying',
     'stream.status.stoppedBySeazn',
     'stream.status.stoppedHoldWindow',
@@ -141,6 +143,7 @@ const OVER_NARROW: Readonly<Record<string, readonly string[]>> = {
     'stream.status.notReadyHeld',
     'stream.status.refusedNoMatch',
     'stream.status.refusedUnknown',
+    'stream.status.scoreStale',
     'stream.status.startRetrying',
     'stream.status.stoppedBySeazn',
     'stream.status.stoppedHoldWindow',
@@ -164,6 +167,7 @@ const OVER_NARROW: Readonly<Record<string, readonly string[]>> = {
     'stream.status.refusedDestination',
     'stream.status.refusedEntitlement',
     'stream.status.refusedNoMatch',
+    'stream.status.scoreStale',
     'stream.status.startFailed',
     'stream.status.startRetrying',
     'stream.status.stoppedBySeazn',
@@ -191,8 +195,8 @@ describe('the strip’s one message line, measured in every language (owner, 202
     expect(AT_804).toBe(462);
   });
 
-  it('measures 56 status strings and 5 captions in each of the four languages, and every glyph is in the font', () => {
-    // Anti-vacuity: the table is the whole copy, not a sample. 55 `stream.status.*` keys and Back's refusal; the
+  it('measures 59 status strings and 5 captions in each of the four languages, and every glyph is in the font', () => {
+    // Anti-vacuity: the table is the whole copy, not a sample. 58 `stream.status.*` keys and Back's refusal; the
     // captions are keep the app open, not charging, and heat's three (the spec's, which names What viewers see, and
     // "Phone hot · still live" and "Phone hot" with the view hidden: the owner's ruling, 2026-10-09).
     for (const [lang] of LANGUAGES) {
@@ -200,15 +204,15 @@ describe('the strip’s one message line, measured in every language (owner, 202
       expect(
         rows.filter((row) => row.kind === 'status'),
         lang,
-      ).toHaveLength(56);
+      ).toHaveLength(59);
       expect(
         rows.filter((row) => row.kind === 'caption'),
         lang,
       ).toHaveLength(5);
     }
-    expect(REALISTIC).toHaveLength(4 * 61);
+    expect(REALISTIC).toHaveLength(4 * 64);
     // The destination variants add two rows to the waiting line in each language.
-    expect(ROWS).toHaveLength(4 * 61 + 4 * 2);
+    expect(ROWS).toHaveLength(4 * 64 + 4 * 2);
     // A code point the font lacks is measured as its .notdef: the width would be wrong. None is missing.
     const missing = new Set<string>();
     for (const row of ROWS) {
@@ -258,11 +262,12 @@ describe('the strip’s one message line, measured in every language (owner, 202
     for (const row of over) byLanguage[row.lang]?.push(row.key);
     for (const keys of Object.values(byLanguage)) keys.sort();
     expect(byLanguage).toEqual(OVER_NARROW);
-    // 67 strings: 10 en, 18 es, 19 fr, 20 nl (court stream added the Next line with its time, one per language, and the
+    // 71 strings: 11 en, 19 es, 20 fr, 21 nl (Stage A's stale score line, cut in all four; its unavailable line fits
+    // in all four since final review M5's "camera only"; court stream added the Next line with its time, one per language, and the
     // start's no_match refusal, cut in es, fr and nl; E2 the court's refused automatic start, three lines cut in nl and
     // the destination one in fr).
-    expect(over).toHaveLength(67);
-    expect(Object.values(OVER_NARROW).map((keys) => keys.length)).toEqual([10, 18, 19, 20]);
+    expect(over).toHaveLength(71);
+    expect(Object.values(OVER_NARROW).map((keys) => keys.length)).toEqual([11, 19, 20, 21]);
   });
 
   it('has strings on BOTH sides of 298 dp, so the line above can neither be everything nor nothing (anti-vacuity)', () => {

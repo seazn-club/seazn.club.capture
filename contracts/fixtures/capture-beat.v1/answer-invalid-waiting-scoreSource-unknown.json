@@ -1,0 +1,10 @@
+{
+  "state": "waiting",
+  "label": "Match 3",
+  "scheduledStart": null,
+  "autoAllowed": false,
+  "destinationName": null,
+  "overlayUrl": null,
+  "scoreSource": "organiser",
+  "pollSeconds": 5
+}

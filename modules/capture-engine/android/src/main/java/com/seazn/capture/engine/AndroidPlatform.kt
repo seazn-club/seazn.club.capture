@@ -4,14 +4,17 @@ import android.os.Handler
 import android.os.Looper
 import com.seazn.capture.engine.adapter.HttpOutcome
 import com.seazn.capture.engine.adapter.HttpRequest
+import com.seazn.capture.engine.adapter.PageOrder
 import com.seazn.capture.engine.adapter.Platform
 import com.seazn.capture.engine.adapter.PlatformFacts
 import com.seazn.capture.engine.adapter.RecordFile
 import com.seazn.capture.engine.capture.Capture
 import com.seazn.capture.engine.core.Command
+import com.seazn.capture.engine.core.OverlayTargets
 import com.seazn.capture.engine.core.PairRequest
 import com.seazn.capture.engine.core.RecordEntry
 import com.seazn.capture.engine.http.HttpPort
+import com.seazn.capture.engine.overlay.PairingOverlay
 import com.seazn.capture.engine.realtime.NudgeLink
 import com.seazn.capture.engine.watch.DeviceSampler
 import com.seazn.capture.engine.watch.PoseWatch
@@ -29,6 +32,8 @@ class AndroidPlatform(
   private val power: () -> String?,
   /** Design 2026-11-24 §2.3: the capture nudge's socket, on the grant the core hands over. */
   private val nudges: NudgeLink,
+  /** Stage A, Task 6 (spec §6.2.3): the score page lives from the pairing's Hold to its Release, never a streamer's. */
+  private val overlay: PairingOverlay,
 ) : Platform {
   private val main = Handler(Looper.getMainLooper())
 
@@ -46,10 +51,17 @@ class AndroidPlatform(
         EngineHost.line(RecordEntry("power", listOf("mode" to power())))
         device.paired()
         pose.start()
+        overlay.open()
       }
+      // Final review M1: the score page (its display, web view and realtime connection) goes whatever the keeper or the
+      // pose watch throws.
       Command.Release -> {
-        keeper.release()
-        pose.stop()
+        try {
+          keeper.release()
+          pose.stop()
+        } finally {
+          overlay.close()
+        }
       }
       is Command.Nudges -> nudges.grant(command.grant)
       Command.NudgesOff -> nudges.off()
@@ -59,6 +71,15 @@ class AndroidPlatform(
   }
 
   override fun http(request: HttpRequest, answer: (HttpOutcome) -> Unit) = http.send(request, answer)
+
+  /** Stage A, Task 7: the policy's load or blank, to the pairing's page host (none outside a Hold and its Release). */
+  override fun overlay(order: PageOrder) = overlay.order(order)
+
+  /** Stage A, Task 7: the outputs the score is drawn on, which the processors read once a camera frame. */
+  override fun overlayTargets(targets: OverlayTargets) = overlay.aim(targets)
+
+  /** Task 7, fix round 1: the viewfinder's route, never moved while a broadcast is held; the preview follows it. */
+  override fun overlayRoute(routed: Boolean) = overlay.route(routed)
 
   /** CD37: BridgeCore decides when; the capture opens for the pairing it was asked for, or closes. */
   override fun capture(wanted: Boolean, request: PairRequest?) {

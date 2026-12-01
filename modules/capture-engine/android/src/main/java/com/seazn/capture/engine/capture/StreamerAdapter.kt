@@ -7,6 +7,7 @@ import android.hardware.camera2.CameraCharacteristics
 import android.media.AudioFormat
 import android.media.MediaFormat
 import android.media.MediaRecorder
+import android.os.Process
 import android.os.SystemClock
 import android.util.Size
 import android.view.SurfaceHolder
@@ -48,6 +49,8 @@ import com.seazn.capture.engine.endpoints.CaptureEndpointFactory
 import com.seazn.capture.engine.endpoints.EncoderDump
 import com.seazn.capture.engine.endpoints.EncoderTap
 import com.seazn.capture.engine.endpoints.RtmpDispatcher
+import com.seazn.capture.engine.overlay.OverlayProcessorFactory
+import com.seazn.capture.engine.overlay.PairingOverlay
 import com.seazn.capture.engine.preview.PreviewSizes
 import com.seazn.capture.engine.srt.SeaznSrtSink
 import io.github.thibaultbee.streampack.core.elements.encoders.AudioCodecConfig
@@ -64,9 +67,11 @@ import io.github.thibaultbee.streampack.core.elements.sources.video.camera.exten
 import io.github.thibaultbee.streampack.core.elements.sources.video.camera.extensions.frontCameras
 import io.github.thibaultbee.streampack.core.elements.sources.video.camera.extensions.isBackCamera
 import io.github.thibaultbee.streampack.core.interfaces.startStream
+import io.github.thibaultbee.streampack.core.pipelines.DispatcherProvider
 import io.github.thibaultbee.streampack.core.streamers.single.SingleStreamer
 import io.github.thibaultbee.streampack.core.streamers.single.cameraSingleStreamer
 import io.github.thibaultbee.streampack.ext.srt.configuration.mediadescriptor.SrtMediaDescriptor
+import com.seazn.capture.engine.threads.MediaThreads
 import java.net.URLEncoder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -75,6 +80,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -104,12 +110,17 @@ class StreamerAdapter(
   private val losses: Flow<String>,
   /** N45: StreamPack's word that an open of a camera failed busy, from the same lines. */
   private val busies: Flow<String>,
+  /** Stage A, Task 6: the pairing's score page (EngineHost's PairingOverlay), which outlives every streamer. */
+  overlay: PairingOverlay,
 ) : Capture {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, t -> calls.failure(t) })
   private val shown = PeakMeter()
   private val ready = PeakMeter()
   private val sound = SoundMeter(::level, calls.line)
-  private val sink = SeaznSrtSink(Dispatchers.IO.limitedParallelism(2), signals, calls.report, calls.line)
+  // Stall fix A: the sink's connect and srtdroid's socket calls run on two threads of their own at video priority, not
+  // on `Dispatchers.IO`, whose normal priority the system starves at a lock, a wake or a focus change (diagnosis §4 A).
+  private val sink =
+    SeaznSrtSink(MediaThreads.pool(2, "srt-io-", Process.THREAD_PRIORITY_VIDEO, Process::setThreadPriority).asCoroutineDispatcher(), signals, calls.report, calls.line)
   private val lookup = HostLookup()
   private val clock = CaptureClockLine(calls.line)
 
@@ -120,6 +131,13 @@ class StreamerAdapter(
   private val dump = if (EncoderDumpRules.allowed(context.packageName)) EncoderDump(context.filesDir, calls.line) else null
   private val encoder = EncoderTap(format, dump, { lastMode }, { current.value?.videoEncoder?.info?.name }, calls.line)
   private val endpoints = CaptureEndpointFactory(tally, sink, RtmpDispatcher.create(), clock, SERVICE, encoder)
+
+  /**
+   * Stage A: our copy of StreamPack's surface processor, which draws the score page's picture into the outputs the
+   * targets name. The source is the pairing's page (Task 6) and the targets are the session's (Task 7: the overlay
+   * policy's, none while the slate is up or no page is ready): until a page says ready, the camera alone.
+   */
+  private val overlayFactory = OverlayProcessorFactory(overlay, overlay::targets, overlay::routed)
 
   /** Session 7, item 2: RTMPS's link reading, for the RTMPS attempt begun at its start. */
   private val rtmps = RtmpsLink()
@@ -275,6 +293,8 @@ class StreamerAdapter(
             audioSourceFactory = MicrophoneSourceFactory(MediaRecorder.AudioSource.CAMCORDER, emptySet()),
             endpointFactory = endpoints,
             defaultRotation = rotation,
+            surfaceProcessorFactory = overlayFactory,
+            dispatcherProvider = MEDIA_DISPATCHERS,
           )
         } catch (e: CancellationException) {
           throw e
@@ -562,6 +582,16 @@ class StreamerAdapter(
      * codes (disabled, device, service, unknown) are no other app's hold.
      */
     val BUSY_WORDS = setOf("Camera already in use", "Max cameras in use")
+
+    /**
+     * Stall fix A: StreamPack 3.2.1's own media threads, named and pinned. Its encoders' output (`processDispatcher`), the
+     * pipeline output's collector (which runs the muxer and our sink's send, `EncodingPipelineOutput.kt:321`) and the
+     * GL thread (`createVideoHandlerExecutor`, our `OverlayProcessorFactory`) take the video priority; the audio read and
+     * its encoder the audio one (`DispatcherProvider.kt:81`, `EncodingPipelineOutput.kt:152`). 3.2.1's default gives the
+     * same on API 28 and up (`ThreadUtils.defaultVideoPriorityValue`); written out, a later default cannot lower them.
+     */
+    val MEDIA_DISPATCHERS =
+      DispatcherProvider(audioThreadPriority = Process.THREAD_PRIORITY_AUDIO, videoThreadPriority = Process.THREAD_PRIORITY_VIDEO)
 
     // StreamPack's TSServiceInfo declares `id: Short` (3.2.0's source, TSServiceInfo.kt:20; 3.2.1 javap).
     val SERVICE = TSServiceInfo(TSServiceInfo.ServiceType.DIGITAL_TV, 0x4698.toShort(), "Seazn", "Seazn Capture")

@@ -101,6 +101,9 @@ sealed interface Input {
 
   data class Device(val sample: DeviceSample) : Input
 
+  /** Stall fix C: the screen went off or on, or the app's activity lost or regained the foreground ([Transitions]). */
+  data class Transitioned(val transition: Transition) : Input
+
   data class PlaylistFetched(val requestId: Int, val result: FetchResult) : Input
 
   data class HeartbeatAnswered(val beatId: Int, val response: HeartbeatResponse) : Input

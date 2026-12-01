@@ -21,12 +21,13 @@ class BodiesTest {
   @Test
   fun `the waiting fields, every shared case`() {
     val cases = waiting.getJSONArray("cases")
-    // The file's rows: 51, of which 3 are JS's alone (PV12: a truncated file cannot pass).
-    assertEquals(51, cases.length())
+    // The file's rows: 57, of which 3 are JS's alone (PV12: a truncated file cannot pass).
+    assertEquals(57, cases.length())
     var read = 0
     var beats = 0
     var staged = 0
     var courted = 0
+    var overlaid = 0
     for (i in 0 until cases.length()) {
       val case = cases.getJSONObject(i)
       if (case.optBoolean("jsOnly")) continue
@@ -47,6 +48,7 @@ class BodiesTest {
       val e = case.getJSONObject("expected")
       if (!e.isNull("stageLabel")) staged += 1
       if (!e.isNull("court")) courted += 1
+      if (!case.isNull("overlay") && case.has("overlay")) overlaid += 1
       val expected =
         WaitingFields(
           e.getString("label"),
@@ -59,11 +61,14 @@ class BodiesTest {
           // The stage is only true of the match it was read with: that match's label.
           if (e.isNull("stageLabel")) null else e.getString("label"),
           courtName = if (e.isNull("court")) null else e.getString("court"),
+          scoreOverlay = case.optJSONObject("overlay")?.let { ScoreOverlay(ScoreSource.of(it.getString("source"))!!, it.getString("url")) },
         )
       assertEquals(expected, got, why)
     }
-    assertEquals(48, read)
-    assertEquals(2, beats)
+    assertEquals(54, read)
+    assertEquals(3, beats)
+    // The rows that read an overlay: the sweep cannot pass by reading every overlay as none.
+    assertEquals(3, overlaid)
     // The rows that show a round line: the sweep cannot pass by reading every stage as none.
     assertEquals(3, staged)
     // The rows that read a court: nor by reading every court as none. One carries a key the phone does not use.
@@ -334,7 +339,7 @@ class BodiesTest {
   fun `the session shape, every shared case`() {
     val cases = sessions.getJSONArray("cases")
     // The file's rows (PV12).
-    assertEquals(44, cases.length())
+    assertEquals(48, cases.length())
     val seen = mutableMapOf<String, Int>()
     for (i in 0 until cases.length()) {
       val case = cases.getJSONObject(i)
@@ -346,7 +351,7 @@ class BodiesTest {
       // The whole expected object against the answer read the same way: no key unchecked, none extra.
       assertEquals(e.toMap(), decisive(answer), why)
     }
-    assertEquals(mapOf("open" to 7, "unreadable" to 22, "not-current" to 1, "foreign-ingest" to 10, "over" to 3, "waiting" to 1), seen)
+    assertEquals(mapOf("open" to 11, "unreadable" to 22, "not-current" to 1, "foreign-ingest" to 10, "over" to 3, "waiting" to 1), seen)
   }
 
   @Test
@@ -381,7 +386,7 @@ class BodiesTest {
   @Test
   fun `an open answer carries the session shape's waiting fields too`() {
     val open = assertIs<CodeAnswer.Open>(Bodies.code(200, base, null, Environment.STAGING))
-    assertEquals(WaitingFields("Example Town v Sample CC", "Europe/London", 1_790_003_600, true, "YouTube · Example Town CC", 10), open.waiting)
+    assertEquals(WaitingFields("Example Town v Sample CC", "Europe/London", 1_790_003_600, true, "YouTube · Example Town CC", 10, scoreOverlay = ScoreOverlay(ScoreSource.PHONE, "https://stg.seazn.club/overlay/fixtures/f1")), open.waiting)
     assertEquals("warming", open.state)
     val d = open.descriptor
     assertEquals(mapOf(Transport.SRT to 183, Transport.RTMPS to 180), d.holdWindowSeconds)
@@ -395,18 +400,99 @@ class BodiesTest {
     assertIs<CodeAnswer.Open>(Bodies.code(200, base, null, Environment.PRODUCTION))
   }
 
-  /** D2 §4.1: the session shape's `overlayUrl` is not read. Any value, or none, opens the same broadcast. */
+  private val overlayUrl = "https://stg.seazn.club/overlay/fixtures/f1?t=made-up-secret"
+
+  private fun descriptor(source: Any?, url: Any?): CodeAnswer.Open {
+    val body = JSONObject(base).apply { remove("scoreSource"); remove("overlayUrl") }
+    if (source != null) body.put("scoreSource", source)
+    if (url != null) body.put("overlayUrl", url)
+    return assertIs<CodeAnswer.Open>(Bodies.code(200, body.toString(), null, Environment.STAGING))
+  }
+
   @Test
-  fun `the session shape's overlayUrl is not read - any value opens the same broadcast`() {
-    val same = decisive(Bodies.code(200, base, null, Environment.STAGING))
-    val waiting = assertIs<CodeAnswer.Open>(Bodies.code(200, base, null, Environment.STAGING)).waiting
-    assertNotNull(waiting, "the base's waiting fields are read")
-    for (value in listOf<Any>("https://evil.example/overlay", 42, JSONObject.NULL, false)) {
-      val body = JSONObject(base).put("overlayUrl", value).toString()
-      assertEquals(same, decisive(Bodies.code(200, body, null, Environment.STAGING)), "$value")
-      assertEquals(waiting, assertIs<CodeAnswer.Open>(Bodies.code(200, body, null, Environment.STAGING)).waiting, "$value: the waiting fields")
+  fun `descriptor with scoreSource phone and overlayUrl reads both`() {
+    val open = descriptor("phone", overlayUrl)
+    assertEquals(ScoreOverlay(ScoreSource.PHONE, overlayUrl), open.descriptor.scoreOverlay)
+    assertEquals(ScoreOverlay(ScoreSource.PHONE, overlayUrl), open.waiting?.scoreOverlay, "the waiting fields carry it too")
+    val config = open.descriptor.config(SID, assertIs<Phase.Paired>(MachineRig().paired().phase).pairing)
+    assertEquals(ScoreOverlay(ScoreSource.PHONE, overlayUrl), config.scoreOverlay, "and so does the session config")
+  }
+
+  @Test
+  fun `an open answer's descriptor and waiting overlay agree`() {
+    // One body, two copies: the descriptor's is the broadcast's, the waiting fields' serves the waiting phase (Stage A).
+    for ((source, url) in listOf<Pair<Any?, Any?>>("phone" to overlayUrl, "server" to overlayUrl, "camera" to overlayUrl, "phone" to null, null to overlayUrl, "phone" to "")) {
+      val open = descriptor(source, url)
+      assertEquals(open.descriptor.scoreOverlay, open.waiting?.scoreOverlay, "$source $url")
     }
-    assertEquals(same, decisive(Bodies.code(200, JSONObject(base).apply { remove("overlayUrl") }.toString(), null, Environment.STAGING)), "absent")
+  }
+
+  @Test
+  fun `descriptor with scoreSource server reads server`() {
+    assertEquals(ScoreOverlay(ScoreSource.SERVER, overlayUrl), descriptor("server", overlayUrl).descriptor.scoreOverlay)
+  }
+
+  @Test
+  fun `unknown scoreSource reads no overlay`() {
+    for (word in listOf<Any>("camera", "", "PHONE", 7, false)) {
+      val open = descriptor(word, overlayUrl)
+      assertNull(open.descriptor.scoreOverlay, "$word")
+      assertNull(open.waiting?.scoreOverlay, "$word: waiting")
+    }
+  }
+
+  @Test
+  fun `scoreSource without overlayUrl reads no overlay`() {
+    assertNull(descriptor("phone", null).descriptor.scoreOverlay)
+    assertNull(descriptor("phone", 42).descriptor.scoreOverlay, "a url that is no string")
+    assertNull(descriptor("phone", JSONObject.NULL).descriptor.scoreOverlay, "a null url")
+  }
+
+  @Test
+  fun `overlayUrl without scoreSource reads no overlay`() {
+    val open = descriptor(null, overlayUrl)
+    assertNull(open.descriptor.scoreOverlay)
+    assertNull(open.waiting?.scoreOverlay)
+    assertNull(descriptor(null, null).descriptor.scoreOverlay, "neither")
+  }
+
+  @Test
+  fun `an empty overlayUrl is still read so the policy can refuse it`() {
+    assertEquals(ScoreOverlay(ScoreSource.PHONE, ""), descriptor("phone", "").descriptor.scoreOverlay)
+  }
+
+  @Test
+  fun `beat waiting fields carry the overlay`() {
+    for (state in listOf("waiting", "go-live", "live", "over")) {
+      val body = (if (state == "waiting") JSONObject(beat(state)) else JSONObject(beat(state, "sid" to SID)))
+        .put("scoreSource", "phone")
+        .put("overlayUrl", overlayUrl)
+        .toString()
+      val read = assertNotNull(answeredBeat(200, body).reply?.waiting, state)
+      assertEquals(ScoreOverlay(ScoreSource.PHONE, overlayUrl), read.scoreOverlay, state)
+    }
+    val none = assertNotNull(answeredBeat(200, JSONObject(beat("waiting")).put("scoreSource", "camera").put("overlayUrl", overlayUrl).toString()).reply?.waiting)
+    assertNull(none.scoreOverlay, "an unknown source on a beat")
+    assertNull(answeredBeat(200, beat("waiting")).reply?.waiting?.scoreOverlay, "a null overlayUrl on a beat")
+  }
+
+  @Test
+  fun `an overlay beat over a held one replaces it and silence clears it`() {
+    val held = WaitingFields.UNKNOWN.copy(scoreOverlay = ScoreOverlay(ScoreSource.PHONE, overlayUrl))
+    val next = ScoreOverlay(ScoreSource.PHONE, "$overlayUrl-2")
+    assertEquals(next, WaitingFields.UNKNOWN.copy(scoreOverlay = next).overBeat(held).scoreOverlay)
+    assertNull(WaitingFields.UNKNOWN.overBeat(held).scoreOverlay)
+  }
+
+  @Test
+  fun `ScoreOverlay toString never contains the url`() {
+    val overlay = ScoreOverlay(ScoreSource.PHONE, overlayUrl)
+    assertEquals("ScoreOverlay(source=PHONE, url=***)", overlay.toString())
+    assertFalse(overlay.toString().contains("made-up-secret"))
+    // Reached through the structures that hold it, too.
+    assertFalse(WaitingFields.UNKNOWN.copy(scoreOverlay = overlay).toString().contains("made-up-secret"), "WaitingFields")
+    val config = descriptor("phone", overlayUrl).descriptor.config(SID, assertIs<Phase.Paired>(MachineRig().paired().phase).pairing)
+    assertFalse(config.scoreOverlay.toString().contains("made-up-secret"), "SessionConfig's overlay")
   }
 
   @Test
@@ -791,8 +877,8 @@ class BodiesTest {
   fun `no answer prints a secret`() {
     val cases = sessions.getJSONArray("cases")
     val answers = (0 until cases.length()).map { Bodies.code(200, body(cases.getJSONObject(it)), null, Environment.STAGING) } + Bodies.code(200, base, null, Environment.STAGING)
-    // The session file's 44 rows and the base (D2 §4.1 dropped one row).
-    assertEquals(45, answers.size)
+    // The session file's 48 rows and the base.
+    assertEquals(49, answers.size)
     assertTrue(answers.any { it is CodeAnswer.Open }, "an open answer, whose descriptor holds every secret")
     for (answer in answers) for (secret in SECRETS + Configs.STREAM_ID) assertFalse(secret in answer.toString(), "$secret in $answer")
   }
@@ -899,6 +985,7 @@ class BodiesTest {
           "fallback" to answer.descriptor.fallback?.transport?.wire,
           "srtOffered" to answer.descriptor.srtOffered,
           "scoreUpdates" to answer.descriptor.scoreUpdates,
+          "scoreSource" to answer.descriptor.scoreOverlay?.source?.wire,
         )
       is CodeAnswer.Over -> mapOf("answer" to "over", "sid" to answer.sid, "endReason" to answer.endReason)
       is CodeAnswer.NotCurrent -> mapOf("answer" to "not-current", "sid" to answer.sid)
@@ -972,7 +1059,7 @@ class BodiesTest {
     }
     assertEquals(bad.size + 3, checked, "the sweep's own count")
     assertEquals(6, bad.map { it.first }.toSet().size, "every waiting field")
-    // D2 §4.1: an overlayUrl of any shape is not a waiting field, so it never makes the fields unreadable.
+    // An overlayUrl or scoreSource of any shape is no waiting field, so it never makes the fields unreadable (Stage A).
     for (value in listOf<Any?>(42, "https://evil.example/o", null)) {
       val read = assertNotNull(answeredBeat(200, stgWith("overlayUrl", value)).reply)
       assertEquals(null to stg.getString("label"), read.waitingUnreadable to read.waiting?.label, "$value")

@@ -10,9 +10,9 @@ const rows = vectors.cases.filter((row) => !('kotlinOnly' in row && row.kotlinOn
 
 describe('the waiting fields: one reading in two languages (Bodies.waiting in Kotlin)', () => {
   // The file's counts, so an emptied or truncated file cannot pass by sweeping nothing (PV12).
-  it("sweeps 49 of the file's 51 rows, readable and unreadable both", () => {
-    expect(vectors.cases).toHaveLength(51);
-    expect(rows).toHaveLength(49);
+  it("sweeps 54 of the file's 57 rows, readable and unreadable both", () => {
+    expect(vectors.cases).toHaveLength(57);
+    expect(rows).toHaveLength(54);
     expect(rows.filter((row) => row.expected === null)).toHaveLength(21);
     // The rows that read a court: the sweep cannot pass by reading every court as none.
     expect(rows.filter((row) => row.expected !== null && row.expected.court !== null)).toHaveLength(

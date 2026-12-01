@@ -32,6 +32,10 @@ const ROUTINE: readonly LineKey[] = [
   'stream.status.startDraining', // getting ready, going live shortly
   // Owner, 2026-11-26: the upload is connected and the viewers' picture is being confirmed; nobody needs to act yet.
   'stream.status.viewersPending', // connected, getting viewers' picture ready
+  // Stall fix C (R-S1, owner 2026-11-30): Cloudflare is behind on a clean upload, and the phone waits it out, up to 3
+  // minutes, then restarts once (owner, 2026-12-01). Nothing is lost while it waits and nobody can act on it.
+  // Progress, said in caution orange.
+  'stream.status.viewersDelayed', // viewers' picture is delayed
 ];
 
 const URGENT: readonly LineKey[] = [
@@ -70,6 +74,9 @@ const URGENT: readonly LineKey[] = [
   'stream.status.holdingNotDelivered',
   'stream.status.rejoinRetrying',
   'stream.status.engineSilent',
+  // Stage A task 4: the score drawn into the video is stale or cannot be drawn; the operator should know.
+  'stream.status.scoreStale',
+  'stream.status.scoreUnavailable',
   // Owner, 2026-11-26: 60 s on air and nothing confirms the viewers' picture: the operator should check the match page.
   'stream.status.viewersUnconfirmed',
   // A stopped or ended stream: stopped, and how it ended.
@@ -105,10 +112,10 @@ describe('the strip’s two tiers of line (owner ruling, 2026-10-08)', () => {
     ] as const) {
       expect(dictionaryKeys(dictionary), lang).toEqual(chosen);
     }
-    // Anti-vacuity: the lists are the whole copy, 55 status keys and Back's line.
-    expect(chosen).toHaveLength(56);
-    expect(ROUTINE).toHaveLength(15);
-    expect(URGENT).toHaveLength(41);
+    // Anti-vacuity: the lists are the whole copy, 58 status keys and Back's line.
+    expect(chosen).toHaveLength(59);
+    expect(ROUTINE).toHaveLength(16);
+    expect(URGENT).toHaveLength(43);
     // And the table has an entry for exactly those keys.
     expect(Object.keys(LINE_TIER).sort()).toEqual(chosen);
   });

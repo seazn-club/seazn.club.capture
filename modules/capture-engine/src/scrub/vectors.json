@@ -71,6 +71,12 @@
       "expected": "***"
     },
     {
+      "why": "an overlay URL is masked whole under its own name, however clean: it carries a credential from Stage A on",
+      "key": "overlayUrl",
+      "value": "https://stg.seazn.club/overlay/fixtures/f1",
+      "expected": "***"
+    },
+    {
       "why": "a URL with a query is masked whole",
       "key": "overlayUrl",
       "value": "https://stg.seazn.club/overlay/fixtures/f1?tok=tok-9f3c2a7e5b1d4680ab",
@@ -279,6 +285,42 @@
       "key": "message",
       "value": "x pass%252Bphrase%252F6d1e8b0c y",
       "expected": "***"
+    },
+    {
+      "why": "S6: text masks an unheld key= query value in place, the score page's link (the web's $defs.secretS6, Stage A)",
+      "key": "message",
+      "value": "score page https://seazn.club/overlay/fixtures/1?host=phone&key=made-up-page-key did not load",
+      "expected": "score page https://seazn.club/overlay/fixtures/1?host=phone&key=*** did not load"
+    },
+    {
+      "why": "S6: the name is read in any ASCII case after ? and the value ends at a fragment, which is kept",
+      "key": "problems",
+      "value": "load ?KeY=abc123#top",
+      "expected": "load ?KeY=***#top"
+    },
+    {
+      "why": "S6: every key= value in the text is masked, and the value ends at the next &",
+      "key": "message",
+      "value": "a?key=one&x=1 b&key=two",
+      "expected": "a?key=***&x=1 b&key=***"
+    },
+    {
+      "why": "S6: a value already masked, an empty value and a name that only ends in key pass as written",
+      "key": "message",
+      "value": "a?key=*** b&key=&x=1 c?monkey=banana",
+      "expected": "a?key=*** b&key=&x=1 c?monkey=banana"
+    },
+    {
+      "why": "S6: a mask with a letter after it is no mask, so the value is masked from the start",
+      "key": "message",
+      "value": "a?key=***abc",
+      "expected": "a?key=***"
+    },
+    {
+      "why": "S6: the value ends only at ASCII whitespace, spelled out on both sides, so a non-breaking space is inside it",
+      "key": "message",
+      "value": "a?key=ab cd e",
+      "expected": "a?key=*** e"
     }
   ],
   "kinds": [

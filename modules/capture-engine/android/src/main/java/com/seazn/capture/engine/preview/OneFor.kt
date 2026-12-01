@@ -24,6 +24,9 @@ class OneFor<K : Any, V>(private val make: (K) -> V, private val drop: (V) -> Un
     held = null
     drop(value)
   }
+
+  /** The value held for the last key, or null after [forget] or before any. */
+  fun current(): V? = held?.second
 }
 
 /**
@@ -52,4 +55,7 @@ class ScopedOneFor<K : Any, V>(private val parent: CoroutineScope, private val m
     }
     return values.of(key).first
   }
+
+  /** The value held for the last key, or null. */
+  fun current(): V? = values.current()?.first
 }

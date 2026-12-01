@@ -231,7 +231,7 @@ class GlueRulesTest {
     val calls = Regex("""\bStreamerAdapter\(""").findAll(build).toList()
     assertEquals(1, calls.size, "one capture built")
     val args = arguments(build, calls.single().range.last)
-    assertTrue(args.trimEnd().endsWith("pose::side, cameraLosses, busyOpens)"), "the side supplier is the pose watch's: $args")
+    assertTrue(args.trimEnd().endsWith("pose::side, cameraLosses, busyOpens, overlay)"), "the side supplier is the pose watch's: $args")
     for (side in listOf("Side.LEFT", "Side.RIGHT")) assertFalse(side in glue("EngineHost.kt"), "EngineHost names $side")
   }
 
@@ -250,7 +250,7 @@ class GlueRulesTest {
     assertTrue("val vendor = VendorLines({ id -> cameraLosses.tryEmit(id) }, { id -> busyOpens.tryEmit(id) })" in build, "each loss, and each busy open, is told to its own")
     assertTrue("Logger.logger = VendorLogger(vendor)" in build, "StreamPack's logger is that VendorLines")
     val capture = Regex("""\bStreamerAdapter\(""").findAll(build).single()
-    assertTrue(arguments(build, capture.range.last).trimEnd().endsWith(", cameraLosses, busyOpens)"), "the capture is given both")
+    assertTrue(arguments(build, capture.range.last).trimEnd().endsWith(", cameraLosses, busyOpens, overlay)"), "the capture is given both, and the pairing's page (Stage A, Task 6)")
     val adapter = glue("StreamerAdapter.kt")
     assertTrue("private val losses: Flow<String>," in adapter, "the adapter takes it")
     assertTrue("override fun cameraLosses(): Flow<String> = losses" in adapter, "and hands it to the run")
@@ -266,7 +266,7 @@ class GlueRulesTest {
    */
   @Test
   fun `re-review 4 the app's return to the foreground reaches the capture's run, building nothing`() {
-    assertTrue("OnActivityEntersForeground { EngineHost.foreground() }" in glue("CaptureEngineModule.kt"), "the module hears it")
+    assertTrue(Regex("""OnActivityEntersForeground \{\s*EngineHost\.foreground\(\)""").containsMatchIn(glue("CaptureEngineModule.kt")), "the module hears it")
     val host = glue("EngineHost.kt")
     assertTrue(Regex("""fun foreground\(\) \{\s*parts\?\.capture\?\.foreground\(\)\s*\}""").containsMatchIn(host), "the host passes it on, to a capture already built")
     assertTrue(Regex("""\n  fun foreground\(\)\n""").containsMatchIn(glue("Capture.kt")), "the capture takes it")
@@ -347,7 +347,7 @@ class GlueRulesTest {
       assertTrue(Regex("""\btoCore\b""").containsMatchIn(args), "$name writes to the core: $args")
       assertFalse("::line" in args, "$name never writes through EngineHost.line: $args")
     }
-    assertEquals(setOf("CameraWatch", "MicWatch", "NetworkWatch", "DeviceSampler"), inBuild.keys, "the watchers checked (${inBuild.size})")
+    assertEquals(setOf("CameraWatch", "MicWatch", "NetworkWatch", "TransitionWatch", "DeviceSampler"), inBuild.keys, "the watchers checked (${inBuild.size})")
   }
 
   /**
@@ -433,7 +433,7 @@ class GlueRulesTest {
   fun `C0b the keeper releases at Release alone, and nothing else stops the service`() {
     val all = sources().joinToString("\n") { it.readText() }
     assertEquals(1, Regex("""\bkeeper\.release\(\)""").findAll(all).count(), "one keeper release in the glue")
-    assertTrue(Regex("""Command\.Release -> \{\s*keeper\.release\(\)""").containsMatchIn(glue("AndroidPlatform.kt")), "the release is the Release branch's")
+    assertTrue(Regex("""Command\.Release -> \{\s*try \{\s*keeper\.release\(\)""").containsMatchIn(glue("AndroidPlatform.kt")), "the release is the Release branch's")
     assertEquals(1, Regex("""\bstopService\(""").findAll(all).count(), "one stopService in the glue")
     assertTrue("stopService(" in glue("PairingKeeper.kt"), "the keeper's")
     val service = glue("CaptureForegroundService.kt")
@@ -813,26 +813,49 @@ class GlueRulesTest {
   fun `N30 the preview sees the camera through the 16 by 9 rule, and nothing else changes`() {
     val glue = code(glue("SixteenNinePreview.kt"))
     val camera = body(glue, "class SixteenNineCamera(")
-    assertTrue(Regex("""class SixteenNineCamera\(private val real: ICameraSource, private val sizes: ListedSizes\) : ICameraSource by real \{""").containsMatchIn(glue), "the real camera, by delegation")
+    assertTrue(Regex("""class SixteenNineCamera\(\s*private val real: ICameraSource,\s*private val sizes: ListedSizes,\s*private val viewfinder: \(\) -> ViewfinderOutput\?,\s*private val held: \(\) -> Boolean,\s*private val current: \(\) -> Boolean,?\s*\) : ICameraSource by real \{""").containsMatchIn(glue), "the real camera, by delegation")
     assertTrue(Regex("""@OptIn\(InternalStreamPackApi::class\)[^\n]*\n\s*class SixteenNineCamera\(""").containsMatchIn(glue), "3.2.1 marks ICameraSource opt-in to implement (spike §3)")
-    assertEquals(1, uses(camera, "override"), "one member replaced: $camera")
+    // Task 5b: the size, and the preview's five calls, which route the view's surface through our processor.
+    assertEquals(6, uses(camera, "override"), "the size and the preview's calls replaced, nothing else: $camera")
+    for (call in listOf("setPreview(surface: Surface)", "startPreview(surface: Surface)", "startPreview()", "stopPreview()", "resetPreview()")) {
+      assertTrue("override suspend fun $call" in camera, "Task 5b: $call goes through ViewfinderSurfaces: $camera")
+    }
+    // Fix round 1, ruling 2: the processor is asked only when it routes the viewfinder; else the camera's own preview.
+    assertTrue("val input = out?.takeIf(::routes)?.let { routed(it) }" in camera, "routed only when the processor says so: $camera")
+    assertTrue(Regex("""if \(out == null \|\| input == null\) \{\s+direct\(out, surface\)\s+return""").containsMatchIn(camera), "otherwise the view's own surface, as before Stage A: $camera")
+    // Task 7, carry 7: the camera writes the view's surface only once the processor let it go, by the tested rule.
+    val direct = body(camera, "private suspend fun direct(")
+    assertTrue(Regex("""val letGo = shift\(out, surfaces\.reset\(\)\)""").containsMatchIn(direct), "the hide first, and its answer kept: $direct")
+    assertTrue("ViewfinderRestart.afterHide(letGo, routedInput = fallback != null) == PreviewPath.ROUTED" in direct, "the tested rule decides: $direct")
+    assertTrue(direct.indexOf("afterHide") < direct.indexOf("real.setPreview(surface)"), "decided before the camera is given the view's surface: $direct")
+    assertTrue("letGo = withContext(Dispatchers.IO) { out.hideViewfinder(held) }" in body(camera, "private suspend fun shift("), "the hide's own answer")
+    // Task 7, carry 5: the route moved, so the preview is set again in the tested order, one caller at a time.
+    val reroute = body(camera, "suspend fun reroute(onAir: () -> Boolean)")
+    assertTrue("ViewfinderRestart.steps(given = surface != null, started = started, routed = routedNow, routes = routes, onAir = air)" in reroute, "the tested steps: $reroute")
+    assertTrue("val air = onAir()" in reroute, "on air read once, when the reroute runs: $reroute")
+    assertEquals(6, Regex("""turn\.withLock \{""").findAll(camera).count(), "the five preview calls and the reroute, each whole: $camera")
+    val factory = code(glue("OverlayProcessorFactory.kt"))
+    // Task 7, fix round 1: the route is the session's (core ViewfinderRoute: a page held, never moved on air), never the targets.
+    assertTrue("fun routesViewfinder(): Boolean = routed()" in factory, "the session's route, read at each set: $factory")
+    assertFalse("drawsOn" in factory, "never keyed on the targets, which move at every ready, stale and failure: $factory")
     assertTrue(Regex("""override fun <T> getPreviewSize\(targetSize: Size, targetClass: Class<T>\): Size \{""").containsMatchIn(camera), "the preview's size: $camera")
     assertTrue(Regex("""PreviewSizes\.answer\(sizes\(real\.cameraId, targetClass\)\) \{ real\.getPreviewSize\(targetSize, targetClass\)""").containsMatchIn(camera), "answered by the tested seam, StreamPack's own answer the fallback: $camera")
     val provider = body(glue, "class SixteenNineProvider(")
-    assertTrue(Regex("""class SixteenNineProvider\([^)]*\) : IWithVideoSource by real \{""").containsMatchIn(glue), "the streamer, by delegation")
+    assertTrue(Regex("""class SixteenNineProvider\(private val real: IWithVideoSource, scope: CoroutineScope, private val sizes: ListedSizes, private val held: \(\) -> Boolean\) : IWithVideoSource by real \{""").containsMatchIn(glue), "the streamer, by delegation")
     assertTrue(Regex("""object : IVideoInput by real\.videoInput \{\s+override val sourceFlow""").containsMatchIn(provider), "only the source flow is replaced: $provider")
     assertEquals(2, uses(provider, "override"), "videoInput and its sourceFlow, nothing else: $provider")
     assertTrue("SharingStarted.WhileSubscribed()" in provider, "the mirror runs only while the PreviewView collects it: $provider")
     // Fix round 1 (review I1, M1): the identity rules are the tested seams OneFor and ScopedOneFor (OneForTest).
-    assertTrue(Regex("""private val cameras = OneFor<ICameraSource, SixteenNineCamera>\(\{ SixteenNineCamera\(it, sizes\) \}\) \{\}""").containsMatchIn(provider), "one decorator per real camera, so an unchanged camera reads as unchanged: $provider")
+    assertTrue(Regex("""private val cameras = OneFor<ICameraSource, SixteenNineCamera>\(\{ camera -> SixteenNineCamera\(camera, sizes, ::viewfinder, held\) \{ real\.videoInput\.sourceFlow\.value == camera \} \}\) \{\}""").containsMatchIn(provider), "one decorator per real camera, so an unchanged camera reads as unchanged, told whether it is the streamer's camera now: $provider")
+    assertTrue(Regex("""private fun viewfinder\(\): ViewfinderOutput\? = real\.videoInput\.processor as\? ViewfinderOutput""").containsMatchIn(provider), "Task 5b: the streamer's own processor, read at each call: $provider")
     assertTrue(Regex("""if \(source is ICameraSource\) cameras\.of\(source\) else source""").containsMatchIn(provider), "every camera through the cache, anything else as it is: $provider")
     assertEquals(1, Regex("""\.stateIn\(""").findAll(glue).count(), "one mirror, on the scope the binding gives the provider")
     val binding = body(glue, "class SixteenNineBinding(")
-    assertTrue(Regex("""private val providers = ScopedOneFor<IWithVideoSource, SixteenNineProvider>\(scope\) \{ streamer, own -> SixteenNineProvider\(streamer, own, sizes\) \}""").containsMatchIn(binding), "one provider per streamer, each mirror in a scope of its own, cancelled when the streamer is replaced or unbound: $binding")
+    assertTrue(Regex("""private val providers = ScopedOneFor<IWithVideoSource, SixteenNineProvider>\(scope\) \{ streamer, own -> SixteenNineProvider\(streamer, own, sizes, held\) \}""").containsMatchIn(binding), "one provider per streamer, each mirror in a scope of its own, cancelled when the streamer is replaced or unbound: $binding")
     assertTrue(Regex("""fun of\(streamer: IWithVideoSource\?\): SixteenNineProvider\? = providers\.of\(streamer\)""").containsMatchIn(binding), "null unbinds through the seam: $binding")
     assertFalse("===" in glue, "no hand-rolled identity cache beside the seams")
     for (call in listOf("setSource(", "setVideoSource(", "startStream(", "configure(")) assertFalse(call in glue, "the glue never calls $call: the encode is the streamer's own")
-    assertTrue(Regex("""private val sixteenNine = SixteenNineBinding\(scope\) \{ id, kind -> listed\(id, kind\) \}""").containsMatchIn(code(glue("CapturePreviewView.kt"))), "one binding, over the view's scope")
+    assertTrue(Regex("""private val sixteenNine = SixteenNineBinding\(scope, ::onAir\) \{ id, kind -> listed\(id, kind\) \}""").containsMatchIn(code(glue("CapturePreviewView.kt"))), "one binding, over the view's scope, reading on air as the reroute does")
     val listed =
       Regex(
         """private fun listed\(cameraId: String, kind: Class<\*>\): List<Pair<Int, Int>> =\s+try \{\s+listedSizes\(context, cameraId, kind\)\s+""" +
@@ -1079,9 +1102,96 @@ class GlueRulesTest {
     assertTrue("SrtConnection(signals, report, line, SystemClock::elapsedRealtime)" in sink, "the connection's lines and monotonic clock")
     assertTrue("connection.closed { socket?.close() }" in sink, "the sink's close is marked, so a send failing on it is no cut")
     assertTrue(
-      "SeaznSrtSink(Dispatchers.IO.limitedParallelism(2), signals, calls.report, calls.line)" in glue("StreamerAdapter.kt"),
+      "signals, calls.report, calls.line)" in glue("StreamerAdapter.kt").substringAfter("SeaznSrtSink("),
       "the adapter hands the sink the record's line",
     )
+  }
+
+  /**
+   * Stall fix B (N55): the sink lets libsrt stamp each packet as it sends it, never with the capture time, so a phone-side
+   * hold does not spend the 2 s TSBPD budget before the packet leaves. A connection starts at its first keyframe through
+   * [com.seazn.capture.engine.srt.connect.SrtStartGate], whose rule core's tests run (`SrtStartGateTest`); this pins its
+   * wiring: reset on every connect before the socket is held, asked on every write, and StreamPack's capture-clock drop gone.
+   */
+  @Test
+  fun `N55 the SRT sink never sends a capture time and starts each connection at a keyframe`() {
+    val sink = code(glue("SeaznSrtSink.kt"))
+    assertEquals(0, uses(sink, "srcTime"), "libsrt stamps at send")
+    assertEquals(0, uses(sink, "connectionTime"), "no capture-clock drop")
+    assertTrue("private val startGate = SrtStartGate(line, SystemClock::elapsedRealtime)" in sink, "one gate per sink, with the record's line")
+    val held = body(sink, "override suspend fun openImpl(")
+    val reset = held.indexOf("startGate.connected()")
+    assertTrue(reset in 0 until held.indexOf("socket = opened"), "reset before the socket is held, so no write sees the old gate: $held")
+    val write = body(sink, "override suspend fun write(packet: Packet)")
+    val gate = write.indexOf("if (!startGate.admits(packet.buffer)) return -1")
+    assertEquals(0, uses(write, "isFirstPacketFrame"), "review C1: 3.2.1 sets it for one-TS-packet frames only")
+    assertTrue("startGate.closed()" in body(sink, "override suspend fun close()"), "a connection that never opened says so at the close")
+    assertTrue(gate in 0 until write.indexOf("connection.send"), "asked before the send: $write")
+  }
+
+  /**
+   * Stall fix D: each video frame's capture→endpoint lag goes to [PipelineLag], whose rule core's tests run
+   * (`PipelineLagTest`), and its answer is the `pipeline-lag` line; a new attempt starts its seconds afresh.
+   */
+  @Test
+  fun `stall fix D the capture clock writes each second's lag over 500 ms, and forgets it at a new attempt`() {
+    val clock = code(glue("CaptureClockLine.kt"))
+    assertTrue("private val lag = PipelineLag()" in clock)
+    val frame = body(clock, "fun videoFrame(ptsUs: Long)")
+    val said = frame.indexOf("lag.frame(wallNowMs - epochMs, wallNowMs)?.let(line)")
+    assertTrue(said in 0 until frame.indexOf("if (!firstPending) return"), "every frame, not only an attempt's first: $frame")
+    assertTrue("lag.newAttempt()" in body(clock, "fun newAttempt()"))
+  }
+
+  /**
+   * Stall fix A (the on-air stall diagnosis §4 A): the media path's threads are scheduled through a lock, a wake and a
+   * focus change. The threads the app owns (the SRT sink's, RTMP's) are [com.seazn.capture.engine.threads.MediaThreads]
+   * at video priority, whose rule core's tests run (`MediaThreadsTest`); StreamPack's own (the encoders' output, the
+   * collector that runs the muxer and the sink's send, the GL thread, the microphone's) are pinned through the streamer's
+   * dispatcher provider. This pins the wiring, which only the device proves.
+   */
+  @Test
+  fun `stall fix A the media path runs on video and audio priority threads, never the shared pools`() {
+    val adapter = code(glue("StreamerAdapter.kt"))
+    assertTrue(
+      "SeaznSrtSink(MediaThreads.pool(2, \"srt-io-\", Process.THREAD_PRIORITY_VIDEO, Process::setThreadPriority).asCoroutineDispatcher(), signals, calls.report, calls.line)" in adapter,
+      "the sink's own two threads at video priority",
+    )
+    assertEquals(0, uses(adapter, "limitedParallelism"), "no shared IO pool for the sink")
+    assertTrue(
+      "DispatcherProvider(audioThreadPriority = Process.THREAD_PRIORITY_AUDIO, videoThreadPriority = Process.THREAD_PRIORITY_VIDEO)" in adapter,
+      "StreamPack's media threads, pinned",
+    )
+    assertEquals(1, uses(adapter, "dispatcherProvider = MEDIA_DISPATCHERS"), "the one streamer is built with them")
+    assertEquals(1, adapter.split("cameraSingleStreamer(").size - 1, "and there is one streamer")
+    val rtmp = code(glue("RtmpDispatcher.kt"))
+    assertTrue(
+      "MediaThreads.pool(2, \"rtmp-io-\", Process.THREAD_PRIORITY_VIDEO, Process::setThreadPriority, TlsGuard.handler(previous = null))" in rtmp,
+      "RTMP's two threads at video priority, each keeping the TLS guard",
+    )
+    val overlay = code(glue("OverlayProcessorFactory.kt"))
+    assertTrue("dispatcherProvider.createVideoHandlerExecutor(THREAD_NAME_GL)" in overlay, "the GL thread at the provider's video priority")
+  }
+
+  /**
+   * Stall fix C: the core's transition window ([com.seazn.capture.engine.core.Transitions]) is an inert seam unless the
+   * glue reports every transition. The screen's are a receiver registered at run time, started with the other watches;
+   * the activity's focus is the module's lifecycle, both ways, through the engine host.
+   */
+  @Test
+  fun `stall fix C the glue reports the screen going off and on and the activity's focus to the core`() {
+    val watch = code(glue("TransitionWatch.kt"))
+    assertTrue("Intent.ACTION_SCREEN_OFF -> Transition.SCREEN_OFF" in watch)
+    assertTrue("Intent.ACTION_SCREEN_ON -> Transition.SCREEN_ON" in watch)
+    assertTrue("report(Input.Transitioned(transition))" in watch)
+    assertTrue("context.registerReceiver(Receiver(), filter)" in watch)
+    val host = code(glue("EngineHost.kt"))
+    assertTrue("TransitionWatch(app, report, toCore).start()" in body(host, "private fun startWatchers("), "started with the other watches")
+    val focus = body(host, "fun focus(gained: Boolean)")
+    assertTrue("parts?.core?.report(Input.Transitioned(if (gained) Transition.FOCUS_GAINED else Transition.FOCUS_LOST))" in focus, focus)
+    val module = code(glue("CaptureEngineModule.kt"))
+    assertTrue(Regex("""OnActivityEntersForeground \{[^}]*EngineHost\.focus\(true\)""").containsMatchIn(module), "regained")
+    assertTrue(Regex("""OnActivityEntersBackground \{[^}]*EngineHost\.focus\(false\)""").containsMatchIn(module), "lost")
   }
 
   /**
@@ -1324,5 +1434,97 @@ class GlueRulesTest {
       assertTrue(uses.all { it.startsWith("rawBuffer.remaining()") || it.startsWith("rawBuffer)") }, "$name: $uses")
     }
     assertTrue("EncoderTap.remaining(frame.rawBuffer)" in glue("EncoderDump.kt"), "the dump copies through the duplicating helper")
+  }
+
+  /**
+   * Stage A, Task 6, spec §6.2.9: the score page's web view and display are set exactly as the spec says. They compile
+   * only in the Android build and run only on a phone (Task 8), so each setting is pinned here; the page's rules
+   * themselves are OverlayHostRulesTest's and TitleSignalTest's.
+   */
+  @Test
+  fun `Task 6 the score page is on a private display with no way out, no bridge and no dialog`() {
+    val web = code(glue("OverlayWebClients.kt"))
+    for (setting in listOf(
+      "javaScriptEnabled = true",
+      "allowFileAccess = false",
+      "allowContentAccess = false",
+      "allowFileAccessFromFileURLs = false",
+      "mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW",
+      "setSupportMultipleWindows(false)",
+      "view.setBackgroundColor(Color.TRANSPARENT)",
+    )) {
+      assertTrue(setting in web, "spec §6.2.9: $setting")
+    }
+    assertFalse("addJavascriptInterface" in web, "no bridge object")
+    assertTrue(Regex("""override fun shouldOverrideUrlLoading\(view: WebView, request: WebResourceRequest\): Boolean =\s+!events\.follows\(view, request\.isForMainFrame, request\.isRedirect, request\.url\.toString\(\)\)""").containsMatchIn(web), "refused unless the tested rule follows it, which sees where it goes (fix round 1)")
+    assertTrue(Regex("""override fun onPageStarted\(view: WebView, url: String\?, favicon: Bitmap\?\) = events\.started\(view, url\.orEmpty\(\)\)""").containsMatchIn(web), "every main frame's start is checked, the ways shouldOverrideUrlLoading never sees included")
+    assertTrue(Regex("""override fun onRenderProcessGone\(view: WebView, detail: RenderProcessGoneDetail\): Boolean \{\s+events\.rendererGone\(view\)\s+return true""").containsMatchIn(web), "a renderer gone never ends the app")
+    assertTrue(Regex("""if \(request\.isForMainFrame\) events\.failed\(view\)""").findAll(web).count() == 2, "an error counts for the main frame only")
+    for (dialog in listOf("onJsAlert", "onJsConfirm", "onJsPrompt", "onJsBeforeUnload")) {
+      assertTrue(Regex("""override fun $dialog\([^)]*\): Boolean =\s+cancel\(result\)""").containsMatchIn(web), "$dialog is cancelled")
+    }
+    assertTrue(Regex("""override fun onConsoleMessage\(consoleMessage: ConsoleMessage\): Boolean = true""").containsMatchIn(web), "console lines swallowed unread")
+    assertTrue("override fun onReceivedTitle(view: WebView, title: String?) = events.title(view, title)" in web)
+
+    val host = code(glue("ScoreOverlayHost.kt"))
+    assertTrue("const val PRIVATE_DISPLAY = 0" in host, "flags 0: no PUBLIC, no PRESENTATION")
+    assertTrue(Regex("""createVirtualDisplay\(NAME, PAGE_WIDTH, PAGE_HEIGHT, DENSITY_DPI, surface, PRIVATE_DISPLAY\)""").containsMatchIn(host))
+    assertTrue("const val DENSITY_DPI = 160" in host, "the spike's density")
+    assertFalse(Regex("""VIRTUAL_DISPLAY_FLAG_""").containsMatchIn(host), "no display flag at all")
+    assertTrue(Regex("""TitleSignal\.parse\(title\)\?\.let\(::say\)""").containsMatchIn(host), "the title's one channel, parsed in core")
+    assertTrue(Regex("""if \(view !== web \|\| !page\.hears\) return""").containsMatchIn(host), "only the current load's page is heard")
+    assertTrue(Regex("""when \(page\.navigate\(mainFrame, redirect, url\)\)""").containsMatchIn(host), "the core rule decides every navigation, on its target")
+    assertTrue(Regex("""if \(view === web && !page\.started\(url\)\) offSeazn\(view\)""").containsMatchIn(host), "a start off the Seazn host is stopped and fails")
+    assertTrue(Regex("""PageNavigation\.FAIL -> \{\s+main\.post \{ if \(view === web\) offSeazn\(view\) \}\s+false""").containsMatchIn(host), "an off-host redirect is refused and fails")
+    assertFalse("AttachedTexture" in host, "one texture filter, the pairing's PairingPage (fix round 1, 5a)")
+    for (banned in listOf("Logger.", "toString", "message")) assertFalse(banned in host, "the URL never reaches a line or a string: $banned")
+
+    val platform = code(glue("AndroidPlatform.kt"))
+    assertTrue(Regex("""Command\.Hold -> \{[^}]*overlay\.open\(\)\s*\}""").containsMatchIn(platform), "the page's host is the pairing's, made at its Hold")
+    assertTrue(Regex("""Command\.Release -> \{\s*try \{\s*keeper\.release\(\)\s*pose\.stop\(\)\s*\} finally \{\s*overlay\.close\(\)\s*\}""").containsMatchIn(platform), "and released at its Release, whatever the keeper or the pose watch throws (final review M1)")
+    assertEquals(1, Regex("""overlay\.open\(\)""").findAll(platform).count(), "opened at the Hold only")
+    assertEquals(1, Regex("""overlay\.close\(\)""").findAll(platform).count(), "closed at the Release only")
+    assertTrue(Regex("""val overlay = PairingOverlay \{ ScoreOverlayHost\(app\)""").containsMatchIn(glue("EngineHost.kt")), "one source for the engine's life")
+    // Task 7: the session drives it (AGENTS §13 class 1: each hand-off wired, not only typed).
+    assertTrue("private val overlayFactory = OverlayProcessorFactory(overlay, overlay::targets, overlay::routed)" in code(glue("StreamerAdapter.kt")), "the processors read the session's targets")
+    assertTrue("override fun overlay(order: PageOrder) = overlay.order(order)" in platform, "the policy's orders reach the pairing's page")
+    assertTrue("override fun overlayTargets(targets: OverlayTargets) = overlay.aim(targets)" in platform, "and its targets")
+    assertTrue(Regex("""PairingOverlay \{ ScoreOverlayHost\(app\) \{ epoch, signal -> core\.overlaySignal\(epoch, signal\) \} \}""").containsMatchIn(glue("EngineHost.kt")), "what the page says reaches the policy, with the number of the load it serves (fix round 2)")
+    val tagged = code(glue("ScoreOverlayHost.kt"))
+    assertTrue("quietly { onSignal(serving, signal) }" in tagged && "serving = epoch" in tagged, "each word carries the number of the load it serves: the core is the one numberer")
+    assertFalse("made" in code(glue("PairingOverlay.kt")), "the glue numbers nothing of its own")
+    assertTrue("override fun overlayRoute(routed: Boolean) = overlay.route(routed)" in platform, "the session's route reaches the preview")
+    val pairing = code(glue("PairingOverlay.kt"))
+    assertTrue("is PageOrder.Load -> slot.open().load(order.url, order.env, order.epoch)" in pairing, "the load carries the build's environment (carry 4)")
+    assertTrue("fun targets(): OverlayTargets = aimed" in pairing && "@Volatile private var aimed" in pairing, "a volatile read on the GL thread (carry 6)")
+    assertTrue("rerouting = scope.launch { EngineHost.overlay(context).routeHandOvers.collect { rerouted() } }" in code(glue("CapturePreviewView.kt")), "the preview sets itself again when the route moves (carry 5)")
+    val preview = code(glue("CapturePreviewView.kt"))
+    assertTrue("sixteenNine.reroute(::onAir)" in preview && "EngineHost.core(context).broadcastHeld()" in preview, "the reroute reads on air when it runs, not when it was queued (fix round 2)")
+  }
+
+  /**
+   * Device finding on PR #81: on air, PreviewView's stop and reset at Home or a lock reached the real camera, whose
+   * `resetPreview` removes the preview output and recreates the camera session (StreamPack 3.2.1
+   * `CameraController.removeOutput` -> `restartSessionUnsafe`), the encoder's surface with it. The camera wrapper reaches
+   * the real camera's stop and reset only through the tested rules (core `HiddenViewfinder.keepsCamera`, `KeptPreview`),
+   * and pays a kept pair once at the broadcast's end hand-over. Pinned as text: the glue compiles only in the Android build.
+   */
+  @Test
+  fun `on air a hidden viewfinder never reaches the camera's reset except through the rule`() {
+    val camera = body(code(glue("SixteenNinePreview.kt")), "class SixteenNineCamera(")
+    assertEquals(2, Regex("""real\.resetPreview\(\)""").findAll(camera).count(), "the reset and the broadcast's end, nowhere else: $camera")
+    assertEquals(3, Regex("""real\.stopPreview\(\)""").findAll(camera).count(), "the stop, the broadcast's end and the reroute's STOP (never on air): $camera")
+    val stop = body(camera, "override suspend fun stopPreview()")
+    assertTrue("if (kept.stop(keeps())) real.stopPreview()" in stop, "the stop reaches the camera only when the rule lets it: $stop")
+    val reset = body(camera, "private suspend fun reset()")
+    assertTrue("if (kept.reset(keeps())) real.resetPreview()" in reset, "the reset reaches the camera only when the rule lets it: $reset")
+    assertTrue("private fun keeps(): Boolean = HiddenViewfinder.keepsCamera(routed = routedNow, held = held(), current = current())" in camera, "the tested rule decides: $camera")
+    val settle = body(camera, "private suspend fun settle(")
+    assertTrue(Regex("""if \(!kept\.settle\(held = air\)\) return\s+try \{\s+real\.stopPreview\(\)\s+real\.resetPreview\(\)\s+\} catch \(t: Throwable\) \{\s+kept\.failed\(\)\s+throw t\s+\}""").containsMatchIn(settle), "a kept pair is paid once, stop then reset, off air, and stays owed when it throws: $settle")
+    val reroute = body(camera, "suspend fun reroute(onAir: () -> Boolean)")
+    assertTrue(Regex("""val air = onAir\(\)\s+settle\(air\)""").containsMatchIn(reroute), "the broadcast's end hand-over pays it first: $reroute")
+    for (shown in listOf("private suspend fun showRouted(", "private suspend fun direct(", "private suspend fun start()")) {
+      assertTrue("kept.shown()" in body(camera, shown), "$shown takes the camera's preview output back: nothing owed")
+    }
   }
 }

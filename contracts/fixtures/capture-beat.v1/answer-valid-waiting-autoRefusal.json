@@ -5,6 +5,7 @@
   "autoAllowed": false,
   "destinationName": null,
   "overlayUrl": null,
+  "scoreSource": "phone",
   "pollSeconds": 5,
   "autoRefusal": "destination_in_use"
 }

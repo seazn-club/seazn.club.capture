@@ -170,6 +170,17 @@ data class Session(
   val micSilenced: Boolean = false,
   val device: DeviceSample? = null,
   val dataUsedBytes: Long = 0,
+  /** Stall fix C: when the last [Transition] came (monotonic), for [Transitions.quiet]; null before the first. */
+  val transitionAtMs: Long? = null,
+  /**
+   * Review M3: since when restarts have been held in a row (monotonic), for [Transitions.holding]; null with no row. The
+   * row ends when a window passes or the playlist is seen delivering.
+   */
+  val holdingSinceMs: Long? = null,
+  /** Review M3: the row ran out and its `restart-released` line was written; nothing more is held until it ends. */
+  val holdReleased: Boolean = false,
+  /** Review I1: since when the delayed word ([DeliveryWatch.lagging]) has held outside every window; null with none. */
+  val laggingSinceMs: Long? = null,
 )
 
 /** A live session that is not publishing now. It lasts until encoded frames advance again. */

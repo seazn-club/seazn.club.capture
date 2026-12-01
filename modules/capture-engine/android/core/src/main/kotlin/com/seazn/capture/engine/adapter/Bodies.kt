@@ -12,6 +12,8 @@ import com.seazn.capture.engine.core.NextMatch
 import com.seazn.capture.engine.core.RealtimeGrant
 import com.seazn.capture.engine.core.Refusal
 import com.seazn.capture.engine.core.RtmpsTarget
+import com.seazn.capture.engine.core.ScoreOverlay
+import com.seazn.capture.engine.core.ScoreSource
 import com.seazn.capture.engine.core.ScoreUpdates
 import com.seazn.capture.engine.core.ServerDelivery
 import com.seazn.capture.engine.core.ServerWord
@@ -157,8 +159,8 @@ object Bodies {
 
   /**
    * The waiting fields of a 2xx, beat or code. A field absent or null where the schema allows it is
-   * null; a field of the wrong type, or outside the schema's bounds, makes the whole null. `overlayUrl` is
-   * not read: the phone draws no score (D2 §4.1), and a field nothing reads is never a reason to refuse an
+   * null; a field of the wrong type, or outside the schema's bounds, makes the whole null. `scoreSource` and
+   * `overlayUrl` are read together by [scoreOverlay] (Stage A) and are never a reason to refuse an
    * answer. D4: a beat's answer has no `venueTimezone`, so it is
    * not required, and absent is "" (the engine keeps the zone it holds). `scheduledStart` is omitted by
    * the descriptor and null on a beat: both are null.
@@ -185,8 +187,20 @@ object Bodies {
     optionals.firstOrNull { it.second is Field.Bad }?.let { return unreadable(it.first) }
     val stage = stageLabel(fields["stage"])
     val waiting = WaitingFields(label, zone.orNull() ?: "", start.orNull(), auto, destination.orNull(), poll, stage, stage?.let { label })
-    val shown = waiting.copy(courtName = court.orNull(), next = nextMatch(fields["next"]), autoRefusal = AutoRefusal.of(fields["autoRefusal"]))
+    val shown = waiting.copy(courtName = court.orNull(), next = nextMatch(fields["next"]), autoRefusal = AutoRefusal.of(fields["autoRefusal"]), scoreOverlay = scoreOverlay(fields))
     return WaitingRead(shown, null)
+  }
+
+  /**
+   * Stage A: `scoreSource` with `overlayUrl`, on every waiting, session and beat answer that carries them. Present only
+   * when both are: an unknown or missing source, or a URL that is no string, is no overlay and never makes an answer
+   * unreadable. An empty URL is still read: the overlay policy refuses it, so the operator is told. The one reader for the
+   * descriptor and the beat alike (AGENTS §4); the URL is a credential and is never named in a refusal.
+   */
+  private fun scoreOverlay(fields: Map<String, Any?>): ScoreOverlay? {
+    val source = ScoreSource.of(fields["scoreSource"] as? String) ?: return null
+    val url = fields["overlayUrl"] as? String ?: return null
+    return ScoreOverlay(source, url)
   }
 
   /**
@@ -280,6 +294,7 @@ object Bodies {
         maxDurationMinutes = WireValues.int(fields["maxDurationMinutes"])?.takeIf { it >= 1 } ?: return CodeAnswer.Unreadable("maxDurationMinutes"),
         // A closed set: any other word is "", which the snapshot crosses as null, for this field alone.
         scoreUpdates = ScoreUpdates.of(fields["scoreUpdates"] as? String)?.wire ?: "",
+        scoreOverlay = scoreOverlay(fields),
         // `warmingDeadline` is not read (S6): the server ends a warming session itself and says so on a beat.
       )
     val waiting = read(fields, env)

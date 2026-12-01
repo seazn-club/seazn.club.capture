@@ -11,6 +11,7 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "overlayUrl": null,
+        "scoreSource": "server",
         "pollSeconds": 10
       }
     },
@@ -25,6 +26,7 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "overlayUrl": null,
+        "scoreSource": "server",
         "pollSeconds": 10
       }
     },
@@ -60,6 +62,7 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "overlayUrl": null,
+        "scoreSource": "server",
         "pollSeconds": 10,
         "venueTimezone": "Europe/London",
         "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
@@ -83,6 +86,7 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Host",
         "overlayUrl": null,
+        "scoreSource": "server",
         "pollSeconds": 5
       }
     },
@@ -118,6 +122,7 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Host",
         "overlayUrl": null,
+        "scoreSource": "server",
         "pollSeconds": 5,
         "venueTimezone": "Europe/London",
         "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/h0stcde7k2qa/beats",
@@ -151,6 +156,7 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "overlayUrl": null,
+        "scoreSource": "server",
         "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/c2rt4hmnp7kq/beats",
         "startUrl": "https://stg.seazn.club/api/v1/capture/codes/c2rt4hmnp7kq/start",
         "court": {
@@ -168,6 +174,7 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "overlayUrl": null,
+        "scoreSource": "server",
         "pollSeconds": 10,
         "next": {
           "label": "Example Town v Sample CC",
@@ -186,6 +193,7 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "overlayUrl": null,
+        "scoreSource": "server",
         "pollSeconds": 10,
         "next": {
           "label": "Northside v Riverside",

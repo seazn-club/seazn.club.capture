@@ -201,6 +201,7 @@ const BROADCAST: BroadcastInfo = {
   maxDurationMinutes: 300,
   scoreUpdates: 'polled',
   srtOffered: true,
+  viewersDelayed: false,
 };
 
 describe('the pairing and broadcast selectors (D8: the snapshot carries no secret)', () => {

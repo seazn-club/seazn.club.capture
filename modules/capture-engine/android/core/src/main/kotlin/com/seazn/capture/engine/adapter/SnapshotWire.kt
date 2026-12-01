@@ -65,6 +65,8 @@ object SnapshotWire {
       "autoRefusal" to w.autoRefusal?.wire,
       // Court stream Task 13 (P2): the operator's Go live waiting for POST start's answer.
       "starting" to view.starting,
+      // Stage A task 3: the score overlay's word, never its URL (a credential).
+      "overlay" to view.overlay.wire,
     )
   }
 
@@ -80,6 +82,8 @@ object SnapshotWire {
       // A closed set (I2): a word outside it crosses as null, and the rest of the broadcast crosses as ever.
       "scoreUpdates" to ScoreUpdates.of(view.scoreUpdates)?.wire,
       "srtOffered" to view.srtOffered,
+      // Stall fix C (R-S1): the playlist falls behind on a clean upload, waited out for up to 3 minutes, then restarted once.
+      "viewersDelayed" to view.viewersDelayed,
     )
 
   /** Degraded names its first reason, in [com.seazn.capture.engine.core.DegradeReason]'s order; the record keeps them all. */

@@ -472,8 +472,9 @@ Three rules travel with these tokens:
   it is still 310 wide), so every control is on screen at 804 × 332 and at
   728 × 328 in every state and language, the worst before-air state with 8 dp
   to spare at 332 and 4 at 328 (N35). Nothing is drawn over the
-  camera box but, on the operator's tap, the Remote scoring panel and, when it
-  is built in, the _What viewers see_ video, one at a time (D2 §4.3; the view
+  camera box but the web's score page (§7), which native draws into the
+  preview itself, and, on the operator's tap, the Remote scoring panel and,
+  when it is built in, the _What viewers see_ video, one at a time (D2 §4.3; the view
   is built and hidden, below). The panel (design follow-up
   §10) is over the camera half, for at most 10 s, and it hides itself when the
   session enters trouble. Advisory text rides the status strip's one message line, over a
@@ -538,6 +539,17 @@ Three rules travel with these tokens:
   programme phase) is red at once, as before. The backup link, remote and
   console starts, rejoins and court codes take the same stages; trouble stays
   TROUBLE whatever the stage. Settings' LIVE plate reads the same latch.
+  A clean upload whose playlist falls behind is waited out, then restarted
+  once when the delay has held 3 minutes outside the 10 s after a lock, a wake
+  or a focus change (the owner's ruling R-S1, 2026-11-30, and the owner's
+  ceiling, 2026-12-01; N56; `LaggingCeiling`): while it waits the plate stays red LIVE and the
+  line says "Viewers' picture is delayed" (`stream.status.viewersDelayed`),
+  routine, in the caution tone, so an urgent line or an advisory caption (Not
+  charging, heat) takes the line over it. It starts at 20 s of lag growth in a
+  minute and ends only under 10 s, and a failed playlist fetch holds it
+  (`DeliveryWatch.lagging`; review M1, the controller's). The 3 minutes count
+  while it holds, so a slower drip that keeps it up is restarted too. It is
+  never shown in an outage or a not-delivered session, whose lines are their own.
 - Every QR carries the Seazn logo in the centre at error correction H
   (`src/domain/qr/seaznQr.ts`); the app draws it from a pure plan, at a whole
   number of dp per module. Nobody screenshots a QR; the app adds no screenshot
@@ -588,8 +600,11 @@ Three rules travel with these tokens:
   telling the operator there is no picture; a tap never extends it. It covers
   the camera box only, and opening it takes the Remote scoring panel down (and
   the reverse): one cover at a time. It closes and is disabled while the ladder
-  sheds (§8). While it shows it says "no scoreboard yet": there is no
-  compositor, so the viewers' picture has no score (D2 §4.3).
+  sheds (§8). While it shows it says "no scoreboard yet", which was true when
+  there was no compositor (D2 §4.3). With the phone hosting the score page
+  (§7) the delivered picture carries the score when the server says `phone`,
+  so the line is stale; it is rewritten when the view is turned on, and
+  nothing about it is decided now.
   As built: a tap shows a 5 s countdown while the player loads; the first
   frame starts the 20 s; no frame in the 5 s shows "Viewers don't have a
   picture yet — try again shortly" for 3 s, then it closes (owner, 2026-10-08
@@ -606,7 +621,7 @@ Three rules travel with these tokens:
   (plan A rulings 7 N4 and 7 M5, `docs/specs/2026-09-30-s1-plan-a-results.md`,
   which closed the old peek the same way), and it never reopens by itself. Closing unmounts the player, so the download stops.
   While loading and showing the box carries one line, "What viewers see · no
-  scoreboard yet"; when the compositor exists, that line goes. The rule is a
+  scoreboard yet"; that line goes when the view is turned on (§7). The rule is a
   pure reducer (`src/domain/session/viewerCheck.ts`); `useViewerCheck` owns
   the timers, `ViewerCover` draws it, and the record gets
   `viewer.check {state}` and `viewer.firstFrame {ms}` (plan decision PD6, the
@@ -675,26 +690,70 @@ Three rules travel with these tokens:
 - On iOS the screen-lock warning is a first-class state, not a toast (P1).
 - Legible at arm's length, on a tripod, in sun, in rain, by a volunteer.
 
-## 7. No score on the phone
+## 7. The phone hosts the web's score page; it never draws a score
 
-- The phone draws no score. The score preview (a transparent WebView over the
-  camera, the Tier A browser-source route) was removed on the owner's ruling
-  of 2026-10-08 (R1, D2 §4.1), with `react-native-webview`. The descriptor
-  still sends `overlayUrl`; nothing on the phone reads it.
+Stage A (spec `docs/superpowers/specs/2026-11-29-stage-a-phone-overlay-design.md`,
+§6.2 and §7; owner, 2026-11-29: the phone overlay is the default and the only
+choice offered, and Seazn-hosted matches use it too). This replaces "No score
+on the phone" (the owner's removal of the WebView preview, 2026-10-08, R1,
+D2 §4.1, which stands for the reason it was made: no second render path).
+
+- **The phone may host the web's own score page, unchanged**, on a private
+  virtual display, native's. It shows the page on the preview whenever a page
+  is held, and puts it into the outgoing video only when the server says
+  `scoreSource: phone` (`OverlayPolicy`: `server` draws the preview alone, and
+  a later answer takes the score out of the encoder; a missing or unknown
+  source draws nothing). Every part of it is native (§2): JS neither loads,
+  draws nor reads the page.
 - **Never reimplement the scorebug in React Native.** That creates a second
   render path and destroys the invariant that a club moving between tiers sees
-  identical output. This is the highest-value prohibition in this file.
-- What viewers see, when built in (§6), shows the delivered picture, which
-  has no score until the compositor exists; it says so on screen.
-- What went with it (D2 §4.1; the record line and the TypeScript reader by plan
-  decision PD2, the controller's): the WebView, its guard and error boundary, the
-  Settings "Score preview" switch and its stored field (settings wire v2 → v3;
-  a v2 record is read and its `overlay` dropped), the score-ahead and
-  preview-failed captions, the snapshot's two `overlayUrl` fields and native's
-  `overlay-refused` record line. Both readers, Kotlin and TypeScript, ignore
-  `overlayUrl` the way they ignore any field they do not use, and the shared
-  vectors prove it. The ruling records the decision ("Ok remove"); its
-  consequence for the ladder is §8's: What viewers see took the first rung.
+  identical output. This is the highest-value prohibition in this file. The
+  phone draws no score of its own: no React Native, no native drawing of a
+  score, only the web's page.
+- **The page is a credential.** `overlayUrl` and the playback URL are never in
+  a record line, a log line, an error or a snapshot field (`ScoreOverlay`'s
+  `toString` masks the URL; the record names what happened, never the page),
+  except that `playbackUrl` stays in the snapshot for the hidden What viewers
+  see (§6). The page loads only over https from the Seazn host of the build's
+  environment (`Hosts.onSeazn`), cannot navigate away, shows no dialogs and has
+  no bridge to the app beyond its title; a URL off that host, or an empty
+  one, is refused and nothing loads.
+- **Its status comes only through its title** (`seazn-overlay:ready`,
+  `alive:<n>`, `stale`, `fresh`; anything else is no signal). Nothing is drawn
+  until it says ready, and a page with no ready within 30 s of a load counts as
+  failed. A page that says stale, or is silent for 30 s, is stale; it stays
+  drawn and the status line says so, and after 60 s of continuous stale the
+  score leaves the video and the preview until the page is fresh, since no
+  score is better than a wrong one (spec §6.2.5). A failed page is reloaded
+  after 2, 4, 8, 16, then 30 s for every later attempt; ready, fresh or a
+  different URL starts the count again. The numbers are `OverlayPolicy`'s
+  (`READY_WITHIN_MS`, `SILENT_MS`, `REMOVE_AFTER_MS`, `BACKOFF_MS`), the
+  controller's within the spec's "left to the builder" (§11), not the
+  owner's. A page that fails, or a display that cannot be made, leaves a plain
+  camera and a streaming phone with the operator told, never a stopped
+  broadcast.
+- **The viewfinder route never changes while a broadcast is held**, so the
+  score never opens a gap in the outgoing video: the page lives for the whole
+  pairing, and a rebuild of the screen, a background before air or a reconnect
+  does not reload it (spec §6.2.3; the background case is device-unproven until
+  the Stage A device check, since the spike did not meet it). The accepted
+  cost: a page first held mid-broadcast reaches the operator's preview only
+  after the broadcast ends (the controller's ruling, not the owner's). The
+  slate carries no score.
+- **The score is never shed for heat** (spec §6.2.6); the ladder (§8) is
+  unchanged and heat is recorded. The owner's part is animation only: never cut
+  animation to save heat (owner, 2026-11-28).
+- A phone that cannot draw the score (iOS, a refused display, an encoder that
+  refuses) sends viewers no score and does not report whether it can (owner,
+  2026-11-29, decision 20). Android only.
+- What went in 2026-10-08 and stays gone (D2 §4.1; PD2): the old transparent
+  WebView over the camera, `react-native-webview`, the Settings "Score
+  preview" switch and its stored field, the score-ahead and preview-failed
+  captions. The score page is native's now and none of it came back.
+- What viewers see, when built in (§6), shows the delivered picture. It is
+  hidden (`FEATURES.viewerCheck` false), so what it would show is untested on a
+  device: with `phone` the picture carries the score, with any other source it
+  does not.
 
 ## 8. Performance
 

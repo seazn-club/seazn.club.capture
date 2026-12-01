@@ -25,7 +25,12 @@ class CaptureEngineModule : Module() {
       EngineHost.appContext.release(this@CaptureEngineModule)
     }
     // Re-review 4 cap: the app's return re-arms the capture's camera rebuilds; nothing is built for it.
-    OnActivityEntersForeground { EngineHost.foreground() }
+    // Stall fix C: the activity's focus, both ways, for the core's transition window.
+    OnActivityEntersForeground {
+      EngineHost.foreground()
+      EngineHost.focus(true)
+    }
+    OnActivityEntersBackground { EngineHost.focus(false) }
 
     // Intents, not RPC (AGENTS §2): every one returns nothing.
     Function("send") { intent: Map<String, Any?> -> core.send(intent) }

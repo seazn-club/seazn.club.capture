@@ -1,0 +1,163 @@
+# Stage A phone overlay — device results
+
+Status: the phone draws the web's score page into its video on a device, and #81 merges with the on-air stall it
+uncovered fixed in part (the owner, 2026-12-01: "merge now and do one more fix"). Across a run of Home and lock on air
+the recording lost about 60 s of about 466 s (13%), against 106 of 314 s (34%) before the stall fix; what is left is
+the next PR's. Design `docs/superpowers/specs/2026-11-29-stage-a-phone-overlay-design.md`, plan
+`docs/superpowers/plans/2026-11-29-stage-a-phone-overlay.md` (ledger of record:
+`.superpowers/sdd/2026-11-29-stage-a-phone-overlay/progress.md`, git-excluded). The owner's OnePlus NE2211, Android 16,
+the dev twin, local arm64 release builds, staging, a Seazn-hosted video on the staging fixture court-code-device-test.
+
+Evidence is labelled: **record** is the session record, named by its ref; **VOD** is the Cloudflare recording, read
+against a clock in the picture (a wall clock or the laptop console's ON AIR timer); **logcat** is the controller's
+capture of the phone's log; **ledger** is a result the ledger records. Times are UTC. Cloudflare videos are named by the
+first 8 characters of their id. No URL, token, key, stream code or playback link is in this file.
+
+## Rulings
+
+### The owner's
+
+| Ruling                                                                                                                                                                                                                                | Date       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| **R-S1**, "Wait, don't restart (Rec)": with clean egress, a lagging playlist is waited out and the status line says the picture is delayed; restart only on a stall, and never within about 10 s of a lock, a wake or a focus change. | 2026-11-30 |
+| **R-S2**, "Record it, accept (Rec)": the score freezes in the video while the phone is locked; a known limit, with the operator guidance to keep the phone unlocked on Live Stream.                                                   | 2026-11-30 |
+| **The ceiling**, "Restart after 3 min (Rec)", after reading F-P5-13: a clean-link lag that stands 3 minutes continuously outside every transition window restarts the link once. Amends R-S1.                                         | 2026-12-01 |
+| "OK for device rounds": one 1 h signed Cloudflare playback link per staging device-round recording, without asking.                                                                                                                   | 2026-12-01 |
+| "merge now and do one more fix": #81 merges after a pre-merge round; the per-second egress line and the slate frame-size fix go in a new PR after it.                                                                                 | 2026-12-01 |
+
+### The controller's (ledger)
+
+| Ruling                                                                                                                                                                                                                                                                                                            | Cost if wrong                                                                         |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Fix the on-air camera recreate in #81: routed, on air, with the camera as the streamer's source, the preview's stop and reset only hide the viewfinder (N59).                                                                                                                                                     | One more device round.                                                                |
+| The direct route (no page held) still recreates on air: a follow-up, not #81 (N59).                                                                                                                                                                                                                               | An organiser with a refused page gets the old ~3 s cut.                               |
+| The stall fix's review minors M1, M3, M5, M6 and M7 go into fix round 1; M2 (the line clears while viewers are still behind) and M4 (a routine line under heat) are deferred until there is device evidence.                                                                                                      | A slightly larger round 1.                                                            |
+| The narrower readings in round 1: `srt-gate never-opened` for I2, nothing held after a released row until a window passes, hysteresis on the delayed word only, audio dropped before a connection's first keyframe.                                                                                               | One more small round.                                                                 |
+| Round 3, before the build: the docs that contradicted the ceiling; the count reset only once the delayed word is off; the cleared line carries `lagMs`; a time cap on an alternating pipeline lag; the gate needs 5 bytes before it reads the adaptation field; the fixture's model; the misleading ceiling test. | One extra short round.                                                                |
+| Pre-merge item 1: a due ceiling restarts while the delayed word holds, not only on a raw lagging verdict.                                                                                                                                                                                                         | One restart, after 3 minutes of "delayed", of a drip that might have caught up alone. |
+| 2026-12-01: the ceiling's count starts whenever the delayed word holds, after a transition's window too ("whenever the delayed line has been on for 3 minutes").                                                                                                                                                  | A restart a few seconds earlier than a stricter reading.                              |
+| 2026-12-01: a due ceiling on a poor link restarts through the stuck ladder: a poor link with viewers 3 minutes behind should restart.                                                                                                                                                                             | One extra restart on a bad link.                                                      |
+
+## Stage A on the device
+
+| Item                                           | Result   | Evidence                                                                                                                                                                                                                                                                                                            |
+| ---------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The phone's score is in the Seazn-hosted video | **Pass** | R-2Q5Q's recording `c84d817f…` carries the phone's score overlay (VOD). Build 1468's YouTube run carried it too: the scorebug, the RESULT card and "Powered by Seazn Club" (ledger, 2026-11-30).                                                                                                                    |
+| No camera-session recreate on air              | **Pass** | R-2Q5Q (build 1470): the session was created once, at 22:34:46, and not again until 22:41:05, after the stop, across three Homes and four locks (ledger). R-NDKT (build 1487): not again across three Homes and three locks until another app took the camera at 09:27:57.8 (logcat). The rule: `KeptPreview`, N59. |
+| No crash                                       | **Pass** | Neither run had a crash or a "Can't release video source output surface" (R-2Q5Q: ledger; R-NDKT: logcat).                                                                                                                                                                                                          |
+| Stop is a 3 s hold                             | **Pass** | R-2Q5Q at 22:41:04 (`intent.stop`, ended `operator-stopped`, `wasLive` true); R-NDKT at 09:29:35.94. R-NDKT's Go live was the operator's hold too (09:21:48.85). (record)                                                                                                                                           |
+
+Before these, build 1468's round (record R-5J2F) passed the page staying loaded for the whole pairing (one
+`overlay-ready`, at pairing, through a background, a lock and a network loss) and a stale score coming back fresh with
+no reload (stale 17:21:10, fresh 17:21:29, across a network loss from 17:20:51 to 17:21:23). It also found the on-air
+camera recreate that N59 fixed.
+
+## The stall
+
+### Seen: R-2Q5Q against the control R-9DR4 (build 1470, 2026-11-30)
+
+| Measure                    | R-2Q5Q, touched (Home ×3 and four locks on air)                                                         | R-9DR4, untouched for 5 min      |
+| -------------------------- | ------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| On air                     | 22:35:43 (the organiser's Go live, the phone locked) to 22:41:04, about 5 min 20 s                      | 23:09:00 to 23:14:20             |
+| SRT connections            | 5 (43 + 105 + 24 + 59 + 83 s, about 314 s)                                                              | 1 (23:09:04.9 to 23:14:21.3)     |
+| Not-delivered restarts     | 4: 22:36:32 lagging, 22:38:18 lagging, 22:38:42 stalled, 22:39:41 lagging; outages 1.7, 2.9, 1.6, 1.7 s | 0                                |
+| Egress before the restarts | 3 Mbps, dropped 0, lost 0                                                                               | 3 Mbps, dropped 0, lost 0        |
+| Cloudflare's camera ingest | errored at 22:37:56 and 22:38:37                                                                        | never errored                    |
+| Recording                  | `c84d817f…`, 207.6 s: about **106 s missing** (34%)                                                     | `10ac443c…`, 314.95 s of 316.4 s |
+
+The VOD was spliced with no timestamp gap over 0.33 s. Read against the console's ON AIR timer, about 27 s were missing
+before on-air 0:47 and about 52 s between on-air 1:15 and 3:17 (22:36:58 to 22:39:00), the windows that hold the
+playlist stalls. Airplane mode was ruled out: the Quick Settings tile read it off at every refresh from 22:34:35 to
+22:39:22, with no Wi-Fi connect or disconnect. Home or a lock on air caused the stalls; the camera was not recreated
+(N59), so something else in the stream changed.
+
+### Diagnosis (ledger, 2026-11-30; medium-high confidence)
+
+Each lock, wake or focus change starved the app's normal-priority media threads for 0.3 to 2 s on the hot NE2211: the
+camera held 30 fps, the encoder's output was held about 2 s and then released 42 to 50 frames at once, and the
+microphone overran 27 times (none in the control). The SRT sink stamped each packet with its capture time, so the held
+frames reached Cloudflare past SRT's 2,000 ms latency and were dropped as too late. DeliveryWatch's four restarts at
+about 20 s of lag account for about 104 of the 106 s lost. Ruled out: a stretch with no video, PTS going backwards, a
+resolution change and missing keyframes.
+
+### The fix
+
+| Part           | What                                                                                                                                                                                               | Finding       | Commits                                               |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | ----------------------------------------------------- |
+| B              | libsrt stamps each packet as it is sent, and each connection starts at its first video keyframe (`SrtStartGate`, reading a frame's start from the buffer), with an `srt-gate` line per connection. | N55           | `86e2f939`, `35977872`, `bb0a3212`, `f5a8ac0c`        |
+| C              | A clean-link lagging playlist is waited out and reads "Viewers' picture is delayed" (R-S1), with hysteresis; no restart within 10 s of a transition, with a 30 s release.                          | N56           | `ccec9076`, `1069ca7d`, `7c882aad`                    |
+| The ceiling    | The delayed word that holds 3 minutes outside every window restarts the link once (the owner's ceiling).                                                                                           | N56           | `fb9c7fea`, `3f031436`, `2ce777d4` (pre-merge item 1) |
+| A              | The sink's and RTMP's threads at video priority; StreamPack's own pinned at video and audio priority.                                                                                              | N56           | `f2fb77da`                                            |
+| D              | A `pipeline-lag {lagMs}` line for each second held over 500 ms, capped once it stands; a `transition {state}` line for each lock and focus change while paired.                                    | N56           | `2fbe1914`, `15af52c3`, `0c36b19f`, `45e35053`        |
+| Docs           | N55, N56, R-S1's amendment of S2, R-S2, N57.                                                                                                                                                       | N55, N56, N57 | `8698db4e`, `4172658e`, `24cd182c`, `3aaf7906`        |
+| The routed fix | On air the preview's stop and reset only hide the viewfinder; the skipped ones are paid at the broadcast's end, and a refused one stays owed.                                                      | N59           | `4ea9baf8`, `11f8c8a9`                                |
+
+### After the fix: R-NDKT (build 1487, 2026-12-01)
+
+On air 467 s, from the operator's hold at 09:21:48.85 to the operator's Stop hold at 09:29:35.94, over two SRT
+connections: 09:21:48.85 to 09:27:42.75 (354 s) and 09:27:43.70 to 09:29:35.94 (112 s). The recording `c6ed4f91…` is
+400.45 s for about 466 s connected, about 66 s short; read against the clock, about 60 s were lost (13%).
+
+| Event                | When (UTC)                                                                                                         | The record                                                                                                                                                                                                                         | Lost in the recording (VOD)                                                               |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Start                | 09:21:48.85                                                                                                        | `srt-gate opened` (dropped 12, 477 ms)                                                                                                                                                                                             | None (the clock's 09:21:49 is the video's start)                                          |
+| Home ×3              | 09:23:17–30, 09:23:49–09:24:08, 09:24:46–09:25:03                                                                  | `pipeline-lag` 515, 508 and 929 ms at the first; no not-delivered and no restart; one heartbeat failed (InterruptedIOException, 09:23:55, during the second)                                                                       | None                                                                                      |
+| Lock 1               | screen off and on 09:25:22–23                                                                                      | `pipeline-lag` up to 1101 ms across the locks                                                                                                                                                                                      | About 3 s (09:25:19 to 09:25:23), no restart                                              |
+| Lock 2               | 09:26:13–22                                                                                                        | as above                                                                                                                                                                                                                           | None, inferred: the per-event losses sum to the total without it; not read from the clock |
+| Lock 3               | 09:27:06–30 (24 s)                                                                                                 | `viewers-delayed started` at 09:27:30.6 (`lagGrowthMs` 21198); focus-gained 09:27:32.0                                                                                                                                             | About 13 s while locked (09:27:02 to 09:27:16), no restart                                |
+| The stalled restart  | 09:27:42.75                                                                                                        | `not-delivered {cause: stalled, stalledMs: 20290, lagGrowthMs: 33393}`, 10.7 s after focus-gained, so outside the window (R-S1); outage 1955 ms; second connection's `srt-gate opened` (dropped 8, 435 ms); `delivered` 09:27:51.3 | About 25 s (09:27:18 to 09:27:44): Cloudflare's held part was thrown away                 |
+| Another app's camera | focus-lost 09:27:55.7; `camera-lost` (device to busy) 09:27:57.8; `camera-reopened` 09:28:36.9; resumed 09:28:37.5 | the slate on air; Cloudflare's camera ingest errored 09:28:01.2; `pipeline-lag` up to 1909 ms, `tick-late` 1275 ms, `frames-gap` 1013 ms; `viewers-delayed` 09:28:36.1 to 09:29:08.5; thermal 3 (shed `preview-framerate`)         | About 17 of 43 s: 09:27:54 to 09:28:37 shows as 26 s. The slate itself plays              |
+| Stop                 | 09:29:35.94                                                                                                        | the operator's 3 s hold                                                                                                                                                                                                            | About 2 s                                                                                 |
+
+The encoder held 30 fps in and out through the third lock (the phone's OplusFeedbackInfo), and the regulator saw no
+drops, so there was no bitrate cut. The 20 s playlist stall before the restart was downstream of the encoder.
+
+### Open: the next PR
+
+- **Phone or Cloudflare at a lock.** The losses at the first and third locks came with a steady encoder and clean
+  egress, so whether the phone or Cloudflare held the media is unproven: the record has no per-second egress line
+  around a transition. The next PR adds one (the owner's ruling, 2026-12-01).
+- **The slate.** About 17 of the slate's 43 s were lost, and Cloudflare's camera ingest read errored 3 s after the slate
+  began. N57 (StreamPack's stuffing overwrites the header of any frame that fits one TS packet, and a still slate under
+  VBR makes tiny P-frames) is the suspect, unproven: no frame sizes were read. The next PR's slate frame-size fix.
+
+## Device-only claims: confirmed or not
+
+| Claim                                                                   | Result                         | Evidence                                                                                                                                                                                    |
+| ----------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `srt-gate` opens once per connection, at its keyframe                   | **Confirmed** by the record    | R-NDKT: the gate's own `srt-gate opened` line, once on each of two connections, dropped 12 and 8, after 477 and 435 ms; no wire capture checked that the first packet sent was the keyframe |
+| `transition` lines                                                      | **Confirmed**                  | R-NDKT: focus-lost and focus-gained at each Home, screen-off and screen-on at each lock                                                                                                     |
+| `pipeline-lag` lines                                                    | **Confirmed**                  | R-NDKT: 515, 508, 929 ms at the first Home, up to 1101 ms at the locks, at most 1909 ms                                                                                                     |
+| The delayed word's hysteresis (`viewers-delayed`)                       | **Episodes only**              | R-NDKT: started and ended episodes, started at 21,198 ms of growth after the third lock, and 09:28:36.1 to 09:29:08.5; no hold at 10–20 s of growth was observed                            |
+| No restart inside a transition's window                                 | **Not exercised**              | No `restart-held` line; R-NDKT's one restart came 10.7 s after the last focus change, 0.75 s after the window closed                                                                        |
+| The lagging ceiling                                                     | **Not exercised**              | No 3-minute drip in R-NDKT                                                                                                                                                                  |
+| No camera recreate on air, routed (`KeptPreview`)                       | **Confirmed**                  | R-2Q5Q (ledger) and R-NDKT (logcat); N59                                                                                                                                                    |
+| A lock on air no longer costs the viewers' picture (N55, N56)           | **Not met**                    | R-NDKT: about 3 s at the first lock, about 13 s plus 25 s at the third                                                                                                                      |
+| Thread priority (part A) is what fixes the starvation                   | **Not proven**                 | The encoder held 30 fps through the third lock; codec callbacks on the main looper stay a question for a Perfetto trace (N56)                                                               |
+| N57 on the slate                                                        | **Suspect**                    | The slate plays, about 17 of 43 s lost; the muted-microphone stretch was not run                                                                                                            |
+| The delayed line's orange on the real strip; R-S2's freeze while locked | **Not recorded** in this round | —                                                                                                                                                                                           |
+
+## Findings
+
+In `_FINDINGS.device.md`. Amended with this round's evidence: N55 (the start gate), N56 (the stall and the ceiling,
+including pre-merge item 1) and N57 (the stuffing, the slate). New:
+
+- **N58**: Live Stream has no control to switch cameras, so Stage A's camera-switch checks cannot run on a device.
+- **N59**: on air without a score page, Home or a lock still recreates the camera session (fixed for the routed path,
+  Stage A's default).
+- **N60**: a broadcast started by hand is not stopped after the result, as designed (A4).
+- **N61**: after Stop, the camera HAL refuses the owed camera reset every time; harmless while Stop unpairs, unknown on
+  a court code, where Stop keeps the court.
+
+## Open and backlog
+
+- **The next PR** (the owner's ruling, 2026-12-01): the per-second egress line around a transition, and the slate
+  frame-size fix.
+- **The direct route's recreate** on air (N59), a follow-up.
+- **A court's Stop after the refused reset** (N61): not run on a device.
+- **Deferred minors of the stall fix (ledger):** M2, the delayed line clears about 60 s after growth stops while viewers
+  are still behind; M4, the routine delayed line is hidden by Phone hot or Not charging; an alternating pipeline lag's
+  last suppressed seconds are never written, and `PipelineLag` runs on wall time; a lock resets the ceiling's count
+  rather than pausing it (the owner's wording, "outside any lock or app switch", sanctions it).
+- **Codec callbacks on the main looper** (N56): prove with a Perfetto trace across one lock before any StreamPack change.
+- **A camera-switch control** (N58): a product call.

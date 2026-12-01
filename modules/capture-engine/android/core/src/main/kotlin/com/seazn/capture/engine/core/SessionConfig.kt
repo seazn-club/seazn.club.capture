@@ -35,6 +35,8 @@ class SessionConfig(
   val playbackUrl: String,
   val heartbeatUrl: String,
   val appVersion: String,
+  /** Stage A: the broadcast's score page, from the descriptor; null when the server named none. A credential: [ScoreOverlay] prints no URL. */
+  val scoreOverlay: ScoreOverlay? = null,
 ) {
   fun target(transport: Transport): IngestTarget? =
     listOfNotNull(primary, fallback).firstOrNull { it.transport == transport }
@@ -60,7 +62,12 @@ class SessionConfig(
     return listOf("host" to host, "tag" to digest.joinToString("") { "%02x".format(it) }.take(6))
   }
 
-  /** Values the record must never carry, whatever key they arrive under. Blank ones are no secret. */
+  /**
+   * Values the record must never carry, whatever key they arrive under. Blank ones are no secret. The scrub vectors'
+   * held block (`ScrubParityTest`), shared with JS. Stage A, Task 7: the watch URL and the score page's URL are
+   * protected on the engine's own path, with the descriptor that carries them ([BroadcastDescriptor.secrets]).
+   * The playback URL is masked by the descriptor's secrets(), not by the shared vectors (P5 pins it passing here).
+   */
   fun secrets(): List<String> {
     val srt = listOfNotNull(primary, fallback).filterIsInstance<SrtTarget>()
     val rtmps = listOfNotNull(primary, fallback).filterIsInstance<RtmpsTarget>()

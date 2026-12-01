@@ -36,9 +36,11 @@ export const PLAIN_KEYS: ReadonlySet<string> = new Set([
   'attempt',
   'cause',
   'claim',
+  'codecLevel',
   'count',
   'delivery',
   'endReason',
+  'entropy',
   'error',
   'exit',
   'failure',
@@ -59,6 +61,7 @@ export const PLAIN_KEYS: ReadonlySet<string> = new Set([
   'phase',
   'pickSource',
   'problem',
+  'profile',
   'reason',
   'refusal',
   'result',
@@ -84,8 +87,8 @@ export const PLAIN_KEYS: ReadonlySet<string> = new Set([
   'word',
 ]);
 
-/** Public by construction: every viewer's player and every overlay browser source holds them. */
-export const PUBLIC_URL_KEYS: ReadonlySet<string> = new Set(['url', 'overlayUrl']);
+/** Public by construction: every viewer's player holds them. */
+export const PUBLIC_URL_KEYS: ReadonlySet<string> = new Set(['url']);
 
 /** Free text from a library or the platform, which can quote a URL or a key. */
 export const TEXT_KEYS: ReadonlySet<string> = new Set(['message', 'problems']);
@@ -102,6 +105,8 @@ export const NEVER_KEYS: ReadonlySet<string> = new Set([
   'authorization',
   // A stream's watch URL: whether it plays bare is the web's signed-URL setting, which the phone cannot see.
   'playbackUrl',
+  // The score page's URL carries a credential from Stage A on (the plan's Global Constraints).
+  'overlayUrl',
 ]);
 
 /**
@@ -328,8 +333,17 @@ function isPublicUrl(value: string, mask: Mask): boolean {
  */
 function maskedText(text: string, forms: readonly string[]): string {
   const replaced = forms.reduce((acc, form) => acc.split(form).join(SCRUBBED), text);
-  return reveals(replaced, forms) ? SCRUBBED : replaced;
+  return reveals(replaced, forms) ? SCRUBBED : replaced.replace(KEY_QUERY_VALUE, `$1${SCRUBBED}`);
 }
+
+/**
+ * S6 of the web's record contract (`$defs.secretS6`, web e20916c777, Stage A): a URL query's `key=` value, the score
+ * page's credential, is masked in free text whether or not it is held, since the server drops a line that shows one.
+ * The name's case is spelled out and the value runs to ASCII whitespace, `&` or `#`, as native spells them, so both
+ * sides cut the same value. Wider than the web's `[^\s&#]` (a Unicode space is inside it here), so what is left after
+ * `key=` is the mask and then whitespace, `&`, `#` or the end: never secret-shaped. A mask is masked again, unchanged.
+ */
+const KEY_QUERY_VALUE = /([?&][Kk][Ee][Yy]=)[^ \t\n\v\f\r&#]+/g;
 
 /**
  * Raw; URLEncoder's form (space as `+`); the component form `Uri.encode`

@@ -42,8 +42,8 @@ describe('carry 11: one scrub, pinned by the file native reads too', () => {
   });
 
   // The files' row counts, so an emptied or truncated file cannot pass by sweeping nothing (PV12).
-  it('sweeps all 49 shared cases and 4 shared kinds', () => {
-    expect(vectors.cases).toHaveLength(49);
+  it('sweeps all 50 shared cases and 4 shared kinds', () => {
+    expect(vectors.cases).toHaveLength(56);
     expect(vectors.kinds).toHaveLength(4);
   });
 
@@ -64,9 +64,9 @@ describe('carry 11: one scrub, pinned by the file native reads too', () => {
   // Beyond the brief: the kind rule is one rule on both sides, so each kind the record holds
   // passes JS's event rule as itself too: native's (the debug build's `scripted` among them), JS's
   // malformed-snapshot line (C4c I-4) and JS's record.send line (R3), 99 in all.
-  it("passes each of the record's 115 kinds as itself", () => {
+  it("passes each of the record's 129 kinds as itself", () => {
     const kinds = Object.keys(list.kinds);
-    expect(kinds).toHaveLength(115);
+    expect(kinds).toHaveLength(129);
     for (const kind of kinds) expect(scrubEvent(kind, vectors.held)).toBe(kind);
   });
 });

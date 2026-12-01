@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { Cause, LastEnd, NotReady, Readiness, Refusal } from '@/domain/session/Pairing';
+import type {
+  Cause,
+  LastEnd,
+  NotReady,
+  OverlayWord,
+  Readiness,
+  Refusal,
+} from '@/domain/session/Pairing';
 import type { DegradeReason, ReconnectCause, SessionState } from '@/domain/session/SessionState';
 import type { CameraState, EngineSnapshot, Telemetry } from '@/engine/CaptureEnginePort';
 import { createFakeCaptureEngine } from '@/engine/FakeCaptureEngine';
@@ -595,8 +602,8 @@ describe('Back’s line on air (ruling I2)', () => {
   });
 
   // N2: built from the dictionary, so a status line added later is covered
-  // without anyone remembering this list. Only the eight calm lines yield: the five, a court's two Next lines on air,
-  // and Going live's (owner, 2026-11-26).
+  // without anyone remembering this list. Only the calm lines yield: the five, a court's two Next lines on air,
+  // Going live's (owner, 2026-11-26), and the two score lines.
   it('is outranked by every other status line in the dictionary', () => {
     const calm = [
       'stream.status.viewersPending',
@@ -607,6 +614,11 @@ describe('Back’s line on air (ruling I2)', () => {
       'stream.status.rejoining',
       'stream.status.courtNextAt',
       'stream.status.courtNext',
+      // Stage A task 4: Back's refusal is the operator's own action, so it yields over a score line.
+      'stream.status.scoreStale',
+      'stream.status.scoreUnavailable',
+      // Stall fix C: a delayed picture is live and calm; Back's "hold Stop" stands in for it as for Live.
+      'stream.status.viewersDelayed',
     ];
     const others = Object.keys(en).filter(
       (key) => key.startsWith('stream.status.') && !calm.includes(key),
@@ -671,7 +683,196 @@ describe('the viewers’ picture line (owner, 2026-11-26)', () => {
     expect(en['stream.status.viewersUnconfirmed']).toBe("Viewers' picture not confirmed yet");
   });
 
-  it('colours only the 60 s warning as a caution', () => {
-    expect([...CAUTION_LINES]).toEqual(['stream.status.viewersUnconfirmed']);
+  it('colours the 60 s warning, the delay and the two score lines as cautions', () => {
+    expect([...CAUTION_LINES].sort()).toEqual([
+      'stream.status.scoreStale',
+      'stream.status.scoreUnavailable',
+      'stream.status.viewersDelayed',
+      'stream.status.viewersUnconfirmed',
+    ]);
+  });
+});
+
+/**
+ * Stall fix C, the owner's ruling R-S1 (2026-11-30, "Wait, don't restart"): with a clean upload, Cloudflare falling
+ * behind is waited out, and the line says the viewers' picture is delayed. Native decides it (`broadcast.viewersDelayed`);
+ * the line only says it. The key and the copy are written out here.
+ */
+describe('the viewers’ picture delayed line (R-S1)', () => {
+  const BROADCAST_HELD = {
+    sid: 'sess_42',
+    cause: 'organiser',
+    playbackUrl: 'https://video.example/fake/manifest/video.m3u8',
+    label: 'Example Town v Sample CC',
+    holdWindowSeconds: { srt: 183, rtmps: 180 },
+    maxDurationMinutes: 300,
+    scoreUpdates: 'realtime',
+    srtOffered: true,
+    viewersDelayed: false,
+  } as const;
+  const held = (state: SessionState, viewersDelayed: boolean): EngineSnapshot => ({
+    ...snap(state),
+    pairing: PAIRED_READY.pairing,
+    broadcast: { ...BROADCAST_HELD, viewersDelayed },
+  });
+
+  it('says the picture is delayed on air, and Live once it is not', () => {
+    expect(selectStatusKey(held(LIVE, true))).toBe('stream.status.viewersDelayed');
+    expect(selectStatusKey(held(LIVE, false))).toBe('stream.status.live');
+  });
+
+  it('outranks a court’s Next line on air: the delay is news, the next match is not', () => {
+    const court = {
+      ...held(LIVE, true),
+      pairing:
+        PAIRED_READY.pairing === null
+          ? null
+          : {
+              ...PAIRED_READY.pairing,
+              court: 'Court 2',
+              next: { label: 'A v B', scheduledStart: null },
+            },
+    };
+    expect(selectStatusKey(court)).toBe('stream.status.viewersDelayed');
+  });
+
+  it('outranks a stale score: the machinery’s own line', () => {
+    const stale = {
+      ...held(LIVE, true),
+      pairing:
+        PAIRED_READY.pairing === null
+          ? null
+          : { ...PAIRED_READY.pairing, overlay: 'stale' as const },
+    };
+    expect(selectStatusKey(stale)).toBe('stream.status.viewersDelayed');
+  });
+
+  it.each<[string, SessionState]>([
+    [
+      'degraded',
+      { kind: 'degraded', transport: 'srt', reason: 'poor-uplink', sinceEpochMs: since },
+    ],
+    ['reconnecting', holding('uplink-lost')],
+    ['connecting', { kind: 'connecting', transport: 'srt' }],
+  ])('never says it while %s: that state’s own line', (_why, state) => {
+    expect(selectStatusKey(held(state, true))).not.toBe('stream.status.viewersDelayed');
+  });
+
+  it('is the camera’s line’s to outrank, as Live is', () => {
+    expect(selectStatusKey({ ...held(LIVE, true), camera: 'reopening' })).toBe(
+      'stream.status.cameraReopening',
+    );
+  });
+
+  it('stays itself through the viewers’ picture stages: the playlist moving is what shows it', () => {
+    expect(airLineKey('stream.status.viewersDelayed', 'goingLive')).toBe(
+      'stream.status.viewersDelayed',
+    );
+    expect(airLineKey('stream.status.viewersDelayed', 'unconfirmed')).toBe(
+      'stream.status.viewersDelayed',
+    );
+    expect(airLineKey('stream.status.viewersDelayed', 'live')).toBe('stream.status.viewersDelayed');
+  });
+
+  it('gives way to Back’s “hold Stop”, as Live does', () => {
+    expect(columnLineKey('stream.status.viewersDelayed', true)).toBe('stream.leaveOnAir');
+  });
+
+  it('says it in every language, from the dictionary, within the line budget', () => {
+    expect({
+      en: en['stream.status.viewersDelayed'],
+      es: es['stream.status.viewersDelayed'],
+      fr: fr['stream.status.viewersDelayed'],
+      nl: nl['stream.status.viewersDelayed'],
+    }).toEqual({
+      en: "Viewers' picture is delayed",
+      es: 'La imagen del público va con retraso',
+      fr: 'Image du public en retard',
+      nl: 'Beeld voor kijkers loopt achter',
+    });
+    for (const dict of [en, es, fr, nl])
+      expect(dict['stream.status.viewersDelayed'].length).toBeLessThanOrEqual(STATUS_LINE_BUDGET);
+  });
+});
+
+/** Stage A task 4: the score the phone draws into its video, said in the strip's one line. */
+describe('the score overlay’s line', () => {
+  const withOverlay = (base: EngineSnapshot, overlay: OverlayWord): EngineSnapshot => ({
+    ...base,
+    pairing: base.pairing === null ? null : { ...base.pairing, overlay },
+  });
+  const onAir = (overlay: OverlayWord) =>
+    withOverlay({ ...snap(LIVE), pairing: PAIRED_READY.pairing }, overlay);
+  const beforeAir = (overlay: OverlayWord) => withOverlay(PAIRED_READY, overlay);
+
+  it('overlay stale on air shows scoreStale', () => {
+    expect(selectStatusKey(onAir('stale'))).toBe('stream.status.scoreStale');
+  });
+  it('overlay refused before air shows scoreUnavailable', () => {
+    expect(selectStatusKey(beforeAir('refused'))).toBe('stream.status.scoreUnavailable');
+  });
+  it('failed reads as unavailable, on air too', () => {
+    expect(selectStatusKey(onAir('failed'))).toBe('stream.status.scoreUnavailable');
+  });
+  it.each(['off', 'loading', 'ready'] as const)('%s shows no score line', (word) => {
+    expect(selectStatusKey(onAir(word))).toBe('stream.status.live');
+    expect(selectStatusKey(beforeAir(word))).toBe(selectStatusKey(PAIRED_READY));
+  });
+  it('no pairing, no score line', () => {
+    expect(selectStatusKey(snap(LIVE))).toBe('stream.status.live');
+  });
+  it('trouble beats scoreStale', () => {
+    const degraded: SessionState = { kind: 'degraded', reason: 'poor-uplink' } as SessionState;
+    expect(
+      selectStatusKey(withOverlay({ ...snap(degraded), pairing: PAIRED_READY.pairing }, 'stale')),
+    ).toBe('stream.status.weakSignal');
+    const reconnecting = snap({
+      kind: 'reconnecting',
+      cause: 'uplink-lost',
+      holdRemainingSeconds: 10,
+      holdWindowSeconds: 60,
+    } as SessionState);
+    expect(
+      selectStatusKey(withOverlay({ ...reconnecting, pairing: PAIRED_READY.pairing }, 'stale')),
+    ).toBe('stream.status.holding');
+  });
+  it('a refusal beats scoreUnavailable, and a taken camera beats scoreStale', () => {
+    expect(selectStatusKey({ ...beforeAir('failed'), refusal: 'no_credit' })).toBe(
+      'stream.status.refusedCredit',
+    );
+    expect(selectStatusKey({ ...onAir('stale'), camera: 'taken' })).toBe(
+      'stream.status.cameraTaken',
+    );
+  });
+  it('is orange, urgent, and says itself in every language from the dictionary', () => {
+    expect(CAUTION_LINES.has('stream.status.scoreStale')).toBe(true);
+    expect(CAUTION_LINES.has('stream.status.scoreUnavailable')).toBe(true);
+    expect(en['stream.status.scoreStale']).toBe('Score not updating · check the match page');
+    // Final review M5: neutral, so the same line is true before air and on air.
+    expect(en['stream.status.scoreUnavailable']).toBe("Score can't be shown · camera only");
+    for (const lang of ['es', 'fr', 'nl'] as const) {
+      const { t } = createTranslator(lang);
+      const dictionary = { es, fr, nl }[lang];
+      expect(t('stream.status.scoreStale')).toBe(dictionary['stream.status.scoreStale']);
+      expect(dictionary['stream.status.scoreStale']).not.toBe(en['stream.status.scoreStale']);
+      expect(dictionary['stream.status.scoreUnavailable']).not.toBe(
+        en['stream.status.scoreUnavailable'],
+      );
+    }
+  });
+  it('back on air shows hold stop over a stale score', () => {
+    expect(columnLineKey(selectStatusKey(onAir('stale')), true)).toBe('stream.leaveOnAir');
+    expect(columnLineKey('stream.status.scoreStale', true)).toBe('stream.leaveOnAir');
+    expect(columnLineKey('stream.status.scoreUnavailable', true)).toBe('stream.leaveOnAir');
+    expect(columnLineKey('stream.status.scoreStale', false)).toBe('stream.status.scoreStale');
+  });
+  it('viewers unconfirmed beats a stale score', () => {
+    for (const word of ['stale', 'failed'] as const) {
+      const key = selectStatusKey(onAir(word));
+      expect(airLineKey(key, 'unconfirmed')).toBe('stream.status.viewersUnconfirmed');
+      // Still within the first 60 s the score line is the more urgent of the two.
+      expect(airLineKey(key, 'goingLive')).toBe(key);
+      expect(airLineKey(key, 'live')).toBe(key);
+    }
   });
 });

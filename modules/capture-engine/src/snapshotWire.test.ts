@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { AutoRefusal } from '@/domain/session/Pairing';
+import type { AutoRefusal, OverlayWord } from '@/domain/session/Pairing';
 import type { EngineSnapshot } from './CaptureEnginePort';
 import { WIRE_VOCABULARY, createWireCache, toEngineSnapshot } from './snapshotWire';
 import vectors from './wire/snapshot-vectors.json';
@@ -30,6 +30,7 @@ const PAIRING = {
   next: null,
   autoRefusal: null,
   starting: false,
+  overlay: 'off' as OverlayWord,
 };
 // W28: the pairing of the case that carries a round line, by hand from its override { stageLabel: 'Open · QF' }.
 const PAIRING_STAGED = { ...PAIRING, stageLabel: 'Open · QF' };
@@ -55,12 +56,31 @@ const BROADCAST = {
   maxDurationMinutes: 300,
   scoreUpdates: 'realtime',
   srtOffered: true,
+  viewersDelayed: false,
 } as const;
 const READY = { camera: true, sound: true, network: true, held: true };
 const NOT_READY = { camera: false, sound: false, network: false, held: false };
 const REST = { refusal: null, lastEnd: null, unpaired: null, codeEndedPending: false } as const;
 
+// Stage A task 3: a paired snapshot whose overlay word is the one given, as native sent it (by hand: the word and
+// the clock are written out per case below, never read from the vectors).
+const overlayCase = (word: OverlayWord, reportedAtMs: number): Expected => ({
+  ...REST,
+  state: { kind: 'paired' },
+  pairing: { ...PAIRING, overlay: word },
+  broadcast: null,
+  ready: READY,
+  camera: 'own',
+  reportedAtMs,
+  survivesBackground: true,
+});
+
 const EXPECTED: Readonly<Record<string, Expected>> = {
+  'paired-overlay-loading': overlayCase('loading', 1_790_000_020_000),
+  'paired-overlay-ready': overlayCase('ready', 1_790_000_021_000),
+  'paired-overlay-stale': overlayCase('stale', 1_790_000_022_000),
+  'paired-overlay-failed': overlayCase('failed', 1_790_000_023_000),
+  'paired-overlay-refused': overlayCase('refused', 1_790_000_024_000),
   idle: {
     ...REST,
     state: { kind: 'idle' },
@@ -358,8 +378,8 @@ const EXPECTED: Readonly<Record<string, Expected>> = {
 
 describe('carries 2-6: the snapshot wire, as native writes it (Task 12)', () => {
   // The file's count, so an emptied or truncated file cannot pass by sweeping nothing (PV12).
-  it('has an expectation for each of the 25 cases, and a case for every expectation', () => {
-    expect(vectors.cases).toHaveLength(25);
+  it('has an expectation for each of the 30 cases, and a case for every expectation', () => {
+    expect(vectors.cases).toHaveLength(30);
     expect(vectors.cases.map((c) => c.name).sort()).toEqual(Object.keys(EXPECTED).sort());
   });
 
@@ -373,9 +393,9 @@ describe('carries 2-6: the snapshot wire, as native writes it (Task 12)', () => 
     expect(telemetry).toEqual(wire.telemetry);
   });
 
-  it('carry 6 knows each of the 21 vocabularies native writes, every word and no other', () => {
+  it('carry 6 knows each of the 22 vocabularies native writes, every word and no other', () => {
     const keys = Object.keys(vectors.vocabulary).sort();
-    expect(keys).toHaveLength(21);
+    expect(keys).toHaveLength(22);
     expect(Object.keys(WIRE_VOCABULARY).sort()).toEqual(keys);
     for (const [key, words] of Object.entries(vectors.vocabulary)) {
       const known = WIRE_VOCABULARY[key as keyof typeof WIRE_VOCABULARY];
@@ -497,6 +517,59 @@ describe('carries 2-6: the snapshot wire, as native writes it (Task 12)', () => 
     });
     expect(toEngineSnapshot({ ...wire, pairing: { ...wire.pairing, [key]: value } })).toBeNull();
   });
+
+  // Stage A task 3: only the word crosses. A word outside the six, or none, reads as off and the snapshot stands.
+  it.each(['loading', 'ready', 'stale', 'failed', 'refused'] as const)(
+    'reads the overlay word %s as sent',
+    (overlay) => {
+      expect(toEngineSnapshot(vectorWire(`paired-overlay-${overlay}`))?.pairing?.overlay).toBe(
+        overlay,
+      );
+    },
+  );
+
+  it.each([
+    ['an unknown word', 'sideways'],
+    ['an empty word', ''],
+    ['a number', 3],
+    ['null', null],
+    ['no overlay key', undefined],
+  ])('reads an overlay that is %s as off, and keeps the snapshot', (_why, overlay) => {
+    const wire = vectorWire('paired-overlay-ready');
+    const pairing: Record<string, unknown> = { ...wire.pairing, overlay };
+    if (overlay === undefined) delete pairing.overlay;
+    expect(toEngineSnapshot({ ...wire, pairing })?.pairing).toEqual(PAIRING);
+  });
+
+  // Stall fix C (R-S1, owner 2026-11-30): the held broadcast's viewers' picture is delayed, display only. True as sent;
+  // anything else reads as not delayed and the snapshot stands, as the overlay word does.
+  it('reads viewersDelayed true as sent', () => {
+    const wire = vectorWire('live-telemetry');
+    const broadcast = { ...(wire.broadcast as Record<string, unknown>), viewersDelayed: true };
+    expect(toEngineSnapshot({ ...wire, broadcast })?.broadcast).toEqual({
+      ...BROADCAST,
+      viewersDelayed: true,
+    });
+  });
+
+  it.each([
+    ['false', false],
+    ['a word', 'true'],
+    ['a number', 1],
+    ['null', null],
+    ['no viewersDelayed key', undefined],
+  ])(
+    'reads a viewersDelayed that is %s as false, and keeps the snapshot',
+    (_why, viewersDelayed) => {
+      const wire = vectorWire('live-telemetry');
+      const broadcast: Record<string, unknown> = {
+        ...(wire.broadcast as Record<string, unknown>),
+        viewersDelayed,
+      };
+      if (viewersDelayed === undefined) delete broadcast.viewersDelayed;
+      expect(toEngineSnapshot({ ...wire, broadcast })?.broadcast).toEqual(BROADCAST);
+    },
+  );
 
   // E2 (2026-11-17): the court's refused automatic start is display only, as next is: anything but one of the six words
   // native writes reads as none and the snapshot stands. The phone's own start refusals are not its words.

@@ -16,8 +16,11 @@ import com.seazn.capture.engine.capture.StreamerAdapter
 import com.seazn.capture.engine.capture.run.CoreCalls
 import com.seazn.capture.engine.core.Input
 import com.seazn.capture.engine.core.RecordEntry
+import com.seazn.capture.engine.core.Transition
 import com.seazn.capture.engine.endpoints.TlsGuard
 import com.seazn.capture.engine.http.HttpAdapter
+import com.seazn.capture.engine.overlay.PairingOverlay
+import com.seazn.capture.engine.overlay.ScoreOverlayHost
 import com.seazn.capture.engine.realtime.NudgeLink
 import com.seazn.capture.engine.realtime.OkHttpNudgeSockets
 import com.seazn.capture.engine.vendor.VendorLines
@@ -26,6 +29,7 @@ import com.seazn.capture.engine.watch.DeviceSampler
 import com.seazn.capture.engine.watch.MicWatch
 import com.seazn.capture.engine.watch.NetworkWatch
 import com.seazn.capture.engine.watch.PoseWatch
+import com.seazn.capture.engine.watch.TransitionWatch
 import expo.modules.kotlin.AppContext
 import io.github.komedia.komuxer.logger.KomuxerLogger
 import io.github.thibaultbee.streampack.core.logger.Logger
@@ -41,7 +45,7 @@ object EngineHost {
   val listener = OwnedSlot<(String, Map<String, Any?>) -> Unit>()
   val appContext = OwnedSlot<AppContext>()
 
-  private class Parts(val core: BridgeCore, val capture: Capture, val keeper: PairingKeeper, val record: RecordFile)
+  private class Parts(val core: BridgeCore, val capture: Capture, val keeper: PairingKeeper, val record: RecordFile, val overlay: PairingOverlay)
 
   @Volatile private var parts: Parts? = null
 
@@ -58,12 +62,23 @@ object EngineHost {
   /** The pairing's keeper, for the foreground service (Task 38). */
   fun keeper(context: Context): PairingKeeper = parts(context).keeper
 
+  /** Stage A, Task 7: the pairing's score page, for the preview, which sets itself again when its route moves. */
+  fun overlay(context: Context): PairingOverlay = parts(context).overlay
+
   /**
    * Re-review 4 cap: the app's return to the foreground (the module's lifecycle), for the capture's camera
    * rebuilds. Only a capture already built hears it: a foreground builds nothing.
    */
   fun foreground() {
     parts?.capture?.foreground()
+  }
+
+  /**
+   * Stall fix C: the app's activity lost or regained the foreground (the module's lifecycle: Home, the lock, another app),
+   * for the core's transition window. Dropped before the core exists: no broadcast is held then.
+   */
+  fun focus(gained: Boolean) {
+    parts?.core?.report(Input.Transitioned(if (gained) Transition.FOCUS_GAINED else Transition.FOCUS_LOST))
   }
 
   /** A glue line into the record, from any thread; dropped before the core exists. */
@@ -96,7 +111,11 @@ object EngineHost {
     val cameras = CameraAvailability()
     val pose = PoseWatch(app, { core.readiness(pose = it) }, ::line)
     // C6 carry: the build encodes the side held (CD42), the pose watch's, never a constant.
-    val capture = StreamerAdapter(app, FrameTally(), AttemptSignals(), cameras, coreCalls { core }, pose::side, cameraLosses, busyOpens)
+    // Stage A, Task 6: the pairing's score page, one source for every streamer. Task 7: what the page says reaches the
+    // session's overlay policy; a signal only follows a load, which the core asks for, so the core exists by then.
+    // Fix round 2: each word carries the core's number for the load it serves; the core drops any but the last load's.
+    val overlay = PairingOverlay { ScoreOverlayHost(app) { epoch, signal -> core.overlaySignal(epoch, signal) } }
+    val capture = StreamerAdapter(app, FrameTally(), AttemptSignals(), cameras, coreCalls { core }, pose::side, cameraLosses, busyOpens, overlay)
     val device = DeviceSampler(app, report, toCore)
     val keeper = keeper(app) { core }
     // Task 34: a debug build's seam may hold another HTTP path; a release build's never does.
@@ -104,7 +123,7 @@ object EngineHost {
     // Design 2026-11-24 §2.3: the nudge socket runs on the engine's thread, the one the core's commands reach it on.
     val nudges = NudgeLink(OkHttpNudgeSockets(), scheduler, AndroidClock::wallMs, report, toCore)
     val record = RecordFile(File(app.filesDir, "record"))
-    val platform = AndroidPlatform(capture, http, record, pose, device, keeper, ::emit, power = { PowerState.mode(app) }, nudges = nudges)
+    val platform = AndroidPlatform(capture, http, record, pose, device, keeper, ::emit, power = { PowerState.mode(app) }, nudges = nudges, overlay = overlay)
     core = BridgeCore.shared { core(app, scheduler, platform) }
     core.start()
     // Review C7 M-9: the core runs from here, so a throw must not end this build half done; core.log, as
@@ -115,7 +134,7 @@ object EngineHost {
       core.log("warn", "watch-failed", mapOf("action" to "exit-read", "error" to e.javaClass.simpleName))
     }
     startWatchers(app, cameras, capture, device, report, toCore)
-    return Parts(core, capture, keeper, record)
+    return Parts(core, capture, keeper, record, overlay)
   }
 
   /** CD32, I2: the AppContext is read at request time, so a JS reload's new module is the one asked. */
@@ -132,13 +151,14 @@ object EngineHost {
   /**
    * After `core.start()`, so their first reports are posted to a running engine. Inside the first build,
    * so CameraWatch feeds the capture's own [CameraAvailability] before any open (C6 carry): the capture
-   * opens only on the engine's word, which needs this build to have returned. The four live for the
+   * opens only on the engine's word, which needs this build to have returned. The five live for the
    * process: the contended set and the network must be true before the first pairing.
    */
   private fun startWatchers(app: Context, cameras: CameraAvailability, capture: StreamerAdapter, device: DeviceSampler, report: (Input) -> Unit, toCore: (RecordEntry) -> Unit) {
     CameraWatch(app, cameras, report, toCore, capture::cameraMayBeFree).start()
     MicWatch(app, capture::audioSessionId, MicSilenceWatch(), report, toCore).start()
     NetworkWatch(app, report, toCore).start()
+    TransitionWatch(app, report, toCore).start()
     device.start()
   }
 

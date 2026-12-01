@@ -7,6 +7,7 @@
   "autoAllowed": false,
   "destinationName": null,
   "overlayUrl": null,
+  "scoreSource": "phone",
   "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/7k3m9p2qx4tz/beats",
   "startUrl": "https://stg.seazn.club/api/v1/capture/codes/7k3m9p2qx4tz/start"
 }

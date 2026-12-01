@@ -6,11 +6,13 @@ import com.seazn.capture.engine.adapter.FrameCount
 import com.seazn.capture.engine.adapter.HttpOutcome
 import com.seazn.capture.engine.adapter.HttpRequest
 import com.seazn.capture.engine.adapter.JsonReader
+import com.seazn.capture.engine.adapter.PageOrder
 import com.seazn.capture.engine.adapter.Platform
 import com.seazn.capture.engine.adapter.PlatformFacts
 import com.seazn.capture.engine.core.Command
 import com.seazn.capture.engine.core.Input
 import com.seazn.capture.engine.core.LinkCounters
+import com.seazn.capture.engine.core.OverlayTargets
 import com.seazn.capture.engine.core.PairRequest
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -97,6 +99,13 @@ class ScriptedPlatform(private val server: ScriptedServer, private val write: (S
   override fun recordLine(line: String, seq: Long) = write(Protocol.encode("record", mapOf("line" to line, "seq" to seq.toDouble())))
 
   override fun acked(seq: Int) = write(Protocol.encode("ack", mapOf("seq" to seq.toDouble())))
+
+  /** Stage A: the host has no page host; an order is a diagnostic, its URL never printed (PageOrder masks it). */
+  override fun overlay(order: PageOrder) = diagnostic("overlay $order")
+
+  override fun overlayTargets(targets: OverlayTargets) = diagnostic("overlay targets $targets")
+
+  override fun overlayRoute(routed: Boolean) = diagnostic("overlay route $routed")
 
   fun shutdown() {
     executor.shutdownNow()

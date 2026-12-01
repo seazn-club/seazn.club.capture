@@ -1,5 +1,5 @@
 {
-  "about": "GET code's 2xx bodies, read by Bodies.code (Kotlin only: JS never reads cred). Each case is base, with override's keys set and remove's keys deleted, read with env (the file's env unless the case names one). expected names the CodeAnswer and its decisive fields. Made-up values; base is a schema-valid capture-descriptor.v1 warming body. Change only with Bodies.kt.",
+  "about": "GET code's 2xx bodies, read by Bodies.code (Kotlin only: JS never reads cred). Each case is base, with override's keys set and remove's keys deleted, read with env (the file's env unless the case names one). expected names the CodeAnswer and its decisive fields. Made-up values; base is a schema-valid capture-descriptor.v1 warming body. Change only with Bodies.kt. expected.scoreSource is the descriptor's overlay source as read ('phone', 'server', or null when either field is missing or unreadable); the overlayUrl is a credential and is never in an expected object.",
   "env": "staging",
   "base": {
     "state": "warming",
@@ -20,6 +20,7 @@
     "preferred": "srt",
     "playbackUrl": "https://customer-x.cloudflarestream.com/a1b2c3d4e5f60718293a4b5c6d7e8f90/manifest/video.m3u8",
     "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+    "scoreSource": "phone",
     "holdWindowSeconds": {
       "srt": 183,
       "rtmps": 180
@@ -46,7 +47,8 @@
         "primary": "srt",
         "fallback": "rtmps",
         "srtOffered": true,
-        "scoreUpdates": "realtime"
+        "scoreUpdates": "realtime",
+        "scoreSource": "phone"
       }
     },
     {
@@ -60,7 +62,8 @@
         "primary": "rtmps",
         "fallback": "srt",
         "srtOffered": true,
-        "scoreUpdates": "realtime"
+        "scoreUpdates": "realtime",
+        "scoreSource": "phone"
       }
     },
     {
@@ -81,7 +84,8 @@
         "primary": "rtmps",
         "fallback": null,
         "srtOffered": false,
-        "scoreUpdates": "realtime"
+        "scoreUpdates": "realtime",
+        "scoreSource": "phone"
       }
     },
     {
@@ -131,7 +135,8 @@
         "primary": "srt",
         "fallback": "rtmps",
         "srtOffered": true,
-        "scoreUpdates": "realtime"
+        "scoreUpdates": "realtime",
+        "scoreSource": "phone"
       }
     },
     {
@@ -216,7 +221,8 @@
         "primary": "srt",
         "fallback": "rtmps",
         "srtOffered": true,
-        "scoreUpdates": "realtime"
+        "scoreUpdates": "realtime",
+        "scoreSource": "phone"
       }
     },
     {
@@ -381,7 +387,8 @@
         "primary": "srt",
         "fallback": "rtmps",
         "srtOffered": true,
-        "scoreUpdates": "polled"
+        "scoreUpdates": "polled",
+        "scoreSource": "phone"
       }
     },
     {
@@ -594,7 +601,8 @@
         "primary": "srt",
         "fallback": "rtmps",
         "srtOffered": true,
-        "scoreUpdates": "realtime"
+        "scoreUpdates": "realtime",
+        "scoreSource": "phone"
       }
     },
     {
@@ -788,6 +796,64 @@
       "expected": {
         "answer": "unreadable",
         "problem": "playbackUrl"
+      }
+    },
+    {
+      "why": "Stage A: scoreSource server with its overlayUrl reads server",
+      "override": {
+        "scoreSource": "server"
+      },
+      "expected": {
+        "answer": "open",
+        "sid": "3f9a2c7e-8b14-4d5e-a6f7-0c1d2e3f4a5b",
+        "primary": "srt",
+        "fallback": "rtmps",
+        "srtOffered": true,
+        "scoreUpdates": "realtime",
+        "scoreSource": "server"
+      }
+    },
+    {
+      "why": "Stage A: an unknown scoreSource reads no overlay, and the broadcast still opens",
+      "override": {
+        "scoreSource": "camera"
+      },
+      "expected": {
+        "answer": "open",
+        "sid": "3f9a2c7e-8b14-4d5e-a6f7-0c1d2e3f4a5b",
+        "primary": "srt",
+        "fallback": "rtmps",
+        "srtOffered": true,
+        "scoreUpdates": "realtime",
+        "scoreSource": null
+      }
+    },
+    {
+      "why": "Stage A: scoreSource without overlayUrl reads no overlay",
+      "override": {},
+      "remove": ["overlayUrl"],
+      "expected": {
+        "answer": "open",
+        "sid": "3f9a2c7e-8b14-4d5e-a6f7-0c1d2e3f4a5b",
+        "primary": "srt",
+        "fallback": "rtmps",
+        "srtOffered": true,
+        "scoreUpdates": "realtime",
+        "scoreSource": null
+      }
+    },
+    {
+      "why": "Stage A: overlayUrl without scoreSource reads no overlay",
+      "override": {},
+      "remove": ["scoreSource"],
+      "expected": {
+        "answer": "open",
+        "sid": "3f9a2c7e-8b14-4d5e-a6f7-0c1d2e3f4a5b",
+        "primary": "srt",
+        "fallback": "rtmps",
+        "srtOffered": true,
+        "scoreUpdates": "realtime",
+        "scoreSource": null
       }
     }
   ]

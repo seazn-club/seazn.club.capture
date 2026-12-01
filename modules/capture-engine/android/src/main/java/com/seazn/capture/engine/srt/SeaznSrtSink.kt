@@ -139,7 +139,7 @@ class SeaznSrtSink(
   fun counters(forAttempt: Int): LinkCounters? {
     if (attemptId != forAttempt) return null
     val stats = socket?.bistats(clear = false, instantaneous = true) ?: return null // 1.10.1: bistats(Boolean, Boolean): Stats
-    // 1.10.1 Stats: byteSentTotal and pktSentTotal Long; pktRetransTotal, pktSndDropTotal, pktSndLossTotal, msSndBuf Int; msRTT, mbpsBandwidth Double (N4).
+    // 1.10.1 Stats: byteSentTotal and pktSentTotal Long; pktRetransTotal, pktSndDropTotal, pktSndLossTotal, msSndBuf, byteSndBuf Int; msRTT, mbpsBandwidth Double (N4).
     return LinkCounters(
       stats.byteSentTotal,
       stats.pktSentTotal,
@@ -149,6 +149,7 @@ class SeaznSrtSink(
       stats.msRTT.toInt(),
       stats.msSndBuf.takeIf { it >= 0 },
       (stats.mbpsBandwidth * 1_000_000).toLong(),
+      stats.byteSndBuf.takeIf { it >= 0 }, // N62: the send buffer's bytes, for the srt-stats line
     )
   }
 

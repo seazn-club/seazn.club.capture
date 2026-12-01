@@ -104,6 +104,9 @@ sealed interface Input {
   /** Stall fix C: the screen went off or on, or the app's activity lost or regained the foreground ([Transitions]). */
   data class Transitioned(val transition: Transition) : Input
 
+  /** The glue's capture clock wrote a `pipeline-lag` line (stall fix D): it opens the `srt-stats` window ([SrtStats]). */
+  data object PipelineLagged : Input
+
   data class PlaylistFetched(val requestId: Int, val result: FetchResult) : Input
 
   data class HeartbeatAnswered(val beatId: Int, val response: HeartbeatResponse) : Input

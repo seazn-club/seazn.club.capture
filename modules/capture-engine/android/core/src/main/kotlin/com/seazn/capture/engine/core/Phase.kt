@@ -181,6 +181,8 @@ data class Session(
   val holdReleased: Boolean = false,
   /** Review I1: since when the delayed word ([DeliveryWatch.lagging]) has held outside every window; null with none. */
   val laggingSinceMs: Long? = null,
+  /** N62: the `srt-stats` window, kept across attempts, so a transition's lines run on through a reconnect. */
+  val srtStats: SrtStats = SrtStats(),
 )
 
 /** A live session that is not publishing now. It lasts until encoded frames advance again. */

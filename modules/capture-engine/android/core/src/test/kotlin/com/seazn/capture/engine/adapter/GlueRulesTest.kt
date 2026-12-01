@@ -1138,9 +1138,25 @@ class GlueRulesTest {
     val clock = code(glue("CaptureClockLine.kt"))
     assertTrue("private val lag = PipelineLag()" in clock)
     val frame = body(clock, "fun videoFrame(ptsUs: Long)")
-    val said = frame.indexOf("lag.frame(wallNowMs - epochMs, wallNowMs)?.let(line)")
+    val said = frame.indexOf("lag.frame(wallNowMs - epochMs, wallNowMs)?.let(::lagged)")
     assertTrue(said in 0 until frame.indexOf("if (!firstPending) return"), "every frame, not only an attempt's first: $frame")
     assertTrue("lag.newAttempt()" in body(clock, "fun newAttempt()"))
+  }
+
+  /**
+   * N62: the `srt-stats` window's rule and line are core's (`SrtStatsLineTest`); this pins its two inputs from the glue.
+   * Each `pipeline-lag` line is reported as [com.seazn.capture.engine.core.Input.PipelineLagged], after the line, with the
+   * adapter's own report; and the SRT reading carries libsrt's send-buffer bytes, a negative reading as none.
+   */
+  @Test
+  fun `N62 a pipeline-lag line opens the srt-stats window, and the SRT reading carries the send buffer's bytes`() {
+    val clock = code(glue("CaptureClockLine.kt"))
+    val lagged = body(clock, "private fun lagged(entry: RecordEntry)")
+    val written = lagged.indexOf("line(entry)")
+    assertTrue(written >= 0 && written < lagged.indexOf("report(Input.PipelineLagged)"), "the line, then the core's word: $lagged")
+    assertTrue("private val clock = CaptureClockLine(calls.line, calls.report)" in code(glue("StreamerAdapter.kt")), "the adapter's report")
+    val counters = body(code(glue("SeaznSrtSink.kt")), "fun counters(forAttempt: Int): LinkCounters?")
+    assertTrue("stats.byteSndBuf.takeIf { it >= 0 }," in counters, "libsrt's byteSndBuf, never a negative reading: $counters")
   }
 
   /**

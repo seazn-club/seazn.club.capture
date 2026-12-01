@@ -47,6 +47,8 @@ data class LinkCounters(
   val sendBufferMs: Int?,
   /** SRT's bandwidth estimate. It sizes a cut and never triggers one (F-P5-5). */
   val bandwidthBps: Long?,
+  /** SRT's `byteSndBuf`, the bytes waiting in the send buffer, for the `srt-stats` line (N62). RTMPS has none. */
+  val sendBufferBytes: Int? = null,
 )
 
 /** One reading of the link, as deltas since the last one. */

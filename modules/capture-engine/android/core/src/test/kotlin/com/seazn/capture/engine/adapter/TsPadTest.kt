@@ -247,7 +247,8 @@ class TsPadTest {
   /**
    * ISO/IEC 14496-3 4.4.2.1 raw_data_block, read up to its first element that is not a fill: each element's 3-bit id;
    * ID_FIL (6) is a 4-bit count, 15 escaping to 14 + an 8-bit count, then that many bytes of extension_payload, here
-   * EXT_FILL (0000), fill_nibble 0000 and fill_byte 0xA5 each. The rest must start on a byte, and is returned.
+   * EXT_FIL (0000) and its other_bits, as TsPad writes them: 4 zero bits, then 0xA5 bytes. The rest must start on a byte,
+   * and is returned.
    */
   private fun fillsThenRest(block: ByteArray): ByteArray {
     var bit = 0
@@ -265,9 +266,9 @@ class TsPadTest {
       var count = read(4)
       if (count == 15) count += read(8) - 1
       if (count > 0) {
-        assertEquals(0, read(4), "EXT_FILL")
-        assertEquals(0, read(4), "fill_nibble")
-        repeat(count - 1) { assertEquals(0xA5, read(8), "fill_byte") }
+        assertEquals(0, read(4), "EXT_FIL")
+        assertEquals(0, read(4), "other_bits, the first 4")
+        repeat(count - 1) { assertEquals(0xA5, read(8), "other_bits, a byte") }
       }
       fills++
     }

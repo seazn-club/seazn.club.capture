@@ -14,10 +14,14 @@ import java.nio.ByteBuffer
  *   `0x80`) after the access unit's last byte, which follows its slice as the standard requires. Only a non-key frame:
  *   a keyframe's SPS and PPS are put first by `TsMuxer` and it is never small. Only Annex-B as MediaCodec writes it (a
  *   start code first) with a slice in it; anything else is left as it came.
- * - AAC (ISO/IEC 14496-3 4.4.2.1, 4.5.2.9): fill elements (`ID_FIL`, `EXT_FILL`) ahead of the raw_data_block's own
- *   elements: seven empty ones (7 bits each) and one escaped one (15 bits) make 8 whole bytes, then its 14 to 269 payload
- *   bytes, so the frame's own bits stay byte-aligned. The raw block cannot be walked to its `ID_END` without decoding
- *   it, so the fill goes first; a decoder reads fill elements wherever they stand. An empty frame is left alone.
+ * - AAC (ISO/IEC 14496-3 4.4.2.1, 4.5.2.9): fill elements (`ID_FIL`) ahead of the raw_data_block's own elements:
+ *   seven empty ones (7 bits each) and one escaped one (15 bits) make 8 whole bytes, then its 14 to 269 payload bytes,
+ *   so the frame's own bits stay byte-aligned. The payload is an extension_payload of type `EXT_FIL` (0000), whose
+ *   remaining bits are `other_bits`, any value, skipped unread; we write 4 zero bits and then 0xA5 bytes, the values
+ *   `EXT_FILL_DATA` (0001) requires of its `fill_nibble` and `fill_byte`s. Kept as `EXT_FIL`, the bytes proven on 3.2.1's
+ *   bytecode (N57's B1), since `EXT_FILL_DATA` adds only a value a decoder may check (review minor 5). The raw block
+ *   cannot be walked to its `ID_END` without decoding it, so the fill goes first; a decoder reads fill elements wherever
+ *   they stand. An empty frame is left alone.
  * Pure: no Android, so the JVM tests run it through a port of 3.2.1's writer. It returns a fresh array's buffer and never
  * calls `ByteBuffer.flip`, whose covariant return a JDK 17 build would bind and an older Android may lack.
  */
@@ -48,7 +52,7 @@ object TsPad {
     val out = ByteArray(fill + size)
     EMPTY_FILLS.copyInto(out)
     out[EMPTY_FILLS.size] = (payload - ESCAPED).toByte()
-    out[EMPTY_FILLS.size + 1] = EXT_FILL
+    out[EMPTY_FILLS.size + 1] = EXT_FIL
     out.fill(FILL_BYTE, EMPTY_FILLS.size + 2, fill)
     frame.duplicate().get(out, fill, size)
     return ByteBuffer.wrap(out)
@@ -103,10 +107,10 @@ object TsPad {
   /** count 15 with an escape byte e is 15 + e - 1 payload bytes. */
   private const val ESCAPED = 14
 
-  /** extension_type EXT_FILL (0000) and fill_nibble (0000). */
-  private const val EXT_FILL: Byte = 0
+  /** extension_type EXT_FIL (0000), then the first 4 of its other_bits, zero. */
+  private const val EXT_FIL: Byte = 0
 
-  /** fill_byte, `10100101`. */
+  /** The rest of EXT_FIL's other_bits, a byte at a time: `10100101`, EXT_FILL_DATA's fill_byte, though any would do. */
   private const val FILL_BYTE: Byte = 0xA5.toByte()
 
   /** The 8 header bytes and an escaped fill's smallest payload, 14. */

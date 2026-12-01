@@ -124,9 +124,10 @@ drops, so there was no bitrate cut. The 20 s playlist stall before the restart w
 Both are built on `fix/stall-egress-slate`, device-unproven:
 
 - **N62, `srt-stats`:** libsrt's sender counters once a second on SRT, for 30 s after each transition, connection start
-  and `pipeline-lag` line.
-- **N57, proven and padded:** on 3.2.1's own bytecode, a still 1280×720 slate's 6 s came out as 4 of 180 frames to
-  ffprobe, and 6 s of silent AAC as no audio at all. With every frame under one packet padded before the muxer (a
+  and `pipeline-lag` line; past 120 lines in one open stretch, one per 10 s until it closes.
+- **N57, proven and padded:** on 3.2.1's own bytecode, a still 1280×720 slate's 6 s from libx264 came out as 4 of 180
+  frames to ffprobe, and 6 s of ffmpeg's silent AAC as no audio at all (whether the phone's MediaCodec AAC frames on a
+  muted microphone are that small is unread). With every frame under one packet padded before the muxer (a
   filler NAL after a P-frame, fill elements ahead of an AAC block), all 180 and 283 frames read, decoding to the same
   pictures and samples. One `ts-pad` line per connection that padded.
 
@@ -164,7 +165,8 @@ including pre-merge item 1) and N57 (the stuffing, the slate). New:
 
 - **The next PR** (the owner's ruling, 2026-12-01): the per-second egress line around a transition, and the slate
   frame-size fix. Built on `fix/stall-egress-slate` (N62, N57). Its phone round: a lock's `srt-stats` lines, a slate
-  stretch that plays whole, a muted-microphone stretch that keeps its audio, and the `ts-pad` lines.
+  stretch that plays whole, the AAC frame sizes on a muted microphone, a muted-microphone stretch that keeps its audio,
+  and the `ts-pad` lines.
 - **The direct route's recreate** on air (N59), a follow-up.
 - **A court's Stop after the refused reset** (N61): not run on a device.
 - **Deferred minors of the stall fix (ledger):** M2, the delayed line clears about 60 s after growth stops while viewers

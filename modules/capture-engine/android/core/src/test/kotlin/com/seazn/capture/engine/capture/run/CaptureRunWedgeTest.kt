@@ -3,6 +3,7 @@ package com.seazn.capture.engine.capture.run
 import com.seazn.capture.engine.adapter.PermanentPlatformFailure
 import com.seazn.capture.engine.core.Command
 import com.seazn.capture.engine.core.ConnectFailure
+import com.seazn.capture.engine.core.EndReason
 import com.seazn.capture.engine.core.Input
 import com.seazn.capture.engine.core.RecordEntry
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -73,6 +74,79 @@ class CaptureRunWedgeTest : CaptureRunTestKit() {
       does(s, Command.Rebuild(2, connect(3)))
       val timed = RecordEntry("capture-rebuilt", listOf("action" to "no-first-frame", "ms" to 37L))
       assertEquals(listOf(timed, line("gate-timeout")), rebuilt(s))
+    }
+
+  // --- Review minor 4: a stop outside a reconnect whose gate is not confirmed rebuilds, as a reopen does ---
+
+  /** Attempt 1's stop, then the streamer released and built afresh at the side held. */
+  private val stoppedAndRebuilt = listOf("stop 1", "stop done", "release", "release done", "build $left", "build done")
+
+  @Test
+  fun `a Stop whose gate the GL thread did not confirm rebuilds the streamer - the next broadcast gets a new GL thread`() =
+    runTest {
+      val s = opened()
+      does(s, connect(1))
+      s.parts.gateConfirms = false
+      s.parts.log.clear()
+      does(s, Command.StopBroadcast)
+      assertEquals(stoppedAndRebuilt + "after", s.parts.log)
+      assertEquals(listOf(line("gate-timeout")), rebuilt(s))
+      s.parts.gateConfirms = true
+      s.parts.log.clear()
+      does(s, connect(2)) // a court's next match
+      assertEquals(listOf("before 2", "start 2", "start done"), s.parts.log, "on the new streamer, nothing stopped first")
+    }
+
+  @Test
+  fun `an End whose gate is not confirmed rebuilds nothing - the release follows it`() =
+    runTest {
+      val s = opened()
+      does(s, connect(1))
+      s.parts.gateConfirms = false
+      s.parts.log.clear()
+      does(s, Command.End(EndReason.OPERATOR_STOPPED))
+      assertEquals(listOf("stop 1", "stop done", "after"), s.parts.log)
+      assertEquals(emptyList(), rebuilt(s))
+    }
+
+  @Test
+  fun `a Disconnect whose gate is not confirmed rebuilds - one for an attempt not held stops nothing`() =
+    runTest {
+      val s = opened()
+      does(s, connect(1))
+      s.parts.gateConfirms = false
+      s.parts.log.clear()
+      does(s, Command.Disconnect(1))
+      assertEquals(stoppedAndRebuilt, s.parts.log)
+      assertEquals(listOf(line("gate-timeout")), rebuilt(s))
+      s.parts.log.clear()
+      does(s, Command.Disconnect(1))
+      assertEquals(emptyList(), s.parts.log, "nothing held: nothing stopped, nothing rebuilt")
+    }
+
+  @Test
+  fun `a connect that replaces an attempt whose gate is not confirmed rebuilds first - and a build that fails answers it as nothing held`() =
+    runTest {
+      val s = opened()
+      does(s, connect(1))
+      s.parts.gateConfirms = false
+      s.parts.log.clear()
+      does(s, connect(2))
+      assertEquals(stoppedAndRebuilt + listOf("before 2", "start 2", "start done"), s.parts.log)
+      s.parts.builds += Built.Failed("0", cameraInUse, encoder = false, error = RuntimeException("Camera already in use"))
+      does(s, connect(3))
+      val failed = s.told.reports.filterIsInstance<Input.ConnectFailed>()
+      assertEquals(listOf(3 to ConnectFailure.UNHELD), failed.map { it.attemptId to it.failure })
+      assertEquals(listOf(line("gate-timeout"), line("gate-timeout")), rebuilt(s))
+    }
+
+  @Test
+  fun `a Stop, a Disconnect and a replacing connect whose gate is confirmed rebuild nothing`() =
+    runTest {
+      val s = opened()
+      does(s, connect(1), Command.StopBroadcast, connect(2), Command.Disconnect(2), connect(3), connect(4))
+      assertEquals(emptyList(), rebuilt(s))
+      assertEquals(0, s.parts.log.count { it == "release" })
     }
 
   @Test

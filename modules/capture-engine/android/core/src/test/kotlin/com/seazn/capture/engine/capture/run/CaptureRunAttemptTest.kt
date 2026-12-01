@@ -303,6 +303,34 @@ class CaptureRunAttemptTest : CaptureRunTestKit() {
       assertEquals(2, checked, "both cases ran")
     }
 
+  /**
+   * Review minor 4: the abandoned start's late stop is a stop like any other; one whose encoder gate the GL thread did
+   * not confirm rebuilds the streamer, so the next attempt has a GL thread that is not stuck.
+   */
+  @Test
+  fun `S9 an abandoned start's late stop whose gate is not confirmed rebuilds the streamer`() =
+    runTest {
+      val pool = Executors.newFixedThreadPool(2)
+      val freed = CountDownLatch(1)
+      try {
+        val s = blockedStarts(pool, freed)
+        s.parts.gateConfirms = false
+        s.run.execute(connect(1))
+        pumpReal(forMs = 200)
+        advanceTimeBy(SessionMachine.CONNECT_TIMEOUT_MS)
+        runCurrent()
+        freed.countDown()
+        pumpReal { "stop done" in s.parts.log }
+        advanceUntilIdle()
+        assertEquals(listOf("stop -", "stop done", "release", "release done"), s.parts.log.dropWhile { it != "stop -" }.take(4), "${s.parts.log}")
+        assertEquals(listOf(RecordEntry("capture-rebuilt", listOf("action" to "gate-timeout"))), s.told.lines.filter { it.kind == "capture-rebuilt" })
+        assertTrue(s.parts.held, "built afresh")
+      } finally {
+        freed.countDown()
+        pool.shutdownNow()
+      }
+    }
+
   // --- The broadcast's end, and the commands passed through ---
 
   @Test

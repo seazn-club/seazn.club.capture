@@ -785,18 +785,12 @@ internal object Timers {
     val (watchdog, verdict) = phase.watchdog.tick(now.monoMs, phase.session.camera.slateOnAir)
     val watched = phase.copy(watchdog = watchdog)
     if (verdict is StallVerdict.Rebuild) return rebuild(watched, verdict, now)
-    // S2: a not-delivered restart whose backoff is over.
-    // Review of batch 2, item 5: a link that turned poor inside the wait is the phone's, so it goes at once.
-    // Stall fix C, R-S1: a waiting restart, whichever ladder it waits on, goes only once a transition's window is over.
-    val quiet = Transitions.quiet(watched.session.transitionAtMs, now.monoMs)
-    if (!quiet && watched.restartAtMs?.let { now.monoMs >= it || Deliveries.poorLinkDue(watched, now) } == true) {
-      return Deliveries.restart(watched.copy(restartAtMs = null, recoveredAtMs = null), now)
-    }
-    if (!quiet) Deliveries.recovered(watched, now)?.let { return it }
+    val (waited, gone) = Deliveries.waited(watched, now)
+    if (gone != null) return gone
     // Publishing time counts only while frames advance: our own reopen or switch pauses it until the
     // camera's first frame, so a pause of ours never reads as Cloudflare falling behind.
-    val (delivery, requests) = watched.session.delivery.tick(now.monoMs, watchdog.advancing(now.monoMs))
-    val polled = watched.copy(session = watched.session.copy(delivery = delivery))
+    val (delivery, requests) = waited.session.delivery.tick(now.monoMs, watchdog.advancing(now.monoMs))
+    val polled = waited.copy(session = waited.session.copy(delivery = delivery))
     return Step(polled, requests.map { Command.FetchPlaylist(it.id, it.url) })
   }
 
@@ -953,18 +947,46 @@ internal object Deliveries {
     }
     val updated = phase.copy(session = next, restartAtMs = waiting, recoveredAtMs = phase.recoveredAtMs?.takeIf { waiting != null })
     // A restart already waits: the looks inside its wait say nothing more.
-    if (verdict == null || waiting != null) return Step(updated, commands)
+    if (waiting != null) return Step(updated, commands)
     // Stall fix C, R-S1 ("Wait, don't restart"): a clean upload whose playlist falls behind is waited out, with no
     // restart; the picture reads delayed ([Projection.viewersDelayed]). A restart throws away what Cloudflare holds.
-    if (verdict.cause == NotDeliveredCause.LAGGING && !ownLinkFailing(updated, now)) return Step(updated, commands)
-    // R-S1: never within TRANSITION_QUIET_MS of a lock, a wake or a focus change; the next look after it judges again.
-    val transitionAtMs = updated.session.transitionAtMs
-    if (Transitions.quiet(transitionAtMs, now.monoMs)) {
-      val leftMs = transitionAtMs!! + Transitions.TRANSITION_QUIET_MS - now.monoMs
-      return Step(updated, commands + record("restart-held", "cause" to verdict.cause, "ms" to leftMs))
+    val judging = verdict?.takeUnless { it.cause == NotDeliveredCause.LAGGING && !ownLinkFailing(updated, now) }
+    if (judging != null) return judged(updated, judging, commands, now)
+    // Review M3: a playlist seen delivering ends a row of holds, so a later hold counts its 30 s from its own start.
+    return Step(if (watch.delivery == Delivery.OK) updated.copy(session = Transitions.ended(next)) else updated, commands)
+  }
+
+  /**
+   * R-S1: never within TRANSITION_QUIET_MS of a lock, a wake or a focus change; the next look after it judges again.
+   * Review M3: a verdict held [Transitions.HOLD_LIMIT_MS] in a row is judged anyway.
+   */
+  private fun judged(onAir: Phase.OnAir, verdict: NotDelivered, commands: List<Command>, now: Now): Step {
+    val holding = Transitions.holding(onAir.session, now.monoMs)
+    if (holding == Holding.HELD) {
+      val held = record("restart-held", "cause" to verdict.cause, "ms" to Transitions.leftMs(onAir.session, now.monoMs))
+      return Step(onAir.copy(session = Transitions.held(onAir.session, now.monoMs)), commands + held)
     }
-    val judged = notDelivered(updated, verdict, now)
-    return judged.copy(commands = commands + judged.commands)
+    val (session, lines) = Transitions.freed(onAir.session, holding, now.monoMs)
+    val step = notDelivered(onAir.copy(session = session), verdict, now)
+    return step.copy(commands = commands + lines + step.commands)
+  }
+
+  /**
+   * The on-air tick's waiting restart. S2: a not-delivered restart whose backoff is over. Review of batch 2, item 5: a
+   * link that turned poor inside the wait is the phone's, so it goes at once. Stall fix C, R-S1: a waiting restart,
+   * whichever ladder it waits on, goes only once a transition's window is over, or once it has been held
+   * [Transitions.HOLD_LIMIT_MS] in a row (review M3). The phase to go on with, and the step when a restart went.
+   */
+  fun waited(onAir: Phase.OnAir, now: Now): Pair<Phase.OnAir, Step?> {
+    val holding = Transitions.holding(onAir.session, now.monoMs)
+    val due = onAir.restartAtMs?.let { now.monoMs >= it || poorLinkDue(onAir, now) } == true
+    if (holding == Holding.HELD) return (if (due) onAir.copy(session = Transitions.held(onAir.session, now.monoMs)) else onAir) to null
+    val (session, lines) = Transitions.freed(onAir.session, holding, now.monoMs)
+    val freed = onAir.copy(session = session)
+    // Outside every window the row is over; a row that ran out waits for something to go, and its line goes with it.
+    val step = (if (due) restart(freed.copy(restartAtMs = null, recoveredAtMs = null), now) else recovered(freed, now))
+      ?: return (if (holding == Holding.CLEAR) freed else onAir) to null
+    return freed to step.copy(commands = lines + step.commands)
   }
 
   /**

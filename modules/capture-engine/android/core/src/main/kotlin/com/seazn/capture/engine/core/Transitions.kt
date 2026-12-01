@@ -22,8 +22,44 @@ internal object Transitions {
   /** The brief's "about 10 s": the starvation lasts up to 2 s and Cloudflare's playlist lists late segments later. */
   const val TRANSITION_QUIET_MS = 10_000L
 
+  /** Review M3 (the controller's ruling): a restart held this long in a row goes anyway. */
+  const val HOLD_LIMIT_MS = 30_000L
+
   /** Inside the window of the transition at [atMs], or none heard ([atMs] null). */
   fun quiet(atMs: Long?, nowMs: Long): Boolean = atMs != null && nowMs - atMs < TRANSITION_QUIET_MS
+
+  /**
+   * Whether a restart due at [nowMs] waits: outside every window it goes ([Holding.CLEAR]); inside one it is held, until
+   * restarts have been held [HOLD_LIMIT_MS] in a row ([Holding.RELEASED], review M3), so transitions under 10 s apart
+   * never hold a real stall for good. A released row holds nothing more, a verdict's backoff wait included, until it
+   * ends ([ended]).
+   */
+  fun holding(session: Session, nowMs: Long): Holding =
+    when {
+      !quiet(session.transitionAtMs, nowMs) -> Holding.CLEAR
+      session.holdingSinceMs?.let { nowMs - it >= HOLD_LIMIT_MS } == true -> Holding.RELEASED
+      else -> Holding.HELD
+    }
+
+  /** A restart is held now: the count starts at the first hold of a row. */
+  fun held(session: Session, nowMs: Long): Session = session.copy(holdingSinceMs = session.holdingSinceMs ?: nowMs)
+
+  /** The row is over: a window passed, or the playlist was seen delivering. */
+  fun ended(session: Session): Session = session.copy(holdingSinceMs = null, holdReleased = false)
+
+  /** A restart goes now ([holding] CLEAR or RELEASED): outside a window the row ends; a row that ran out says so once. */
+  fun freed(session: Session, holding: Holding, nowMs: Long): Pair<Session, List<Command>> =
+    when {
+      holding == Holding.CLEAR -> ended(session) to emptyList()
+      session.holdReleased -> session to emptyList()
+      else -> {
+        val line = RecordEntry("restart-released", listOf("ms" to nowMs - (session.holdingSinceMs ?: nowMs)))
+        session.copy(holdReleased = true) to listOf(Command.Record(line))
+      }
+    }
+
+  /** How long the window of the session's last transition has left at [nowMs]. */
+  fun leftMs(session: Session, nowMs: Long): Long = (session.transitionAtMs ?: nowMs) + TRANSITION_QUIET_MS - nowMs
 
   /**
    * A held broadcast keeps when its last transition came; with none held there is nothing a window could hold. Stall fix
@@ -36,4 +72,11 @@ internal object Transitions {
     val session = phase.session ?: return Step(phase, line)
     return Step(phase.withSession(session.copy(transitionAtMs = now.monoMs)), line)
   }
+}
+
+/** Review M3: what a transition's window does to a restart due now. */
+enum class Holding {
+  CLEAR,
+  HELD,
+  RELEASED,
 }

@@ -85,15 +85,18 @@ is the only way off a court. A pairing is a court's exactly when native's
 decides it.
 
 No accounts, no login, no fixture browsing, no chat, no replays, no gallery,
-no in-app payments, and no upload but one: the session record, sent to Seazn
-on the operator's tap (R3 of the D3 findings design; owner, 2026-10-11), not
-by itself (an automatic upload is out of scope). It posts to the web's record
-contract (vendored at web `f0feab16c`), behind `FEATURES.recordSend`, which is
-on: asked whether to turn Send record on with the endpoint on staging, the
-owner chose "On now (Recommended)" in the session on 2026-10-12. Push alerts
-would go only to phones holding a Match Day code (ruling 11 named Dashboard
-codes; the third mode was renamed, S4 design §2) and are deferred: none is
-built.
+no in-app payments, and no upload but two. The first is the session record,
+sent to Seazn on the operator's tap (R3 of the D3 findings design; owner,
+2026-10-11), not by itself (an automatic upload is out of scope). It posts to
+the web's record contract (vendored at web `f0feab16c`), behind
+`FEATURES.recordSend`, which is on: asked whether to turn Send record on with
+the endpoint on staging, the owner chose "On now (Recommended)" in the session
+on 2026-10-12. The second is the sponsor proof: while a phone-scored stream
+shows a sponsor card, native sends, by itself and once per card, a picture of
+the score and sponsor layer alone with the card's times, never a camera pixel
+(sponsor airtime design, 2026-11-30). Push alerts would go only to phones
+holding a Match Day code (ruling 11 named Dashboard codes; the third mode was
+renamed, S4 design §2) and are deferred: none is built.
 
 **Remote Scoring** is a working mode (S2; design
 `docs/specs/2026-11-01-s2-remote-scoring-design.md`, plan S2-1). Its taps,

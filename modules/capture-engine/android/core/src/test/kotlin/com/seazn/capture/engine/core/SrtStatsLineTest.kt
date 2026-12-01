@@ -180,7 +180,8 @@ class SrtStatsLineTest {
     rig.advance(60_000) // 30 s after the last opener the window closes
     val before = rig.lines().size
     check(rig.lines().takeLast(2).all { it.field("sinceLastMs") == 10_000L }) { "capped before it closed" }
-    rig.send(Input.Transitioned(Transition.SCREEN_OFF))
+    // A lag line, not a transition: a transition starts a new stretch anyway, and this is the closed window's rule.
+    rig.send(Input.PipelineLagged)
     rig.advance(45_000)
     assertEquals(List(30) { steadySecond() }, rig.lines().drop(before).map { it.fields })
   }

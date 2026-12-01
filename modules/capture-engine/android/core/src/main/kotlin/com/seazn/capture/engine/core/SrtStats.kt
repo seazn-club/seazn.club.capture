@@ -17,10 +17,13 @@ package com.seazn.capture.engine.core
  * A standing pipeline lag (a line every 10 s) or a reconnect loop keeps a window open for as long as it lasts, about
  * 3,600 lines an hour. So past [STRETCH_LINES] lines in one stretch (from a window opening while none was open, or from
  * the last [Transition], until it closes) a line is written only [CAPPED_MS] after the last, carrying the readings held
- * since (review minor 2). A transition starts a new stretch even inside an open window ([transitioned]), so a lock or a
- * focus change always gets its seconds one by one: in R-QDX4 a stretch open since about the first lock reached the cap
- * 6 s into the slate, which then got one line per 10 s. A `pipeline-lag` line or a connect inside an open window does
- * not: those are what a standing lag and a reconnect loop repeat.
+ * since (review minor 2). A transition starts a new stretch even inside an open window ([transitioned]), so the seconds
+ * after a lock or a focus change get a line each again, but for the first: inside a capped stretch it carries every
+ * reading held since the last line, a span of up to [CAPPED_MS]. In R-QDX4 a stretch open since about the first lock
+ * reached the cap 6 s into the slate, which then got one line per 10 s. A `pipeline-lag` line or a connect inside an
+ * open window does not start one: those are what a standing lag and a reconnect loop repeat. A run of transitions is not
+ * capped (one a second at most from the link reading, about 3,600 lines an hour): the record file's own size bound and
+ * Send record's cut, which puts `srt-stats` last with StreamPack's lines, hold it. Device-unproven: core's tests only.
  *
  * capture-record.v1 has no key of its own for most of these, so each takes the contract's key that fits (never a new
  * one, which the web refuses): `sent` packets sent, `dropped` sender drops (libsrt's too-late ones and our full send

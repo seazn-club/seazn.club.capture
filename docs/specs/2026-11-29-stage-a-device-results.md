@@ -121,6 +121,15 @@ drops, so there was no bitrate cut. The 20 s playlist stall before the restart w
   began. N57 (StreamPack's stuffing overwrites the header of any frame that fits one TS packet, and a still slate under
   VBR makes tiny P-frames) is the suspect, unproven: no frame sizes were read. The next PR's slate frame-size fix.
 
+Both are built on `fix/stall-egress-slate`, device-unproven:
+
+- **N62, `srt-stats`:** libsrt's sender counters once a second on SRT, for 30 s after each transition, connection start
+  and `pipeline-lag` line.
+- **N57, proven and padded:** on 3.2.1's own bytecode, a still 1280×720 slate's 6 s came out as 4 of 180 frames to
+  ffprobe, and 6 s of silent AAC as no audio at all. With every frame under one packet padded before the muxer (a
+  filler NAL after a P-frame, fill elements ahead of an AAC block), all 180 and 283 frames read, decoding to the same
+  pictures and samples. One `ts-pad` line per connection that padded.
+
 ## Device-only claims: confirmed or not
 
 | Claim                                                                   | Result                         | Evidence                                                                                                                                                                                    |
@@ -134,7 +143,7 @@ drops, so there was no bitrate cut. The 20 s playlist stall before the restart w
 | No camera recreate on air, routed (`KeptPreview`)                       | **Confirmed**                  | R-2Q5Q (ledger) and R-NDKT (logcat); N59                                                                                                                                                    |
 | A lock on air no longer costs the viewers' picture (N55, N56)           | **Not met**                    | R-NDKT: about 3 s at the first lock, about 13 s plus 25 s at the third                                                                                                                      |
 | Thread priority (part A) is what fixes the starvation                   | **Not proven**                 | The encoder held 30 fps through the third lock; codec callbacks on the main looper stay a question for a Perfetto trace (N56)                                                               |
-| N57 on the slate                                                        | **Suspect**                    | The slate plays, about 17 of 43 s lost; the muted-microphone stretch was not run                                                                                                            |
+| N57 on the slate                                                        | **Suspect**                    | The slate plays, about 17 of 43 s lost; the muted-microphone stretch was not run. Since proven on the JVM against 3.2.1's bytecode and padded on `fix/stall-egress-slate`; device open      |
 | The delayed line's orange on the real strip; R-S2's freeze while locked | **Not recorded** in this round | —                                                                                                                                                                                           |
 
 ## Findings
@@ -148,11 +157,14 @@ including pre-merge item 1) and N57 (the stuffing, the slate). New:
 - **N60**: a broadcast started by hand is not stopped after the result, as designed (A4).
 - **N61**: after Stop, the camera HAL refuses the owed camera reset every time; harmless while Stop unpairs, unknown on
   a court code, where Stop keeps the court.
+- **N62** (`fix/stall-egress-slate`): the record could not say whether the phone or Cloudflare held the media at a
+  lock; the `srt-stats` line.
 
 ## Open and backlog
 
 - **The next PR** (the owner's ruling, 2026-12-01): the per-second egress line around a transition, and the slate
-  frame-size fix.
+  frame-size fix. Built on `fix/stall-egress-slate` (N62, N57). Its phone round: a lock's `srt-stats` lines, a slate
+  stretch that plays whole, a muted-microphone stretch that keeps its audio, and the `ts-pad` lines.
 - **The direct route's recreate** on air (N59), a follow-up.
 - **A court's Stop after the refused reset** (N61): not run on a device.
 - **Deferred minors of the stall fix (ledger):** M2, the delayed line clears about 60 s after growth stops while viewers

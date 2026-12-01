@@ -521,10 +521,11 @@ class CaptureRun(
    * opens nothing, and only a new build opens it again. The release closes the attempt held, as a stop asked for.
    * [action] names why: `camera` for a loss, `reopen` for a release with nothing on air ([reopen]).
    */
-  private suspend fun rebuild(action: String) {
+  private suspend fun rebuild(action: String, gateMs: Long? = null) {
     val asked = request ?: return
     val wanted = rotation ?: EncoderKeys.surfaceRotation(side())
-    calls.line(RecordEntry("capture-rebuilt", listOf("action" to action)))
+    // Review minor 5: a rebuild after a gated stop says how long its encoder gate took to confirm.
+    calls.line(RecordEntry("capture-rebuilt", listOf("action" to action) + listOfNotNull(gateMs?.let { "ms" to it })))
     closed()
     request = asked
     build(asked, wanted)
@@ -650,7 +651,7 @@ class CaptureRun(
       is Command.Orient -> orient(command.side)
       is Command.Connect -> connect(command)
       is Command.Disconnect -> disconnect(command.attemptId)
-      is Command.Rebuild -> reconnect(command.previousAttemptId, command.next)
+      is Command.Rebuild -> reconnect(command.previousAttemptId, command.next, command.whole)
       is Command.StartNewSession -> reconnect(command.previousAttemptId, command.next)
       is Command.SetBitrate -> parts.bitrate(command.bps)
       is Command.SetMaxBw -> parts.maxBw(command.attemptId, command.bytesPerSecond)
@@ -660,7 +661,8 @@ class CaptureRun(
       }
       Command.ReopenCamera -> reopen()
       is Command.Slate -> slate(command.on)
-      Command.StopBroadcast, is Command.End -> stopBroadcast()
+      Command.StopBroadcast -> stopBroadcast()
+      is Command.End -> stopBroadcast(ending = true)
       else -> Unit // HTTP, the store, permissions, the service and record lines are BridgeCore's or the keeper's
     }
   }
@@ -739,6 +741,7 @@ class CaptureRun(
   private suspend fun connect(command: Command.Connect) {
     val id = command.attemptId
     attempt?.let { if (it != id) stopHeld(it) }
+    if (!parts.held) return nothingHeld(command) // review minor 4: a stuck stop's rebuild that built nothing
     parts.beforeConnect(id, command.startBitrateBps)
     attempt = id
     signals.starting(id) // M-3: a drop while the start is in flight waits for its end
@@ -810,10 +813,13 @@ class CaptureRun(
   private suspend fun timedOut(id: Int, start: Job) {
     signals.connectFailed(id, TimeoutException("start timed out after $START_BOUND_MS ms"))?.let(calls.report)
     start.cancel()
-    if (withTimeoutOrNull(ABANDON_MS) { start.join() } != null) return stopHeld(id)
+    if (withTimeoutOrNull(ABANDON_MS) { start.join() } != null) {
+      stopHeld(id)
+      return
+    }
     letGo(id)
     val opening = releases
-    start.invokeOnCompletion { serial.submit { if (attempt == null && releases == opening) parts.stop() } }
+    start.invokeOnCompletion { serial.submit { if (attempt == null && releases == opening) stopParts() } }
   }
 
   /**
@@ -866,14 +872,28 @@ class CaptureRun(
    * a late open of an attempt it gave up on with `Disconnect(n)` (AttemptSignals passes the open through,
    * Task 19 I1); by then that endpoint was replaced, and the one held is a newer attempt's, on air.
    */
-  private suspend fun disconnect(id: Int) {
-    if (attempt != id) return
-    stopHeld(id)
+  private suspend fun disconnect(id: Int, rebuildStuck: Boolean = true): StopGate {
+    if (attempt != id) return StopGate.UNGATED
+    return stopHeld(id, rebuildStuck)
   }
 
-  private suspend fun stopHeld(id: Int) {
+  /** The stop's encoder gate ([CaptureParts.stop]): unconfirmed when the GL thread is stuck. */
+  private suspend fun stopHeld(id: Int, rebuildStuck: Boolean = true): StopGate {
     letGo(id)
-    parts.stop()
+    return stopParts(rebuildStuck)
+  }
+
+  /**
+   * Review minor 4: a stop whose encoder gate the GL thread did not confirm leaves that thread stuck in the streamer
+   * held, and every later attempt on it would wait behind it: so a stop outside a reconnect (a Stop, a Disconnect, a
+   * connect that replaces an attempt, an abandoned start's late stop) rebuilds the streamer at once, as a reopen does,
+   * with nothing on air, and the next broadcast (a court's next match) or attempt gets a new GL thread. A reconnect
+   * passes [rebuildStuck] false and rebuilds by its own rule; an End too, since its release follows.
+   */
+  private suspend fun stopParts(rebuildStuck: Boolean = true): StopGate {
+    val gate = parts.stop()
+    if (rebuildStuck && !gate.confirmed) rebuild("gate-timeout")
+    return gate
   }
 
   /** Attempt [id]'s endpoint is no longer the run's: its close is asked for, and no drop. */
@@ -888,14 +908,44 @@ class CaptureRun(
     stoppedThrough = maxOf(stoppedThrough, id)
   }
 
-  private suspend fun reconnect(previous: Int, next: Command.Connect) {
-    disconnect(previous)
+  /**
+   * A Rebuild or a new session: the attempt held is stopped and the next connected. N64 (a): when the machine marks the
+   * Rebuild [whole] (a stall after one for no first frame), or the stop could not confirm the encoder gate on the GL
+   * thread (N64 (b)), the streamer is released and built afresh between the two, as an unpair and a pair do in a
+   * pairing: one `capture-rebuilt` line, `no-first-frame` or `gate-timeout`, with `ms` when the stop's gate was
+   * confirmed ([StopGate.ms], review minor 5). Its camera, encoders and GL thread are new;
+   * the pairing, the broadcast and the score page (EngineHost's, which outlives every streamer) stay. A build that fails
+   * answers the next attempt as nothing held ([nothingHeld]), as any command with nothing held is, and is told as the
+   * pair's own build failure is ([failed]): a busy camera waits for its release; anything else fails the pairing, so on
+   * air BridgeCore ends the broadcast and the pairing fatal-error, sticky for the pairing, and for the process when the
+   * encoder's configuration failed (CD11). Review minor 7: kept so, the controller's ruling (2026-12-01).
+   *
+   * The cost: a GL thread stuck in `dequeueBuffer` stays stuck after its streamer's release, with its EGL context and
+   * whatever it holds, the old encoder surface's graphic buffers among them (R-0ZXK's BQDUMP: 16 of about 1.4 MB each,
+   * some 22 MB; review minor 8), for the life of the process. R-0ZXK's thread 14627 logged its wait once a second from 17:57:31
+   * to the log's end at 18:31:54, through the unpair, the pair (new GL thread 21904) and all of R-S645: a release did
+   * not free it. One thread a wedge: a whole rebuild leaks only a streamer whose GL thread is stuck, and the new one's
+   * draws are gated before every stop. A whole rebuild of a streamer that is not stuck (no first frame for another
+   * reason) leaks nothing. Review minor 6: the machine spaces them ([com.seazn.capture.engine.core.WholeRebuilds]: the
+   * first at once, then 30, 60, 120 and 240 s from the last, cheap rebuilds between), since before the broadcast's first
+   * frame no hold ends them; on air the hold does too.
+   */
+  private suspend fun reconnect(previous: Int, next: Command.Connect, whole: Boolean = false) {
+    val gate = disconnect(previous, rebuildStuck = false)
+    val why = if (whole) "no-first-frame" else if (!gate.confirmed) "gate-timeout" else null
+    if (why != null) {
+      rebuild(why, gate.ms)
+      if (!parts.held) return nothingHeld(next)
+    }
     connect(next)
   }
 
-  /** The broadcast ends; the pairing, the camera and the viewfinder stay (amendment, _States_). */
-  private suspend fun stopBroadcast() {
-    attempt?.let { stopHeld(it) }
+  /**
+   * The broadcast ends; the pairing, the camera and the viewfinder stay (amendment, _States_). [ending]: an End, whose
+   * release follows, so a stuck stop rebuilds nothing ([stopParts]).
+   */
+  private suspend fun stopBroadcast(ending: Boolean = false) {
+    attempt?.let { stopHeld(it, rebuildStuck = !ending) }
     framing.grounded()
     cameras.offAir()
     parts.afterBroadcast()

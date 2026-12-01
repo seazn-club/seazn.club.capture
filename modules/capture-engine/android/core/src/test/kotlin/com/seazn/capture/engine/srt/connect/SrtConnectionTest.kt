@@ -5,6 +5,7 @@ import com.seazn.capture.engine.adapter.CameraAvailability
 import com.seazn.capture.engine.capture.run.CaptureParts
 import com.seazn.capture.engine.capture.run.CaptureRun
 import com.seazn.capture.engine.capture.run.FakeParts
+import com.seazn.capture.engine.capture.run.StopGate
 import com.seazn.capture.engine.capture.run.Told
 import com.seazn.capture.engine.capture.run.queueScope
 import com.seazn.capture.engine.core.Command
@@ -99,10 +100,10 @@ class SrtConnectionTest {
       return true
     }
 
-    override suspend fun stop() {
+    override suspend fun stop(): StopGate {
       connection.closed { socket?.close() }
       socket = null
-      fake.stop()
+      return fake.stop()
     }
 
     override suspend fun endpointClosed() {

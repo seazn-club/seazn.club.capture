@@ -28,11 +28,13 @@ import com.seazn.capture.engine.capture.run.CaptureParts
 import com.seazn.capture.engine.capture.run.CaptureRun
 import com.seazn.capture.engine.capture.run.CoreCalls
 import com.seazn.capture.engine.capture.run.Probe
+import com.seazn.capture.engine.capture.run.StopGate
 import com.seazn.capture.engine.core.Antibanding
 import com.seazn.capture.engine.core.BitrateMode
 import com.seazn.capture.engine.core.CameraTouch
 import com.seazn.capture.engine.core.Command
 import com.seazn.capture.engine.core.Encode
+import com.seazn.capture.engine.core.GateConfirm
 import com.seazn.capture.engine.core.MeterPoint
 import com.seazn.capture.engine.core.PanCentre
 import com.seazn.capture.engine.core.PairRequest
@@ -49,6 +51,7 @@ import com.seazn.capture.engine.endpoints.CaptureEndpointFactory
 import com.seazn.capture.engine.endpoints.EncoderDump
 import com.seazn.capture.engine.endpoints.EncoderTap
 import com.seazn.capture.engine.endpoints.RtmpDispatcher
+import com.seazn.capture.engine.overlay.EncoderGated
 import com.seazn.capture.engine.overlay.OverlayProcessorFactory
 import com.seazn.capture.engine.overlay.PairingOverlay
 import com.seazn.capture.engine.preview.PreviewSizes
@@ -339,6 +342,7 @@ class StreamerAdapter(
       sizedCamera = null
       speechEffects.release() // spec 2026-11-24-capture-tuning §3.1: before the recording goes
       if (held != null) {
+        gateEncoder(held) // N64 (b): the streamer goes either way, so the answer changes nothing here
         quietly("stop") { held.stopStream() }
         quietly("close") { held.close() }
         quietly("release") { held.release() }
@@ -377,17 +381,61 @@ class StreamerAdapter(
       return true
     }
 
-    override suspend fun stop() {
+    override suspend fun stop(): StopGate {
       rtmps.end()
       dump?.stopped()
-      val held = current.value ?: return
+      val held = current.value ?: return StopGate.UNGATED
+      val gate = gateEncoder(held)
       quietly("stop") { held.stopStream() }
       quietly("close") { held.close() }
+      // Review minor 2: read after the stop and the close, not at the confirm's bound: a GL thread that was slow has run
+      // the no-op by now, and only a stuck one has not.
+      return StopGate.of(gate)
+    }
+
+    /**
+     * N64 (b): before a stop flushes the encoder, the processor stops drawing into it, confirmed on its GL thread
+     * ([EncoderGated]); the next encoder surface, which the stop's reset makes, opens it again. Only while the stream is
+     * streaming: StreamPack's stop of one that is not resets no encoder and adds no surface, so a gate shut then would
+     * never open. Null when nothing was shut. A stop StreamPack makes on its own when the endpoint closes is gated by
+     * [shutOnSelfStop]; one it makes on an encoder's error is not (review minor 1).
+     */
+    private fun gateEncoder(held: SingleStreamer): GateConfirm? {
+      if (!held.isStreamingFlow.value) return null
+      val gated = held.videoInput.processor as? EncoderGated ?: return null
+      return gated.shutEncoder()
     }
 
     override suspend fun endpointClosed() {
       val held = current.value ?: awaitCancellation()
       held.endpoint.isOpenFlow.first { open -> !open }
+      shutOnSelfStop(held)
+    }
+
+    /**
+     * Review minor 1: StreamPack 3.2.1 stops a stream on its own when its endpoint closes (`EncodingPipelineOutput`'s
+     * `isOpenFlow` collector launches `stopStream`), flushing and resetting the encoder as a stop of ours does, but with
+     * no gate. Heard here from the same flow, the gate is closed at once, unconfirmed: that flush has started or is about
+     * to, and a wait would only delay the shut. Only the reset's new surface opens it again (`EncoderGate.added`); a
+     * streamer released first takes its processor, and its gate, with it. A stop of ours for the drop that follows
+     * confirms as ever.
+     *
+     * Re-review of minor 1: nothing else reopens it. The streamer's `isStreamingFlow` is the pipeline's
+     * (`SingleStreamerImpl.kt:111`), which drops when the camera input stops (`onStopStream`, `StreamerPipeline`'s
+     * `stopStreamInputsIfNeededUnsafe`), before the encoder's flush and before the output's own flag
+     * (`EncodingPipelineOutput.stopStreamUnsafe`: `onStopStream`, `stopStreamElements`, then `_isStreamingFlow.emit`):
+     * an opener on it reopened the gate through the flush it covers, and over a stop of ours that overlapped it (N52's
+     * provisional retry). Read here, just before the close, it orders the close before the reset's add: a stream that
+     * still reads streaming may already have a self-stop launched, or be stopping its input, but that input stop,
+     * which comes before the reset, has not finished; so the reset's add cannot have run yet.
+     *
+     * An encoder's error stops the stream the same way (`onInternalError`) and is not gated: nothing tells the capture of
+     * it first, and N64 (a)'s whole rebuild is its recovery.
+     */
+    private fun shutOnSelfStop(held: SingleStreamer) {
+      if (!held.isStreamingFlow.value) return
+      val gated = held.videoInput.processor as? EncoderGated ?: return
+      gated.closeEncoder()
     }
 
     override suspend fun afterBroadcast() {

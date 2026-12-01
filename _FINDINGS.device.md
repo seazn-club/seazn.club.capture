@@ -1301,7 +1301,8 @@ drops every packet captured before the connection (`connectionTime > packet.ts`)
 deadline at Cloudflare is the capture time plus the 2,000 ms latency, so a 1–2 s hold on the phone arrives at or past its
 play time with nothing left to retransmit, and the sender sees clean egress (`dropped 0, lost 0`). This deliberately
 departs from StreamPack's sink: libsrt now stamps each packet as it is sent (`MsgCtrl` with the boundary only), so a hold
-on the phone delays the picture but keeps its whole network budget; Cloudflare gets the same bytes and PTS. The
+on the phone delays the picture but keeps its whole network budget; Cloudflare gets the same bytes and PTS (since N63,
+every PCR in those bytes is rewritten to its frame's PTS less 700 ms, after this gate). The
 capture-time drop is replaced by `SrtStartGate`: each connection drops media, audio included, until its first video
 keyframe, and always passes the tables (PAT, PMT, SDT); from the keyframe on it passes everything. It reads a frame's
 start from the buffer, never from `SrtPacket.isFirstPacketFrame`: StreamPack 3.2.1 sets that flag only when a frame
@@ -1619,7 +1620,7 @@ device.
 device (R-QDX4) SRT's sender dropped nothing through any lost span. At lock 2 it sent steadily through 15 s lost,
 which points downstream of SRT's sender; locks 1 and 3 are mixed by the reading below, Home 1 and the slate unsettled.
 Its stretch cap hid the slate's seconds, fixed before merge (a transition starts a new stretch; core's tests only,
-device-unproven). Open: where the media is lost at a transition; the TS tap is next.
+device-unproven). Open: where the media is lost at a transition; the TS tap ran in R-903R, and its finding is N63.
 **Where:** capture app · core `SrtStats` (`Transports.link`, `Transitions.heard`, `Transports.connected`) ·
 `CaptureClockLine` · `SeaznSrtSink.counters`
 
@@ -1704,4 +1705,260 @@ record's cut, which keeps `srt-stats` last with `vendor-log` (`CHATTY_KINDS`). C
 (above). Next: a development-only build
 that writes the exact bytes the phone sends (after the pad) to files on the phone from each transition and each
 connect until 60 s after the last, to compare arrival with the stream's PCR and PTS (the owner's "yes", 2026-12-01; a
-local branch, never merged).
+local branch, never merged). It ran in R-903R (N63): the phone handed libsrt a continuous, clean stream through both
+locks, libsrt dropped nothing, and Cloudflare's recording still lost each lock from its start to the reconnect (about
+37 and 26 s); the ledger reads that loss as Cloudflare's for locks 1 and 2. The same bytes showed every PTS trailing its
+PCR, by 10 to 863 ms: N63 rewrites the PCR, and the next tap round tests whether that was the cause.
+
+### N63 — StreamPack 3.2.1 stamps each PCR with the time it muxes, so every frame's PTS trails its PCR
+
+**Status:** built (the owner's "Ok", 2026-12-01, to fixing the stream clock, then one more TS-tap round), first with a
+500 ms lead, then 700 ms (the controller's ruling after R-S645, below). On the device the rewrite held (R-0ZXK's tap) and
+one lock lost about 4 s, where it had lost 26 to 37 s (R-S645). At the 700 ms lead (R-SRRA, build 1549) one lock and a
+Home lost nothing in Cloudflare's recording, and the other lock about 22 s, to an uplink choke. One clean lock is one
+lock: whether the PCR is why Cloudflare's recording loses a lock is open, and R-SRRA's lock 2 is a follow-up, below.
+**Where:** capture app · `SeaznSrtSink.write` · `TsPcrRewriter` · StreamPack 3.2.1 `Pes.write`
+
+**Seen:** R-903R (build 1527, the development-only TS tap on `spike/ts-tap`, NE2211, 2026-12-01 16:26–16:33Z,
+Seazn-hosted): on air 345 s, from 16:27:06.4 to 16:32:51.5; Cloudflare's recording `f446ae2e…` is 262.9 s, about 82 s
+(24%) lost: about 37 s at lock 1 and about 26 s at lock 2 (each from the lock's start until the phone reconnected),
+about 8 of 28 s at the slate, about 3 s at a Home and about 3 s before lock 2 (the ledger's VOD read, ±3 s). The tap,
+one file of the bytes the sink handed libsrt after the pad and the start gate (95.4 MB, 89,127 writes, none dropped),
+is continuous through both locks and the slate: 30 video and 47 AAC frames every second, PTS in 33 ms steps, continuity
+errors only at the reconnects, and a full decode with no error (10,127 video and 15,880 AAC frames). `srt-stats` through
+lock 1 read 2.1 to 3.4 Mbps, a round trip of 11 to 62 ms with acknowledgements flowing, losses retransmitted and nothing
+dropped; lock 2's `srt-stats` are not cited (the ledger reads lock 1's alone, and logcat carries no record line), so
+for lock 2 the clean sending rests on the tap alone. So the phone sent a clean, continuous stream that Cloudflare's SRT
+receiver acknowledged at lock 1, and the recording still has nothing from a lock's start to the reconnect: the ledger
+reads that loss as Cloudflare's, after SRT's receive, for lock 1 on both readings and for lock 2 on the tap's.
+
+In the same bytes (offline, the tap's own scan): all 10,127 PCRs are on the video PID, each in the first TS packet of a
+video PES whose header carries a PTS and no DTS, and every PCR is ahead of its PTS, by 10.4 to 863.4 ms, about 106 ms
+on average: about 0.10 s steady, 0.22 s at the Home, 0.48 s at lock 1's start and 0.71 s at the slate (the ledger's).
+The PTS never goes backwards.
+
+**Why:** 3.2.1's `Pes.write` (`muxers/ts/packets/Pes.kt:35-39`) stamps the PCR with `TimeUtils.currentTime()`, the
+uptime when the frame is muxed, while the PES header's PTS is the frame's capture time (`frame.ptsInUs`). So each PTS
+trails its PCR by the time the frame spent between the camera and the muxer, which is what N56's `pipeline-lag` measures
+and what grows at a lock, a focus change and the slate. ISO/IEC 13818-1 has each access unit reach the decoder before its
+DTS on the PCR's timeline; here every frame arrives already late on it. The lead tracks the Home (0.22 s, about 3 s lost)
+and lock 1 (0.48 s, 37 s lost) but not lock 2 (0.15 s, yet lost), so it is a candidate cause, unproven.
+
+**So:** the SRT sink rewrites each PCR before libsrt reads it, without forking StreamPack (`TsPcrRewriter`). For each
+whole TS packet whose adaptation field carries a PCR and which starts a PES with a PTS, the PCR's 90 kHz base becomes
+the PES's DTS, or its PTS when it has none (always, from 3.2.1), less 700 ms, wrapped to 33 bits, with the reserved bits
+set and extension 0. It writes in place on StreamPack's pooled buffer after the start gate (N55), so the send is
+unchanged and libsrt, and the spike's tap, read the new PCR; PTS, DTS, payloads, tables and audio are never touched
+(3.2.1 puts the PCR on the first video stream only, `TsMuxer.kt:357`). RTMPS has no PCR and is not touched. The 700 ms is
+ffmpeg's MPEG-TS muxer's `-muxdelay` default, which OBS keeps and Cloudflare already takes from those encoders (ffmpeg 9
+on a libx264 test stream put every DTS exactly 700 ms after its PCR; with no B-frames that DTS is the PTS). The lead is
+decoder buffering on top of SRT's own delay, not a share of it, so it adds its length to the end-to-end delay. A frame
+reaches the receiver before its DTS on the PCR's timeline only while its lag between the camera and the muxer stays
+within the lead of the steady lag: a lag spike above the lead plus the steady lag still arrives late on it (R-903R's
+lag reached 0.71 s at the slate and 0.86 s at its peak), where under the muxer's clock every frame arrived late. The first
+cut was 500 ms; R-S645 (below) lost about 4 s at a lock's start, where the lag jumped about 0.47 s on top of its steady
+lag, close to that margin, so the controller ruled 700 ms (2026-12-01): 200 ms more delay for margin against lag spikes,
+the controller's ruling, not the owner's. A PCR with no PES timestamp beside it moves by the offset the last rewrite applied, so the clock keeps its
+lead and its order (with none yet it passes as it came); 3.2.1 never writes one: a PES small enough to fit one TS packet
+loses its PCR flag to the stuffing (N57), and `TsPcrRewriterTest` proves no fallback over every frame size from 1 to 400
+bytes. The 33-bit wrap is handled and is no corner: R-903R's last PCR was 118 s short of 2^33 (the phone's uptime at 90 kHz wraps every 26.5 hours).
+
+Each connection says, in one line at its close, `ts-pcr {count, ms, failed}`: the PCRs rewritten, the most the PTS had
+trailed the original PCR (the defect's size; null when none was rewritten), and the fallbacks; a connection with no PCR
+says nothing. capture-record.v1 has no key of its own for these and allows no new one, so each takes the contract's key
+that fits; a new kind in `scrub/allow-list.json` (133 kinds). Tests: `TsPcrRewriterTest` (23, on `MuxedTs`, now with
+3.2.1's clocks: a real packet's adaptation field and PES header from the tap are reproduced byte for byte), the sink's
+seam pinned in `GlueRulesTest` (`N63 …`), and two real `ts-pcr` lines in `scrub/egress-lines.json`, pinned to
+SessionRecord's output (`EgressLinesVectorsTest`) and validated against the vendored contract
+(`egressLines.contract.test.ts`).
+
+**Offline check against R-903R's bytes (scratchpad only, not committed), at the first cut's 500 ms:** the rewriter, run
+over the tap write by write as the sink handed libsrt, rewrote all 10,127 PCRs with no fallback
+(`ts-pcr {count: 10127, ms: 863, failed: 0}`); each new PCR is its PTS less exactly 500 ms, none goes backwards, and no
+other byte of the 95.4 MB changed. ffmpeg decodes the rewritten file to the same frames as the tap (26,007 identical
+`framemd5` lines, no error either way). The PCR fix's review read the same rewritten file further: two video gaps of
+0.73 to 1.02 s at the slate still arrive late on the new PCR, and the PCR intervals over ISO's 100 ms fell from 65 to
+16 (the review's reading, not re-run here).
+
+**Device rounds (local `spike/ts-tap-pcr`, NE2211, 2026-12-01, the ledger's; build 1531 at the 500 ms lead, build 1549
+at 700 ms):**
+
+- R-0ZXK (17:54–18:03Z): the tap's first file read every PCR its PTS less 0.50 s, each second; the connection's line
+  read `ts-pcr {count: 4298, ms: 2073, failed: 0}` (3.2.1's PCR had run up to 2.07 s ahead of its PTS). The round then
+  lost its video to a stall restart at a lock (N64), which says nothing of the PCR.
+- R-S645 (live 18:06:46 to the operator's stop at 18:11:00, one SRT connection, no stall or restart): Cloudflare's
+  recording `67f1f8a3…` is 244.0 s of 254.7 s on air, about 10.7 s (4%) lost, against R-QDX4's 13% and R-903R's 24%,
+  read against the score page's match timer: about 4 s at the lock's start (the remaining ~20 s of the lock recorded),
+  none at a Home, about 6 s around the camera handover at the slate, about 1 s at the ends. At the lock's start the tap
+  shows the encoder's backlog, then a burst (45 frames in a second, 1.57 s of PTS), the pipeline's lag up about 0.47 s,
+  and the rewritten PCR still its PTS less 0.500 s exactly. One lock only: not yet proof.
+- R-SRRA (build 1549, at 700 ms, a stream code: live 21:15:11.5 to the operator's stop at 21:20:02.1, 290.6 s, no stall
+  or restart): a Home at 21:15:58, lock 1 from 21:17:03.5 to 21:17:20.0 (screen off 21:17:05.0, on 21:17:18.7), lock 2
+  from 21:17:40.1 to 21:18:01.9, and the Camera app from 21:19:01 to 21:19:22. The tap read 30 fps every second through
+  both locks and the Home. Each connection's `ts-pcr` line read `failed: 0`, with `ms` 340 (attempt 1) and 1180 (attempt
+  2). Cloudflare's recording (one video) is 256.75 s of 290.6 s, about 33.9 s lost. The page has no clock (cricket), so
+  the ledger aligned the recording by events against the phone's own record: its audio gap at 46.74 s is the Home at
+  21:15:58 exactly, and its audio gap at 113.8 s is lock 1's screen off at 21:17:05, so the Home and lock 1 lost nothing
+  (the first lock continuous in a Cloudflare recording). Its video froze 2.8 s at 21:17:50, so nothing was lost until
+  lock 2's uplink choked, and then about 22 s were lost from 21:17:50 to 21:18:15. The camera handover's slate froze
+  11.6 s against its 19 s on air (about 7 s lost), and about 4 s were lost at the end and the resume. One clean lock,
+  one lock lost to the uplink: not proof of the PCR either way.
+
+**Device check owed (the next tap round, at 700 ms; R-SRRA met part of it):**
+
+- The tap: every PCR is its PTS less 700 ms (63,000 at 90 kHz), extension 0, and the rest of each write is the muxer's.
+  R-SRRA did not record it: still owed.
+- The record: one `ts-pcr` per connection with `failed: 0`, its `ms` the old defect's size (about 100 steady, hundreds
+  across a lock). Met in R-SRRA for both connections (`failed: 0`; `ms` 340 and 1180).
+- Cloudflare's recording continuous through several locks, a focus change and the slate: no span lost from a lock's
+  start to the next reconnect. Met once, at lock 1 and the Home (R-SRRA); lock 2 and the slate lost spans, lock 2's to
+  an uplink choke. Still owed over several locks. If it still loses them, compare each lost span's `pipeline-lag` with
+  the lead before ruling the clock out: a lag spike above the lead plus the steady lag still arrives late, so a loss
+  there does not clear the PCR.
+- The live player and the recording play with sound in step (the PTS did not move). R-SRRA did not record it: still
+  owed.
+
+**Open follow-up (R-SRRA's lock 2; not a PCR defect, and not fixed here):** from 21:17:48 to :58 the encoder's egress
+ran at 2.7 to 3.1 Mbps against a 1.8 Mbps target (about 1.6 times: the VBR overshoot), SRT's send buffer rose to 2 s, it
+dropped 44 to 274 and lost 17 to 195 a second, and the regulator went from 1.8 Mbps to 500 kbps. The link was clean from
+21:17:59, yet Cloudflare's playlist stalled for 14.6 s (`not-delivered` with `cause: lagging`, `stalledMs` 14607 at
+21:18:14) until the phone's own lagging reconnect (SRT attempt 2, a 1.56 s outage, delivered again at 21:18:22). The
+same kind of choke with the phone unlocked, at 21:16:24 to :26 (93 lost, 54 dropped), cost nothing in the recording. Two
+causes to look at: the encoder overshooting its target, and Cloudflare not resuming after a heavy loss burst without the
+phone's reconnect. Neither is the lock path or the PCR.
+
+### N64 — A stall restart at a lock left the GL thread waiting on the old encoder for good, and no restart after it had video
+
+**Status:** built (the controller's three-part ruling, 2026-12-01, after the dead-video diagnosis), on the same branch
+as N63. Its lock round is met (R-SRRA, build 1549, 2026-12-01, below): no stall restart, no rebuild, video never died.
+One round, and a restart at a stop and a whole rebuild were not exercised, so those stay device-unproven.
+**Where:** capture app · `OverlayProcessor` · `StreamerAdapter.Parts.stop` · `CaptureRun.reconnect` ·
+`StallWatchdog.frames` · StreamPack 3.2.1 `EncodingPipelineOutput.stopStreamUnsafe`
+
+**Seen:** R-0ZXK (build 1531, NE2211, 2026-12-01, a stream code; the ledger's and the phone's logcat): live at 17:55:05.
+At 17:57:27 the lock (focus lost) starved the camera: the encoder's input fell to 10 fps, a 2,118 ms frame gap, then
+`video-stalled {below-floor}` at 8.3 fps and a restart (attempt 2) at 17:57:29.6, the activity paused. From 17:57:30 the
+app's GL thread (tid 14627) waited in `dequeueBuffer` on the video encoder's input (`GraphicBufferSource`) for good:
+`waitForFreeSlotThenRelock TIMED_OUT … custom timeout -1 … acquiredCount=16` with `mMaxAcquiredBufferCount=16`, a line
+a second from 17:57:31.007, 2,058 of them, to the log's end at 18:31:54. No video frame reached the sink after it: 50
+restarts about every 5 s, each with the SRT start gate never open and `video-stalled {no-first-frame}`, through the
+screen on (17:57:40), focus back (17:57:45) and a camera reconfigure (17:57:46), until `hold-expired {cause:
+video-stalled}` ended the broadcast at 18:00:32. A start by hand at 18:01:19 never went live. An unpair and a pair
+cleared it with no app restart: the new streamer's GL thread (tid 21904, from 18:06:25.8) drew, and R-S645 went live in
+the same process at 18:06:46. The old thread was still waiting at the log's end, 34 minutes on.
+
+**Why:** a stall restart (`Command.Rebuild`) stopped the stream and started it again on the streamer held. 3.2.1's stop
+(`EncodingPipelineOutput.stopStreamUnsafe`, `EncodingPipelineOutput.kt:781-796`) flushes the surface encoder
+(`MediaCodecEncoder.kt:216`) and resets it to a new input surface (`resetVideoEncoder`), and only then says it no longer
+streams (`_isStreamingFlow.emit(false)`, :795). The reset first emits no surface, which queues the old surface's removal
+on the GL thread, then makes the new surface and queues its add (`StreamerPipeline.kt:596-606`), so the removal is
+always queued before the add, and the window is from the flush to that removal (the review's minor 8 corrected the
+wording here). Meanwhile `onFrameAvailable` kept drawing into the old surface, whose output still read streaming. The lock had starved the codec's drain (the diagnosis read its stash go 11
+to 16 from 17:57:28.87), so the codec held all 16 buffers, the reset never handed them back, and the GL thread's next
+draw waited for a free one with no timeout. Every later post to that thread (the old surface's removal, the new encoder
+surface, the viewfinder's show and hide) queued behind it, so no restart's encoder had a frame. A new streamer has a new
+processor and a new GL thread, which is why the pairing cleared it. The SurfaceView's `BufferQueue has been abandoned`
+at 17:57:29.53 is the paused activity's own view, a red herring (the diagnosis).
+
+**So:** three parts, the controller's ruling (2026-12-01):
+
+- (b) Prevention: the overlay processor draws a camera frame into an encoder output only through a gate
+  (`EncoderGate`), checked beside the output's own `isStreaming`. Before it stops a stream that is streaming
+  (`Parts.stop`, and `Parts.release`), the adapter shuts it and confirms it on the processor's GL thread: a no-op posted
+  there and waited for, at most `EncoderGate.CONFIRM_MS`, 500 ms (the controller's value: the processor's own bound for
+  a caller off its GL thread). The next encoder surface the processor is given, which the stop's reset makes, opens it.
+  The viewfinder and the proof reader never read it, so the operator's picture and the score layer go on; the proof's
+  in-video fact follows the gate. A stop of a stream that is not streaming is not gated: StreamPack resets no encoder
+  then, so no new surface would open it. A stop StreamPack makes on its own when the endpoint closes is gated too
+  (review minor 1, below); one it makes on an encoder's error is not: (a) is its recovery.
+- (a) Recovery: a stall rebuild after a rebuild for no first frame, with no frame since (`Session.firstFrameMissed`,
+  across attempts and drops), is whole (`Command.Rebuild.whole`), and so is a Rebuild or a new session whose stop could
+  not confirm the gate. The capture stops the attempt, releases the streamer, builds it afresh and connects the next
+  attempt, as an unpair and a pair do; the pairing, the broadcast and the score page stay (the page is the engine's and
+  outlives every streamer). One `capture-rebuilt {action}` line says why, `no-first-frame` or `gate-timeout`: a kind
+  capture-record.v1 already allows, its allow-list text naming both words. The cost: a release does not free a GL
+  thread stuck in `dequeueBuffer` (R-0ZXK's 14627, above), so a wedge leaks one thread, its EGL context and the old
+  encoder surface's graphic buffers (R-0ZXK's BQDUMP: 16 of about 1.4 MB each, some 22 MB) for the life of the
+  process. A whole rebuild of a streamer that is not stuck leaks nothing.
+- (c) Waiver: no rate floor is judged within 10 s of a lock, a wake or a focus change (`Transitions.TRANSITION_QUIET_MS`,
+  the window `LaggingCeiling` and the held restarts use), so R-0ZXK's 2 s dip and 8.3 fps would have restarted nothing;
+  the rates are still taken. Only the floor is waived. A full stop of frames is the tick's zero test, untouched: no new
+  video frame for 3 s (`no-video`), or none at all 5 s after a connect (`no-first-frame`). The cost: a picture that
+  stays under the floor after a transition is rebuilt up to 10 s later, and transitions under 10 s apart waive it for
+  30 s in a row at most (review minor 9, below).
+
+**Review (Opus, 2026-12-01): approved, nine Minor findings, each fixed on the branch or ruled:**
+
+1. StreamPack's own stop when the endpoint closes was not gated. Fixed: the adapter hears the close from the same flow
+   (`Parts.endpointClosed`), closes the gate at once with no confirm (`EncoderGate.close`, since that stop's flush has
+   started or is about to), and only the reset's new surface opens it again. The first fix also opened it when the
+   stream stopped streaming; the scoped re-review found that flag is the pipeline's (`SingleStreamerImpl.kt:111`),
+   which drops when the camera input stops, before the encoder's flush (`EncodingPipelineOutput.stopStreamUnsafe`:
+   `onStopStream`, then `stopStreamElements`), so it reopened the gate through the window it covers, and over a stop of
+   ours that overlapped it (N52's provisional retry). That opener is gone (fix round 1). The flag, read just before the
+   close, still orders the close before the reset's add. Ruling proposed for the controller: StreamPack's stop on an
+   encoder's error (`onInternalError`) stays ungated, since nothing tells the capture of it before the flush; (a) is
+   its recovery.
+2. 500 ms could not tell a slow GL thread (lock starvation holds one 0.3 to 2 s) from a stuck one. Fixed: the shut
+   returns a `GateConfirm`, and the stop reads it after the stream's stop and the close, so a thread that caught up by
+   then is not stuck (`StopGate.of`).
+3. The gate opened on any surface added. Fixed: only on a surface it has never had (a weak, identity-keyed set), so
+   StreamPack's re-add of the same surfaces (`VideoInput.updateOutputSurfaces`) opens nothing. The scoped re-review
+   found a surface never had is not always this stop's: a previous reset's add, held up on a slow GL thread, could run
+   after the next shut and open the gate before that stop's flush. Fix round 1: an add opens it only when the GL thread
+   has run the marker of the last shut or close before it (the shut's confirm no-op; the close posts one, unwaited).
+   Posts run in order, so the reset's add, made after the shut or close, opens it, and one queued before opens nothing.
+4. A gate timeout outside a reconnect was dropped. Fixed: a Stop, a Disconnect, a connect that replaces an attempt and
+   an abandoned start's late stop rebuild the streamer at once when the gate was not confirmed, as a reopen does
+   (`CaptureRun.stopParts`, `capture-rebuilt {gate-timeout}`), so a court's next match gets a new GL thread. An End does
+   not, since its release follows; a reconnect keeps its own rule.
+5. The confirm's latency was not recorded. Fixed for the record: `GateConfirm.confirmedMs`, and a `capture-rebuilt`
+   line after a gated, confirmed stop carries it as `ms` (a plain key capture-record.v1 allows). Not done: the
+   dispatch's logcat line. The glue never logs to the console (`GlueRulesTest`, after AGENTS §11's one levelled
+   logger), so a stop that rebuilds nothing reports no time; the controller's call between a pinned exemption for one
+   line and a record line for every gated stop.
+6. Before the first live frame, whole rebuilds had no bound (no hold before live) and the KDoc said otherwise. Fixed:
+   the machine spaces them (`WholeRebuilds`): the first at once, then 30, 60, 120 and 240 s from the last (S1's
+   below-floor numbers, one free), cheap rebuilds between; a frame starts the spacing again. Proposed, not ruled: the
+   one free and the numbers.
+7. A whole rebuild whose build fails, not busy, fails the pairing mid-broadcast, sticky for the pairing and, for the
+   encoder's configuration, for the process (CD11). Kept so (the controller's ruling), documented in
+   `CaptureRun.reconnect` and pinned by `CaptureRunWedgeTest` and `BridgeCoreFailureTest`.
+8. Wording, the leak's buffers and an unreachable guard. Fixed: the window's wording (above), the 22 MB of graphic
+   buffers per wedge, and the released-processor guard in `shutEncoder`, which would have called a GL thread stuck
+   before its release ran confirmed, removed.
+9. Transitions under 10 s apart waived the floor for ever. Fixed: 30 s in a row at most
+   (`StallWatchdog.floorWaivedSinceMs`, `Transitions.HOLD_LIMIT_MS`), as the held restarts are bounded.
+
+Tests: `StallWatchdogTest` (9 s, a millisecond under 10 s, 10 s and 11 s after a transition, and none; the zero tests
+inside the window; a waiver of 30 s at most), `BelowFloorRebuildTest` (the machine passes the transition: the first
+below-floor rebuild is 10 s after it; transitions every 5 s waive 30 s at most), `WedgeRebuildTest` (R-0ZXK's shape:
+no-video, then no-first-frame twice, the second whole; a whole one that did not help tried again 30 s on, cheap ones
+between; before live, at once, then 30, 60, 120 and 240 s apart; one no-first-frame forgotten after frames; a drop
+between keeps it), `CaptureRunWedgeTest` (a whole Rebuild, and a gate timeout on a Rebuild and a new session, release
+and build before the start; a confirmed gate stays cheap; a failed build answers the connect as nothing held, and one
+not busy fails the pairing; a Stop, a Disconnect and a replacing connect rebuild on a gate timeout, an End does not; the
+line's `ms`), `CaptureRunAttemptTest` (an abandoned start's late stop on a gate timeout), `BridgeCoreFailureTest` (that
+failure on air ends the broadcast and, for the encoder, the process's next pairing), `EncoderGateTest` (the gate, its
+500 ms bound, a confirm read again after it, its time, a surface it has had, the close held until a new surface), `StopGateTest`, and
+`EncoderGateGuardTest` (the processor's and the adapter's wiring, read from their sources, since JVM tests cannot run
+either).
+
+**Device-only:** that the gate keeps the GL thread out of `dequeueBuffer` at a stop; that a whole rebuild brings video
+back mid-broadcast with the score page kept; that a lock no longer restarts; that a drop the far end makes (the
+endpoint closing) leaves the GL thread drawing, and the next attempt has video; and what the confirm costs a stop on a
+healthy GL thread (a frame or two is the expectation), which the record shows only on a `capture-rebuilt` line's `ms`.
+
+**Device check (the lock round it owed; R-SRRA, build 1549, a stream code, 2026-12-01, the ledger's):** met. Two locks
+(21:17:03.5 to 21:17:20.0 and 21:17:40.1 to 21:18:01.9), a Home press (21:15:58 to 21:16:14) and the Camera app's
+handover (21:19:01 to 21:19:22) on a 290.6 s broadcast: no `video-stalled`, no `capture-rebuilt`, no wedge; the camera
+came back after the Camera app (`camera-lost` 21:19:03.1, resumed 21:19:22.1); the tap read 30 fps every second through
+both locks and the Home press.
+
+- A lock on air that starves the camera as R-0ZXK's did: no below-floor restart within 10 s of the transition, and the
+  picture back on its own. Met: no restart. The tap's 30 fps through both locks says these locks did not starve the
+  encoder's input, so R-0ZXK's trigger itself did not recur.
+- If a restart happens at a stop: video returns within one connect, with no run of `no-first-frame`; logcat shows no
+  `waitForFreeSlotThenRelock TIMED_OUT` on the GL thread. Not exercised: no restart happened.
+- If `capture-rebuilt {no-first-frame}` or `{gate-timeout}` appears: video returns after it, the broadcast stays held,
+  and the score page stays on the preview and in the video. Not exercised: none appeared.

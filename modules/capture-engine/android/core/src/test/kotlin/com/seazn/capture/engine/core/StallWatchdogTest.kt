@@ -371,6 +371,119 @@ class StallWatchdogTest {
     assertEquals(30.0, stopped.dog.videoFps)
   }
 
+  /**
+   * 8 video and 46 audio frames a second over the 3 s before [at], judged at [at] alone (the first full window), with the
+   * last transition at [transitionAtMs]: a baseline 3.5 s before, then a reading every 500 ms of 4 video and 23 audio
+   * frames. 24 video and 138 audio frames over 3 s are 8.0 and 46.0 a second.
+   */
+  private fun slowAt(at: Long, transitionAtMs: Long?): Pair<StallWatchdog, StallVerdict> {
+    var dog = StallWatchdog(startedAtMs = 0).frames(0, 0, at - 3_500, false, false, null, transitionAtMs).first
+    var verdict: StallVerdict = StallVerdict.None
+    for (i in 1..7) {
+      val (next, judged) = dog.frames(4L * i, 23L * i, at - 3_500 + 500L * i, false, false, null, transitionAtMs)
+      dog = next
+      verdict = judged
+      if (i < 7) assertEquals(StallVerdict.None, judged, "no full window before $at")
+    }
+    return dog to verdict
+  }
+
+  /**
+   * N64 (c): a lock, a wake or a focus change starves the camera for up to 2 s (R-0ZXK: 2,118 ms, then 8.3 fps), and a
+   * below-floor rebuild 2.6 s after the lock began the wedge. So no rate floor is judged within 10 s of a transition,
+   * LaggingCeiling's window; the rates are still taken.
+   */
+  @Test
+  fun `N64 no rate floor is judged within 10 s of a transition - 9 s after it is waived, 11 s after is a rebuild`() {
+    val starved = StallVerdict.Rebuild(StallCause.BELOW_FLOOR, 0, 8.0, 46.0)
+    val (waived, inside) = slowAt(at = 19_000, transitionAtMs = 10_000)
+    assertEquals(StallVerdict.None, inside, "9 s after the transition")
+    assertEquals(8.0 to 46.0, waived.videoFps to waived.audioFps, "Diagnostics still shows the rates")
+    assertEquals(starved, slowAt(at = 21_000, transitionAtMs = 10_000).second, "11 s after it")
+    assertEquals(starved, slowAt(at = 20_000, transitionAtMs = 10_000).second, "10 s after it: the window is over")
+    assertEquals(StallVerdict.None, slowAt(at = 19_999, transitionAtMs = 10_000).second, "a millisecond inside it")
+    assertEquals(starved, slowAt(at = 19_000, transitionAtMs = null).second, "no transition: the floor holds, as before")
+  }
+
+  /**
+   * 8 video and 46 audio frames a second (4 and 23 a reading), a reading every 500 ms from [from] to [to], the last
+   * transition at [transitionAt] of each reading's time; [healthyFrom] to [healthyTo] at 30 fps instead (15 a reading).
+   * The verdicts that are not None, with their times. A baseline at [from] - 500, so the first full window is at
+   * [from] + 3,000.
+   */
+  private fun waivedRun(
+    from: Long,
+    to: Long,
+    transitionAt: (Long) -> Long?,
+    healthyFrom: Long = Long.MAX_VALUE,
+    healthyTo: Long = Long.MAX_VALUE,
+  ): List<Pair<Long, StallVerdict>> {
+    var dog = StallWatchdog(startedAtMs = 0).frames(0, 0, from - 500, false, false, null, transitionAt(from - 500)).first
+    var video = 0L
+    var audio = 0L
+    val verdicts = mutableListOf<Pair<Long, StallVerdict>>()
+    var t = from
+    while (t <= to) {
+      video += if (t in healthyFrom..healthyTo) 15 else 4
+      audio += 23
+      val (next, verdict) = dog.frames(video, audio, t, false, false, null, transitionAt(t))
+      dog = next
+      if (verdict != StallVerdict.None) verdicts += t to verdict
+      t += 500
+    }
+    return verdicts
+  }
+
+  /**
+   * Review minor 9: a transition every 5 s keeps every reading inside a window, so the floor was waived for as long as
+   * they came. Like the held restarts (review M3), the waiver holds at most 30 s in a row ([Transitions.HOLD_LIMIT_MS]),
+   * counted from the first reading it waived: here the first full window, at 3.5 s, so a reading under the floor at 33.5 s
+   * is a rebuild, and every one after it while the row lasts.
+   */
+  @Test
+  fun `N64 transitions every 5 s waive the floor for 30 s in a row at most - the first rebuild is 30 s after the first waived reading`() {
+    val verdicts = waivedRun(from = 500, to = 40_000, transitionAt = { it / 5_000 * 5_000 })
+    assertEquals(33_500L, verdicts.first().first, "30 s after the first reading waived, at 3.5 s: $verdicts")
+    assertEquals(StallVerdict.Rebuild(StallCause.BELOW_FLOOR, 0, 8.0, 46.0), verdicts.first().second)
+    assertEquals((33_500L..40_000L step 500).toList(), verdicts.map { it.first }, "the row ran out: each reading after it is judged")
+  }
+
+  /**
+   * Review minor 9: the row ends at a reading at the floors, or at one judged outside every window; the next starts its 30
+   * s again from its own first waived reading.
+   */
+  @Test
+  fun `N64 the waiver's row ends at the floors and outside every window, and the next row has its own 30 s`() {
+    // 30 fps readings from 20 to 23 s: the windows judged from 20 s to 25.5 s hold 35 frames or more, at the floors; the
+    // one at 26 s holds 24 (8.0 a second) and starts a new row.
+    val healed = waivedRun(from = 500, to = 60_000, transitionAt = { it / 5_000 * 5_000 }, healthyFrom = 20_000, healthyTo = 23_000)
+    assertEquals(56_000L, healed.firstOrNull()?.first, "the new row's 30 s from 26 s: $healed")
+    // Transitions every 5 s to 15 s, none until 30 s, then every 5 s again: 15 s's window ends at 25 s, and each reading
+    // from there is judged, a rebuild, ending the row; the row from 30 s has its own 30 s.
+    val gap: (Long) -> Long? = { t -> if (t < 30_000) minOf(t / 5_000 * 5_000, 15_000) else t / 5_000 * 5_000 }
+    val again = waivedRun(from = 500, to = 70_000, transitionAt = gap).map { it.first }
+    assertEquals((25_000L..29_500L step 500).toList() + (60_000L..70_000L step 500).toList(), again)
+  }
+
+  /** N64 (c): only the rate floor is waived. The zero test is the tick's, which no transition reaches. */
+  @Test
+  fun `N64 a transition never waives a picture that stops dead, nor a first frame that never comes`() {
+    val drive = healthy()
+    val transitionAtMs = drive.t
+    repeat(6) {
+      drive.t += 500
+      drive.audio += 23
+      val (afterFrames, frameVerdict) = drive.dog.frames(drive.video, drive.audio, drive.t, false, false, null, transitionAtMs)
+      val (afterTick, tickVerdict) = afterFrames.tick(drive.t, false)
+      drive.dog = afterTick
+      for (verdict in listOf(frameVerdict, tickVerdict)) if (verdict != StallVerdict.None) drive.verdicts += drive.t to verdict
+    }
+    val stopped = StallVerdict.Rebuild(StallCause.NO_VIDEO, 3_000, 30.0, 46.0)
+    assertEquals(listOf<Pair<Long, StallVerdict>>(transitionAtMs + 3_000 to stopped), drive.verdicts, "3 s after the last frame, inside the window")
+    val first = StallWatchdog(startedAtMs = 0).frames(0, 0, 0, false, false, null, transitionAtMs = 0).first
+    assertEquals(StallCause.NO_FIRST_FRAME, (first.tick(5_000, cameraTaken = false).second as StallVerdict.Rebuild).cause)
+  }
+
   @Test
   fun `F-P5-10 after our reopen the old rates are gone and the window starts at the first frame`() {
     // The camera is taken for 2 s with video stopped, not yet held, so the old window's rates still show.

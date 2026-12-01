@@ -30,6 +30,7 @@ import com.seazn.capture.engine.srt.connect.SrtConnection
 import com.seazn.capture.engine.srt.connect.SrtSocketPort
 import com.seazn.capture.engine.srt.connect.SrtStartGate
 import com.seazn.capture.engine.srt.connect.TsPadTally
+import com.seazn.capture.engine.srt.connect.TsPcrRewriter
 import io.github.thibaultbee.srtdroid.core.enums.Boundary
 import io.github.thibaultbee.srtdroid.core.enums.SockOpt
 import io.github.thibaultbee.srtdroid.core.enums.Transtype
@@ -58,6 +59,8 @@ import kotlinx.coroutines.withContext
  * encoder. It logs nothing: a failure leaves as an [Input] through [AttemptSignals], whose `toString`
  * masks the platform's text (m7), and the record masks the secrets in it (CD6). N49: before its connect, the socket is
  * bound to the network its attempt was asked on ([SrtBind], through the JNI shim [SrtNetworkBinder]), best effort.
+ * N63: each packet the start gate admits has its PCR set to its frame's DTS (PTS) less 700 ms ([TsPcrRewriter]), in
+ * place, before libsrt reads it: StreamPack 3.2.1 stamps the PCR with the uptime at mux, behind which the PTS trails.
  */
 class SeaznSrtSink(
   private val dispatcher: CoroutineDispatcher,
@@ -72,6 +75,7 @@ class SeaznSrtSink(
   private val binding = SrtBind(SrtNetworkBinder, line)
   private val startGate = SrtStartGate(line, SystemClock::elapsedRealtime)
   private val padTally = TsPadTally(line, SystemClock::elapsedRealtime) // N57: one ts-pad line per connection
+  private val pcr = TsPcrRewriter(line) // N63: each PCR its frame's DTS less 700 ms; one ts-pcr line per connection
   override val isOpenFlow = connection.isOpen
 
   @Volatile private var socket: CoroutineSrtSocket? = null
@@ -103,6 +107,7 @@ class SeaznSrtSink(
         opened.setSockFlag(SockOpt.MAXBW, plan.maxBwBytesPerSecond) // F-P5-11: after connect, in bytes per second
         startGate.connected() // N55: before the socket is held, so no write meets the old connection's gate
         padTally.connected()
+        pcr.connected()
         socket = opened
         attemptId = id
       }
@@ -118,6 +123,7 @@ class SeaznSrtSink(
     val held = socket ?: throw ClosedException("SRT socket not open")
     // N55: dropped until the connection's first keyframe, never by capture time (StreamPack's `connectionTime > packet.ts`)
     if (!startGate.admits(packet.buffer)) return -1 // counted, and said when the gate opens (review I2)
+    pcr.rewrite(packet.buffer) // N63: in place, so libsrt reads the new PCR; the buffer never moves
     return try {
       connection.send { held.trySend(packet.buffer, msgCtrl(packet)) } // 1.10.1: trySend(ByteBuffer, MsgCtrl): Int, no suspend
     } catch (failure: Exception) {
@@ -130,6 +136,7 @@ class SeaznSrtSink(
   override suspend fun close() {
     startGate.closed()
     padTally.closed()
+    pcr.closed()
     connection.closed { socket?.close() }
     socket = null
     attemptId = null

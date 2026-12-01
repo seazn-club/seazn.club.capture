@@ -74,6 +74,44 @@ class BelowFloorRebuildTest {
     assertEquals(emptyList(), mic.belowFloor())
   }
 
+  /**
+   * N64 (c): R-0ZXK's focus change starved the camera to 8.3 fps and a below-floor rebuild 2.6 s later began the wedge.
+   * Within 10 s of a lock, a wake or a focus change no floor is judged; the first reading at 10 s is.
+   */
+  @Test
+  fun `N64 a transition waives the floor for 10 s - the first below-floor rebuild is 10 s after it, not 3`() {
+    val rig = MachineRig().live()
+    val at = rig.mono
+    rig.send(Input.Transitioned(Transition.FOCUS_LOST))
+    val lines = mutableListOf<Long>()
+    rig.slow(15_000) { if (rig.belowFloor().size > lines.size) lines += rig.mono - at }
+    assertEquals(10_000L, lines.firstOrNull(), "after the transition: $lines")
+    val control = MachineRig().live()
+    val from = control.mono
+    val first = mutableListOf<Long>()
+    control.slow(15_000) { if (control.belowFloor().size > first.size) first += control.mono - from }
+    assertTrue(first.first() < 10_000L, "with no transition the floor holds at once: $first")
+  }
+
+  /**
+   * Review minor 9: a lock and a wake every few seconds kept every reading inside a window, so the floor was waived for as
+   * long as they came. The waiver holds 30 s in a row at most (review M3's limit): under the floor with a transition every
+   * 5 s, the first below-floor rebuild is 30 s after the first window it waived (about 3 s in), not never.
+   */
+  @Test
+  fun `N64 transitions every 5 s waive the floor for 30 s at most - then the slow picture is rebuilt`() {
+    val rig = MachineRig().live()
+    val from = rig.mono
+    rig.send(Input.Transitioned(Transition.SCREEN_OFF))
+    val at = mutableListOf<Long>()
+    rig.slow(60_000) {
+      if ((rig.mono - from) % 5_000 == 0L) rig.send(Input.Transitioned(Transition.SCREEN_ON))
+      if (rig.belowFloor().size > at.size) at += rig.mono - from
+    }
+    assertTrue(at.isNotEmpty(), "rebuilt within a minute, though a transition came every 5 s")
+    assertTrue(at.first() in 30_000L..36_000L, "30 s after the first window waived: $at")
+  }
+
   @Test
   fun `the other causes are not held - no video still rebuilds at once after three below the floor`() {
     val rig = MachineRig().live()

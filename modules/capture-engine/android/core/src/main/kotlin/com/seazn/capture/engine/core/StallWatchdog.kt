@@ -38,6 +38,11 @@ data class StallWatchdog(
   val readings: List<FrameReading> = emptyList(),
   val videoFps: Double? = null,
   val audioFps: Double? = null,
+  /**
+   * Review minor 9: since when a transition's window has waived the floor for readings under it, in a row; null with no
+   * row. The row ends at a reading at the floors or one judged outside every window ([frames]).
+   */
+  val floorWaivedSinceMs: Long? = null,
 ) {
   /** S1: the last window judged met both floors ([BelowFloorRebuilds] starts its count again). */
   val ratedHealthy: Boolean
@@ -61,6 +66,19 @@ data class StallWatchdog(
    *   the phone throttles its own encoders for heat, which no rebuild cools (our shed lowers no rate
    *   of its own). As for the mic: the rates are still taken, and the zero test
    *   still rebuilds a picture that truly stops.
+   * @param transitionAtMs when the session's last [Transition] came (a lock, a wake, a focus change; null for none). N64
+   *   (c), the controller's ruling (2026-12-01): no rate floor is judged within [Transitions.TRANSITION_QUIET_MS] of it,
+   *   the window [LaggingCeiling] and the held restarts use. R-0ZXK's lock starved the camera (a 2,118 ms frame gap,
+   *   then 8.3 fps) and a below-floor rebuild 2.6 s after it began the wedge N64 names; a restart then starts its new
+   *   encoder on a starved phone (N56). As for the mic and the shed, the rates are still taken. Only the floor is
+   *   waived: a full stop of frames is the zero test in [tick] (no new video frame for [STALL_MS], or none at all for
+   *   [FIRST_FRAME_GRACE_MS]), which no transition reaches, so a picture that stops dead inside the window is still
+   *   rebuilt 3 s after its last frame. The cost: a picture that stays under the floor is rebuilt up to 10 s later.
+   *   Review minor 9: transitions under 10 s apart (a phone locked and woken again and again) would keep every reading
+   *   inside a window, so the waiver holds [Transitions.HOLD_LIMIT_MS] in a row at most, the limit the held restarts
+   *   have (review M3): counted from the first reading it waived ([floorWaivedSinceMs]), after which each reading under
+   *   the floor is judged while the row lasts. A reading at the floors, or one judged outside every window, ends the row.
+   *   A mic or shed waiver has no such limit, as before.
    */
   fun frames(
     video: Long,
@@ -69,6 +87,7 @@ data class StallWatchdog(
     cameraTaken: Boolean,
     micSilenced: Boolean,
     shed: ShedStep? = null,
+    transitionAtMs: Long? = null,
   ): Pair<StallWatchdog, StallVerdict> {
     val previous = lastVideo
     if (previous == null || video < previous) return copy(lastVideo = video, readings = emptyList()) to StallVerdict.None
@@ -82,7 +101,7 @@ data class StallWatchdog(
     }
     val advanced = copy(lastVideo = video, lastAdvanceAtMs = nowMs, readings = pruned(kept + reading, nowMs))
     if (cameraTaken) return advanced.copy(readings = emptyList(), videoFps = null, audioFps = null) to StallVerdict.None
-    return advanced.judgeRate(nowMs, floorWaived = micSilenced || shed != null)
+    return advanced.judgeRate(nowMs, floorWaived = micSilenced || shed != null, transitionAtMs)
   }
 
   /** The time-based rules: the first-frame grace and the zero test, which a reopen restarts. */
@@ -114,16 +133,20 @@ data class StallWatchdog(
       audioFps = null,
     )
 
-  private fun judgeRate(nowMs: Long, floorWaived: Boolean): Pair<StallWatchdog, StallVerdict> {
+  /** [floorWaived]: the mic's or the shed's, unbounded; a transition at [transitionAtMs] waives for one row at most. */
+  private fun judgeRate(nowMs: Long, floorWaived: Boolean, transitionAtMs: Long?): Pair<StallWatchdog, StallVerdict> {
     val base = readings.firstOrNull()?.takeIf { it.atMs <= nowMs - WINDOW_MS } ?: return this to StallVerdict.None
     val last = readings.last()
     val seconds = (last.atMs - base.atMs) / 1_000.0
     val video = oneDecimal((last.video - base.video) / seconds)
     val audio = oneDecimal((last.audio - base.audio) / seconds)
     val rated = copy(videoFps = video, audioFps = audio)
-    if (video >= VIDEO_FLOOR_FPS && audio >= AUDIO_FLOOR_FPS) return rated to StallVerdict.None
+    if (video >= VIDEO_FLOOR_FPS && audio >= AUDIO_FLOOR_FPS) return rated.copy(floorWaivedSinceMs = null) to StallVerdict.None
     if (floorWaived) return rated to StallVerdict.None
-    return rated to StallVerdict.Rebuild(StallCause.BELOW_FLOOR, 0, video, audio)
+    val starved = StallVerdict.Rebuild(StallCause.BELOW_FLOOR, 0, video, audio)
+    if (!Transitions.quiet(transitionAtMs, nowMs)) return rated.copy(floorWaivedSinceMs = null) to starved
+    val row = rated.copy(floorWaivedSinceMs = floorWaivedSinceMs ?: nowMs)
+    return row to if (nowMs - row.floorWaivedSinceMs!! < Transitions.HOLD_LIMIT_MS) StallVerdict.None else starved
   }
 
   /** Keeps the newest reading and the latest one at least [WINDOW_MS] older, which a rate is taken over. */
@@ -188,6 +211,33 @@ data class BelowFloorRebuilds(val count: Int = 0, val lastAtMs: Long? = null) {
       if (rebuild <= FREE_REBUILDS) return 0
       val doublings = (rebuild - FREE_REBUILDS - 1).coerceAtMost(MAX_DOUBLINGS)
       return minOf(FIRST_WAIT_MS shl doublings, MAX_WAIT_MS)
+    }
+  }
+}
+
+/**
+ * N64 (a), review minor 6: the session's whole rebuilds ([Command.Rebuild.whole]) in a row with no frame between, and
+ * when the last went. Before a broadcast's first frame there is no hold ([Transports.outageFor]), so a streamer that never
+ * gave a first frame was released and built afresh at every stall, a first-frame grace and a connect apart (about 6 s),
+ * for as long as the operator waited, the preview going with each release. The first goes at once: R-0ZXK's stuck GL
+ * thread needs one new streamer. Each after it waits [waitMs] from the last, S1's ladder, and the stalls between are cheap
+ * rebuilds, as before N64. A frame starts the count again. On air the hold bounds them too.
+ */
+data class WholeRebuilds(val count: Int = 0, val lastAtMs: Long? = null) {
+  /** Whether a stall rebuild after one for no first frame may be whole now. */
+  fun mayRebuild(nowMs: Long): Boolean = lastAtMs?.let { nowMs - it >= waitMs(count + 1) } ?: true
+
+  fun rebuilt(nowMs: Long): WholeRebuilds = WholeRebuilds(count + 1, nowMs)
+
+  companion object {
+    /** A whole rebuild that did not bring a frame is no likelier to at once: one free, not [BelowFloorRebuilds]' three. */
+    private const val FREE_REBUILDS = 1
+
+    /** The wait after the last for whole rebuild [rebuild] in a row (1 for the first): none, then 30, 60, 120 and 240 s on. */
+    fun waitMs(rebuild: Int): Long {
+      if (rebuild <= FREE_REBUILDS) return 0
+      val doublings = (rebuild - FREE_REBUILDS - 1).coerceAtMost(3)
+      return minOf(BelowFloorRebuilds.FIRST_WAIT_MS shl doublings, BelowFloorRebuilds.MAX_WAIT_MS)
     }
   }
 }

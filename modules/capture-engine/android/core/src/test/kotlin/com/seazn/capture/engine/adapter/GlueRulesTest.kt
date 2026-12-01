@@ -1192,6 +1192,27 @@ class GlueRulesTest {
   }
 
   /**
+   * N63: the PCR's rule is core's ([com.seazn.capture.engine.srt.connect.TsPcrRewriter], `TsPcrRewriterTest`); this
+   * pins the seam. One rewriter per sink, with the record's line; each connection counted from its connect, after the
+   * gate's and before the socket is held; every admitted packet rewritten once, after the start gate and before the send,
+   * so what libsrt reads carries the new PCR; the line said at the close. The send itself stays as `302` pins it.
+   */
+  @Test
+  fun `N63 the SRT sink rewrites each PCR after the gate and before the send, and says it per connection`() {
+    val sink = code(glue("SeaznSrtSink.kt"))
+    assertTrue("private val pcr = TsPcrRewriter(line)" in sink, "one rewriter per sink, with the record's line")
+    val open = body(sink, "override suspend fun openImpl(")
+    val counted = open.indexOf("pcr.connected()")
+    assertTrue(open.indexOf("startGate.connected()") in 0 until counted && counted < open.indexOf("socket = opened"), "from its connect: $open")
+    val write = body(sink, "override suspend fun write(packet: Packet)")
+    val rewritten = write.indexOf("pcr.rewrite(packet.buffer)")
+    assertTrue(write.indexOf("if (!startGate.admits(packet.buffer)) return -1") in 0 until rewritten, "after the gate: $write")
+    assertTrue(rewritten < write.indexOf("connection.send"), "before the send: $write")
+    assertEquals(1, Regex("""\.rewrite\(""").findAll(write).count(), "once a packet")
+    assertTrue("pcr.closed()" in body(sink, "override suspend fun close()"), "the line at the close")
+  }
+
+  /**
    * Stall fix A (the on-air stall diagnosis §4 A): the media path's threads are scheduled through a lock, a wake and a
    * focus change. The threads the app owns (the SRT sink's, RTMP's) are [com.seazn.capture.engine.threads.MediaThreads]
    * at video priority, whose rule core's tests run (`MediaThreadsTest`); StreamPack's own (the encoders' output, the

@@ -1714,8 +1714,9 @@ PCR, by 10 to 863 ms: N63 rewrites the PCR, and the next tap round tests whether
 
 **Status:** built (the owner's "Ok", 2026-12-01, to fixing the stream clock, then one more TS-tap round), first with a
 500 ms lead, then 700 ms (the controller's ruling after R-S645, below). On the device the rewrite held (R-0ZXK's tap) and
-one lock lost about 4 s, where it had lost 26 to 37 s (R-S645); one lock is not proof, and the 700 ms lead is
-device-unproven. Whether the PCR is why Cloudflare's recording loses a lock is open.
+one lock lost about 4 s, where it had lost 26 to 37 s (R-S645). At the 700 ms lead (R-SRRA, build 1549) one lock and a
+Home lost nothing in Cloudflare's recording, and the other lock about 22 s, to an uplink choke. One clean lock is one
+lock: whether the PCR is why Cloudflare's recording loses a lock is open, and R-SRRA's lock 2 is a follow-up, below.
 **Where:** capture app · `SeaznSrtSink.write` · `TsPcrRewriter` · StreamPack 3.2.1 `Pes.write`
 
 **Seen:** R-903R (build 1527, the development-only TS tap on `spike/ts-tap`, NE2211, 2026-12-01 16:26–16:33Z,
@@ -1779,7 +1780,8 @@ other byte of the 95.4 MB changed. ffmpeg decodes the rewritten file to the same
 0.73 to 1.02 s at the slate still arrive late on the new PCR, and the PCR intervals over ISO's 100 ms fell from 65 to
 16 (the review's reading, not re-run here).
 
-**Device rounds (build 1531, local `spike/ts-tap-pcr` at the 500 ms lead, NE2211, 2026-12-01, the ledger's):**
+**Device rounds (local `spike/ts-tap-pcr`, NE2211, 2026-12-01, the ledger's; build 1531 at the 500 ms lead, build 1549
+at 700 ms):**
 
 - R-0ZXK (17:54–18:03Z): the tap's first file read every PCR its PTS less 0.50 s, each second; the connection's line
   read `ts-pcr {count: 4298, ms: 2073, failed: 0}` (3.2.1's PCR had run up to 2.07 s ahead of its PTS). The round then
@@ -1790,22 +1792,46 @@ other byte of the 95.4 MB changed. ffmpeg decodes the rewritten file to the same
   none at a Home, about 6 s around the camera handover at the slate, about 1 s at the ends. At the lock's start the tap
   shows the encoder's backlog, then a burst (45 frames in a second, 1.57 s of PTS), the pipeline's lag up about 0.47 s,
   and the rewritten PCR still its PTS less 0.500 s exactly. One lock only: not yet proof.
+- R-SRRA (build 1549, at 700 ms, a stream code: live 21:15:11.5 to the operator's stop at 21:20:02.1, 290.6 s, no stall
+  or restart): a Home at 21:15:58, lock 1 from 21:17:03.5 to 21:17:20.0 (screen off 21:17:05.0, on 21:17:18.7), lock 2
+  from 21:17:40.1 to 21:18:01.9, and the Camera app from 21:19:01 to 21:19:22. The tap read 30 fps every second through
+  both locks and the Home. Each connection's `ts-pcr` line read `failed: 0`, with `ms` 340 (attempt 1) and 1180 (attempt
+  2). Cloudflare's recording (one video) is 256.75 s of 290.6 s, about 33.9 s lost. The page has no clock (cricket), so
+  the ledger aligned the recording by events against the phone's own record: its audio gap at 46.74 s is the Home at
+  21:15:58 exactly, and its audio gap at 113.8 s is lock 1's screen off at 21:17:05, so the Home and lock 1 lost nothing
+  (the first lock continuous in a Cloudflare recording). Its video froze 2.8 s at 21:17:50, so nothing was lost until
+  lock 2's uplink choked, and then about 22 s were lost from 21:17:50 to 21:18:15. The camera handover's slate froze
+  11.6 s against its 19 s on air (about 7 s lost), and about 4 s were lost at the end and the resume. One clean lock,
+  one lock lost to the uplink: not proof of the PCR either way.
 
-**Device check owed (the next tap round, at 700 ms):**
+**Device check owed (the next tap round, at 700 ms; R-SRRA met part of it):**
 
 - The tap: every PCR is its PTS less 700 ms (63,000 at 90 kHz), extension 0, and the rest of each write is the muxer's.
+  R-SRRA did not record it: still owed.
 - The record: one `ts-pcr` per connection with `failed: 0`, its `ms` the old defect's size (about 100 steady, hundreds
-  across a lock).
+  across a lock). Met in R-SRRA for both connections (`failed: 0`; `ms` 340 and 1180).
 - Cloudflare's recording continuous through several locks, a focus change and the slate: no span lost from a lock's
-  start to the next reconnect. If it still loses them, compare each lost span's `pipeline-lag` with the lead before
-  ruling the clock out: a lag spike above the lead plus the steady lag still arrives late, so a loss there does not
-  clear the PCR.
-- The live player and the recording play with sound in step (the PTS did not move).
+  start to the next reconnect. Met once, at lock 1 and the Home (R-SRRA); lock 2 and the slate lost spans, lock 2's to
+  an uplink choke. Still owed over several locks. If it still loses them, compare each lost span's `pipeline-lag` with
+  the lead before ruling the clock out: a lag spike above the lead plus the steady lag still arrives late, so a loss
+  there does not clear the PCR.
+- The live player and the recording play with sound in step (the PTS did not move). R-SRRA did not record it: still
+  owed.
+
+**Open follow-up (R-SRRA's lock 2; not a PCR defect, and not fixed here):** from 21:17:48 to :58 the encoder's egress
+ran at 2.7 to 3.1 Mbps against a 1.8 Mbps target (about 1.6 times: the VBR overshoot), SRT's send buffer rose to 2 s, it
+dropped 44 to 274 and lost 17 to 195 a second, and the regulator went from 1.8 Mbps to 500 kbps. The link was clean from
+21:17:59, yet Cloudflare's playlist stalled for 14.6 s (`not-delivered` with `cause: lagging`, `stalledMs` 14607 at
+21:18:14) until the phone's own lagging reconnect (SRT attempt 2, a 1.56 s outage, delivered again at 21:18:22). The
+same kind of choke with the phone unlocked, at 21:16:24 to :26 (93 lost, 54 dropped), cost nothing in the recording. Two
+causes to look at: the encoder overshooting its target, and Cloudflare not resuming after a heavy loss burst without the
+phone's reconnect. Neither is the lock path or the PCR.
 
 ### N64 — A stall restart at a lock left the GL thread waiting on the old encoder for good, and no restart after it had video
 
 **Status:** built (the controller's three-part ruling, 2026-12-01, after the dead-video diagnosis), on the same branch
-as N63. Device-unproven: the next lock round is owed (below).
+as N63. Its lock round is met (R-SRRA, build 1549, 2026-12-01, below): no stall restart, no rebuild, video never died.
+One round, and a restart at a stop and a whole rebuild were not exercised, so those stay device-unproven.
 **Where:** capture app · `OverlayProcessor` · `StreamerAdapter.Parts.stop` · `CaptureRun.reconnect` ·
 `StallWatchdog.frames` · StreamPack 3.2.1 `EncodingPipelineOutput.stopStreamUnsafe`
 
@@ -1923,11 +1949,16 @@ back mid-broadcast with the score page kept; that a lock no longer restarts; tha
 endpoint closing) leaves the GL thread drawing, and the next attempt has video; and what the confirm costs a stop on a
 healthy GL thread (a frame or two is the expectation), which the record shows only on a `capture-rebuilt` line's `ms`.
 
-**Device check owed (the next lock round):**
+**Device check (the lock round it owed; R-SRRA, build 1549, a stream code, 2026-12-01, the ledger's):** met. Two locks
+(21:17:03.5 to 21:17:20.0 and 21:17:40.1 to 21:18:01.9), a Home press (21:15:58 to 21:16:14) and the Camera app's
+handover (21:19:01 to 21:19:22) on a 290.6 s broadcast: no `video-stalled`, no `capture-rebuilt`, no wedge; the camera
+came back after the Camera app (`camera-lost` 21:19:03.1, resumed 21:19:22.1); the tap read 30 fps every second through
+both locks and the Home press.
 
 - A lock on air that starves the camera as R-0ZXK's did: no below-floor restart within 10 s of the transition, and the
-  picture back on its own.
+  picture back on its own. Met: no restart. The tap's 30 fps through both locks says these locks did not starve the
+  encoder's input, so R-0ZXK's trigger itself did not recur.
 - If a restart happens at a stop: video returns within one connect, with no run of `no-first-frame`; logcat shows no
-  `waitForFreeSlotThenRelock TIMED_OUT` on the GL thread.
+  `waitForFreeSlotThenRelock TIMED_OUT` on the GL thread. Not exercised: no restart happened.
 - If `capture-rebuilt {no-first-frame}` or `{gate-timeout}` appears: video returns after it, the broadcast stays held,
-  and the score page stays on the preview and in the video.
+  and the score page stays on the preview and in the video. Not exercised: none appeared.

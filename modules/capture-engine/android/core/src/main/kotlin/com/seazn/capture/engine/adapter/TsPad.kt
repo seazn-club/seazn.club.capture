@@ -5,11 +5,13 @@ import java.nio.ByteBuffer
 /**
  * N57: StreamPack 3.2.1's `TS.write` stuffs a PES's last TS packet from byte 4 (TS.kt:103–123), so a frame whose whole
  * PES fits one TS packet loses its adaptation field and PES header (its `00 00 01` start and its PTS) and a receiver
- * skips it. A still slate at 30 fps makes such P-frames all the time, and a muted mic such AAC frames. One packet holds
- * 162 payload bytes on the video (PCR) stream and 168 on audio (188, less the 4-byte header, the 8- or 2-byte adaptation
- * field and the 14-byte PES header), so a frame of [MIN_BYTES] spans two packets on either, and its last packet, never
- * its first, takes the stuffing, which 3.2.1 writes correctly there. This pads a frame under that, before the muxer, with
- * bytes every decoder is required to ignore, and never forks StreamPack:
+ * skips it. A still picture under a VBR encoder makes such P-frames (libx264's did, N57's B1), and a silent microphone
+ * may make such AAC frames (ffmpeg's encoder's did; on the phone, R-QDX4 padded audio frames as well as video in a quiet
+ * room, how many of each unread). One packet holds 162 payload bytes on the video (PCR) stream and 168 on audio (188,
+ * less the 4-byte header, the 8- or 2-byte adaptation field and the 14-byte PES header), so a frame of [MIN_BYTES] spans
+ * two packets on either, and its last packet, never its first, takes the stuffing, which 3.2.1 writes correctly there.
+ * This pads a frame under that, before the muxer, with bytes every decoder is required to ignore, and never forks
+ * StreamPack:
  * - H.264 (ITU-T H.264 7.3.2.7, 7.4.1.2.3): one filler-data NAL unit (`00 00 00 01`, header `0x0C`, `0xFF` bytes,
  *   `0x80`) after the access unit's last byte, which follows its slice as the standard requires. Only a non-key frame:
  *   a keyframe's SPS and PPS are put first by `TsMuxer` and it is never small. Only Annex-B as MediaCodec writes it (a

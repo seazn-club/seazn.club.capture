@@ -3,13 +3,15 @@
 Status: the phone draws the web's score page into its video on a device, and #81 merges with the on-air stall it
 uncovered fixed in part (the owner, 2026-12-01: "merge now and do one more fix"). Across a run of Home and lock on air
 the recording lost about 60 s of about 466 s (13%), against 106 of 314 s (34%) before the stall fix; what is left is
-the next PR's. Design `docs/superpowers/specs/2026-11-29-stage-a-phone-overlay-design.md`, plan
+the next PR's. Its round, R-QDX4, lost about 48 of 366 s (13%) with SRT's sender steady and dropping nothing through
+every lost span: the loss is at Cloudflare's end, its cause open. Design `docs/superpowers/specs/2026-11-29-stage-a-phone-overlay-design.md`, plan
 `docs/superpowers/plans/2026-11-29-stage-a-phone-overlay.md` (ledger of record:
 `.superpowers/sdd/2026-11-29-stage-a-phone-overlay/progress.md`, git-excluded). The owner's OnePlus NE2211, Android 16,
 the dev twin, local arm64 release builds, staging, a Seazn-hosted video on the staging fixture court-code-device-test.
 
 Evidence is labelled: **record** is the session record, named by its ref; **VOD** is the Cloudflare recording, read
-against a clock in the picture (a wall clock or the laptop console's ON AIR timer); **logcat** is the controller's
+against a clock in the picture (a wall clock, the laptop console's ON AIR timer, or the score page's match timer drawn
+by the phone); **logcat** is the controller's
 capture of the phone's log; **ledger** is a result the ledger records. Times are UTC. Cloudflare videos are named by the
 first 8 characters of their id. No URL, token, key, stream code or playback link is in this file.
 
@@ -24,6 +26,7 @@ first 8 characters of their id. No URL, token, key, stream code or playback link
 | **The ceiling**, "Restart after 3 min (Rec)", after reading F-P5-13: a clean-link lag that stands 3 minutes continuously outside every transition window restarts the link once. Amends R-S1.                                         | 2026-12-01 |
 | "OK for device rounds": one 1 h signed Cloudflare playback link per staging device-round recording, without asking.                                                                                                                   | 2026-12-01 |
 | "merge now and do one more fix": #81 merges after a pre-merge round; the per-second egress line and the slate frame-size fix go in a new PR after it.                                                                                 | 2026-12-01 |
+| "yes", after R-QDX4: #85 merges with the `srt-stats` stretch fix folded in, and a development-only build records the exact bytes the phone sends after each lock and focus change (a local branch, never merged).                     | 2026-12-01 |
 
 ### The controller's (ledger)
 
@@ -131,6 +134,49 @@ Both are built on `fix/stall-egress-slate`, device-unproven:
   filler NAL after a P-frame, fill elements ahead of an AAC block), all 180 and 283 frames read, decoding to the same
   pictures and samples. One `ts-pad` line per connection that padded.
 
+R-QDX4, below, ran both on the phone.
+
+### The next PR on the phone: R-QDX4 (build 1524, 2026-12-01)
+
+Build 1524 is `fix/stall-egress-slate` at `8c73fa82`, with N62's `srt-stats` and N57's pad. On air from 14:24:05 to
+14:30:11 on one SRT connection (attempt 1), with no restart, no reconnect and no stall; `srt-gate opened` once (dropped
+12). The record kept 497 lines and dropped none. Cloudflare's live input history shows the one connection, 14:24:07.8
+to the client's disconnect at 14:30:12.4, with no error state (ledger). The recording `ecb8ab07…` is 318.7 s for
+366.3 s on air: about 48 s (13%) lost, read against the score page's match timer in the picture.
+
+| Event     | When (UTC)                                                                                                                                                    | The record                                                                                                                                                                                                                               | Lost in the recording (VOD)                     |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Home 1    | focus-lost 14:25:15                                                                                                                                           | the sender steady, dropped 0                                                                                                                                                                                                             | About 3 s (timer 1:28 to 1:30)                  |
+| Lock 1    | 14:27:23 to 14:27:36                                                                                                                                          | `srt-stats`: the sender steady at 2 to 5.7 Mbps; the send buffer peaked at 652 ms (677 KB) 0.7 s after screen-on                                                                                                                         | About 7 s at the unlock (timer 3:47 to 3:53)    |
+| Lock 2    | 14:28:02 to 14:28:15                                                                                                                                          | `srt-stats`: the sender steady at 1.3 to 2.7 Mbps, buffer peak 278 ms, lost 0; the encoder about 30 fps throughout                                                                                                                       | About 15 s, the whole lock (timer 4:12 to 4:26) |
+| Lock 3    | 14:28:34 to 14:28:35 (about 1 s)                                                                                                                              | `srt-stats`: one second of 25 packets (255 kbps), with `frames-gap` 1021 ms and `pipeline-lag` 1498 ms, then a 7.5 Mbps burst                                                                                                            | About 4 s (timer 4:45 to 4:48)                  |
+| The slate | `camera-lost` 14:29:15.9 to `camera-resumed` 14:29:42.3; logcat: the app went to the background at 14:29:12.1 and the phone's camera app opened at 14:29:14.2 | egress 23 to 258 kbps (a still picture); `pipeline-lag` up to 2353 ms, `frames-gap` 1512 ms; `viewers-delayed` from 14:29:31 (growth 20.6 s) to the stop; thermal 3, shed `preview-framerate` 14:29:25; `srt-stats` capped from 14:29:22 | About 15 of about 30 s (timer 5:25 to 5:54)     |
+
+The ledger's VOD note gives lock 2's sender as 1.3 to 6.4 Mbps over the lost span. The five spans sum to about 44 of
+the 48 s; the rest is not placed. Across the broadcast, 273 `srt-stats` lines: 103,328 packets sent, 27 reported lost
+and all retransmitted, 0 dropped.
+
+- **Where the media was lost (N62).** Through every lost span the phone's SRT sender kept sending at its rate with
+  nothing dropped, and Cloudflare kept the one connection with no error, yet the recording lost whole spans of picture
+  and sound. So the loss is not the uplink and not SRT's sender: Cloudflare received the stream and its recording still
+  dropped those spans. Lock 3's one thin second is the only sign on the phone's side. The suspect is the stream's own
+  timing at a transition (`pipeline-lag` up to 2.4 s there: the media's timestamps against when its bytes arrive),
+  unproven.
+- **The pad (N57).** One `ts-pad` line: `count` 404, `bytes` 3788, `source` both, so the phone's encoders made frames
+  under one packet on both streams (the line has totals only). The slate's digital silence (about −91 dB, about 18 s)
+  plays in the recording, as the quiet room (−40 to −61 dB) does throughout: padded AAC most likely reached Cloudflare
+  and played (the ledger reads it as N57's audio half confirmed).
+  The slate's picture still lost about half its time, as the locks lost theirs with no slate: so the slate's loss has
+  another cause, most likely the locks'. The covered-microphone stretch was not separable from the quiet room.
+- **The cap (N62).** A stretch open since about the first lock reached 120 lines at 14:29:22, 6 s into the slate, which
+  then got one `srt-stats` line per 10 s. Fixed on `fix/stall-egress-slate` before merge (the owner's "yes",
+  2026-12-01): a transition starts a new stretch even inside an open window; a `pipeline-lag` line or a connect does not.
+
+**Open:** why Cloudflare loses media at a transition while the phone's sender is steady. Next, the owner's "yes"
+(2026-12-01): a development-only build that writes the exact bytes the phone sends to files on the phone, from each
+transition and each connect until 60 s after the last, with each write's arrival time, to set against the stream's PCR
+and PTS. It lives on a local branch and is never merged.
+
 ## Device-only claims: confirmed or not
 
 | Claim                                                                   | Result                         | Evidence                                                                                                                                                                                    |
@@ -142,15 +188,18 @@ Both are built on `fix/stall-egress-slate`, device-unproven:
 | No restart inside a transition's window                                 | **Not exercised**              | No `restart-held` line; R-NDKT's one restart came 10.7 s after the last focus change, 0.75 s after the window closed                                                                        |
 | The lagging ceiling                                                     | **Not exercised**              | No 3-minute drip in R-NDKT                                                                                                                                                                  |
 | No camera recreate on air, routed (`KeptPreview`)                       | **Confirmed**                  | R-2Q5Q (ledger) and R-NDKT (logcat); N59                                                                                                                                                    |
-| A lock on air no longer costs the viewers' picture (N55, N56)           | **Not met**                    | R-NDKT: about 3 s at the first lock, about 13 s plus 25 s at the third                                                                                                                      |
+| A lock on air no longer costs the viewers' picture (N55, N56)           | **Not met**                    | R-NDKT: about 3 s at the first lock, about 13 s plus 25 s at the third. R-QDX4: about 7, 15 and 4 s at three locks, with SRT's sender steady (N62)                                          |
+| `srt-stats` lines around each transition (N62)                          | **Confirmed** by the record    | R-QDX4: 273 lines, one a second around each lock; capped from 14:29:22, 6 s into the slate (fixed before merge)                                                                             |
+| One `ts-pad` line per connection that padded (N57)                      | **Confirmed** by the record    | R-QDX4: one connection, one line, `count` 404, `source` both                                                                                                                                |
+| Padded AAC plays after Cloudflare's ingest (N57)                        | **Likely**                     | R-QDX4: the record says audio frames were padded, and the audio in the recording plays, the slate's digital silence included; which frames were padded is not in the line                   |
 | Thread priority (part A) is what fixes the starvation                   | **Not proven**                 | The encoder held 30 fps through the third lock; codec callbacks on the main looper stay a question for a Perfetto trace (N56)                                                               |
-| N57 on the slate                                                        | **Suspect**                    | The slate plays, about 17 of 43 s lost; the muted-microphone stretch was not run. Since proven on the JVM against 3.2.1's bytecode and padded on `fix/stall-egress-slate`; device open      |
+| N57 on the slate                                                        | **Not the whole cause**        | R-NDKT: about 17 of 43 s lost. R-QDX4, padded: still about 15 of about 30 s lost, as the locks lose theirs; the covered-microphone stretch was not separable from the quiet room            |
 | The delayed line's orange on the real strip; R-S2's freeze while locked | **Not recorded** in this round | —                                                                                                                                                                                           |
 
 ## Findings
 
 In `_FINDINGS.device.md`. Amended with this round's evidence: N55 (the start gate), N56 (the stall and the ceiling,
-including pre-merge item 1) and N57 (the stuffing, the slate). New:
+including pre-merge item 1) and N57 (the stuffing, the slate); N57 and N62 also carry R-QDX4's. New:
 
 - **N58**: Live Stream has no control to switch cameras, so Stage A's camera-switch checks cannot run on a device.
 - **N59**: on air without a score page, Home or a lock still recreates the camera session (fixed for the routed path,
@@ -164,9 +213,12 @@ including pre-merge item 1) and N57 (the stuffing, the slate). New:
 ## Open and backlog
 
 - **The next PR** (the owner's ruling, 2026-12-01): the per-second egress line around a transition, and the slate
-  frame-size fix. Built on `fix/stall-egress-slate` (N62, N57). Its phone round: a lock's `srt-stats` lines, a slate
-  stretch that plays whole, the AAC frame sizes on a muted microphone, a muted-microphone stretch that keeps its audio,
-  and the `ts-pad` lines.
+  frame-size fix. Built on `fix/stall-egress-slate` (N62, N57) and run on the phone in R-QDX4: the `srt-stats` and
+  `ts-pad` lines came, padded AAC plays, and the slate still loses about half its time. Left: the AAC frame sizes on a
+  covered microphone, and a covered-microphone stretch that keeps its audio.
+- **Cloudflare-side loss at a transition** (N62, R-QDX4): the phone's sender is steady through every lost span, so the
+  loss is at Cloudflare's end, its cause unknown. Next: the development-only build that records the bytes the phone sends (the
+  owner's "yes", 2026-12-01; a local branch, never merged).
 - **The direct route's recreate** on air (N59), a follow-up.
 - **A court's Stop after the refused reset** (N61): not run on a device.
 - **Deferred minors of the stall fix (ledger):** M2, the delayed line clears about 60 s after growth stops while viewers

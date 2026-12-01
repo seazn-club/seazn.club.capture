@@ -3,6 +3,7 @@ package com.seazn.capture.engine.capture.run
 import com.seazn.capture.engine.core.Antibanding
 import com.seazn.capture.engine.core.BitrateMode
 import com.seazn.capture.engine.core.Command
+import com.seazn.capture.engine.core.GateConfirm
 import com.seazn.capture.engine.core.MeterPoint
 import com.seazn.capture.engine.core.PanCentre
 import com.seazn.capture.engine.core.SpeechState
@@ -34,12 +35,8 @@ interface CaptureParts {
   /** Opens the endpoint and starts the stream. False when the target does not plan; a throw is the connect's failure. */
   suspend fun start(connect: Command.Connect): Boolean
 
-  /**
-   * Stops the stream and closes the endpoint. A call's failure is recorded, never thrown. N64 (b): true when the encoder
-   * gate was shut and confirmed on the GL thread before the encoder's flush, or there was nothing to gate; false when
-   * the GL thread did not confirm it in time: it is stuck, and only a new streamer gets a new one.
-   */
-  suspend fun stop(): Boolean
+  /** Stops the stream and closes the endpoint. A call's failure is recorded, never thrown. N64 (b): its encoder gate. */
+  suspend fun stop(): StopGate
 
   /** Returns once the held endpoint has closed. */
   suspend fun endpointClosed()
@@ -192,4 +189,26 @@ sealed interface Built {
    * [encoder] when the camera was had and the codecs' configuration failed. [error] is the platform's own.
    */
   class Failed(val cameraId: String, val reason: Int?, val encoder: Boolean, val error: Throwable) : Built
+}
+
+/**
+ * N64 (b): a stop's encoder gate, as the capture read it after the stop and the close (review minor 2). [confirmed]: the
+ * GL thread ran the gate's no-op by then, or there was nothing to gate; false: it is stuck, and only a new streamer gets
+ * a new one. [ms] (review minor 5): how long the confirm took from the shut, when a gate was shut and confirmed; null
+ * otherwise, so it never says how long a stuck thread was waited for. The record carries it on a `capture-rebuilt` line;
+ * nothing goes to logcat, since the glue never logs to the console (GlueRulesTest), so a stop that rebuilds nothing
+ * reports no time: a ruling for the controller (the dispatch asked for logcat too).
+ */
+data class StopGate(val confirmed: Boolean, val ms: Long? = null) {
+  companion object {
+    /** Nothing was shut: the stream was not streaming, or its processor has no gate. */
+    val UNGATED = StopGate(confirmed = true)
+
+    /** [gate] read once: its time is there exactly when it was confirmed. Null is a stop with nothing shut. */
+    fun of(gate: GateConfirm?): StopGate {
+      if (gate == null) return UNGATED
+      val ms = gate.confirmedMs
+      return StopGate(confirmed = ms != null, ms = ms)
+    }
+  }
 }

@@ -28,6 +28,7 @@ import com.seazn.capture.engine.capture.run.CaptureParts
 import com.seazn.capture.engine.capture.run.CaptureRun
 import com.seazn.capture.engine.capture.run.CoreCalls
 import com.seazn.capture.engine.capture.run.Probe
+import com.seazn.capture.engine.capture.run.StopGate
 import com.seazn.capture.engine.core.Antibanding
 import com.seazn.capture.engine.core.BitrateMode
 import com.seazn.capture.engine.core.CameraTouch
@@ -380,16 +381,16 @@ class StreamerAdapter(
       return true
     }
 
-    override suspend fun stop(): Boolean {
+    override suspend fun stop(): StopGate {
       rtmps.end()
       dump?.stopped()
-      val held = current.value ?: return true
+      val held = current.value ?: return StopGate.UNGATED
       val gate = gateEncoder(held)
       quietly("stop") { held.stopStream() }
       quietly("close") { held.close() }
       // Review minor 2: read after the stop and the close, not at the confirm's bound: a GL thread that was slow has run
       // the no-op by now, and only a stuck one has not.
-      return gate?.confirmed ?: true
+      return StopGate.of(gate)
     }
 
     /**

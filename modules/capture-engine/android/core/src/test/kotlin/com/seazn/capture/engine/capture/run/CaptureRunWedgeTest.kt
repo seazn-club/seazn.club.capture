@@ -58,6 +58,23 @@ class CaptureRunWedgeTest : CaptureRunTestKit() {
       assertEquals(listOf(1, 2, 3), s.told.reports.filterIsInstance<Input.Connected>().map { it.attemptId })
     }
 
+  /**
+   * Review minor 5: a rebuild after a gated stop says how long the gate took to confirm (`ms`, a plain key in
+   * capture-record.v1); a gate-timeout's never confirmed, so it has none.
+   */
+  @Test
+  fun `a whole rebuild's line carries how long its stop's gate took to confirm - a gate-timeout's has no ms`() =
+    runTest {
+      val s = opened()
+      does(s, connect(1))
+      s.parts.gateMs = 37
+      does(s, Command.Rebuild(1, connect(2), whole = true))
+      s.parts.gateConfirms = false
+      does(s, Command.Rebuild(2, connect(3)))
+      val timed = RecordEntry("capture-rebuilt", listOf("action" to "no-first-frame", "ms" to 37L))
+      assertEquals(listOf(timed, line("gate-timeout")), rebuilt(s))
+    }
+
   @Test
   fun `a Rebuild and a StartNewSession whose gate is confirmed stay cheap - no release, no build, no line`() =
     runTest {

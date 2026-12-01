@@ -138,13 +138,16 @@ class FakeParts : CaptureParts {
   /** N64 (b): whether each stop's encoder gate is confirmed on the GL thread; false is a GL thread that is stuck. */
   var gateConfirms = true
 
-  override suspend fun stop(): Boolean {
+  /** Review minor 5: how long a confirmed gate took, in ms; null as a stop with nothing gated. */
+  var gateMs: Long? = null
+
+  override suspend fun stop(): StopGate {
     log += "stop ${publishing ?: "-"}"
     delay(STEP_MS)
     close()
     log += "stop done"
     stopped?.invoke()
-    return gateConfirms
+    return StopGate(gateConfirms, gateMs.takeIf { gateConfirms })
   }
 
   /** The far end closed the endpoint: a drop nobody asked for. */

@@ -95,8 +95,9 @@ class EncoderGateGuardTest {
   fun `the stop reads the confirm after the stop and the close, not at its bound`() {
     val stop = partsFun("override suspend fun stop(")
     val closed = stop.indexOf("quietly(\"close\") { held.close() }")
-    val read = stop.indexOf("return gate?.confirmed ?: true")
+    val read = stop.indexOf("return StopGate.of(gate)")
     assertTrue(closed >= 0 && read > closed, "read once the close is done")
-    assertEquals(1, Regex("""\.confirmed""").findAll(stop).count(), "read once, there")
+    val shut = "val gate = gateEncoder(held)"
+    assertEquals(1, Regex("""\bgate\b""").findAll(stop.substring(stop.indexOf(shut) + shut.length)).count(), "read once, there")
   }
 }

@@ -521,10 +521,11 @@ class CaptureRun(
    * opens nothing, and only a new build opens it again. The release closes the attempt held, as a stop asked for.
    * [action] names why: `camera` for a loss, `reopen` for a release with nothing on air ([reopen]).
    */
-  private suspend fun rebuild(action: String) {
+  private suspend fun rebuild(action: String, gateMs: Long? = null) {
     val asked = request ?: return
     val wanted = rotation ?: EncoderKeys.surfaceRotation(side())
-    calls.line(RecordEntry("capture-rebuilt", listOf("action" to action)))
+    // Review minor 5: a rebuild after a gated stop says how long its encoder gate took to confirm.
+    calls.line(RecordEntry("capture-rebuilt", listOf("action" to action) + listOfNotNull(gateMs?.let { "ms" to it })))
     closed()
     request = asked
     build(asked, wanted)
@@ -869,13 +870,13 @@ class CaptureRun(
    * a late open of an attempt it gave up on with `Disconnect(n)` (AttemptSignals passes the open through,
    * Task 19 I1); by then that endpoint was replaced, and the one held is a newer attempt's, on air.
    */
-  private suspend fun disconnect(id: Int): Boolean {
-    if (attempt != id) return true
+  private suspend fun disconnect(id: Int): StopGate {
+    if (attempt != id) return StopGate.UNGATED
     return stopHeld(id)
   }
 
-  /** False when the stop's encoder gate was not confirmed on the GL thread ([CaptureParts.stop]): it is stuck. */
-  private suspend fun stopHeld(id: Int): Boolean {
+  /** The stop's encoder gate ([CaptureParts.stop]): unconfirmed when the GL thread is stuck. */
+  private suspend fun stopHeld(id: Int): StopGate {
     letGo(id)
     return parts.stop()
   }
@@ -896,7 +897,8 @@ class CaptureRun(
    * A Rebuild or a new session: the attempt held is stopped and the next connected. N64 (a): when the machine marks the
    * Rebuild [whole] (a stall after one for no first frame), or the stop could not confirm the encoder gate on the GL
    * thread (N64 (b)), the streamer is released and built afresh between the two, as an unpair and a pair do in a
-   * pairing: one `capture-rebuilt` line, `no-first-frame` or `gate-timeout`. Its camera, encoders and GL thread are new;
+   * pairing: one `capture-rebuilt` line, `no-first-frame` or `gate-timeout`, with `ms` when the stop's gate was
+   * confirmed ([StopGate.ms], review minor 5). Its camera, encoders and GL thread are new;
    * the pairing, the broadcast and the score page (EngineHost's, which outlives every streamer) stay. A build that fails
    * answers the next attempt as nothing held ([nothingHeld]), as any command with nothing held is, and is told as the
    * pair's own build failure is ([failed]): a busy camera waits for its release; anything else fails the pairing, so on
@@ -914,10 +916,10 @@ class CaptureRun(
    * frame no hold ends them; on air the hold does too.
    */
   private suspend fun reconnect(previous: Int, next: Command.Connect, whole: Boolean = false) {
-    val confirmed = disconnect(previous)
-    val why = if (whole) "no-first-frame" else if (!confirmed) "gate-timeout" else null
+    val gate = disconnect(previous)
+    val why = if (whole) "no-first-frame" else if (!gate.confirmed) "gate-timeout" else null
     if (why != null) {
-      rebuild(why)
+      rebuild(why, gate.ms)
       if (!parts.held) return nothingHeld(next)
     }
     connect(next)

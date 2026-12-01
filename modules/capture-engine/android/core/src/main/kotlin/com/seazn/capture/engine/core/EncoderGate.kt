@@ -77,13 +77,27 @@ class EncoderGate {
  */
 class GateConfirm internal constructor() {
   private val ran = CountDownLatch(1)
+  private val shutAt = System.nanoTime()
+
+  /** Written on the GL thread before the count down, so a reader that sees the count at 0 sees it (the latch's order). */
+  private var ranAt = 0L
 
   /** What the shut posts to the GL thread. */
-  internal val noOp = Runnable { ran.countDown() }
+  internal val noOp = Runnable {
+    ranAt = System.nanoTime()
+    ran.countDown()
+  }
 
   /** Whether the GL thread has run the no-op by now: every frame it draws from then on reads the gate shut. */
   val confirmed: Boolean
     get() = ran.count == 0L
+
+  /**
+   * Review minor 5: how long the GL thread took to run the no-op from the shut, in ms, past the bound too; null while it
+   * has not. What a healthy stop's confirm costs, and how far a slow one ran over.
+   */
+  val confirmedMs: Long?
+    get() = if (confirmed) TimeUnit.NANOSECONDS.toMillis(ranAt - shutAt) else null
 
   /** Waits at most [ms] for the no-op, on the caller's thread; an interrupt ends the wait and is kept. */
   internal fun await(ms: Long) {

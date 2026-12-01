@@ -6,6 +6,8 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -82,6 +84,7 @@ class EncoderGateTest {
     assertFalse(gate.drawsEncoder(streaming = true))
     Thread.sleep(300)
     assertFalse(confirm.confirmed, "read again later, still stuck")
+    assertNull(confirm.confirmedMs)
   }
 
   /**
@@ -94,8 +97,12 @@ class EncoderGateTest {
     gl.execute { Thread.sleep(900) } // a draw held up past the bound, then done
     val confirm = gate.shut(running)
     assertFalse(confirm.confirmed, "500 ms in, the draw still runs")
+    assertNull(confirm.confirmedMs, "no time until it runs")
     gl.submit {}.get(5, TimeUnit.SECONDS) // the GL thread ran a later post: the no-op before it too
     assertTrue(confirm.confirmed, "slow, not stuck")
+    // Review minor 5: from the shut to the no-op's run, past the bound too.
+    val ms = assertNotNull(confirm.confirmedMs)
+    assertTrue(ms in 600L..3_000L, "the draw's 900 ms, less the start: $ms")
     assertFalse(gate.drawsEncoder(streaming = true), "shut all the same, until a new surface")
   }
 

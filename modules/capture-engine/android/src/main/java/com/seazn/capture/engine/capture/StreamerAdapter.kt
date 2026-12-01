@@ -416,20 +416,25 @@ class StreamerAdapter(
      * Review minor 1: StreamPack 3.2.1 stops a stream on its own when its endpoint closes (`EncodingPipelineOutput`'s
      * `isOpenFlow` collector launches `stopStream`), flushing and resetting the encoder as a stop of ours does, but with
      * no gate. Heard here from the same flow, the gate is closed at once, unconfirmed: that flush has started or is about
-     * to, and a wait would only delay the shut. It opens again once that stop is over (the stream no longer streaming,
-     * so no encoder output reads streaming), or sooner, when the reset's new surface lands after the close (`EncoderGate.added`); a
-     * streamer released first opens nothing. A stop of ours for the drop that follows confirms as ever. An encoder's
-     * error stops the stream the same way (`onInternalError`) and is not gated: nothing tells the capture of it first,
-     * and N64 (a)'s whole rebuild is its recovery.
+     * to, and a wait would only delay the shut. Only the reset's new surface opens it again (`EncoderGate.added`); a
+     * streamer released first takes its processor, and its gate, with it. A stop of ours for the drop that follows
+     * confirms as ever.
+     *
+     * Re-review of minor 1: nothing else reopens it. The streamer's `isStreamingFlow` is the pipeline's
+     * (`SingleStreamerImpl.kt:111`), which drops when the camera input stops (`onStopStream`, `StreamerPipeline`'s
+     * `stopStreamInputsIfNeededUnsafe`), before the encoder's flush and before the output's own flag
+     * (`EncodingPipelineOutput.stopStreamUnsafe`: `onStopStream`, `stopStreamElements`, then `_isStreamingFlow.emit`):
+     * an opener on it reopened the gate through the flush it covers, and over a stop of ours that overlapped it (N52's
+     * provisional retry). Read here, just before the close, it orders the close before the reset's add: a stream that
+     * still reads streaming has not begun its stop, which stops the camera input and the endpoint before it resets.
+     *
+     * An encoder's error stops the stream the same way (`onInternalError`) and is not gated: nothing tells the capture of
+     * it first, and N64 (a)'s whole rebuild is its recovery.
      */
     private fun shutOnSelfStop(held: SingleStreamer) {
       if (!held.isStreamingFlow.value) return
       val gated = held.videoInput.processor as? EncoderGated ?: return
       gated.closeEncoder()
-      scope.launch {
-        combine(held.isStreamingFlow, current) { streaming, now -> !streaming || now !== held }.first { over -> over }
-        if (current.value === held) gated.openEncoder()
-      }
     }
 
     override suspend fun afterBroadcast() {

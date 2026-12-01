@@ -1865,9 +1865,13 @@ at 17:57:29.53 is the paused activity's own view, a red herring (the diagnosis).
 
 1. StreamPack's own stop when the endpoint closes was not gated. Fixed: the adapter hears the close from the same flow
    (`Parts.endpointClosed`), closes the gate at once with no confirm (`EncoderGate.close`, since that stop's flush has
-   started or is about to), and opens it once the stop is over, the stream no longer streaming (`EncoderGate.open`), or
-   sooner when the reset's new surface lands after the close. Ruling proposed for the controller: StreamPack's stop on
-   an encoder's error (`onInternalError`) stays ungated, since nothing tells the capture of it before the flush; (a) is
+   started or is about to), and only the reset's new surface opens it again. The first fix also opened it when the
+   stream stopped streaming; the scoped re-review found that flag is the pipeline's (`SingleStreamerImpl.kt:111`),
+   which drops when the camera input stops, before the encoder's flush (`EncodingPipelineOutput.stopStreamUnsafe`:
+   `onStopStream`, then `stopStreamElements`), so it reopened the gate through the window it covers, and over a stop of
+   ours that overlapped it (N52's provisional retry). That opener is gone (fix round 1). The flag, read just before the
+   close, still orders the close before the reset's add. Ruling proposed for the controller: StreamPack's stop on an
+   encoder's error (`onInternalError`) stays ungated, since nothing tells the capture of it before the flush; (a) is
    its recovery.
 2. 500 ms could not tell a slow GL thread (lock starvation holds one 0.3 to 2 s) from a stuck one. Fixed: the shut
    returns a `GateConfirm`, and the stop reads it after the stream's stop and the close, so a thread that caught up by
@@ -1906,7 +1910,7 @@ and build before the start; a confirmed gate stays cheap; a failed build answers
 not busy fails the pairing; a Stop, a Disconnect and a replacing connect rebuild on a gate timeout, an End does not; the
 line's `ms`), `CaptureRunAttemptTest` (an abandoned start's late stop on a gate timeout), `BridgeCoreFailureTest` (that
 failure on air ends the broadcast and, for the encoder, the process's next pairing), `EncoderGateTest` (the gate, its
-500 ms bound, a confirm read again after it, its time, a surface it has had, the close and open), `StopGateTest`, and
+500 ms bound, a confirm read again after it, its time, a surface it has had, the close held until a new surface), `StopGateTest`, and
 `EncoderGateGuardTest` (the processor's and the adapter's wiring, read from their sources, since JVM tests cannot run
 either).
 

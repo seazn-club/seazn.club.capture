@@ -655,9 +655,6 @@ internal class OverlayProcessor(
     /** Changed by Seazn (N64, review minor 1): StreamPack's own stop, when the endpoint closes. */
     override fun closeEncoder() = encoderGate.close()
 
-    /** Changed by Seazn (N64, review minor 1): once that stop is over. */
-    override fun openEncoder() = encoderGate.open()
-
     /** Changed by Seazn: fix round 1, ruling 2; the factory's [OverlayProcessorFactory.routesViewfinder]. */
     override fun routesViewfinder(): Boolean = routes()
 

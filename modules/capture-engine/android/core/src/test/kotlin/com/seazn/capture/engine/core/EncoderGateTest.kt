@@ -136,22 +136,22 @@ class EncoderGateTest {
   }
 
   /**
-   * Review minor 1: StreamPack stops a stream on its own when its endpoint closes, flushing the encoder with no stop of
-   * ours. The capture closes the gate at once, waiting for no confirm, and opens it once that stop is over.
+   * Review minor 1 and its re-review: StreamPack stops a stream on its own when its endpoint closes, flushing the encoder
+   * with no stop of ours. The capture closes the gate at once, waiting for no confirm, and only the reset's new surface
+   * opens it: through the flush, however long, nothing is drawn into the encoder.
    */
   @Test
-  fun `closed for a stop StreamPack makes on its own - shut with nothing posted, open again once it is over`() {
+  fun `closed for a stop StreamPack makes on its own - nothing waited for, shut through the flush, opened by the reset's surface`() {
     val gate = EncoderGate()
     gate.added(Any())
     gl.execute { Thread.sleep(2_000) } // a GL thread busy in a draw: a close never waits for it
     val (_, ms) = timed { gate.close() }
-    assertFalse(gate.drawsEncoder(streaming = true), "nothing into the surface being flushed")
     assertTrue(ms < 400, "nothing waited for: $ms")
-    gate.open()
-    assertTrue(gate.drawsEncoder(streaming = true), "the stop is over")
-    gate.close()
+    assertFalse(gate.drawsEncoder(streaming = true), "nothing into the surface being flushed")
+    Thread.sleep(200) // the flush, while the output still reads streaming
+    assertFalse(gate.drawsEncoder(streaming = true), "still shut: no time opens it")
     gate.added(Any()) // the self-stop's reset, its new surface landing after the close
-    assertTrue(gate.drawsEncoder(streaming = true), "a new surface opens it too")
+    assertTrue(gate.drawsEncoder(streaming = true), "the reset's new surface opens it")
   }
 
   /**

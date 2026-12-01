@@ -45,18 +45,11 @@ class EncoderGate {
 
   /**
    * Review minor 1: shuts the gate for a stop StreamPack makes on its own (an endpoint that closes), waiting for no
-   * confirm: that stop's flush has started or is about to, and a wait would only delay the shut. Until [open] or [added].
+   * confirm: that stop's flush has started or is about to, and a wait would only delay the shut. Until [added], the
+   * reset's new surface: nothing else opens it (the re-review of minor 1).
    */
   fun close() {
     shut = true
-  }
-
-  /**
-   * Review minor 1: opens the gate once StreamPack's own stop is over: no encoder output reads streaming then, so nothing
-   * is drawn into the flushed surface, and the next start draws into the reset's new one.
-   */
-  fun open() {
-    shut = false
   }
 
   /**

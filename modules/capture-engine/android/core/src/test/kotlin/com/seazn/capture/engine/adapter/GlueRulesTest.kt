@@ -1486,7 +1486,8 @@ class GlueRulesTest {
     assertEquals(1, Regex("""overlay\.close\(\)""").findAll(platform).count(), "closed at the Release only")
     assertTrue(Regex("""val overlay = PairingOverlay \{ ScoreOverlayHost\(app\)""").containsMatchIn(glue("EngineHost.kt")), "one source for the engine's life")
     // Task 7: the session drives it (AGENTS §13 class 1: each hand-off wired, not only typed).
-    assertTrue("private val overlayFactory = OverlayProcessorFactory(overlay, overlay::targets, overlay::routed)" in code(glue("StreamerAdapter.kt")), "the processors read the session's targets")
+    // Sponsor airtime: and the pairing's score frames and the proof reader's answer, from the same one source.
+    assertTrue("private val overlayFactory = OverlayProcessorFactory(overlay, overlay::targets, overlay::routed, overlay.scoreFrames, overlay::answer)" in code(glue("StreamerAdapter.kt")), "the processors read the session's targets")
     assertTrue("override fun overlay(order: PageOrder) = overlay.order(order)" in platform, "the policy's orders reach the pairing's page")
     assertTrue("override fun overlayTargets(targets: OverlayTargets) = overlay.aim(targets)" in platform, "and its targets")
     assertTrue(Regex("""PairingOverlay \{ ScoreOverlayHost\(app\) \{ epoch, signal -> core\.overlaySignal\(epoch, signal\) \} \}""").containsMatchIn(glue("EngineHost.kt")), "what the page says reaches the policy, with the number of the load it serves (fix round 2)")

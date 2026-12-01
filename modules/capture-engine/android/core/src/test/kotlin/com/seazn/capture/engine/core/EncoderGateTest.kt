@@ -197,8 +197,9 @@ class EncoderGateTest {
 
   /**
    * Review minor 3: StreamPack re-adds the surfaces it already gave (`VideoInput.updateOutputSurfaces`: removeAll, then
-   * the same ones again, at a source's or a config's change), and an add posted before a shut can land after it. Neither
-   * is the encoder after a reset: only a surface the gate has never had opens it.
+   * the same ones again, at a source's or a config's change). A re-add is not the encoder after a reset: only a surface
+   * the gate has never had opens it. (An add posted before a shut that lands after it is the shut's GL marker's: an add
+   * that runs before the marker opens nothing, whatever surface it brings.)
    */
   @Test
   fun `a surface the gate has had before opens nothing - only one it never had does`() {

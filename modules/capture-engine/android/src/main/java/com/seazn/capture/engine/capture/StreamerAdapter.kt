@@ -426,7 +426,8 @@ class StreamerAdapter(
      * (`EncodingPipelineOutput.stopStreamUnsafe`: `onStopStream`, `stopStreamElements`, then `_isStreamingFlow.emit`):
      * an opener on it reopened the gate through the flush it covers, and over a stop of ours that overlapped it (N52's
      * provisional retry). Read here, just before the close, it orders the close before the reset's add: a stream that
-     * still reads streaming has not begun its stop, which stops the camera input and the endpoint before it resets.
+     * still reads streaming may already have a self-stop launched, or be stopping its input, but that input stop,
+     * which comes before the reset, has not finished; so the reset's add cannot have run yet.
      *
      * An encoder's error stops the stream the same way (`onInternalError`) and is not gated: nothing tells the capture of
      * it first, and N64 (a)'s whole rebuild is its recovery.

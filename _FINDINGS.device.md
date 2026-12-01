@@ -1877,7 +1877,11 @@ at 17:57:29.53 is the paused activity's own view, a red herring (the diagnosis).
    returns a `GateConfirm`, and the stop reads it after the stream's stop and the close, so a thread that caught up by
    then is not stuck (`StopGate.of`).
 3. The gate opened on any surface added. Fixed: only on a surface it has never had (a weak, identity-keyed set), so
-   StreamPack's re-add of the same surfaces (`VideoInput.updateOutputSurfaces`) and a late add open nothing.
+   StreamPack's re-add of the same surfaces (`VideoInput.updateOutputSurfaces`) opens nothing. The scoped re-review
+   found a surface never had is not always this stop's: a previous reset's add, held up on a slow GL thread, could run
+   after the next shut and open the gate before that stop's flush. Fix round 1: an add opens it only when the GL thread
+   has run the marker of the last shut or close before it (the shut's confirm no-op; the close posts one, unwaited).
+   Posts run in order, so the reset's add, made after the shut or close, opens it, and one queued before opens nothing.
 4. A gate timeout outside a reconnect was dropped. Fixed: a Stop, a Disconnect, a connect that replaces an attempt and
    an abandoned start's late stop rebuild the streamer at once when the gate was not confirmed, as a reopen does
    (`CaptureRun.stopParts`, `capture-rebuilt {gate-timeout}`), so a court's next match gets a new GL thread. An End does

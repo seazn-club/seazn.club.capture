@@ -145,13 +145,54 @@ class EncoderGateTest {
     val gate = EncoderGate()
     gate.added(Any())
     gl.execute { Thread.sleep(2_000) } // a GL thread busy in a draw: a close never waits for it
-    val (_, ms) = timed { gate.close() }
+    val (_, ms) = timed { gate.close(running) }
     assertTrue(ms < 400, "nothing waited for: $ms")
     assertFalse(gate.drawsEncoder(streaming = true), "nothing into the surface being flushed")
     Thread.sleep(200) // the flush, while the output still reads streaming
     assertFalse(gate.drawsEncoder(streaming = true), "still shut: no time opens it")
-    gate.added(Any()) // the self-stop's reset, its new surface landing after the close
+    gl.submit { gate.added(Any()) }.get(5, TimeUnit.SECONDS) // the self-stop's reset, its add after the close
     assertTrue(gate.drawsEncoder(streaming = true), "the reset's new surface opens it")
+  }
+
+  /**
+   * Re-review of minor 3: a surface the gate never had is not always the encoder after this stop's reset. A previous
+   * reset's add, held up on a slow GL thread, can run after the next shut, before that stop's flush: it opens nothing.
+   * Only an add the GL thread runs after the shut's no-op opens the gate (posts run in order, so the reset's add, made
+   * after the shut, does).
+   */
+  @Test
+  fun `an add queued before a shut's confirm opens nothing, though the gate never had its surface - one after it does`() {
+    val gate = EncoderGate()
+    gate.added(Any())
+    gl.execute { Thread.sleep(200) } // a slow GL thread
+    gl.execute { gate.added(Any()) } // a previous reset's add, still queued
+    assertTrue(gate.shut(running).confirmed)
+    assertFalse(gate.drawsEncoder(streaming = true), "the late add ran before the confirm: shut through the next flush")
+    gl.submit { gate.added(Any()) }.get(5, TimeUnit.SECONDS) // this stop's reset
+    assertTrue(gate.drawsEncoder(streaming = true))
+  }
+
+  /** Re-review of minor 3, for a close: an add queued before it opens nothing, the reset's after it does. */
+  @Test
+  fun `an add queued before a close opens nothing - one after it does`() {
+    val gate = EncoderGate()
+    gate.added(Any())
+    gl.execute { Thread.sleep(200) }
+    gl.execute { gate.added(Any()) } // a previous reset's add, still queued
+    gate.close(running)
+    val between = gl.submit<Boolean> { gate.drawsEncoder(streaming = true) }.get(5, TimeUnit.SECONDS)
+    assertFalse(between, "the late add ran before the close's marker: shut")
+    gl.submit { gate.added(Any()) }.get(5, TimeUnit.SECONDS) // the self-stop's reset
+    assertTrue(gate.drawsEncoder(streaming = true))
+  }
+
+  /** A shut whose confirm never runs (a GL thread that has quit) is never opened by an add: only a new streamer helps. */
+  @Test
+  fun `after a shut the GL thread never confirmed, no add opens the gate`() {
+    val gate = EncoderGate()
+    gate.shut { false }
+    gate.added(Any())
+    assertFalse(gate.drawsEncoder(streaming = true))
   }
 
   /**

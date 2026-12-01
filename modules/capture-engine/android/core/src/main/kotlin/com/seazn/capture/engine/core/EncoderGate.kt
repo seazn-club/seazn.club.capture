@@ -18,12 +18,19 @@ import java.util.concurrent.TimeUnit
  *
  * So the capture [shut]s the gate before it stops a stream, the processor asks [drawsEncoder] for each encoder output
  * of each camera frame beside the output's own `isStreaming`, and an encoder surface [added] to the processor that the
- * gate has never had opens it again. The viewfinder and the proof reader never read it: the operator's picture and the
- * score layer go on.
+ * gate has never had, added after the shut's no-op ran on the GL thread, opens it again. The viewfinder and the proof
+ * reader never read it: the operator's picture and the score layer go on.
  * Pure but for the GL thread's post, which the processor hands in; one per processor.
  */
 class EncoderGate {
   @Volatile private var shut = false
+
+  /**
+   * Re-review of minor 3: each [shut] and [close], numbered, and the last of them whose marker the GL thread has run.
+   * Guarded by [seen].
+   */
+  private var asked = 0
+  private var marked = 0
 
   /** Whether a camera frame goes into an encoder output that reads [streaming]: only while the gate is open. */
   fun drawsEncoder(streaming: Boolean): Boolean = streaming && !shut
@@ -37,8 +44,7 @@ class EncoderGate {
    * caller, never the GL thread: for at most a frame or two on a healthy one, [CONFIRM_MS] on a stuck one.
    */
   fun shut(post: (Runnable) -> Boolean): GateConfirm {
-    shut = true
-    val confirm = GateConfirm()
+    val confirm = GateConfirm(shutAndMark())
     if (post(confirm.noOp)) confirm.await(CONFIRM_MS)
     return confirm
   }
@@ -46,11 +52,23 @@ class EncoderGate {
   /**
    * Review minor 1: shuts the gate for a stop StreamPack makes on its own (an endpoint that closes), waiting for no
    * confirm: that stop's flush has started or is about to, and a wait would only delay the shut. Until [added], the
-   * reset's new surface: nothing else opens it (the re-review of minor 1).
+   * reset's new surface: nothing else opens it (the re-review of minor 1). [post] queues its marker on the GL thread,
+   * unwaited, so an add queued before the close opens nothing (the re-review of minor 3).
    */
-  fun close() {
-    shut = true
+  fun close(post: (Runnable) -> Boolean) {
+    post(shutAndMark())
   }
+
+  /**
+   * Shuts the gate, numbered, and returns the marker that says on the GL thread that this one has run there. The number
+   * is taken and the gate shut under one lock with [added]'s check, so an add never opens a shut it did not see.
+   */
+  private fun shutAndMark(): Runnable =
+    synchronized(seen) {
+      val n = ++asked
+      shut = true
+      Runnable { synchronized(seen) { if (n > marked) marked = n } }
+    }
 
   /**
    * Every encoder surface the processor was given, held weakly (a released one goes with its last reference), by
@@ -59,13 +77,16 @@ class EncoderGate {
   private val seen: MutableSet<Any> = Collections.newSetFromMap(WeakHashMap())
 
   /**
-   * An encoder surface was added to the processor. Review minor 3: it opens the gate only when the gate has never had it,
-   * the encoder after a reset. StreamPack re-adds the surfaces it already gave (`VideoInput.updateOutputSurfaces`:
-   * removeAll, then the same ones again, at a source's or a config's change), and an add posted before a shut can land
-   * after it; either is the surface being flushed, and opens nothing.
+   * An encoder surface was added to the processor, on its GL thread. Review minor 3: it opens the gate only when the gate
+   * has never had it; StreamPack re-adds the surfaces it already gave (`VideoInput.updateOutputSurfaces`: removeAll,
+   * then the same ones again, at a source's or a config's change), and a re-add is the surface being flushed. Its
+   * re-review: and only when the GL thread has run the marker of the last [shut] or [close] before it. A surface never
+   * had is not always this stop's: a previous reset's add held up on a slow GL thread can run after the next shut,
+   * before that stop's flush. Posts run in order, so the reset's add, made after the shut or the close, opens it; one
+   * queued before opens nothing. A shut whose marker never runs (a GL thread that quit or is stuck) is never opened.
    */
   fun added(surface: Any) {
-    synchronized(seen) { if (seen.add(surface)) shut = false }
+    synchronized(seen) { if (seen.add(surface) && marked == asked) shut = false }
   }
 
   companion object {
@@ -84,7 +105,7 @@ class EncoderGate {
  * again after the stop and the close, which take their own time: a thread that has run the no-op by then was slow, and
  * only one that has not is stuck. A no-op the thread never queued (it had quit) never runs.
  */
-class GateConfirm internal constructor() {
+class GateConfirm internal constructor(private val marker: Runnable) {
   private val ran = CountDownLatch(1)
   private val shutAt = System.nanoTime()
 
@@ -93,6 +114,7 @@ class GateConfirm internal constructor() {
 
   /** What the shut posts to the GL thread. */
   internal val noOp = Runnable {
+    marker.run()
     ranAt = System.nanoTime()
     ran.countDown()
   }

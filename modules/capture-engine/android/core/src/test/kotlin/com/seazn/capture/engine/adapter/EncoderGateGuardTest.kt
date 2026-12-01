@@ -112,7 +112,7 @@ class EncoderGateGuardTest {
     assertEquals(1, Regex("""isStreamingFlow""").findAll(self).count(), "the streaming flag read once, before the close, never awaited: $self")
     assertFalse("openEncoder" in self || "scope.launch" in self, "no opener: the reset's new surface opens it: $self")
     assertFalse("shutEncoder()" in self, "nothing waits for a confirm")
-    assertTrue("override fun closeEncoder() = encoderGate.close(" in processor)
+    assertTrue("override fun closeEncoder() = encoderGate.close { glHandler.post(it) }" in processor, "its marker on the GL thread")
     assertFalse("openEncoder" in processor, "the processor has no opener either")
   }
 

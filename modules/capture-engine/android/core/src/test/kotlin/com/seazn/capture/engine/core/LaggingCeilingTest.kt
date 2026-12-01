@@ -7,8 +7,9 @@ import kotlin.test.assertTrue
 /**
  * Review I1, the owner's ruling (2026-12-01, "Restart after 3 min (Rec)", after F-P5-13): R-S1 waits out a clean-link
  * `lagging` verdict, but one that stands on every look for [LaggingCeiling.LAGGING_CEILING_MS] outside every transition
- * window restarts the link once, through the normal restart path, with one `lagging-ceiling {ms}` line. A look that is
- * not lagging, or a transition's window, starts the count again; after the restart it starts from zero.
+ * window restarts the link once, through the normal restart path, with one `lagging-ceiling {ms}` line. The delayed word
+ * ending (growth under 10 s, its hysteresis exit), or a transition's window, starts the count again; a look whose growth
+ * dips under 20 s while the word holds does not (round 3, the controller's). After the restart it starts from zero.
  */
 class LaggingCeilingTest {
   private val masterUrl = Configs.PLAYBACK_URL + "?clientBandwidthHint=0.1"
@@ -17,15 +18,30 @@ class LaggingCeilingTest {
   private fun media(head: Long) =
     "#EXTM3U\n#EXT-X-TARGETDURATION:3\n#EXT-X-MEDIA-SEQUENCE:${head - 2}\n" + (head - 2..head).joinToString("") { "#EXTINF:3.000,\ns$it.ts\n" }
 
-  /** The playlist moves one 3 s segment every [every] looks: 1 keeps up, 3 falls behind at 30 s a minute. */
+  /**
+   * The playlist moves one 3 s segment every [every] looks: 1 keeps up, 3 falls behind at 30 s a minute. With [perLook]
+   * set it moves that many segments a look instead, accumulated: 39.5/90 falls behind at 20.5 s a minute, which the 3 s
+   * segments' sawtooth puts either side of the 20 s limit.
+   */
   private class Driven(val rig: MachineRig) {
     var head = 100L
     var every = 1
+    var perLook: Double? = null
     private var looks = 0
+    private var owed = 0.0
 
     fun next(): Long {
       looks += 1
-      if (looks % every == 0) head += 1
+      val rate = perLook
+      if (rate == null) {
+        if (looks % every == 0) head += 1
+      } else {
+        owed += rate
+        while (owed >= 1.0) {
+          head += 1
+          owed -= 1.0
+        }
+      }
       return head
     }
 
@@ -54,9 +70,10 @@ class LaggingCeilingTest {
 
   private fun MachineRig.restarts() = sent<Command.StartNewSession>().size
 
-  private fun Driven.lagging(): Long {
+  /** Falls behind at 30 s a minute until the delayed word has started [starts] times; when it last started. */
+  private fun Driven.lagging(starts: Int = 1): Long {
     every = 3
-    runUntil(90_000) { rig.records("viewers-delayed").isNotEmpty() }
+    runUntil(90_000) { rig.records("viewers-delayed").count { it.field("state") == "started" } == starts }
     return rig.mono
   }
 
@@ -90,16 +107,37 @@ class LaggingCeilingTest {
   }
 
   @Test
-  fun `a look that is not lagging starts the count again`() {
+  fun `the delayed word ending starts the count again`() {
     val driven = driven()
     val rig = driven.rig
     driven.lagging()
     driven.run(120_000)
     driven.every = 1
     driven.runUntil(90_000) { rig.records("viewers-delayed").size == 2 }
-    val againAt = driven.lagging()
+    assertEquals(0, rig.restarts())
+    val restartedAt = driven.lagging(starts = 2)
     driven.runUntil(2 * LaggingCeiling.LAGGING_CEILING_MS) { rig.restarts() == 1 }
-    assertTrue(rig.mono - againAt >= LaggingCeiling.LAGGING_CEILING_MS - 20_000, "${rig.mono - againAt} ms after it lagged again")
+    assertTrue(rig.mono - restartedAt >= LaggingCeiling.LAGGING_CEILING_MS, "${rig.mono - restartedAt} ms after it lagged again")
+  }
+
+  @Test
+  fun `a drip at about 20 s a minute, whose looks dip under 20 s while the word holds, restarts at 3 minutes`() {
+    val driven = driven()
+    val rig = driven.rig
+    driven.perLook = 39.5 / 90
+    driven.runUntil(120_000) { rig.records("viewers-delayed").isNotEmpty() }
+    val startedAt = rig.mono
+    var dips = 0
+    driven.runUntil(LaggingCeiling.LAGGING_CEILING_MS + 30_000) {
+      val growth = (rig.phase as? Phase.OnAir)?.session?.delivery?.lagGrowthMs
+      if (rig.restarts() == 0 && growth != null && growth < DeliveryWatch.LAG_GROWTH_LIMIT_MS) dips += 1
+      rig.restarts() == 1
+    }
+    assertTrue(dips > 0, "the drip's looks dipped under 20 s while the word held")
+    assertEquals("started", rig.records("viewers-delayed").first().field("state"))
+    assertEquals(1, rig.records("viewers-delayed").count { it.field("state") == "started" }, "delayed throughout, until the restart")
+    assertTrue(rig.mono - startedAt < LaggingCeiling.LAGGING_CEILING_MS + 15_000, "${rig.mono - startedAt} ms after the word")
+    assertEquals(1, rig.records("lagging-ceiling").size)
   }
 
   @Test
@@ -115,10 +153,12 @@ class LaggingCeilingTest {
   }
 
   @Test
-  fun `a failed fetch neither restarts the count nor counts as a look that is not lagging`() {
+  fun `a failed fetch leaves the count, and a measured look ends it only once the word is off`() {
     val lagging = (driven().rig.phase as Phase.OnAir).session.copy(laggingSinceMs = 1_000)
+    val worded = lagging.copy(delivery = lagging.delivery.copy(lagging = true))
     assertEquals(1_000L, LaggingCeiling.counted(lagging, null, measured = false, nowMs = 50_000).laggingSinceMs)
-    assertEquals(null, LaggingCeiling.counted(lagging, null, measured = true, nowMs = 50_000).laggingSinceMs)
+    assertEquals(1_000L, LaggingCeiling.counted(worded, null, measured = true, nowMs = 50_000).laggingSinceMs, "the word holds")
+    assertEquals(null, LaggingCeiling.counted(lagging, null, measured = true, nowMs = 50_000).laggingSinceMs, "the word is off")
     val stalled = NotDelivered(NotDeliveredCause.STALLED, 20_000, null)
     assertEquals(null, LaggingCeiling.counted(lagging, stalled, measured = true, nowMs = 50_000).laggingSinceMs)
     val lag = NotDelivered(NotDeliveredCause.LAGGING, 0, 25_000)

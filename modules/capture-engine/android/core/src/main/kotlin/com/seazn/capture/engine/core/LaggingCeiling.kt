@@ -5,20 +5,23 @@ package com.seazn.capture.engine.core
  * `lagging` verdict, but F-P5-13's drip advanced under 20 s apart while falling ~500 s behind, and only a new session
  * fixed it. So a `lagging` verdict that stands on every look for [LAGGING_CEILING_MS] outside every transition window
  * goes to judgement once, through the normal restart path ([Deliveries.judged]: the window and M3's release still
- * apply), with one `lagging-ceiling {ms}` line. A measured look that is not lagging, or a transition's window, starts the
- * count again; a look with no evidence (a failed fetch) leaves it. After the restart the new connection's first look
+ * apply), with one `lagging-ceiling {ms}` line. A measured look once the delayed word is off (growth under 10 s, its
+ * hysteresis exit), or a transition's window, starts the count again; a look whose growth dips under 20 s while the word
+ * holds does not, since the 3 s segments' sawtooth would start it again forever on a drip near 20 s a minute (round 3,
+ * the controller's); a look with no evidence (a failed fetch) leaves it. The ceiling goes at the first lagging verdict
+ * once due. After the restart the new connection's first look
  * starts it from zero.
  */
 internal object LaggingCeiling {
   /** The owner's 3 minutes, on the monotonic clock. */
   const val LAGGING_CEILING_MS = 180_000L
 
-  /** The session's count after a look: [measured] is whether the look saw the playlist (a new lag point). */
+  /** The count after a look, [session] holding the look's watch; [measured]: the look saw the playlist (a new lag point). */
   fun counted(session: Session, verdict: NotDelivered?, measured: Boolean, nowMs: Long): Session =
     when {
       Transitions.quiet(session.transitionAtMs, nowMs) -> session.copy(laggingSinceMs = null)
       verdict?.cause == NotDeliveredCause.LAGGING -> session.copy(laggingSinceMs = session.laggingSinceMs ?: nowMs)
-      measured -> session.copy(laggingSinceMs = null)
+      measured && !session.delivery.lagging -> session.copy(laggingSinceMs = null)
       else -> session
     }
 

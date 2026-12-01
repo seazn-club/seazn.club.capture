@@ -90,6 +90,29 @@ class EncoderGateGuardTest {
     assertTrue("held.videoInput.processor as? EncoderGated" in gate, "the processor the streamer holds now")
   }
 
+  /**
+   * Review minor 1: StreamPack's own stop when the endpoint closes is gated too: closed at once, unconfirmed, only while
+   * the stream streams, and opened once that stop is over, unless the streamer was released first. The processor hands
+   * both to its gate.
+   */
+  @Test
+  fun `an endpoint that closes on its own closes the gate, which opens once StreamPack's stop is over`() {
+    val closed = partsFun("override suspend fun endpointClosed(")
+    val heard = closed.indexOf("held.endpoint.isOpenFlow.first { open -> !open }")
+    assertTrue(heard >= 0 && closed.indexOf("shutOnSelfStop(held)") > heard, "once the close is heard")
+    val self = partsFun("private fun shutOnSelfStop(")
+    val streaming = self.indexOf("if (!held.isStreamingFlow.value) return")
+    val gated = self.indexOf("held.videoInput.processor as? EncoderGated ?: return")
+    val shut = self.indexOf("gated.closeEncoder()")
+    val awaited = self.indexOf("combine(held.isStreamingFlow, current) { streaming, now -> !streaming || now !== held }.first { over -> over }")
+    val opened = self.indexOf("if (current.value === held) gated.openEncoder()")
+    assertTrue(streaming >= 0 && gated > streaming && shut > gated, "only a stream that streams, through its own processor: $self")
+    assertTrue(self.indexOf("scope.launch {") in shut until awaited && opened > awaited, "opened only once the stop is over: $self")
+    assertFalse("shutEncoder()" in self, "nothing waits for a confirm")
+    assertTrue("override fun closeEncoder() = encoderGate.close()" in processor)
+    assertTrue("override fun openEncoder() = encoderGate.open()" in processor)
+  }
+
   /** Review minor 2: the stop's answer is the confirm read after the stop and the close, so a slow GL thread is not stuck. */
   @Test
   fun `the stop reads the confirm after the stop and the close, not at its bound`() {

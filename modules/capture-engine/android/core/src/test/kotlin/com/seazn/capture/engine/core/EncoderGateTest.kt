@@ -136,6 +136,25 @@ class EncoderGateTest {
   }
 
   /**
+   * Review minor 1: StreamPack stops a stream on its own when its endpoint closes, flushing the encoder with no stop of
+   * ours. The capture closes the gate at once, waiting for no confirm, and opens it once that stop is over.
+   */
+  @Test
+  fun `closed for a stop StreamPack makes on its own - shut with nothing posted, open again once it is over`() {
+    val gate = EncoderGate()
+    gate.added(Any())
+    gl.execute { Thread.sleep(2_000) } // a GL thread busy in a draw: a close never waits for it
+    val (_, ms) = timed { gate.close() }
+    assertFalse(gate.drawsEncoder(streaming = true), "nothing into the surface being flushed")
+    assertTrue(ms < 400, "nothing waited for: $ms")
+    gate.open()
+    assertTrue(gate.drawsEncoder(streaming = true), "the stop is over")
+    gate.close()
+    gate.added(Any()) // the self-stop's reset, its new surface landing after the close
+    assertTrue(gate.drawsEncoder(streaming = true), "a new surface opens it too")
+  }
+
+  /**
    * Review minor 3: StreamPack re-adds the surfaces it already gave (`VideoInput.updateOutputSurfaces`: removeAll, then
    * the same ones again, at a source's or a config's change), and an add posted before a shut can land after it. Neither
    * is the encoder after a reset: only a surface the gate has never had opens it.

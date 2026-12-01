@@ -15,4 +15,10 @@ interface EncoderGated {
    * review minor 2). Off the GL thread only.
    */
   fun shutEncoder(): GateConfirm
+
+  /** Review minor 1: stops the encoder's draws, confirming nothing, for a stop StreamPack makes on its own. */
+  fun closeEncoder()
+
+  /** Review minor 1: the encoder may be drawn into again, once StreamPack's own stop is over. */
+  fun openEncoder()
 }

@@ -397,8 +397,8 @@ class StreamerAdapter(
      * N64 (b): before a stop flushes the encoder, the processor stops drawing into it, confirmed on its GL thread
      * ([EncoderGated]); the next encoder surface, which the stop's reset makes, opens it again. Only while the stream is
      * streaming: StreamPack's stop of one that is not resets no encoder and adds no surface, so a gate shut then would
-     * never open. Null when nothing was shut. A stop StreamPack makes on its own (an endpoint that closes, an encoder's
-     * error) is not gated: N64 (a)'s whole rebuild is its recovery.
+     * never open. Null when nothing was shut. A stop StreamPack makes on its own when the endpoint closes is gated by
+     * [shutOnSelfStop]; one it makes on an encoder's error is not (review minor 1).
      */
     private fun gateEncoder(held: SingleStreamer): GateConfirm? {
       if (!held.isStreamingFlow.value) return null
@@ -409,6 +409,27 @@ class StreamerAdapter(
     override suspend fun endpointClosed() {
       val held = current.value ?: awaitCancellation()
       held.endpoint.isOpenFlow.first { open -> !open }
+      shutOnSelfStop(held)
+    }
+
+    /**
+     * Review minor 1: StreamPack 3.2.1 stops a stream on its own when its endpoint closes (`EncodingPipelineOutput`'s
+     * `isOpenFlow` collector launches `stopStream`), flushing and resetting the encoder as a stop of ours does, but with
+     * no gate. Heard here from the same flow, the gate is closed at once, unconfirmed: that flush has started or is about
+     * to, and a wait would only delay the shut. It opens again once that stop is over (the stream no longer streaming,
+     * so no encoder output reads streaming), or sooner, when the reset's new surface lands after the close (`EncoderGate.added`); a
+     * streamer released first opens nothing. A stop of ours for the drop that follows confirms as ever. An encoder's
+     * error stops the stream the same way (`onInternalError`) and is not gated: nothing tells the capture of it first,
+     * and N64 (a)'s whole rebuild is its recovery.
+     */
+    private fun shutOnSelfStop(held: SingleStreamer) {
+      if (!held.isStreamingFlow.value) return
+      val gated = held.videoInput.processor as? EncoderGated ?: return
+      gated.closeEncoder()
+      scope.launch {
+        combine(held.isStreamingFlow, current) { streaming, now -> !streaming || now !== held }.first { over -> over }
+        if (current.value === held) gated.openEncoder()
+      }
     }
 
     override suspend fun afterBroadcast() {

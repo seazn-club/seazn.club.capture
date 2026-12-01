@@ -44,6 +44,22 @@ class EncoderGate {
   }
 
   /**
+   * Review minor 1: shuts the gate for a stop StreamPack makes on its own (an endpoint that closes), waiting for no
+   * confirm: that stop's flush has started or is about to, and a wait would only delay the shut. Until [open] or [added].
+   */
+  fun close() {
+    shut = true
+  }
+
+  /**
+   * Review minor 1: opens the gate once StreamPack's own stop is over: no encoder output reads streaming then, so nothing
+   * is drawn into the flushed surface, and the next start draws into the reset's new one.
+   */
+  fun open() {
+    shut = false
+  }
+
+  /**
    * Every encoder surface the processor was given, held weakly (a released one goes with its last reference), by
    * identity: `android.view.Surface` keeps `Object`'s equals and hashCode. Guarded by itself; read on the GL thread.
    */

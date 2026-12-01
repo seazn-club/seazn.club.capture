@@ -66,6 +66,10 @@ kotlin.sourceSets["test"].kotlin.srcDir("../src/main/java/com/seazn/capture/engi
 // nothing Android, so core's tests run the rules against a fake socket.
 kotlin.sourceSets["test"].kotlin.srcDir("../src/main/java/com/seazn/capture/engine/realtime")
 
+// Stall fix A: the media path's own threads, each at its priority before its first task, import nothing Android (the
+// glue passes Android's constant and setter), so core's tests run them.
+kotlin.sourceSets["test"].kotlin.srcDir("../src/main/java/com/seazn/capture/engine/threads")
+
 tasks.test {
   useJUnitPlatform()
   // The vector files both languages read (CD5, CD6), relative to this build.

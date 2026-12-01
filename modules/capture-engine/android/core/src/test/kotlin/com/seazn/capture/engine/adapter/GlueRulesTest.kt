@@ -1102,7 +1102,7 @@ class GlueRulesTest {
     assertTrue("SrtConnection(signals, report, line, SystemClock::elapsedRealtime)" in sink, "the connection's lines and monotonic clock")
     assertTrue("connection.closed { socket?.close() }" in sink, "the sink's close is marked, so a send failing on it is no cut")
     assertTrue(
-      "SeaznSrtSink(Dispatchers.IO.limitedParallelism(2), signals, calls.report, calls.line)" in glue("StreamerAdapter.kt"),
+      "signals, calls.report, calls.line)" in glue("StreamerAdapter.kt").substringAfter("SeaznSrtSink("),
       "the adapter hands the sink the record's line",
     )
   }
@@ -1125,6 +1125,36 @@ class GlueRulesTest {
     val write = body(sink, "override suspend fun write(packet: Packet)")
     val gate = write.indexOf("if (!startGate.admits((packet as? SrtPacket)?.isFirstPacketFrame ?: true, packet.buffer)) return -1")
     assertTrue(gate in 0 until write.indexOf("connection.send"), "asked before the send: $write")
+  }
+
+  /**
+   * Stall fix A (the on-air stall diagnosis §4 A): the media path's threads are scheduled through a lock, a wake and a
+   * focus change. The threads the app owns (the SRT sink's, RTMP's) are [com.seazn.capture.engine.threads.MediaThreads]
+   * at video priority, whose rule core's tests run (`MediaThreadsTest`); StreamPack's own (the encoders' output, the
+   * collector that runs the muxer and the sink's send, the GL thread, the microphone's) are pinned through the streamer's
+   * dispatcher provider. This pins the wiring, which only the device proves.
+   */
+  @Test
+  fun `stall fix A the media path runs on video and audio priority threads, never the shared pools`() {
+    val adapter = code(glue("StreamerAdapter.kt"))
+    assertTrue(
+      "SeaznSrtSink(MediaThreads.pool(2, \"srt-io-\", Process.THREAD_PRIORITY_VIDEO, Process::setThreadPriority).asCoroutineDispatcher(), signals, calls.report, calls.line)" in adapter,
+      "the sink's own two threads at video priority",
+    )
+    assertEquals(0, uses(adapter, "limitedParallelism"), "no shared IO pool for the sink")
+    assertTrue(
+      "DispatcherProvider(audioThreadPriority = Process.THREAD_PRIORITY_AUDIO, videoThreadPriority = Process.THREAD_PRIORITY_VIDEO)" in adapter,
+      "StreamPack's media threads, pinned",
+    )
+    assertEquals(1, uses(adapter, "dispatcherProvider = MEDIA_DISPATCHERS"), "the one streamer is built with them")
+    assertEquals(1, adapter.split("cameraSingleStreamer(").size - 1, "and there is one streamer")
+    val rtmp = code(glue("RtmpDispatcher.kt"))
+    assertTrue(
+      "MediaThreads.pool(2, \"rtmp-io-\", Process.THREAD_PRIORITY_VIDEO, Process::setThreadPriority, TlsGuard.handler(previous = null))" in rtmp,
+      "RTMP's two threads at video priority, each keeping the TLS guard",
+    )
+    val overlay = code(glue("OverlayProcessorFactory.kt"))
+    assertTrue("dispatcherProvider.createVideoHandlerExecutor(THREAD_NAME_GL)" in overlay, "the GL thread at the provider's video priority")
   }
 
   /**

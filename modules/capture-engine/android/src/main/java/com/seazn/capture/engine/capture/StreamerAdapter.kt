@@ -7,6 +7,7 @@ import android.hardware.camera2.CameraCharacteristics
 import android.media.AudioFormat
 import android.media.MediaFormat
 import android.media.MediaRecorder
+import android.os.Process
 import android.os.SystemClock
 import android.util.Size
 import android.view.SurfaceHolder
@@ -66,9 +67,11 @@ import io.github.thibaultbee.streampack.core.elements.sources.video.camera.exten
 import io.github.thibaultbee.streampack.core.elements.sources.video.camera.extensions.frontCameras
 import io.github.thibaultbee.streampack.core.elements.sources.video.camera.extensions.isBackCamera
 import io.github.thibaultbee.streampack.core.interfaces.startStream
+import io.github.thibaultbee.streampack.core.pipelines.DispatcherProvider
 import io.github.thibaultbee.streampack.core.streamers.single.SingleStreamer
 import io.github.thibaultbee.streampack.core.streamers.single.cameraSingleStreamer
 import io.github.thibaultbee.streampack.ext.srt.configuration.mediadescriptor.SrtMediaDescriptor
+import com.seazn.capture.engine.threads.MediaThreads
 import java.net.URLEncoder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -77,6 +80,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -113,7 +117,10 @@ class StreamerAdapter(
   private val shown = PeakMeter()
   private val ready = PeakMeter()
   private val sound = SoundMeter(::level, calls.line)
-  private val sink = SeaznSrtSink(Dispatchers.IO.limitedParallelism(2), signals, calls.report, calls.line)
+  // Stall fix A: the sink's connect and srtdroid's socket calls run on two threads of their own at video priority, not
+  // on `Dispatchers.IO`, whose normal priority the system starves at a lock, a wake or a focus change (diagnosis §4 A).
+  private val sink =
+    SeaznSrtSink(MediaThreads.pool(2, "srt-io-", Process.THREAD_PRIORITY_VIDEO, Process::setThreadPriority).asCoroutineDispatcher(), signals, calls.report, calls.line)
   private val lookup = HostLookup()
   private val clock = CaptureClockLine(calls.line)
 
@@ -287,6 +294,7 @@ class StreamerAdapter(
             endpointFactory = endpoints,
             defaultRotation = rotation,
             surfaceProcessorFactory = overlayFactory,
+            dispatcherProvider = MEDIA_DISPATCHERS,
           )
         } catch (e: CancellationException) {
           throw e
@@ -574,6 +582,16 @@ class StreamerAdapter(
      * codes (disabled, device, service, unknown) are no other app's hold.
      */
     val BUSY_WORDS = setOf("Camera already in use", "Max cameras in use")
+
+    /**
+     * Stall fix A: StreamPack 3.2.1's own media threads, named and pinned. Its encoders' output (`processDispatcher`), the
+     * pipeline output's collector (which runs the muxer and our sink's send, `EncodingPipelineOutput.kt:321`) and the
+     * GL thread (`createVideoHandlerExecutor`, our `OverlayProcessorFactory`) take the video priority; the audio read and
+     * its encoder the audio one (`DispatcherProvider.kt:81`, `EncodingPipelineOutput.kt:152`). 3.2.1's default gives the
+     * same on API 28 and up (`ThreadUtils.defaultVideoPriorityValue`); written out, a later default cannot lower them.
+     */
+    val MEDIA_DISPATCHERS =
+      DispatcherProvider(audioThreadPriority = Process.THREAD_PRIORITY_AUDIO, videoThreadPriority = Process.THREAD_PRIORITY_VIDEO)
 
     // StreamPack's TSServiceInfo declares `id: Short` (3.2.0's source, TSServiceInfo.kt:20; 3.2.1 javap).
     val SERVICE = TSServiceInfo(TSServiceInfo.ServiceType.DIGITAL_TV, 0x4698.toShort(), "Seazn", "Seazn Capture")

@@ -26,6 +26,8 @@ const ROUTINE: readonly LineKey[] = [
   'stream.status.courtNext', // the next streamed match, no start yet
   'stream.status.courtNone', // no streamed match yet
   'stream.status.courtAutomaticOff', // automatic is off: nothing will go live by itself
+  // Owner, 2026-12-01 (R-VQTS): the start was refused for no match in play, and the server starts it by itself.
+  'stream.status.courtWaitingForMatch', // waiting for the match to start
   // E2 (2026-11-17): the server's automatic start failed for a passing reason and it retries every 60 s by itself.
   'stream.status.courtStartRetrying', // can't start yet, retrying
   // Owner, 2026-11-25: the phone's own last session still ends on the server; native asks once more by itself.
@@ -112,9 +114,9 @@ describe('the strip’s two tiers of line (owner ruling, 2026-10-08)', () => {
     ] as const) {
       expect(dictionaryKeys(dictionary), lang).toEqual(chosen);
     }
-    // Anti-vacuity: the lists are the whole copy, 58 status keys and Back's line.
-    expect(chosen).toHaveLength(59);
-    expect(ROUTINE).toHaveLength(16);
+    // Anti-vacuity: the lists are the whole copy, 59 status keys and Back's line.
+    expect(chosen).toHaveLength(60);
+    expect(ROUTINE).toHaveLength(17);
     expect(URGENT).toHaveLength(43);
     // And the table has an entry for exactly those keys.
     expect(Object.keys(LINE_TIER).sort()).toEqual(chosen);

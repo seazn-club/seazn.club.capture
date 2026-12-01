@@ -42,11 +42,43 @@ describe('a court phone waiting between matches (pairedKey on a court code)', ()
   });
 
   // Court stream (capture-start.v1's 409 no_match): a start refused because the court has no streamed match in play, until the next start.
-  it('says a start refused no_match over the Next line, and the Next line once it clears', () => {
+  // Owner, 2026-12-01 (R-VQTS): on a court the server starts the match by itself when it goes in play, so a no_match
+  // refusal is a calm wait, not a failure, and it says so over the Next line until the next start clears it.
+  it('says a court’s no_match refusal as the calm waiting line, and the Next line once it clears', () => {
     const refused = court({ next: NEXT_AT }, { refusal: 'no_match' satisfies Refusal });
-    expect(key(refused)).toBe('stream.status.refusedNoMatch');
-    expect(LINE_TIER[key(refused)]).toBe('urgent');
+    expect(key(refused)).toBe('stream.status.courtWaitingForMatch');
+    expect(LINE_TIER[key(refused)]).toBe('routine');
     expect(key({ ...refused, refusal: null })).toBe('stream.status.courtNextAt');
+    // A second compute is the same line (the question of a second call).
+    expect(key(refused)).toBe(key(refused));
+  });
+
+  it('says it with no next match and no label too (an empty court)', () => {
+    const refused = court({ next: null }, { refusal: 'no_match' });
+    expect(key(refused)).toBe('stream.status.courtWaitingForMatch');
+    expect(key({ ...refused, refusal: null })).toBe('stream.status.courtNone');
+  });
+
+  it('keeps the lines that outrank it: Automatic off, the server’s refusal, a failure end, no destination', () => {
+    expect(key(court({ automatic: false, next: NEXT_AT }, { refusal: 'no_match' }))).toBe(
+      'stream.status.courtAutomaticOff',
+    );
+    expect(key(court({ autoRefusal: 'match_stopped' }, { refusal: 'no_match' }))).toBe(
+      'stream.status.courtMatchStopped',
+    );
+    expect(key(court({}, { refusal: 'no_match', lastEnd: 'no-signal' }))).toBe(
+      'stream.status.stoppedNoSignal',
+    );
+    expect(key(court({ destinationName: null }, { refusal: 'no_match' }))).toBe(
+      'stream.status.waitingDestination',
+    );
+  });
+
+  it('leaves a stream code’s no_match refusal urgent, and a court’s other refusals as they were', () => {
+    const stream = pairedWith({ court: null }, { refusal: 'no_match' });
+    expect(key(stream)).toBe('stream.status.refusedNoMatch');
+    expect(LINE_TIER[key(stream)]).toBe('urgent');
+    expect(key(court({}, { refusal: 'unknown' }))).toBe('stream.status.refusedUnknown');
   });
 
   it('says a failure end next, over the Next line', () => {

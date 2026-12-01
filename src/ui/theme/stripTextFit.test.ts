@@ -195,8 +195,8 @@ describe('the strip’s one message line, measured in every language (owner, 202
     expect(AT_804).toBe(462);
   });
 
-  it('measures 59 status strings and 5 captions in each of the four languages, and every glyph is in the font', () => {
-    // Anti-vacuity: the table is the whole copy, not a sample. 58 `stream.status.*` keys and Back's refusal; the
+  it('measures 60 status strings and 5 captions in each of the four languages, and every glyph is in the font', () => {
+    // Anti-vacuity: the table is the whole copy, not a sample. 59 `stream.status.*` keys and Back's refusal; the
     // captions are keep the app open, not charging, and heat's three (the spec's, which names What viewers see, and
     // "Phone hot · still live" and "Phone hot" with the view hidden: the owner's ruling, 2026-10-09).
     for (const [lang] of LANGUAGES) {
@@ -204,15 +204,15 @@ describe('the strip’s one message line, measured in every language (owner, 202
       expect(
         rows.filter((row) => row.kind === 'status'),
         lang,
-      ).toHaveLength(59);
+      ).toHaveLength(60);
       expect(
         rows.filter((row) => row.kind === 'caption'),
         lang,
       ).toHaveLength(5);
     }
-    expect(REALISTIC).toHaveLength(4 * 64);
+    expect(REALISTIC).toHaveLength(4 * 65);
     // The destination variants add two rows to the waiting line in each language.
-    expect(ROWS).toHaveLength(4 * 64 + 4 * 2);
+    expect(ROWS).toHaveLength(4 * 65 + 4 * 2);
     // A code point the font lacks is measured as its .notdef: the width would be wrong. None is missing.
     const missing = new Set<string>();
     for (const row of ROWS) {
@@ -330,6 +330,21 @@ describe('the strip’s one message line, measured in every language (owner, 202
       278.7, 315.8, 304.9, 334.4,
     ]);
     for (const row of rows) expect(row.width, row.lang).toBeLessThanOrEqual(PHONE);
+  });
+
+  // Owner, 2026-12-01 (R-VQTS): a court's no_match refusal is the calm waiting line, and Automatic off now says the match
+  // is started and stopped by hand. Both are ONE line even at 298 dp (640 × 360) in all four languages, so neither is on
+  // the ratchet above. As measured: waiting en 274.5, es 257.0, fr 265.9, nl 283.7; Auto off en 235.6, es 280.3, fr 290.1, nl 256.1.
+  it('fits the court’s waiting-for-the-match and Auto off lines on ONE line at 298 dp in all four languages', () => {
+    for (const [key, widths] of [
+      ['stream.status.courtWaitingForMatch', [274.5, 257.0, 265.9, 283.7]],
+      ['stream.status.courtAutomaticOff', [235.6, 280.3, 290.1, 256.1]],
+    ] as const) {
+      const rows = REALISTIC.filter((row) => row.key === key);
+      expect(rows.map((row) => row.lang)).toEqual(['en', 'es', 'fr', 'nl']);
+      expect(rows.map((row) => Math.round(row.width * 10) / 10)).toEqual(widths);
+      for (const row of rows) expect(row.width, name(row)).toBeLessThanOrEqual(NARROW);
+    }
   });
 
   // Court stream (spec 2026-11-14 §6.2): what a court phone says while it waits is ONE line at the owner's phone's 386 dp, in

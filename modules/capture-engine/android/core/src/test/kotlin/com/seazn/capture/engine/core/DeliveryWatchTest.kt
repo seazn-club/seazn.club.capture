@@ -885,6 +885,53 @@ class DeliveryWatchTest {
     assertFalse(harness.watch.lagging)
   }
 
+  /**
+   * Review M1 (the controller's ruling): `lagging` has hysteresis, so the delayed line does not flap at the limit. It
+   * starts at [DeliveryWatch.LAG_GROWTH_LIMIT_MS] of growth and ends only under [DeliveryWatch.LAG_CLEAR_MS]. The
+   * not-delivered verdict keeps the 20 s rule: the hysteresis is the word's, never a restart's.
+   */
+  @Test
+  fun `lagging starts at 20 s of growth and ends only under 10 s`() {
+    var caughtUp = 0L
+    val harness = Harness(DeliveryWatch(master))
+    val drip = respond { t -> mediaText(100 + t / 15_000 + caughtUp) }
+    harness.run(0, 22_000, answer = drip)
+    assertTrue(harness.watch.lagging, "20 s of growth at 22 s")
+    // Four segments (8 s) catch up: growth falls to about 12 s, under the limit and over the clear.
+    caughtUp = 4
+    harness.verdict = null
+    harness.run(22_500, 24_000, answer = drip)
+    val growth = harness.watch.lagGrowthMs!!
+    assertTrue(growth in DeliveryWatch.LAG_CLEAR_MS until DeliveryWatch.LAG_GROWTH_LIMIT_MS, "growth $growth")
+    assertTrue(harness.watch.lagging, "still lagging between 10 and 20 s")
+    assertNull(harness.verdict, "and no lagging verdict under 20 s")
+    caughtUp = 10
+    harness.run(24_500, 26_000, answer = drip)
+    assertTrue(harness.watch.lagGrowthMs!! < DeliveryWatch.LAG_CLEAR_MS, "growth ${harness.watch.lagGrowthMs}")
+    assertFalse(harness.watch.lagging, "under 10 s it ends")
+  }
+
+  @Test
+  fun `growth between 10 and 20 s never starts lagging`() {
+    // One 2 s segment every 15 s from a standing start: lag grows to 15 s by 17 s, and lagging needs 20.
+    val harness = Harness(DeliveryWatch(master))
+    harness.run(0, 18_000, answer = respond { t -> mediaText(100 + t / 15_000) })
+    assertTrue(harness.watch.lagGrowthMs!! in DeliveryWatch.LAG_CLEAR_MS until DeliveryWatch.LAG_GROWTH_LIMIT_MS)
+    assertFalse(harness.watch.lagging)
+  }
+
+  @Test
+  fun `a fetch with no evidence holds lagging as it was`() {
+    for (answer in listOf<(Long, String) -> FetchResult?>({ _, _ -> FetchResult.Failed("timeout") }, { _, _ -> FetchResult.HttpError(503) })) {
+      val harness = Harness(DeliveryWatch(master))
+      harness.run(0, 22_000, answer = respond { t -> mediaText(100 + t / 15_000) })
+      assertTrue(harness.watch.lagging)
+      harness.run(22_500, 24_000, answer = answer)
+      assertEquals(24_000L, harness.requests.last().first, "the next look met no evidence")
+      assertTrue(harness.watch.lagging, "held, not cleared")
+    }
+  }
+
   @Test
   fun `a look inside the switch grace is never lagging, though a late look grew the lag past the limit`() {
     val harness = Harness(DeliveryWatch(master).switched(0))

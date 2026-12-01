@@ -93,8 +93,10 @@ data class DeliveryWatch(
   /** N49: no not-delivered verdict before this (monotonic) time, [SWITCH_GRACE_MS] after a network switch ([switched]). */
   val verdictNotBeforeMs: Long? = null,
   /**
-   * Stall fix C (R-S1): the last look saw delivered media fall [LAG_GROWTH_LIMIT_MS] further behind within
-   * [LAG_WINDOW_MS], the `lagging` rule. A look with no evidence withdraws it; a new session forgets it.
+   * Stall fix C (R-S1): delivered media fell [LAG_GROWTH_LIMIT_MS] further behind within [LAG_WINDOW_MS], and has not
+   * since come back under [LAG_CLEAR_MS] of growth (review M1: hysteresis, so the delayed line does not flap at the
+   * limit). A look with no evidence holds it; a master that says nothing is live, a look in a switch's grace and a new
+   * session withdraw it.
    */
   val lagging: Boolean = false,
 ) {
@@ -199,11 +201,12 @@ data class DeliveryWatch(
     val minLag = minOf(moved.minLagMs ?: lagMs, lagMs)
     val growth = lagMs - lags.minOf { it.lagMs }
     val delivery = if (moved.advancedInVariant) moved.stalledOr(Delivery.OK) else moved.stalledOr(Delivery.UNKNOWN)
-    val next = moved.copy(lags = lags, minLagMs = minLag, delivery = delivery, deliveredLagMs = lagMs - minLag, lagging = growth >= LAG_GROWTH_LIMIT_MS)
+    val lagging = growth >= if (this.lagging) LAG_CLEAR_MS else LAG_GROWTH_LIMIT_MS
+    val next = moved.copy(lags = lags, minLagMs = minLag, delivery = delivery, deliveredLagMs = lagMs - minLag, lagging = lagging)
     val verdict =
       when {
         next.sinceAdvanceMs >= NOT_DELIVERED_MS -> NotDelivered(NotDeliveredCause.STALLED, next.sinceAdvanceMs, growth)
-        next.lagging -> NotDelivered(NotDeliveredCause.LAGGING, next.sinceAdvanceMs, growth)
+        growth >= LAG_GROWTH_LIMIT_MS -> NotDelivered(NotDeliveredCause.LAGGING, next.sinceAdvanceMs, growth)
         else -> null
       }
     return Triple(next, emptyList(), verdict)
@@ -269,8 +272,8 @@ data class DeliveryWatch(
 
   private fun port(uri: URI): Int = if (uri.port != -1) uri.port else if (uri.scheme.equals("https", ignoreCase = true)) 443 else 80
 
-  /** No evidence either way: delivery claims nothing, and shows no lag. */
-  private fun withoutEvidence(): DeliveryWatch = copy(delivery = Delivery.UNKNOWN, deliveredLagMs = null, lagging = false)
+  /** No evidence either way: delivery claims nothing, and shows no lag. [lagging] is held as it was (review M1). */
+  private fun withoutEvidence(): DeliveryWatch = copy(delivery = Delivery.UNKNOWN, deliveredLagMs = null)
 
   /**
    * Stalled [STALLED_AFTER_MS] of publishing after the last advance. F-S9-1: before this session's first advance,
@@ -337,6 +340,9 @@ data class DeliveryWatch(
 
     /** Delivered media falling 20 s further behind publishing within one minute. */
     const val LAG_GROWTH_LIMIT_MS = 20_000L
+
+    /** Review M1: a [lagging] watch stops lagging only once its growth is under this (the controller's ruling). */
+    const val LAG_CLEAR_MS = 10_000L
     const val LAG_WINDOW_MS = 60_000L
 
     /** A request unanswered this long is abandoned, so a hung fetch never stops the watch. */

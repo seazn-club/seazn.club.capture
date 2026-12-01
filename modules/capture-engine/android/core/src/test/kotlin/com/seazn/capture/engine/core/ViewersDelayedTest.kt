@@ -185,9 +185,9 @@ class ViewersDelayedTest {
   }
 
   @Test
-  fun `the watch's lagging is withdrawn by a fetch with no evidence, and forgotten by a new session`() {
+  fun `the watch's lagging is held by a fetch with no evidence, and forgotten by a new session`() {
     val lagging = DeliveryWatch(Configs.PLAYBACK_URL).copy(lagging = true, pending = PlaylistRequest(7, masterUrl))
-    assertFalse(lagging.fetched(7, FetchResult.Failed("timeout"), 1_000).first.lagging, "a failed fetch claims nothing")
+    assertTrue(lagging.fetched(7, FetchResult.Failed("timeout"), 1_000).first.lagging, "review M1: a failed fetch holds it")
     assertFalse(lagging.newSession().lagging)
     assertFalse(lagging.switched(1_000).lagging)
   }

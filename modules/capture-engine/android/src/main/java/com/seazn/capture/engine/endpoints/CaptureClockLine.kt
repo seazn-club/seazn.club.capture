@@ -9,7 +9,7 @@ import io.github.thibaultbee.streampack.core.elements.utils.time.TimeUtils
  * Carry 5: the last video frame's capture time on the wall clock. StreamPack stamps frames with
  * `TimeUtils.currentTime()` (uptime, in µs), so that is the clock read here. The first frame of each
  * attempt writes `capture-clock {lagMs}`: the device check reads it (Device-only claims). Stall fix D: each second whose
- * largest capture→endpoint lag passed 500 ms writes `pipeline-lag {lagMs}` ([PipelineLag]).
+ * largest capture→endpoint lag passed 500 ms writes `pipeline-lag {lagMs}`, a standing one once per 10 s ([PipelineLag]).
  */
 class CaptureClockLine(private val line: (RecordEntry) -> Unit) {
   @Volatile
@@ -28,7 +28,7 @@ class CaptureClockLine(private val line: (RecordEntry) -> Unit) {
     val wallNowMs = System.currentTimeMillis()
     val epochMs = CaptureClock.epochMs(ptsUs, TimeUtils.currentTime(), wallNowMs)
     lastVideoEpochMs = epochMs
-    lag.frame(wallNowMs - epochMs, wallNowMs)?.let { line(RecordEntry("pipeline-lag", listOf("lagMs" to it))) }
+    lag.frame(wallNowMs - epochMs, wallNowMs)?.let(line)
     if (!firstPending) return
     firstPending = false
     line(RecordEntry("capture-clock", listOf("lagMs" to wallNowMs - epochMs)))

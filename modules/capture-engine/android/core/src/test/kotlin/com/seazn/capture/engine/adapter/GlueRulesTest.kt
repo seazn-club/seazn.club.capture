@@ -1138,7 +1138,7 @@ class GlueRulesTest {
     val clock = code(glue("CaptureClockLine.kt"))
     assertTrue("private val lag = PipelineLag()" in clock)
     val frame = body(clock, "fun videoFrame(ptsUs: Long)")
-    val said = frame.indexOf("lag.frame(wallNowMs - epochMs, wallNowMs)?.let { line(RecordEntry(\"pipeline-lag\", listOf(\"lagMs\" to it))) }")
+    val said = frame.indexOf("lag.frame(wallNowMs - epochMs, wallNowMs)?.let(line)")
     assertTrue(said in 0 until frame.indexOf("if (!firstPending) return"), "every frame, not only an attempt's first: $frame")
     assertTrue("lag.newAttempt()" in body(clock, "fun newAttempt()"))
   }

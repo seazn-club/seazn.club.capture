@@ -48,6 +48,8 @@ class SrtStartGateTest {
     assertTrue(frame.drop(1).all { it.buffer.get(1).toInt() and 0x40 == 0 }, "the later ones never do")
     assertTrue(pat().single().isFirstPacketFrame, "a table is one TS packet, so it is flagged")
     assertTrue(delta(100).single().isFirstPacketFrame, "and so is a tiny frame: the flag means one-packet, not first")
+    assertEquals(listOf<Byte>(1, 0x40), audio().first().buffer.let { listOf(it.get(4), it.get(5)) }, "audio: no PCR, [1, flags]")
+    assertEquals(listOf<Byte>(7, 0x50), keyframe().first().buffer.let { listOf(it.get(4), it.get(5)) }, "video carries the PCR")
   }
 
   @Test
@@ -172,15 +174,32 @@ class SrtStartGateTest {
   }
 
   @Test
-  fun `it never moves the buffer, and an empty or short buffer is a frame's tail`() {
+  fun `it never moves the buffer`() {
     gate.connected()
     val frame = keyframe()
     val at = frame.first().buffer.position()
     gate.admits(frame.first().buffer)
     assertEquals(at, frame.first().buffer.position())
+  }
+
+  @Test
+  fun `a buffer shorter than a TS header is never a frame's start - dropped while closed, passed once open`() {
     gate.connected()
     assertFalse(gate.admits(ByteBuffer.allocate(0)))
-    assertFalse(gate.admits(ByteBuffer.wrap(byteArrayOf(0x47, 0x40))))
+    assertFalse(gate.admits(ByteBuffer.wrap(byteArrayOf(0x47, 0x40))), "a sync byte and payload_unit_start, then nothing")
+    admitted(keyframe())
+    assertTrue(gate.admits(ByteBuffer.wrap(byteArrayOf(0x47, 0x40))))
+  }
+
+  @Test
+  fun `a 4-byte start whose header says an adaptation field follows is media, and never read past its end`() {
+    gate.connected()
+    val headerOnly = byteArrayOf(0x47, 0x41, 0x00, 0x30) // PUSI, PID 256, adaptation field and payload
+    assertFalse(gate.admits(ByteBuffer.wrap(headerOnly)), "media before the keyframe: dropped, no throw")
+    assertFalse(gate.admits(ByteBuffer.wrap(headerOnly + byteArrayOf(0x07))), "5 bytes: a length and no flags")
+    admitted(keyframe())
+    assertTrue(gate.admits(ByteBuffer.wrap(headerOnly)), "media after it passes")
+    assertTrue(gate.admits(ByteBuffer.wrap(byteArrayOf(0x47, 0x40, 0x00, 0x10))), "and a 4-byte table start too")
   }
 
   @Test

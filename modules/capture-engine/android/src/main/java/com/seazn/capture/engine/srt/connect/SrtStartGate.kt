@@ -92,6 +92,8 @@ class SrtStartGate(private val line: (RecordEntry) -> Unit, private val clock: (
     if (buffer.get(at + 1).toInt() and PAYLOAD_START == 0) return Start.TAIL
     val control = buffer.get(at + 3).toInt() shr 4 and 0x3
     if (control and HAS_ADAPTATION == 0) return Start.TABLE
+    // A start with an adaptation field is a PES; with no byte for the field's length it is media, never read past.
+    if (end - at < TS_HEADER + 1) return Start.MEDIA
     val length = buffer.get(at + TS_HEADER).toInt() and 0xFF
     val randomAccess = length > 0 && at + TS_HEADER + 1 < end && buffer.get(at + TS_HEADER + 1).toInt() and RANDOM_ACCESS != 0
     val payload = at + TS_HEADER + 1 + length

@@ -1128,6 +1128,20 @@ class GlueRulesTest {
   }
 
   /**
+   * Stall fix D: each video frame's capture→endpoint lag goes to [PipelineLag], whose rule core's tests run
+   * (`PipelineLagTest`), and its answer is the `pipeline-lag` line; a new attempt starts its seconds afresh.
+   */
+  @Test
+  fun `stall fix D the capture clock writes each second's lag over 500 ms, and forgets it at a new attempt`() {
+    val clock = code(glue("CaptureClockLine.kt"))
+    assertTrue("private val lag = PipelineLag()" in clock)
+    val frame = body(clock, "fun videoFrame(ptsUs: Long)")
+    val said = frame.indexOf("lag.frame(wallNowMs - epochMs, wallNowMs)?.let { line(RecordEntry(\"pipeline-lag\", listOf(\"lagMs\" to it))) }")
+    assertTrue(said in 0 until frame.indexOf("if (!firstPending) return"), "every frame, not only an attempt's first: $frame")
+    assertTrue("lag.newAttempt()" in body(clock, "fun newAttempt()"))
+  }
+
+  /**
    * Stall fix A (the on-air stall diagnosis §4 A): the media path's threads are scheduled through a lock, a wake and a
    * focus change. The threads the app owns (the SRT sink's, RTMP's) are [com.seazn.capture.engine.threads.MediaThreads]
    * at video priority, whose rule core's tests run (`MediaThreadsTest`); StreamPack's own (the encoders' output, the

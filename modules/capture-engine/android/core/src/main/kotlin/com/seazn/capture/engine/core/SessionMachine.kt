@@ -84,7 +84,7 @@ object SessionMachine {
       is Input.CameraReopened -> Devices.reopened(phase, input.ok, now)
       is Input.MicSilenced -> Devices.mic(phase, input.silenced)
       is Input.Device -> Devices.sampled(phase, input.sample)
-      is Input.Transitioned -> Transitions.heard(phase, now)
+      is Input.Transitioned -> Transitions.heard(phase, input.transition, now)
       is Input.PlaylistFetched -> Deliveries.fetched(phase, input, now)
       is Input.HeartbeatAnswered -> Heartbeats.answered(phase, input, now)
       is Input.Nudge -> Nudges.heard(phase, input, now)

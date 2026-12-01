@@ -25,9 +25,13 @@ internal object Transitions {
   /** Inside the window of the transition at [atMs], or none heard ([atMs] null). */
   fun quiet(atMs: Long?, nowMs: Long): Boolean = atMs != null && nowMs - atMs < TRANSITION_QUIET_MS
 
-  /** A held broadcast keeps when its last transition came; with none held there is nothing a window could hold. */
-  fun heard(phase: Phase, now: Now): Step {
-    val session = phase.session ?: return Step(phase)
-    return Step(phase.withSession(session.copy(transitionAtMs = now.monoMs)))
+  /**
+   * A held broadcast keeps when its last transition came; with none held there is nothing a window could hold. Stall fix
+   * D: every transition is a `transition {state}` line, held broadcast or not.
+   */
+  fun heard(phase: Phase, transition: Transition, now: Now): Step {
+    val line = listOf(Command.Record(RecordEntry("transition", listOf("state" to transition.wire))))
+    val session = phase.session ?: return Step(phase, line)
+    return Step(phase.withSession(session.copy(transitionAtMs = now.monoMs)), line)
   }
 }

@@ -1824,9 +1824,10 @@ the same process at 18:06:46. The old thread was still waiting at the log's end,
 **Why:** a stall restart (`Command.Rebuild`) stopped the stream and started it again on the streamer held. 3.2.1's stop
 (`EncodingPipelineOutput.stopStreamUnsafe`, `EncodingPipelineOutput.kt:781-796`) flushes the surface encoder
 (`MediaCodecEncoder.kt:216`) and resets it to a new input surface (`resetVideoEncoder`), and only then says it no longer
-streams (`_isStreamingFlow.emit(false)`, :795); the old surface leaves the processor only once the new one arrives
-(`StreamerPipeline.kt:596-606`, both posted to the GL thread). Meanwhile `onFrameAvailable` kept drawing into the old
-surface, whose output still read streaming. The lock had starved the codec's drain (the diagnosis read its stash go 11
+streams (`_isStreamingFlow.emit(false)`, :795). The reset first emits no surface, which queues the old surface's removal
+on the GL thread, then makes the new surface and queues its add (`StreamerPipeline.kt:596-606`), so the removal is
+always queued before the add, and the window is from the flush to that removal (the review's minor 8 corrected the
+wording here). Meanwhile `onFrameAvailable` kept drawing into the old surface, whose output still read streaming. The lock had starved the codec's drain (the diagnosis read its stash go 11
 to 16 from 17:57:28.87), so the codec held all 16 buffers, the reset never handed them back, and the GL thread's next
 draw waited for a free one with no timeout. Every later post to that thread (the old surface's removal, the new encoder
 surface, the viewfinder's show and hide) queued behind it, so no restart's encoder had a frame. A new streamer has a new
@@ -1842,34 +1843,77 @@ at 17:57:29.53 is the paused activity's own view, a red herring (the diagnosis).
   a caller off its GL thread). The next encoder surface the processor is given, which the stop's reset makes, opens it.
   The viewfinder and the proof reader never read it, so the operator's picture and the score layer go on; the proof's
   in-video fact follows the gate. A stop of a stream that is not streaming is not gated: StreamPack resets no encoder
-  then, so no new surface would open it. Nor is a stop StreamPack makes on its own (an endpoint that closes, an
-  encoder's error): (a) is its recovery.
+  then, so no new surface would open it. A stop StreamPack makes on its own when the endpoint closes is gated too
+  (review minor 1, below); one it makes on an encoder's error is not: (a) is its recovery.
 - (a) Recovery: a stall rebuild after a rebuild for no first frame, with no frame since (`Session.firstFrameMissed`,
   across attempts and drops), is whole (`Command.Rebuild.whole`), and so is a Rebuild or a new session whose stop could
   not confirm the gate. The capture stops the attempt, releases the streamer, builds it afresh and connects the next
   attempt, as an unpair and a pair do; the pairing, the broadcast and the score page stay (the page is the engine's and
   outlives every streamer). One `capture-rebuilt {action}` line says why, `no-first-frame` or `gate-timeout`: a kind
   capture-record.v1 already allows, its allow-list text naming both words. The cost: a release does not free a GL
-  thread stuck in `dequeueBuffer` (R-0ZXK's 14627, above), so a wedge leaks one thread and its EGL context for the life
-  of the process. A whole rebuild of a streamer that is not stuck leaks nothing.
+  thread stuck in `dequeueBuffer` (R-0ZXK's 14627, above), so a wedge leaks one thread, its EGL context and the old
+  encoder surface's graphic buffers (R-0ZXK's BQDUMP: 16 of about 1.4 MB each, some 22 MB) for the life of the
+  process. A whole rebuild of a streamer that is not stuck leaks nothing.
 - (c) Waiver: no rate floor is judged within 10 s of a lock, a wake or a focus change (`Transitions.TRANSITION_QUIET_MS`,
   the window `LaggingCeiling` and the held restarts use), so R-0ZXK's 2 s dip and 8.3 fps would have restarted nothing;
   the rates are still taken. Only the floor is waived. A full stop of frames is the tick's zero test, untouched: no new
   video frame for 3 s (`no-video`), or none at all 5 s after a connect (`no-first-frame`). The cost: a picture that
-  stays under the floor after a transition is rebuilt up to 10 s later.
+  stays under the floor after a transition is rebuilt up to 10 s later, and transitions under 10 s apart waive it for
+  30 s in a row at most (review minor 9, below).
+
+**Review (Opus, 2026-12-01): approved, nine Minor findings, each fixed on the branch or ruled:**
+
+1. StreamPack's own stop when the endpoint closes was not gated. Fixed: the adapter hears the close from the same flow
+   (`Parts.endpointClosed`), closes the gate at once with no confirm (`EncoderGate.close`, since that stop's flush has
+   started or is about to), and opens it once the stop is over, the stream no longer streaming (`EncoderGate.open`), or
+   sooner when the reset's new surface lands after the close. Ruling proposed for the controller: StreamPack's stop on
+   an encoder's error (`onInternalError`) stays ungated, since nothing tells the capture of it before the flush; (a) is
+   its recovery.
+2. 500 ms could not tell a slow GL thread (lock starvation holds one 0.3 to 2 s) from a stuck one. Fixed: the shut
+   returns a `GateConfirm`, and the stop reads it after the stream's stop and the close, so a thread that caught up by
+   then is not stuck (`StopGate.of`).
+3. The gate opened on any surface added. Fixed: only on a surface it has never had (a weak, identity-keyed set), so
+   StreamPack's re-add of the same surfaces (`VideoInput.updateOutputSurfaces`) and a late add open nothing.
+4. A gate timeout outside a reconnect was dropped. Fixed: a Stop, a Disconnect, a connect that replaces an attempt and
+   an abandoned start's late stop rebuild the streamer at once when the gate was not confirmed, as a reopen does
+   (`CaptureRun.stopParts`, `capture-rebuilt {gate-timeout}`), so a court's next match gets a new GL thread. An End does
+   not, since its release follows; a reconnect keeps its own rule.
+5. The confirm's latency was not recorded. Fixed for the record: `GateConfirm.confirmedMs`, and a `capture-rebuilt`
+   line after a gated, confirmed stop carries it as `ms` (a plain key capture-record.v1 allows). Not done: the
+   dispatch's logcat line. The glue never logs to the console (`GlueRulesTest`, after AGENTS §11's one levelled
+   logger), so a stop that rebuilds nothing reports no time; the controller's call between a pinned exemption for one
+   line and a record line for every gated stop.
+6. Before the first live frame, whole rebuilds had no bound (no hold before live) and the KDoc said otherwise. Fixed:
+   the machine spaces them (`WholeRebuilds`): the first at once, then 30, 60, 120 and 240 s from the last (S1's
+   below-floor numbers, one free), cheap rebuilds between; a frame starts the spacing again. Proposed, not ruled: the
+   one free and the numbers.
+7. A whole rebuild whose build fails, not busy, fails the pairing mid-broadcast, sticky for the pairing and, for the
+   encoder's configuration, for the process (CD11). Kept so (the controller's ruling), documented in
+   `CaptureRun.reconnect` and pinned by `CaptureRunWedgeTest` and `BridgeCoreFailureTest`.
+8. Wording, the leak's buffers and an unreachable guard. Fixed: the window's wording (above), the 22 MB of graphic
+   buffers per wedge, and the released-processor guard in `shutEncoder`, which would have called a GL thread stuck
+   before its release ran confirmed, removed.
+9. Transitions under 10 s apart waived the floor for ever. Fixed: 30 s in a row at most
+   (`StallWatchdog.floorWaivedSinceMs`, `Transitions.HOLD_LIMIT_MS`), as the held restarts are bounded.
 
 Tests: `StallWatchdogTest` (9 s, a millisecond under 10 s, 10 s and 11 s after a transition, and none; the zero tests
-inside the window), `BelowFloorRebuildTest` (the machine passes the transition: the first below-floor rebuild is 10 s
-after it), `WedgeRebuildTest` (R-0ZXK's shape: no-video, then no-first-frame twice, the second whole; whole again until
-a frame; one no-first-frame forgotten after frames; a drop between keeps it), `CaptureRunWedgeTest` (a whole Rebuild,
-and a gate timeout on a Rebuild and a new session, release and build before the start; a confirmed gate stays cheap; a
-failed build answers the connect as nothing held), `EncoderGateTest` (the gate and its 500 ms bound, on a thread of its
-own), and `EncoderGateGuardTest` (the processor's and the adapter's wiring, read from their sources, since JVM tests
-cannot run either).
+inside the window; a waiver of 30 s at most), `BelowFloorRebuildTest` (the machine passes the transition: the first
+below-floor rebuild is 10 s after it; transitions every 5 s waive 30 s at most), `WedgeRebuildTest` (R-0ZXK's shape:
+no-video, then no-first-frame twice, the second whole; a whole one that did not help tried again 30 s on, cheap ones
+between; before live, at once, then 30, 60, 120 and 240 s apart; one no-first-frame forgotten after frames; a drop
+between keeps it), `CaptureRunWedgeTest` (a whole Rebuild, and a gate timeout on a Rebuild and a new session, release
+and build before the start; a confirmed gate stays cheap; a failed build answers the connect as nothing held, and one
+not busy fails the pairing; a Stop, a Disconnect and a replacing connect rebuild on a gate timeout, an End does not; the
+line's `ms`), `CaptureRunAttemptTest` (an abandoned start's late stop on a gate timeout), `BridgeCoreFailureTest` (that
+failure on air ends the broadcast and, for the encoder, the process's next pairing), `EncoderGateTest` (the gate, its
+500 ms bound, a confirm read again after it, its time, a surface it has had, the close and open), `StopGateTest`, and
+`EncoderGateGuardTest` (the processor's and the adapter's wiring, read from their sources, since JVM tests cannot run
+either).
 
 **Device-only:** that the gate keeps the GL thread out of `dequeueBuffer` at a stop; that a whole rebuild brings video
-back mid-broadcast with the score page kept; that a lock no longer restarts; and what the confirm costs a stop on a
-healthy GL thread (a frame or two is the expectation).
+back mid-broadcast with the score page kept; that a lock no longer restarts; that a drop the far end makes (the
+endpoint closing) leaves the GL thread drawing, and the next attempt has video; and what the confirm costs a stop on a
+healthy GL thread (a frame or two is the expectation), which the record shows only on a `capture-rebuilt` line's `ms`.
 
 **Device check owed (the next lock round):**
 

@@ -107,6 +107,11 @@ export type BroadcastInfo = {
    */
   readonly scoreUpdates: ScoreUpdates | null;
   readonly srtOffered: boolean;
+  /**
+   * Stall fix C, the owner's ruling R-S1 (2026-11-30): on air with a clean upload, Cloudflare's playlist is falling
+   * behind and native waits it out with no restart. Native's judgement; the line only says it.
+   */
+  readonly viewersDelayed: boolean;
 };
 
 /** A refused or failed start, until the next start or the end of the pairing. */

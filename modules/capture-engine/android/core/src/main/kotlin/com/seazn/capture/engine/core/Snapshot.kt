@@ -180,10 +180,15 @@ data class BroadcastView(
   val scoreUpdates: String,
   /** A18: false when the server offered RTMPS alone; Diagnostics shows "RTMPS only" (the A18 amendment note in `docs/specs/2026-10-01-s1-amendment-stable-code-design.md`). */
   val srtOffered: Boolean,
+  /**
+   * Stall fix C, the owner's ruling R-S1 (2026-11-30): on air with a clean upload, Cloudflare's playlist is falling behind
+   * and the phone waits it out, with no restart. The status line says the viewers' picture is delayed.
+   */
+  val viewersDelayed: Boolean = false,
 ) {
   override fun toString(): String =
     "BroadcastView(sid=$sid, cause=$cause, playbackUrl=***, label=$label, holdWindowSeconds=$holdWindowSeconds, " +
-      "maxDurationMinutes=$maxDurationMinutes, scoreUpdates=$scoreUpdates, srtOffered=$srtOffered)"
+      "maxDurationMinutes=$maxDurationMinutes, scoreUpdates=$scoreUpdates, srtOffered=$srtOffered, viewersDelayed=$viewersDelayed)"
 }
 
 data class ReadyView(val camera: Boolean, val sound: Boolean, val network: Boolean, val held: Boolean) {

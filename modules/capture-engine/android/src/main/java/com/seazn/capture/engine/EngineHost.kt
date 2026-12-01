@@ -16,6 +16,7 @@ import com.seazn.capture.engine.capture.StreamerAdapter
 import com.seazn.capture.engine.capture.run.CoreCalls
 import com.seazn.capture.engine.core.Input
 import com.seazn.capture.engine.core.RecordEntry
+import com.seazn.capture.engine.core.Transition
 import com.seazn.capture.engine.endpoints.TlsGuard
 import com.seazn.capture.engine.http.HttpAdapter
 import com.seazn.capture.engine.overlay.PairingOverlay
@@ -28,6 +29,7 @@ import com.seazn.capture.engine.watch.DeviceSampler
 import com.seazn.capture.engine.watch.MicWatch
 import com.seazn.capture.engine.watch.NetworkWatch
 import com.seazn.capture.engine.watch.PoseWatch
+import com.seazn.capture.engine.watch.TransitionWatch
 import expo.modules.kotlin.AppContext
 import io.github.komedia.komuxer.logger.KomuxerLogger
 import io.github.thibaultbee.streampack.core.logger.Logger
@@ -69,6 +71,14 @@ object EngineHost {
    */
   fun foreground() {
     parts?.capture?.foreground()
+  }
+
+  /**
+   * Stall fix C: the app's activity lost or regained the foreground (the module's lifecycle: Home, the lock, another app),
+   * for the core's transition window. Dropped before the core exists: no broadcast is held then.
+   */
+  fun focus(gained: Boolean) {
+    parts?.core?.report(Input.Transitioned(if (gained) Transition.FOCUS_GAINED else Transition.FOCUS_LOST))
   }
 
   /** A glue line into the record, from any thread; dropped before the core exists. */
@@ -141,13 +151,14 @@ object EngineHost {
   /**
    * After `core.start()`, so their first reports are posted to a running engine. Inside the first build,
    * so CameraWatch feeds the capture's own [CameraAvailability] before any open (C6 carry): the capture
-   * opens only on the engine's word, which needs this build to have returned. The four live for the
+   * opens only on the engine's word, which needs this build to have returned. The five live for the
    * process: the contended set and the network must be true before the first pairing.
    */
   private fun startWatchers(app: Context, cameras: CameraAvailability, capture: StreamerAdapter, device: DeviceSampler, report: (Input) -> Unit, toCore: (RecordEntry) -> Unit) {
     CameraWatch(app, cameras, report, toCore, capture::cameraMayBeFree).start()
     MicWatch(app, capture::audioSessionId, MicSilenceWatch(), report, toCore).start()
     NetworkWatch(app, report, toCore).start()
+    TransitionWatch(app, report, toCore).start()
     device.start()
   }
 

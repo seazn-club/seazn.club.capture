@@ -635,6 +635,7 @@ class SnapshotWireTest {
       "broadcast.maxDurationMinutes" to { s -> s.broadcast { copy(maxDurationMinutes = 240) } },
       "broadcast.scoreUpdates" to { s -> s.broadcast { copy(scoreUpdates = "polled") } },
       "broadcast.srtOffered" to { s -> s.broadcast { copy(srtOffered = false) } },
+      "broadcast.viewersDelayed" to { s -> s.broadcast { copy(viewersDelayed = true) } },
       "ready.camera" to { s -> s.ready { copy(camera = false) } },
       "ready.sound" to { s -> s.ready { copy(sound = false) } },
       "ready.network" to { s -> s.ready { copy(network = false) } },

@@ -125,6 +125,7 @@
   "stream.status.live": "Live. Beeld en geluid worden uitgezonden.",
   "stream.status.viewersPending": "Verbonden · beeld voor kijkers komt eraan",
   "stream.status.viewersUnconfirmed": "Beeld voor kijkers nog niet bevestigd",
+  "stream.status.viewersDelayed": "Beeld voor kijkers loopt achter",
   "stream.status.fellBack": "Overgeschakeld op reserveverbinding (RTMPS)",
   "stream.status.weakSignal": "Zwak signaal. Nog steeds live.",
   "stream.status.notDelivered": "Kijkers krijgen niets: herstarten",

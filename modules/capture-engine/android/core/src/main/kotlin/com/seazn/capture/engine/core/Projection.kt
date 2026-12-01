@@ -32,7 +32,7 @@ object Projection {
       // Court stream Task 13 (P2): only Paired posts the hold's start, and an end keeps the pairing with it unanswered.
       // N48: a start with no answer, pending a beat, is still starting.
       pairing = phase.pairing?.let { PairingView(it.name, it.automatic, it.waiting, starting = phase is Phase.Paired && it.starts.awaited, tuning = it.tuning) },
-      broadcast = session?.let { broadcastView(it) },
+      broadcast = session?.let { broadcastView(it, onAir) },
       ready = ready(phase),
       refusal = phase.pairing?.refusal,
       lastEnd = phase.pairing?.lastEnd,
@@ -43,7 +43,14 @@ object Projection {
     )
   }
 
-  private fun broadcastView(session: Session): BroadcastView {
+  /**
+   * Stall fix C (R-S1): delayed while on air the watch reads the playlist falling behind and nothing judged it not
+   * delivered; an outage, a restart and a verdict each say their own line instead.
+   */
+  internal fun viewersDelayed(onAir: Phase.OnAir?): Boolean =
+    onAir != null && onAir.outage == null && onAir.session.delivery.lagging && !onAir.session.notDelivered
+
+  private fun broadcastView(session: Session, onAir: Phase.OnAir?): BroadcastView {
     val broadcast = session.broadcast
     return BroadcastView(
       sid = session.sid,
@@ -54,6 +61,7 @@ object Projection {
       maxDurationMinutes = broadcast.maxDurationMinutes,
       scoreUpdates = broadcast.scoreUpdates,
       srtOffered = broadcast.srtOffered,
+      viewersDelayed = viewersDelayed(onAir),
     )
   }
 

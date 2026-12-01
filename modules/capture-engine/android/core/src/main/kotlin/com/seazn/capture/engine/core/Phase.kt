@@ -170,6 +170,8 @@ data class Session(
   val micSilenced: Boolean = false,
   val device: DeviceSample? = null,
   val dataUsedBytes: Long = 0,
+  /** Stall fix C: when the last [Transition] came (monotonic), for [Transitions.quiet]; null before the first. */
+  val transitionAtMs: Long? = null,
 )
 
 /** A live session that is not publishing now. It lasts until encoded frames advance again. */

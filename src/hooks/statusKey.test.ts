@@ -617,6 +617,8 @@ describe('Back’s line on air (ruling I2)', () => {
       // Stage A task 4: Back's refusal is the operator's own action, so it yields over a score line.
       'stream.status.scoreStale',
       'stream.status.scoreUnavailable',
+      // Stall fix C: a delayed picture is live and calm; Back's "hold Stop" stands in for it as for Live.
+      'stream.status.viewersDelayed',
     ];
     const others = Object.keys(en).filter(
       (key) => key.startsWith('stream.status.') && !calm.includes(key),
@@ -681,12 +683,115 @@ describe('the viewers’ picture line (owner, 2026-11-26)', () => {
     expect(en['stream.status.viewersUnconfirmed']).toBe("Viewers' picture not confirmed yet");
   });
 
-  it('colours only the 60 s warning and the two score lines as cautions', () => {
+  it('colours the 60 s warning, the delay and the two score lines as cautions', () => {
     expect([...CAUTION_LINES].sort()).toEqual([
       'stream.status.scoreStale',
       'stream.status.scoreUnavailable',
+      'stream.status.viewersDelayed',
       'stream.status.viewersUnconfirmed',
     ]);
+  });
+});
+
+/**
+ * Stall fix C, the owner's ruling R-S1 (2026-11-30, "Wait, don't restart"): with a clean upload, Cloudflare falling
+ * behind is waited out, and the line says the viewers' picture is delayed. Native decides it (`broadcast.viewersDelayed`);
+ * the line only says it. The key and the copy are written out here.
+ */
+describe('the viewers’ picture delayed line (R-S1)', () => {
+  const BROADCAST_HELD = {
+    sid: 'sess_42',
+    cause: 'organiser',
+    playbackUrl: 'https://video.example/fake/manifest/video.m3u8',
+    label: 'Example Town v Sample CC',
+    holdWindowSeconds: { srt: 183, rtmps: 180 },
+    maxDurationMinutes: 300,
+    scoreUpdates: 'realtime',
+    srtOffered: true,
+    viewersDelayed: false,
+  } as const;
+  const held = (state: SessionState, viewersDelayed: boolean): EngineSnapshot => ({
+    ...snap(state),
+    pairing: PAIRED_READY.pairing,
+    broadcast: { ...BROADCAST_HELD, viewersDelayed },
+  });
+
+  it('says the picture is delayed on air, and Live once it is not', () => {
+    expect(selectStatusKey(held(LIVE, true))).toBe('stream.status.viewersDelayed');
+    expect(selectStatusKey(held(LIVE, false))).toBe('stream.status.live');
+  });
+
+  it('outranks a court’s Next line on air: the delay is news, the next match is not', () => {
+    const court = {
+      ...held(LIVE, true),
+      pairing:
+        PAIRED_READY.pairing === null
+          ? null
+          : {
+              ...PAIRED_READY.pairing,
+              court: 'Court 2',
+              next: { label: 'A v B', scheduledStart: null },
+            },
+    };
+    expect(selectStatusKey(court)).toBe('stream.status.viewersDelayed');
+  });
+
+  it('outranks a stale score: the machinery’s own line', () => {
+    const stale = {
+      ...held(LIVE, true),
+      pairing:
+        PAIRED_READY.pairing === null
+          ? null
+          : { ...PAIRED_READY.pairing, overlay: 'stale' as const },
+    };
+    expect(selectStatusKey(stale)).toBe('stream.status.viewersDelayed');
+  });
+
+  it.each<[string, SessionState]>([
+    [
+      'degraded',
+      { kind: 'degraded', transport: 'srt', reason: 'poor-uplink', sinceEpochMs: since },
+    ],
+    ['reconnecting', holding('uplink-lost')],
+    ['connecting', { kind: 'connecting', transport: 'srt' }],
+  ])('never says it while %s: that state’s own line', (_why, state) => {
+    expect(selectStatusKey(held(state, true))).not.toBe('stream.status.viewersDelayed');
+  });
+
+  it('is the camera’s line’s to outrank, as Live is', () => {
+    expect(selectStatusKey({ ...held(LIVE, true), camera: 'reopening' })).toBe(
+      'stream.status.cameraReopening',
+    );
+  });
+
+  it('stays itself through the viewers’ picture stages: the playlist moving is what shows it', () => {
+    expect(airLineKey('stream.status.viewersDelayed', 'goingLive')).toBe(
+      'stream.status.viewersDelayed',
+    );
+    expect(airLineKey('stream.status.viewersDelayed', 'unconfirmed')).toBe(
+      'stream.status.viewersDelayed',
+    );
+    expect(airLineKey('stream.status.viewersDelayed', 'live')).toBe('stream.status.viewersDelayed');
+  });
+
+  it('gives way to Back’s “hold Stop”, as Live does', () => {
+    expect(columnLineKey('stream.status.viewersDelayed', true)).toBe('stream.leaveOnAir');
+  });
+
+  it('says it in every language, from the dictionary, within the line budget', () => {
+    expect({
+      en: en['stream.status.viewersDelayed'],
+      es: es['stream.status.viewersDelayed'],
+      fr: fr['stream.status.viewersDelayed'],
+      nl: nl['stream.status.viewersDelayed'],
+    }).toEqual({
+      en: "Viewers' picture is delayed",
+      es: 'La imagen del público va con retraso',
+      fr: 'Image du public en retard',
+      nl: 'Beeld voor kijkers loopt achter',
+    });
+    for (const dict of [en, es, fr, nl])
+      expect(dict['stream.status.viewersDelayed'].length).toBeLessThanOrEqual(STATUS_LINE_BUDGET);
   });
 });
 

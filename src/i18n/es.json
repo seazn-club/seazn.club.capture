@@ -125,6 +125,7 @@
   "stream.status.live": "En directo. Salen imagen y sonido.",
   "stream.status.viewersPending": "Conectado · preparando la imagen",
   "stream.status.viewersUnconfirmed": "Imagen del público aún sin confirmar",
+  "stream.status.viewersDelayed": "La imagen del público va con retraso",
   "stream.status.fellBack": "Usando el enlace de reserva (RTMPS)",
   "stream.status.weakSignal": "Señal débil. Sigue en directo.",
   "stream.status.notDelivered": "No llega al público: reiniciando",

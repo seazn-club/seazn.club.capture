@@ -416,6 +416,9 @@ function toBroadcast(value: Wire): BroadcastInfo | undefined {
     maxDurationMinutes,
     scoreUpdates: word<ScoreUpdates>('scoreUpdates', value.scoreUpdates) ?? null,
     srtOffered,
+    // Stall fix C (R-S1): display only, as the overlay word is. Anything but true reads as not delayed, and the
+    // broadcast stands.
+    viewersDelayed: value.viewersDelayed === true,
   };
 }
 

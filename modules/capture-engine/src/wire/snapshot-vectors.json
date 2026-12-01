@@ -169,7 +169,8 @@
     "holdWindowSeconds": { "srt": 183, "rtmps": 180 },
     "maxDurationMinutes": 300,
     "scoreUpdates": "realtime",
-    "srtOffered": true
+    "srtOffered": true,
+    "viewersDelayed": false
   },
   "cases": [
     {

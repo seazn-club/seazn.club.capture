@@ -82,6 +82,8 @@ object SnapshotWire {
       // A closed set (I2): a word outside it crosses as null, and the rest of the broadcast crosses as ever.
       "scoreUpdates" to ScoreUpdates.of(view.scoreUpdates)?.wire,
       "srtOffered" to view.srtOffered,
+      // Stall fix C (R-S1): the playlist falls behind on a clean upload, waited out with no restart.
+      "viewersDelayed" to view.viewersDelayed,
     )
 
   /** Degraded names its first reason, in [com.seazn.capture.engine.core.DegradeReason]'s order; the record keeps them all. */

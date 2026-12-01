@@ -43,7 +43,7 @@ object SessionMachine {
    */
   fun reduce(phase: Phase, input: Input, now: Now): Step {
     // R-1PG4: the first step after which the held broadcast's viewers are confirmed says which fact did it.
-    val step = ViewersConfirmed.closed(reduced(phase, input, now), now)
+    val step = ViewersDelayed.closed(phase, ViewersConfirmed.closed(reduced(phase, input, now), now))
     return Nudges.closed(phase, BeatLogs.closed(phase, NeverLiveRetries.closed(phase, FloorCuts.closed(phase, step))), now)
   }
 
@@ -84,6 +84,7 @@ object SessionMachine {
       is Input.CameraReopened -> Devices.reopened(phase, input.ok, now)
       is Input.MicSilenced -> Devices.mic(phase, input.silenced)
       is Input.Device -> Devices.sampled(phase, input.sample)
+      is Input.Transitioned -> Transitions.heard(phase, now)
       is Input.PlaylistFetched -> Deliveries.fetched(phase, input, now)
       is Input.HeartbeatAnswered -> Heartbeats.answered(phase, input, now)
       is Input.Nudge -> Nudges.heard(phase, input, now)
@@ -786,10 +787,12 @@ internal object Timers {
     if (verdict is StallVerdict.Rebuild) return rebuild(watched, verdict, now)
     // S2: a not-delivered restart whose backoff is over.
     // Review of batch 2, item 5: a link that turned poor inside the wait is the phone's, so it goes at once.
-    if (watched.restartAtMs?.let { now.monoMs >= it || Deliveries.poorLinkDue(watched, now) } == true) {
+    // Stall fix C, R-S1: a waiting restart, whichever ladder it waits on, goes only once a transition's window is over.
+    val quiet = Transitions.quiet(watched.session.transitionAtMs, now.monoMs)
+    if (!quiet && watched.restartAtMs?.let { now.monoMs >= it || Deliveries.poorLinkDue(watched, now) } == true) {
       return Deliveries.restart(watched.copy(restartAtMs = null, recoveredAtMs = null), now)
     }
-    Deliveries.recovered(watched, now)?.let { return it }
+    if (!quiet) Deliveries.recovered(watched, now)?.let { return it }
     // Publishing time counts only while frames advance: our own reopen or switch pauses it until the
     // camera's first frame, so a pause of ours never reads as Cloudflare falling behind.
     val (delivery, requests) = watched.session.delivery.tick(now.monoMs, watchdog.advancing(now.monoMs))
@@ -951,6 +954,15 @@ internal object Deliveries {
     val updated = phase.copy(session = next, restartAtMs = waiting, recoveredAtMs = phase.recoveredAtMs?.takeIf { waiting != null })
     // A restart already waits: the looks inside its wait say nothing more.
     if (verdict == null || waiting != null) return Step(updated, commands)
+    // Stall fix C, R-S1 ("Wait, don't restart"): a clean upload whose playlist falls behind is waited out, with no
+    // restart; the picture reads delayed ([Projection.viewersDelayed]). A restart throws away what Cloudflare holds.
+    if (verdict.cause == NotDeliveredCause.LAGGING && !ownLinkFailing(updated, now)) return Step(updated, commands)
+    // R-S1: never within TRANSITION_QUIET_MS of a lock, a wake or a focus change; the next look after it judges again.
+    val transitionAtMs = updated.session.transitionAtMs
+    if (Transitions.quiet(transitionAtMs, now.monoMs)) {
+      val leftMs = transitionAtMs!! + Transitions.TRANSITION_QUIET_MS - now.monoMs
+      return Step(updated, commands + record("restart-held", "cause" to verdict.cause, "ms" to leftMs))
+    }
     val judged = notDelivered(updated, verdict, now)
     return judged.copy(commands = commands + judged.commands)
   }

@@ -125,6 +125,7 @@
   "stream.status.live": "En direct. Image et son diffusés.",
   "stream.status.viewersPending": "Connecté · on prépare l'image du public",
   "stream.status.viewersUnconfirmed": "Image du public pas encore confirmée",
+  "stream.status.viewersDelayed": "Image du public en retard",
   "stream.status.fellBack": "Basculé sur la liaison de secours (RTMPS)",
   "stream.status.weakSignal": "Signal faible. Toujours en direct.",
   "stream.status.notDelivered": "Rien n'arrive au public : relance",

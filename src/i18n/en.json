@@ -125,6 +125,7 @@
   "stream.status.live": "Live. Sound and picture going out.",
   "stream.status.viewersPending": "Connected · getting viewers' picture ready",
   "stream.status.viewersUnconfirmed": "Viewers' picture not confirmed yet",
+  "stream.status.viewersDelayed": "Viewers' picture is delayed",
   "stream.status.fellBack": "Switched to backup link (RTMPS)",
   "stream.status.weakSignal": "Weak signal. Still live.",
   "stream.status.notDelivered": "Viewers not receiving — restarting",

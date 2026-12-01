@@ -32,6 +32,9 @@ const ROUTINE: readonly LineKey[] = [
   'stream.status.startDraining', // getting ready, going live shortly
   // Owner, 2026-11-26: the upload is connected and the viewers' picture is being confirmed; nobody needs to act yet.
   'stream.status.viewersPending', // connected, getting viewers' picture ready
+  // Stall fix C (R-S1, owner 2026-11-30): Cloudflare is behind on a clean upload, and the phone waits it out. Nothing is
+  // lost and nobody can act on it: the ruling is "Wait, don't restart". Progress, said in caution orange.
+  'stream.status.viewersDelayed', // viewers' picture is delayed
 ];
 
 const URGENT: readonly LineKey[] = [
@@ -108,9 +111,9 @@ describe('the strip’s two tiers of line (owner ruling, 2026-10-08)', () => {
     ] as const) {
       expect(dictionaryKeys(dictionary), lang).toEqual(chosen);
     }
-    // Anti-vacuity: the lists are the whole copy, 57 status keys and Back's line.
-    expect(chosen).toHaveLength(58);
-    expect(ROUTINE).toHaveLength(15);
+    // Anti-vacuity: the lists are the whole copy, 58 status keys and Back's line.
+    expect(chosen).toHaveLength(59);
+    expect(ROUTINE).toHaveLength(16);
     expect(URGENT).toHaveLength(43);
     // And the table has an entry for exactly those keys.
     expect(Object.keys(LINE_TIER).sort()).toEqual(chosen);

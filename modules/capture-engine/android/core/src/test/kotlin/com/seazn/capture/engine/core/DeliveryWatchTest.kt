@@ -870,4 +870,29 @@ class DeliveryWatchTest {
     assertTrue(harness.watch.lags.isNotEmpty(), "the looks were taken")
     assertNull(harness.watch.deliveredLagMs)
   }
+
+  /**
+   * Stall fix C (R-S1): `lagging` is the watch's standing word, which the broadcast reads as "viewers' picture delayed".
+   * A look that says nothing is live withdraws it, and so does a look inside a switch's grace, which keeps no lag history.
+   */
+  @Test
+  fun `a master that says nothing is live withdraws lagging`() {
+    val harness = Harness(DeliveryWatch(master))
+    harness.run(0, 22_000, answer = respond { t -> mediaText(100 + t / 15_000) })
+    assertTrue(harness.watch.lagging, "the drip of the test above lags at 22 s")
+    harness.run(22_500, 24_000) { _, url -> if (url == polled) FetchResult.NoContent else null }
+    assertEquals(24_000L, harness.requests.last().first, "the next look, 2 s on, met the 204")
+    assertFalse(harness.watch.lagging)
+  }
+
+  @Test
+  fun `a look inside the switch grace is never lagging, though a late look grew the lag past the limit`() {
+    val harness = Harness(DeliveryWatch(master).switched(0))
+    harness.run(0, 0, answer = respond { mediaText(100) })
+    // No tick for 25 s (a starved process): the next look's lag is 25 s above the first, inside the 45 s grace.
+    harness.run(25_000, 25_000, answer = respond { mediaText(100) })
+    assertEquals(2, harness.requests.count { it.second.url == polled }, "two looks were taken")
+    assertNull(harness.verdict, "the grace holds the verdict")
+    assertFalse(harness.watch.lagging)
+  }
 }

@@ -263,6 +263,7 @@ const broadcastFor = (pairing: PairingInfo, cause: Cause): BroadcastInfo => ({
   maxDurationMinutes: 300,
   scoreUpdates: 'realtime',
   srtOffered: true,
+  viewersDelayed: false,
 });
 
 /** The phases that hold a broadcast: `stop` ends them, and `pair` and `unpair` leave them alone. */

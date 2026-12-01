@@ -266,7 +266,7 @@ class GlueRulesTest {
    */
   @Test
   fun `re-review 4 the app's return to the foreground reaches the capture's run, building nothing`() {
-    assertTrue("OnActivityEntersForeground { EngineHost.foreground() }" in glue("CaptureEngineModule.kt"), "the module hears it")
+    assertTrue(Regex("""OnActivityEntersForeground \{\s*EngineHost\.foreground\(\)""").containsMatchIn(glue("CaptureEngineModule.kt")), "the module hears it")
     val host = glue("EngineHost.kt")
     assertTrue(Regex("""fun foreground\(\) \{\s*parts\?\.capture\?\.foreground\(\)\s*\}""").containsMatchIn(host), "the host passes it on, to a capture already built")
     assertTrue(Regex("""\n  fun foreground\(\)\n""").containsMatchIn(glue("Capture.kt")), "the capture takes it")
@@ -347,7 +347,7 @@ class GlueRulesTest {
       assertTrue(Regex("""\btoCore\b""").containsMatchIn(args), "$name writes to the core: $args")
       assertFalse("::line" in args, "$name never writes through EngineHost.line: $args")
     }
-    assertEquals(setOf("CameraWatch", "MicWatch", "NetworkWatch", "DeviceSampler"), inBuild.keys, "the watchers checked (${inBuild.size})")
+    assertEquals(setOf("CameraWatch", "MicWatch", "NetworkWatch", "TransitionWatch", "DeviceSampler"), inBuild.keys, "the watchers checked (${inBuild.size})")
   }
 
   /**
@@ -1125,6 +1125,27 @@ class GlueRulesTest {
     val write = body(sink, "override suspend fun write(packet: Packet)")
     val gate = write.indexOf("if (!startGate.admits((packet as? SrtPacket)?.isFirstPacketFrame ?: true, packet.buffer)) return -1")
     assertTrue(gate in 0 until write.indexOf("connection.send"), "asked before the send: $write")
+  }
+
+  /**
+   * Stall fix C: the core's transition window ([com.seazn.capture.engine.core.Transitions]) is an inert seam unless the
+   * glue reports every transition. The screen's are a receiver registered at run time, started with the other watches;
+   * the activity's focus is the module's lifecycle, both ways, through the engine host.
+   */
+  @Test
+  fun `stall fix C the glue reports the screen going off and on and the activity's focus to the core`() {
+    val watch = code(glue("TransitionWatch.kt"))
+    assertTrue("Intent.ACTION_SCREEN_OFF -> Transition.SCREEN_OFF" in watch)
+    assertTrue("Intent.ACTION_SCREEN_ON -> Transition.SCREEN_ON" in watch)
+    assertTrue("report(Input.Transitioned(transition))" in watch)
+    assertTrue("context.registerReceiver(Receiver(), filter)" in watch)
+    val host = code(glue("EngineHost.kt"))
+    assertTrue("TransitionWatch(app, report, toCore).start()" in body(host, "private fun startWatchers("), "started with the other watches")
+    val focus = body(host, "fun focus(gained: Boolean)")
+    assertTrue("parts?.core?.report(Input.Transitioned(if (gained) Transition.FOCUS_GAINED else Transition.FOCUS_LOST))" in focus, focus)
+    val module = code(glue("CaptureEngineModule.kt"))
+    assertTrue(Regex("""OnActivityEntersForeground \{[^}]*EngineHost\.focus\(true\)""").containsMatchIn(module), "regained")
+    assertTrue(Regex("""OnActivityEntersBackground \{[^}]*EngineHost\.focus\(false\)""").containsMatchIn(module), "lost")
   }
 
   /**

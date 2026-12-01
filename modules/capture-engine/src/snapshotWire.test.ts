@@ -56,6 +56,7 @@ const BROADCAST = {
   maxDurationMinutes: 300,
   scoreUpdates: 'realtime',
   srtOffered: true,
+  viewersDelayed: false,
 } as const;
 const READY = { camera: true, sound: true, network: true, held: true };
 const NOT_READY = { camera: false, sound: false, network: false, held: false };
@@ -539,6 +540,36 @@ describe('carries 2-6: the snapshot wire, as native writes it (Task 12)', () => 
     if (overlay === undefined) delete pairing.overlay;
     expect(toEngineSnapshot({ ...wire, pairing })?.pairing).toEqual(PAIRING);
   });
+
+  // Stall fix C (R-S1, owner 2026-11-30): the held broadcast's viewers' picture is delayed, display only. True as sent;
+  // anything else reads as not delayed and the snapshot stands, as the overlay word does.
+  it('reads viewersDelayed true as sent', () => {
+    const wire = vectorWire('live-telemetry');
+    const broadcast = { ...(wire.broadcast as Record<string, unknown>), viewersDelayed: true };
+    expect(toEngineSnapshot({ ...wire, broadcast })?.broadcast).toEqual({
+      ...BROADCAST,
+      viewersDelayed: true,
+    });
+  });
+
+  it.each([
+    ['false', false],
+    ['a word', 'true'],
+    ['a number', 1],
+    ['null', null],
+    ['no viewersDelayed key', undefined],
+  ])(
+    'reads a viewersDelayed that is %s as false, and keeps the snapshot',
+    (_why, viewersDelayed) => {
+      const wire = vectorWire('live-telemetry');
+      const broadcast: Record<string, unknown> = {
+        ...(wire.broadcast as Record<string, unknown>),
+        viewersDelayed,
+      };
+      if (viewersDelayed === undefined) delete broadcast.viewersDelayed;
+      expect(toEngineSnapshot({ ...wire, broadcast })?.broadcast).toEqual(BROADCAST);
+    },
+  );
 
   // E2 (2026-11-17): the court's refused automatic start is display only, as next is: anything but one of the six words
   // native writes reads as none and the snapshot stands. The phone's own start refusals are not its words.

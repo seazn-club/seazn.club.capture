@@ -92,9 +92,18 @@ data class DeliveryWatch(
   val refusedOffHost: Boolean = false,
   /** N49: no not-delivered verdict before this (monotonic) time, [SWITCH_GRACE_MS] after a network switch ([switched]). */
   val verdictNotBeforeMs: Long? = null,
+  /**
+   * Stall fix C (R-S1): the last look saw delivered media fall [LAG_GROWTH_LIMIT_MS] further behind within
+   * [LAG_WINDOW_MS], the `lagging` rule. A look with no evidence withdraws it; a new session forgets it.
+   */
+  val lagging: Boolean = false,
 ) {
   /** What is polled: the master, restricted to one rendition. */
   val pollUrl: String = hinted(playbackUrl)
+
+  /** How far the last look's lag is above the lowest in [LAG_WINDOW_MS], the `lagging` rule's growth; null with none. */
+  val lagGrowthMs: Long?
+    get() = lags.lastOrNull()?.let { last -> last.lagMs - lags.minOf { it.lagMs } }
 
   fun tick(nowMs: Long, onAirNow: Boolean): Pair<DeliveryWatch, List<PlaylistRequest>> {
     val elapsed = lastTickMs?.let { if (onAir) nowMs - it else 0 } ?: 0
@@ -139,7 +148,7 @@ data class DeliveryWatch(
    */
   private fun quietLook(): DeliveryWatch {
     val last = lags.lastOrNull() ?: return this
-    return copy(lags = listOf(last), minLagMs = last.lagMs, deliveredLagMs = null)
+    return copy(lags = listOf(last), minLagMs = last.lagMs, deliveredLagMs = null, lagging = false)
   }
 
   /** After a forced new session: the new session proves itself from zero. */
@@ -157,6 +166,7 @@ data class DeliveryWatch(
       minLagMs = null,
       delivery = Delivery.UNKNOWN,
       deliveredLagMs = null,
+      lagging = false,
     )
 
   /**
@@ -177,7 +187,7 @@ data class DeliveryWatch(
   }
 
   private fun nothingLive(): Triple<DeliveryWatch, List<PlaylistRequest>, NotDelivered?> {
-    val next = copy(delivery = stalledOr(Delivery.UNKNOWN), deliveredLagMs = null)
+    val next = copy(delivery = stalledOr(Delivery.UNKNOWN), deliveredLagMs = null, lagging = false)
     val verdict = if (sinceAdvanceMs >= NOT_DELIVERED_MS) NotDelivered(NotDeliveredCause.STALLED, sinceAdvanceMs, null) else null
     return Triple(next, emptyList(), verdict)
   }
@@ -189,11 +199,11 @@ data class DeliveryWatch(
     val minLag = minOf(moved.minLagMs ?: lagMs, lagMs)
     val growth = lagMs - lags.minOf { it.lagMs }
     val delivery = if (moved.advancedInVariant) moved.stalledOr(Delivery.OK) else moved.stalledOr(Delivery.UNKNOWN)
-    val next = moved.copy(lags = lags, minLagMs = minLag, delivery = delivery, deliveredLagMs = lagMs - minLag)
+    val next = moved.copy(lags = lags, minLagMs = minLag, delivery = delivery, deliveredLagMs = lagMs - minLag, lagging = growth >= LAG_GROWTH_LIMIT_MS)
     val verdict =
       when {
         next.sinceAdvanceMs >= NOT_DELIVERED_MS -> NotDelivered(NotDeliveredCause.STALLED, next.sinceAdvanceMs, growth)
-        growth >= LAG_GROWTH_LIMIT_MS -> NotDelivered(NotDeliveredCause.LAGGING, next.sinceAdvanceMs, growth)
+        next.lagging -> NotDelivered(NotDeliveredCause.LAGGING, next.sinceAdvanceMs, growth)
         else -> null
       }
     return Triple(next, emptyList(), verdict)
@@ -260,7 +270,7 @@ data class DeliveryWatch(
   private fun port(uri: URI): Int = if (uri.port != -1) uri.port else if (uri.scheme.equals("https", ignoreCase = true)) 443 else 80
 
   /** No evidence either way: delivery claims nothing, and shows no lag. */
-  private fun withoutEvidence(): DeliveryWatch = copy(delivery = Delivery.UNKNOWN, deliveredLagMs = null)
+  private fun withoutEvidence(): DeliveryWatch = copy(delivery = Delivery.UNKNOWN, deliveredLagMs = null, lagging = false)
 
   /**
    * Stalled [STALLED_AFTER_MS] of publishing after the last advance. F-S9-1: before this session's first advance,

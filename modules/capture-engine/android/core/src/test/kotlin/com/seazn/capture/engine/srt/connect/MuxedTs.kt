@@ -12,16 +12,19 @@ internal data class Muxed(val buffer: ByteBuffer, val isFirstPacketFrame: Boolea
  *   flushed when full or at the frame's last TS packet; payload_unit_start on the call's first TS packet only; the
  *   flag `packetIndicator == 0`, so only a frame flushed at its first TS packet (a frame of one TS packet) has it.
  *   The last packet's stuffing (`stuffingForLastPacket`) rewrites bytes 4 on, as 3.2.1 does, adaptation field included.
- * - `Pes.write` (Pes.kt:34–60): an adaptation field (`AdaptationField`: length, flags with random_access = keyframe
- *   and the PCR flag, 6 PCR bytes) and the PES header (`PesHeader`: 00 00 01 id, length, 0x81, 0x80, 5, PTS).
+ * - `Pes.write` (Pes.kt:34–60): an adaptation field (`AdaptationField`: length, flags with random_access = keyframe,
+ *   and on the PCR stream only the PCR flag and 6 PCR bytes; `TsMuxer` makes the first video stream `pcrPid`, so audio
+ *   gets [1, flags]) and the PES header (`PesHeader`: 00 00 01 id, length, 0x81, 0x80, 5, PTS). Never a DTS: 3.2.1's
+ *   `MediaCodecEncoder.createFrame` passes `dtsInUs = null`.
  * - `Psi.write` (Psi.kt:41): the table as payload, no adaptation field, no stuffing flag.
  * Each emitted buffer is a copy of bytes [0, limit), as `TSOutputCallback.writePacket` rewinds it for the sink.
  */
 internal class MuxedTs {
   private val counters = mutableMapOf<Int, Int>()
 
-  fun pes(pid: Int, streamId: Int, size: Int, key: Boolean): List<Muxed> {
-    val adaptation = ByteBuffer.wrap(byteArrayOf(7, ((if (key) 1 shl 6 else 0) or (1 shl 4)).toByte(), 0, 0, 0, 0, 0x7E, 0))
+  fun pes(pid: Int, streamId: Int, size: Int, key: Boolean, pcr: Boolean = pid == VIDEO_PID): List<Muxed> {
+    val flags = ((if (key) 1 shl 6 else 0) or (if (pcr) 1 shl 4 else 0)).toByte()
+    val adaptation = ByteBuffer.wrap(if (pcr) byteArrayOf(7, flags, 0, 0, 0, 0, 0x7E, 0) else byteArrayOf(1, flags))
     val payloadLength = size + 5 + 3
     val header =
       ByteBuffer.wrap(

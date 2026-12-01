@@ -126,11 +126,11 @@
   "scalars": {
     "audioFps": "native: video-stalled, audio packets per second, or null",
     "bandwidthBps": "native: bitrate, SRT's bandwidth estimate at the reading the target moved on, or null (RTMPS has none) (R-990P)",
-    "bytes": "JS: record.send, the size of the body Send record to Seazn sent or would have sent (R3); native: encoder-dump, the bytes the dump wrote",
+    "bytes": "JS: record.send, the size of the body Send record to Seazn sent or would have sent (R3); native: encoder-dump, the bytes the dump wrote; srt-stats, SRT's send buffer in bytes at the reading, left out when there is none (N62); ts-pad, the bytes the pad added on the connection (N57)",
     "camera": "native: readiness, whether the camera has frames",
     "counted": "native: connect-failed and dropped, whether the failure counted toward a fallback",
-    "dropped": "native: bitrate, the sender's dropped packets since the reading before (R-990P); link-stuck, at the reading judged stuck; srt-gate, the SRT packets the start gate dropped on its connection (N55)",
-    "egressBps": "native: bitrate, the egress the move was decided on, or null: a cut's reading, and a raise's interval mean that passed F-P5-7's gate (review of #23); bitrate-held, the mean egress of the interval the gate held, or null when none of its readings measured any (R-990P); link-stuck, at the reading judged stuck",
+    "dropped": "native: bitrate, the sender's dropped packets since the reading before (R-990P); link-stuck, at the reading judged stuck; srt-gate, the SRT packets the start gate dropped on its connection (N55); srt-stats, the sender's drops over the line's span, libsrt's too-late ones and a full send buffer's (N62)",
+    "egressBps": "native: bitrate, the egress the move was decided on, or null: a cut's reading, and a raise's interval mean that passed F-P5-7's gate (review of #23); bitrate-held, the mean egress of the interval the gate held, or null when none of its readings measured any (R-990P); link-stuck, at the reading judged stuck; srt-stats, the bits sent a second over the line's span, or null for a span of 0 (N62)",
     "encodeListed": "native: preview-size, whether the camera lists the encode's own size (1280 x 720) among the sizes StreamPack's PreviewView chooses from",
     "exitAtMs": "native: previous-session-lost, when the process exited (epoch ms), or null",
     "failed": "native: beats, the minute's beats that failed or never came back",
@@ -145,7 +145,7 @@
     "lagMs": "native: capture-clock, how far the first video frame's capture time trails the wall clock; pipeline-lag, the largest such lag of a second (stall fix D)",
     "late": "native: start-answered, true when the answer came after its hold was retired (C0b I1)",
     "listed": "native: preview-size, how many sizes the camera lists for a SurfaceHolder, the class StreamPack's PreviewView asks for",
-    "lost": "native: bitrate, SRT's lost packets since the reading before; RTMPS reports none, so 0 (R-990P); link-stuck, at the reading judged stuck",
+    "lost": "native: bitrate, SRT's lost packets since the reading before; RTMPS reports none, so 0 (R-990P); link-stuck, at the reading judged stuck; srt-stats, the packets the receiver reported lost over the line's span (N62)",
     "minuteEpochMs": "native: beats, the minute's start on the wall clock",
     "msSinceAdvance": "native: video-stalled, the time since the last frame",
     "ok": "native: camera-reopened, whether the camera came back; camera-probe, whether our camera opened (N45)",
@@ -160,9 +160,9 @@
     "refusedSid": "native: start-answered, true when the answer named a sid this pairing refused (re-review 3 I)",
     "retryMs": "native: rejoin-retry, the wait before the next connect; not-delivered, the wait before its restart, 0 to 64 s (S2); video-stalled, on a below-floor rebuild, the wait before the next may go, 0 to 240 s (S1); link-stuck, the wait before the next stuck replace may go, 0 to 120 s; dropped, on a provisional connection inside the flap bound, the wait before its immediate retry, 0 to 1 s (N52)",
     "sameArea": "native: preview-size, how many sizes other than the encode's own share its area (a tie StreamPack breaks by list order)",
-    "sendBufferMs": "native: bitrate, SRT's send buffer as reported at the reading, a negative reading included, or null (RTMPS has none) (R-990P); link-stuck, at the reading judged stuck",
-    "sent": "native: beats, the beats sent in the minute",
-    "sinceLastMs": "native: beat-interval, the gap since the beat before, or null for the first",
+    "sendBufferMs": "native: bitrate, SRT's send buffer as reported at the reading, a negative reading included, or null (RTMPS has none) (R-990P); link-stuck, at the reading judged stuck; srt-stats, the same at the line's reading (N62)",
+    "sent": "native: beats, the beats sent in the minute; srt-stats, SRT's packets sent over the line's span (N62)",
+    "sinceLastMs": "native: beat-interval, the gap since the beat before, or null for the first; srt-stats, the span the line's counts cover (N62)",
     "sound": "native: readiness, whether the microphone heard enough",
     "srtOffered": "native: armed, whether the code offered SRT",
     "stalledMs": "native: not-delivered, how long the playlist stood still",
@@ -303,6 +303,8 @@
     "watch-failed": "native: a device reading could not start or stop, with which (the sound check's recording, the microphone's session id (N8), or a watcher: camera, mic, device, the pose watch's start, stop and readings, the network's callbacks, or the previous exit's read, Task 37, review C7 I-4, M-8, M-9) and the throwable's class name",
     "pipeline-lag": "native: stall fix D, the largest capture→endpoint lag of a wall-clock second (lagMs), written when it passed 500 ms; once 10 seconds within 60 passed it, in a row or not, one line per 10 s with the largest since the last line (lagMs) and the seconds over it covers (count), and one line when a run of more than 10 clears (state: cleared, count: the run's seconds, lagMs: the largest not yet said, 0 when none)",
     "transition": "native: stall fix D, the screen went off or on or the activity lost or gained the foreground (state: screen-off, screen-on, focus-lost, focus-gained)",
-    "srt-gate": "native: N55, the SRT start gate: opened at the connection's first video keyframe, or never-opened when a connection that dropped packets ended without one, with how many SRT packets it dropped (dropped) and how long after the connect (ms)"
+    "srt-gate": "native: N55, the SRT start gate: opened at the connection's first video keyframe, or never-opened when a connection that dropped packets ended without one, with how many SRT packets it dropped (dropped) and how long after the connect (ms)",
+    "srt-stats": "native: N62, libsrt's own sender counters for one link reading while on air on SRT, from a transition, a connection's start or a pipeline-lag line until 30 s after the last of them; a reading under 500 ms after the last line is held and rides the next one, and past 120 lines in one stretch a line comes only 10 s after the last, until the window closes or a transition starts a new stretch: the attempt, the span the line covers (sinceLastMs), packets sent (sent), sender drops, too late or a full send buffer (dropped), packets the receiver reported lost (lost), packets retransmitted (count), the round trip (ms), the send buffer in ms (sendBufferMs) and bytes (bytes, left out with no reading), and bits sent a second over the span (egressBps)",
+    "ts-pad": "native: N57, the frames the SRT path padded so none fits one TS packet, which StreamPack 3.2.1's stuffing mangles, one line when the connection ends and only if it padded any: frames padded (count), bytes added (bytes), how long after the connect padding started (ms), and the stream padded (source: video, audio or both)"
   }
 }

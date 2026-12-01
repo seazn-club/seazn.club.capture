@@ -85,6 +85,7 @@ object SessionMachine {
       is Input.MicSilenced -> Devices.mic(phase, input.silenced)
       is Input.Device -> Devices.sampled(phase, input.sample)
       is Input.Transitioned -> Transitions.heard(phase, input.transition, now)
+      Input.PipelineLagged -> SrtStats.heard(phase, now)
       is Input.PlaylistFetched -> Deliveries.fetched(phase, input, now)
       is Input.HeartbeatAnswered -> Heartbeats.answered(phase, input, now)
       is Input.Nudge -> Nudges.heard(phase, input, now)
@@ -321,7 +322,8 @@ internal object Transports {
     if (phase is Phase.Connecting && step is ConnectStep.Requested && step.attemptId == attemptId) {
       // Review of 98c12ffa (b): the publisher is now this attempt, on the network it was asked on.
       val started = phase.session.copy(regulation = BitrateRegulator.attemptStarted(phase.session.regulation))
-      val session = started.copy(publisherNetwork = started.attemptNetwork)
+      // N62: a connection's start opens the `srt-stats` window, counted from this connection's zero.
+      val session = started.copy(publisherNetwork = started.attemptNetwork, srtStats = started.srtStats.connected(now.monoMs))
       // Seeded at the connect (carry 13): the first reading's bytes, drops and egress count from here.
       val meter = LinkMeter(CONNECT_COUNTERS, now.monoMs)
       // N52: connected while the default network is not validated, it is provisional, and the record's `validated` says so.
@@ -602,14 +604,17 @@ internal object Transports {
     val regulation = regulated.state
     val counters = input.counters
     val srt = if (phase.transport == Transport.SRT) SrtTelemetry(counters.packetsSent, counters.packetsRetransmitted, counters.packetsDropped, counters.rttMs) else null
+    // N62: inside a window, the reading's own `srt-stats` line, ahead of what the regulator made of it.
+    val (srtStats, statsLine) = session.srtStats.read(phase.meter, counters, phase.attemptId, phase.transport, now.monoMs)
     val next =
       phase.copy(
-        session = session.copy(regulation = regulation, dataUsedBytes = session.dataUsedBytes + sample.bytes),
+        session = session.copy(regulation = regulation, dataUsedBytes = session.dataUsedBytes + sample.bytes, srtStats = srtStats),
         meter = meter,
         srt = srt,
         egressBps = sample.egressBps ?: phase.egressBps,
       )
     val commands = regulatedCommands(phase, session.regulation.targetBps, regulated, sample)
+    statsLine?.let { commands.add(0, Command.Record(it)) }
     val (stuckWatch, stuck) = phase.stuck.read(sample, regulation.targetBps, phase.transport, latency, now.monoMs)
     val advancing = session.delivery.sinceAdvanceMs < StuckReplaces.STUCK_UNDELIVERED_MS
     val replaces = session.stuckReplaces.read(stuckWatch.readings > 0 || stuck != null, advancing, now.monoMs)

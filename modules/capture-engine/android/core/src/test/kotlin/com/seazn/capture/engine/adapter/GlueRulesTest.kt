@@ -1138,9 +1138,57 @@ class GlueRulesTest {
     val clock = code(glue("CaptureClockLine.kt"))
     assertTrue("private val lag = PipelineLag()" in clock)
     val frame = body(clock, "fun videoFrame(ptsUs: Long)")
-    val said = frame.indexOf("lag.frame(wallNowMs - epochMs, wallNowMs)?.let(line)")
+    val said = frame.indexOf("lag.frame(wallNowMs - epochMs, wallNowMs)?.let(::lagged)")
     assertTrue(said in 0 until frame.indexOf("if (!firstPending) return"), "every frame, not only an attempt's first: $frame")
     assertTrue("lag.newAttempt()" in body(clock, "fun newAttempt()"))
+  }
+
+  /**
+   * N62: the `srt-stats` window's rule and line are core's (`SrtStatsLineTest`); this pins its two inputs from the glue.
+   * Each `pipeline-lag` line is reported as [com.seazn.capture.engine.core.Input.PipelineLagged], after the line, with the
+   * adapter's own report; and the SRT reading carries libsrt's send-buffer bytes, a negative reading as none.
+   */
+  @Test
+  fun `N62 a pipeline-lag line opens the srt-stats window, and the SRT reading carries the send buffer's bytes`() {
+    val clock = code(glue("CaptureClockLine.kt"))
+    val lagged = body(clock, "private fun lagged(entry: RecordEntry)")
+    val written = lagged.indexOf("line(entry)")
+    assertTrue(written >= 0 && written < lagged.indexOf("report(Input.PipelineLagged)"), "the line, then the core's word: $lagged")
+    assertTrue("private val clock = CaptureClockLine(calls.line, calls.report)" in code(glue("StreamerAdapter.kt")), "the adapter's report")
+    val counters = body(code(glue("SeaznSrtSink.kt")), "fun counters(forAttempt: Int): LinkCounters?")
+    assertTrue("stats.byteSndBuf.takeIf { it >= 0 }," in counters, "libsrt's byteSndBuf, never a negative reading: $counters")
+  }
+
+  /**
+   * N57: the pad's rule is core's ([TsPad], `TsPadTest`) and its count is [com.seazn.capture.engine.srt.connect.TsPadTally]'s
+   * (`TsPadTallyTest`); this pins the seam. The SRT path, and only it, is wrapped: TsMuxer and our sink inside, the
+   * router and the counting outside. A small AVC frame is padded by the key flag's rule and a small AAC one by the fill
+   * rule; anything else, or nothing to pad, goes on as it came. A padded frame goes on as StreamPack's own copy, the
+   * added bytes are read before the encoder's frame is closed, and that frame is closed once, in a `finally`, by this
+   * endpoint alone. The sink counts each connection from its connect, after the gate's, and says it at its close.
+   */
+  @Test
+  fun `N57 the SRT path pads a frame that fits one TS packet, closes the encoder's frame once, and counts per connection`() {
+    val factory = code(glue("CaptureEndpointFactory.kt"))
+    assertTrue("val srt = PaddedTsEndpoint(muxed, sink::padded)" in factory, factory)
+    assertTrue("val muxed = CompositeEndpoint(TsMuxer().apply { addService(service) }, sink)" in factory, "the TS path inside")
+    assertTrue("CountingEndpoint(RoutingEndpoint(srt, rtmpEndpoint), tally, clock, encoder)" in factory, "RTMPS outside it")
+    val write = body(code(glue("PaddedTsEndpoint.kt")), "override suspend fun write(frame: Frame, streamPid: Int)")
+    assertTrue("== MediaFormat.MIMETYPE_VIDEO_AVC" in write && "== MediaFormat.MIMETYPE_AUDIO_AAC" in write, write)
+    assertTrue("if (video) TsPad.h264(frame.rawBuffer, frame.isKeyFrame) else if (audio) TsPad.aac(frame.rawBuffer) else null" in write, write)
+    assertTrue("?: return inner.write(frame, streamPid)" in write, "unpadded frames go on as they came")
+    val added = write.indexOf("val added = bigger.remaining() - frame.rawBuffer.remaining()")
+    val tried = write.indexOf("inner.write(frame.copy(rawBuffer = bigger), streamPid)")
+    val closed = write.indexOf("} finally {\n      frame.close()\n    }")
+    val said = write.indexOf("padded(video, added)")
+    assertTrue(added in 0 until tried && tried < closed && closed < said, "read, write the copy, close in finally, then count: $write")
+    assertEquals(1, Regex("""\.close\(\)""").findAll(write).count(), "the encoder's frame, once")
+    val sink = code(glue("SeaznSrtSink.kt"))
+    val open = body(sink, "override suspend fun openImpl(")
+    val gate = open.indexOf("startGate.connected()")
+    assertTrue(gate >= 0 && gate < open.indexOf("padTally.connected()"), "each connection counted from its connect: $open")
+    assertTrue("padTally.closed()" in body(sink, "override suspend fun close()"))
+    assertTrue("fun padded(video: Boolean, added: Int) = padTally.padded(video, added)" in sink)
   }
 
   /**

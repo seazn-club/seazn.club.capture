@@ -122,7 +122,7 @@ class StreamerAdapter(
   private val sink =
     SeaznSrtSink(MediaThreads.pool(2, "srt-io-", Process.THREAD_PRIORITY_VIDEO, Process::setThreadPriority).asCoroutineDispatcher(), signals, calls.report, calls.line)
   private val lookup = HostLookup()
-  private val clock = CaptureClockLine(calls.line)
+  private val clock = CaptureClockLine(calls.line, calls.report)
 
   /** Spec 2026-11-25-encoder-diagnostics §2: the encoder's format, a line when it changes, in every build. */
   private val format = EncoderFormatLine(calls.line)

@@ -118,6 +118,26 @@ describe('Send record picks what the server files under the code (N53, the contr
     expect([...picked].sort((a, b) => lines.indexOf(a) - lines.indexOf(b))).toEqual(picked);
   });
 
+  it('over 1,000 lines, native’s per-second srt-stats lines give way as StreamPack’s do (N62)', () => {
+    // A standing pipeline lag keeps the srt-stats window open: here its lines are the newest 900, after the broadcast's
+    // 200 bitrate lines, and an old vendor line is older than both.
+    const lines = [pair(0, OURS), line(1, 'broadcast-start', { sid: SID })];
+    lines.push(line(2, 'vendor-log', { level: 'warn', tag: 'VideoEncoder', message: 'old' }));
+    for (let i = 0; i < 200; i += 1) lines.push(line(3 + i, 'bitrate', { count: i }));
+    for (let i = 0; i < 900; i += 1)
+      lines.push(line(203 + i, 'srt-stats', { attempt: 1, sinceLastMs: 1_000, sent: i }));
+    const picked = send(lines);
+    expect(picked).toHaveLength(RECORD_MAX_LINES);
+    expect(picked.slice(0, 2)).toEqual(lines.slice(0, 2));
+    expect(picked.filter((each) => each.includes('"kind":"bitrate"'))).toHaveLength(200);
+    const stats = lines.filter((each) => each.includes('"kind":"srt-stats"'));
+    // 1,000 less the 2 pins and the 200 bitrate lines: the newest 798 of them, and the older vendor line goes.
+    expect(picked.filter((each) => each.includes('"kind":"srt-stats"'))).toEqual(
+      stats.slice(900 - 798),
+    );
+    expect(picked.some((each) => each.includes('vendor-log'))).toBe(false);
+  });
+
   it('with more of the broadcast’s own lines than fit, the pins stay and the newest of the rest go', () => {
     const lines = [pair(0, OURS), line(1, 'broadcast-start', { sid: SID })];
     for (let i = 0; i < 1_500; i += 1) lines.push(line(2 + i, 'bitrate', { count: i }));

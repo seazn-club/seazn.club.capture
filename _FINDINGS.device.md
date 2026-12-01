@@ -1331,7 +1331,7 @@ recording lost about 3 s at the first lock and about 13 s across the third (24 s
 R-2Q5Q lost about 106 of 314 s (N56). The encoder held 30 fps in and out through the third lock and the regulator saw
 no drops, so whether the phone or Cloudflare held the media there is unproven: the record has no per-second egress
 line around a transition. **Open:** that line, in the next PR (the owner's ruling, 2026-12-01, "merge now and do one
-more fix").
+more fix"). Built on `fix/stall-egress-slate` as N62's `srt-stats`; run on the phone in R-QDX4.
 
 ### N56 — A lock or a focus change on air turned Cloudflare's lag into loss, and froze the score
 
@@ -1426,10 +1426,15 @@ at its stalled restart; the camera app's slate about 17 of 43 s (N57); about 2 s
   restart was downstream of the encoder.
 
 **Still open:** whether the phone or Cloudflare holds the media at a lock (no per-second egress line around a
-transition; the next PR, the owner's ruling, 2026-12-01); the main-looper question above; R-S2's freeze and the delayed
-line's colour on the strip were not recorded in this round.
+transition; the next PR, the owner's ruling, 2026-12-01; built as N62's `srt-stats`, run on the phone in R-QDX4); the main-looper
+question above; R-S2's freeze and the delayed line's colour on the strip were not recorded in this round.
 
 ### N57 — StreamPack 3.2.1 overwrites the adaptation field and PES header of any PES that fits one TS packet
+
+**Status:** proven on the JVM against 3.2.1's bytecode, and fixed on `fix/stall-egress-slate` by padding (below). On
+the device (R-QDX4) the pad fires on both streams and padded silence likely plays (not proven: the line has totals
+only), but the slate still loses about half its time: the pad does not fix that loss, whose cause is open under N62.
+The muted-microphone check is still open.
 
 **Found reading the vendor for the SRT start gate (round 3 of the stall fix; not seen on a device).** `Pes.write`
 (`muxers/ts/packets/Pes.kt:53-59`) calls `TS.write` with `stuffingForLastPacket = true` for every frame. In `TS.write`
@@ -1458,6 +1463,75 @@ read errored at 09:28:01.2 (`server-delivery`), 3 s after the slate began. In th
 43 s (09:27:54 to 09:28:37) show as 26 s: about 17 s lost. That fits this finding (a still slate under VBR makes tiny
 P-frames) and does not prove it: no frame sizes were read. The muted-microphone stretch was not run. **Open:** the
 slate frame-size fix, in the next PR (the owner's ruling, 2026-12-01, "merge now and do one more fix").
+
+**Proven on the JVM (B1, `fix/stall-egress-slate`, 2026-12-01).** Worked from ISO/IEC 13818-1 and 3.2.1's header
+sizes: one TS packet holds 162 payload bytes on the video (PCR) stream (188 less 4, the 8-byte adaptation field and the
+14-byte PES header) and 168 on audio (a 2-byte adaptation field); AAC goes in as ADTS, 7 bytes, so a raw AAC frame
+under 161 bytes is mangled. Two proofs:
+
+- In core's suite (`TsPadTest`), through `MuxedTs` and a demuxer of the test's own: a 161-byte P-frame comes out of
+  3.2.1's writer as no PES at all, a 162-byte one whole; a 40-byte frame lands at byte 126 of its one packet behind a
+  121-byte "adaptation field", with 22 bytes of 0xFF after it and no `00 00 01` anywhere; AAC the same at 160 and 161.
+- On 3.2.1's own bytecode (the aar's classes are Java 18; a scratch copy had each class file's major version set to 61
+  so JDK 17 loads it, Java 18 having added no class-file feature): its `TS.write`, `AdaptationField` and `PesHeader`,
+  driven as `Pes.write` drives them, carried 6 s of a still 1280×720 picture from ffmpeg (libx264 main, a 90-frame GOP,
+  as the slate is: one picture, re-encoded) and 6 s of a silent 48 kHz stereo AAC LC stream at 128k. 176 of the 180
+  video frames and **all 283 audio frames** fit one packet. ffprobe read 4 of the 180 video frames from 3.2.1's output
+  and no audio stream at all.
+
+So 3.2.1 drops every frame that fits one packet, and a still slate on SRT sends viewers its keyframes and almost
+nothing else if the phone's encoder makes such frames, as libx264 did here. That also fits Cloudflare's ingest read
+erroring 3 s into R-NDKT's slate (unproven: no frame sizes were read there). That a silent room on SRT sends no audio is
+a hypothesis from ffmpeg's AAC encoder, whose silent frames all fit one packet: the phone's MediaCodec AAC frame sizes on
+a muted microphone are unread (review minor 6).
+
+**Fixed (B2, B3), without forking StreamPack.** The seam is the SRT path's endpoint: `CaptureEndpointFactory` wraps
+`CompositeEndpoint(TsMuxer, sink)` in `PaddedTsEndpoint`, so every frame on its way to the muxer passes it, and RTMPS
+(FLV, no TS packets) does not. A frame under `TsPad.MIN_BYTES` (169) is padded to at least that, so it spans two packets
+on either stream and its last packet, never its first, takes the stuffing, which 3.2.1 writes correctly there:
+
+- H.264, a non-key Annex-B frame with a slice in it: one filler-data NAL (`00 00 00 01 0C`, 0xFF bytes, `0x80`) after
+  its last byte (H.264 7.3.2.7; a filler NAL may follow the slice, never precede it, 7.4.1.2.3). A keyframe is never
+  touched: `TsMuxer` puts its AUD, SPS and PPS first, and it is never small.
+- AAC: fill elements ahead of the raw block's own (`ID_FIL`; ISO/IEC 14496-3 4.4.2.1, 4.5.2.9): seven empty ones and
+  one escaped one make 8 whole bytes, then 14 to 160 payload bytes, so the frame's own bits stay byte-aligned. The
+  payload is an extension_payload of type `EXT_FIL` (0000), whose remaining bits are `other_bits`, any value, skipped
+  unread; it carries 4 zero bits and then 0xA5 bytes, the values `EXT_FILL_DATA` (0001) requires of its `fill_nibble`
+  and `fill_byte`s. It stays `EXT_FIL` (review minor 5, the implementer's choice): those are the bytes B1 proved on
+  3.2.1's bytecode, and `EXT_FILL_DATA` would add only values a decoder may check. The block cannot be walked to its
+  `ID_END` without decoding it, so the fill goes first. The stream is AAC LC (StreamPack's default for
+  `audio/mp4a-latm`), which 3.2.1 sends as ADTS.
+
+The padded frame goes on as StreamPack's own pooled copy (`Frame.copy`), which TsMuxer closes as it closes every frame;
+the encoder's frame is closed once, by the wrapper, in a `finally`. Through the same real-bytecode run every frame came
+through: 180 of 180 video and 283 of 283 audio frames read, no decode error, and each decoded picture's and audio
+frame's MD5 equal to decoding ffmpeg's own elementary streams, so FFmpeg's decoders ignore the pad. Each connection that
+padded anything says so once, at its end: `ts-pad {count, bytes, ms, source}` (frames padded, bytes added, how long
+after the connect padding started, and `video`, `audio` or `both`). That is the implementer's reading of "one record
+line per connection when padding starts, with a count": a line at the first pad could carry no count, so the line
+comes at the connection's end and its `ms` says when padding started; a process death loses it.
+
+**Open before the device round (R-QDX4, below, answers part):** a recording that spans a slate stretch plays it whole
+(43 s of slate shows as 43 s): no, R-QDX4's slate still lost about half its time; read the AAC frame sizes on a muted
+microphone (whether the phone's encoder makes frames under 161 bytes at all): still unread; a muted-microphone stretch
+keeps its audio track with no drop-out or click: not separable from the quiet room; one `ts-pad` line per such
+connection, and its `source` says which streams were padded: yes. Before R-QDX4 only FFmpeg's decoders had run with
+the pad; R-QDX4 ran Cloudflare's ingest, and YouTube has still not been run with it.
+
+**Device check (build 1524, `fix/stall-egress-slate` at `8c73fa82`, record R-QDX4, 2026-12-01, Seazn-hosted).** One SRT
+connection for the whole broadcast, 14:24:05 to 14:30:11, and one `ts-pad` line at its end: `count` 404, `bytes` 3788,
+`source` both, so the phone's encoders made frames under `MIN_BYTES` on the video stream and on the audio stream (the
+line has totals only, so how many of each, and which frames, are not known). Cloudflare's live input history shows the
+one connection with no error state. The slate (`camera-lost` 14:29:15.9 to `camera-resumed` 14:29:42.3; logcat: the
+app went to the background at 14:29:12.1 and the phone's own camera app opened at 14:29:14.2) is digital silence in the recording `ecb8ab07…` (about −91 dB, about 18 s) and it plays,
+as the quiet room (−40 to −61 dB) does throughout; the ledger reads that as the audio half of this finding confirmed on
+the device. Likely, not proven: `count` 404 covers both streams and is fewer than the about 840 AAC frames (1,024
+samples at 48 kHz) in the slate's 18 s of digital silence alone, so not all of that silence was padded frames, and the
+line does not say which were. The slate's picture still lost about 15 of its about 30 s by the match timer in the
+picture, while the three locks, with no slate, lost 7, 15 and 4 s with SRT's sender dropping nothing (N62). So the pad
+did no visible harm on Cloudflare's ingest and does not fix the slate's loss, whose cause is open under N62, likely
+the locks'. The muted-microphone stretch was not separable from the quiet room, so the AAC frame sizes on a covered
+microphone stay unread. YouTube has not been run with the pad.
 
 ### N58 — Live Stream has no control to switch cameras, so Stage A's camera-switch checks cannot run on a device
 
@@ -1538,3 +1612,96 @@ configure straight after it and the camera running.
 **Open:** on a court code, Stop ends the match and keeps the court (O5), so a preview stays on the screen after it.
 Whether the refused reset leaves that preview, or the next match's, broken is not known: that path was not run on a
 device.
+
+### N62 — The record could not say whether the phone or Cloudflare held the media at a lock
+
+**Status:** built on `fix/stall-egress-slate` (the owner's ruling, 2026-12-01, "merge now and do one more fix"). On the
+device (R-QDX4) SRT's sender dropped nothing through any lost span. At lock 2 it sent steadily through 15 s lost,
+which points downstream of SRT's sender; locks 1 and 3 are mixed by the reading below, Home 1 and the slate unsettled.
+Its stretch cap hid the slate's seconds, fixed before merge (a transition starts a new stretch; core's tests only,
+device-unproven). Open: where the media is lost at a transition; the TS tap is next.
+**Where:** capture app · core `SrtStats` (`Transports.link`, `Transitions.heard`, `Transports.connected`) ·
+`CaptureClockLine` · `SeaznSrtSink.counters`
+
+**Seen:** R-NDKT (N55, N56): about 3 s lost at the first lock and about 13 s while locked at the third, with the encoder
+at 30 fps in and out and the regulator seeing no drops. The record's link reading feeds the regulator once a second
+and writes nothing of its own, so whether SRT's sender stalled, queued or dropped across those seconds, or sent cleanly
+while Cloudflare held the media, was unproven.
+
+**So:** while on air on SRT, each link reading (about once a second) writes libsrt's own sender counters for that
+second as one `srt-stats` line, from a transition (screen off or on, focus lost or gained), a connection's start or a
+`pipeline-lag` line until 30 s after the last of them; outside those windows nothing extra, and RTMPS never. A reading
+under 500 ms after the last line (a queue that bunched two) is held, and its counts ride the next line, so no second's
+sending is lost, and each line says how long it covers. The hold is that short, not a second, because a reading's time
+is when the engine's queue reached it: at the busy moments the window is for, a delayed reading can land 700 ms after
+the one before, and a one-second hold would merge two seconds there (review minor 1). The window survives a reconnect,
+and each connection counts from its own zero. A standing pipeline lag (a line every 10 s) or a reconnect loop keeps the
+window open as long as it lasts, about 3,600 lines an hour, so after 120 lines in one stretch (from a window opening
+while none was open until it closes) a line is written only 10 s after the last, carrying the readings held since,
+until the window closes; the next window starts a new stretch (review minor 2), and so does a transition, even inside
+an open window (R-QDX4, below); a `pipeline-lag` line or a connect inside an open window does not, since those are
+what a standing lag and a reconnect loop repeat. Send record's 1,000-line cut also
+treats `srt-stats` as chatty, as it does StreamPack's `vendor-log`: the broadcast's own lines are kept before either
+(`CHATTY_KINDS`). capture-record.v1 has no key of its own for most of these, and the contract allows no new
+one, so each takes the contract's key that fits: `sent` packets sent, `dropped` sender drops (libsrt's too-late ones and
+our full send buffer's, as every other line's `dropped`), `lost` packets the receiver reported lost, `count` packets
+retransmitted, `ms` the round trip, `sendBufferMs` and `bytes` the send buffer (`bytes` left out with no reading: the
+contract has it an integer of at least 0, so a null would drop the line), `egressBps` the bits sent a second over the
+line's span, `sinceLastMs` that span, and `attempt`. The send rate is worked from byte counts, never libsrt's
+`mbpsSendRate`, which the cumulative read (`bistats(clear = false)`) does not give per second. Numbers only: no URL,
+key, passphrase or stream id. The window, the hold and the cap are the core's, JVM-tested (`SrtStatsLineTest`); the glue
+reports each `pipeline-lag` line as `Input.PipelineLagged` and reads libsrt's `byteSndBuf`, both pinned
+(`GlueRulesTest`). Real `srt-stats` and `ts-pad` lines, one with no `bytes`, are pinned to SessionRecord's output
+(`EgressLinesVectorsTest`, `scrub/egress-lines.json`) and validated against the vendored contract
+(`egressLines.contract.test.ts`).
+
+**The reading, set before the device round:** at a lock that loses picture, a sender that keeps sending at its rate
+with a steady buffer puts the hold downstream of SRT's sender, at Cloudflare; a send rate that falls with the buffer
+growing, drops or a jumping round trip puts it on the phone. R-QDX4, below, brought the lines and is read this way.
+
+**Device check (build 1524, `fix/stall-egress-slate` at `8c73fa82`, record R-QDX4, 2026-12-01, Seazn-hosted).** On air
+14:24:05 to 14:30:11 on one SRT connection, with no restart, reconnect or stall; the record kept 497 lines and dropped
+none. 273 `srt-stats` lines: 103,328 packets sent, 27 reported lost and all retransmitted, 0 dropped. Cloudflare's live
+input history shows that one connection, from 14:24:07.8 to the client's disconnect at 14:30:12.4, with no error
+state. The recording `ecb8ab07…` is 318.7 s for 366.3 s on air, about 48 s (13%) lost, read against the score page's
+match timer in the picture (the phone's own overlay), in five spans:
+
+| Span                                              | `srt-stats` there (record)                                                                              | Lost (VOD)                 |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | -------------------------- |
+| Home 1, focus-lost 14:25:15                       | steady, dropped 0 (the ledger's summary of every lost span)                                             | About 3 s                  |
+| Lock 1, 14:27:23 to 14:27:36                      | sender steady at 2 to 5.7 Mbps; send buffer peaked at 652 ms (677 KB) 0.7 s after screen-on             | About 7 s, at the unlock   |
+| Lock 2, 14:28:02 to 14:28:15                      | sender steady at 1.3 to 2.7 Mbps, buffer peak 278 ms, lost 0; the encoder about 30 fps throughout       | About 15 s, the whole lock |
+| Lock 3, 14:28:34 to 14:28:35                      | one second of 25 packets (255 kbps) with `frames-gap` 1021 ms and `pipeline-lag` 1498 ms, then 7.5 Mbps | About 4 s                  |
+| The slate, `camera-lost` 14:29:15.9 to 14:29:42.3 | egress 23 to 258 kbps (a still picture), `pipeline-lag` up to 2353 ms; capped from 14:29:22             | About 15 of about 30 s     |
+
+(The ledger's VOD note gives lock 2's sender as 1.3 to 6.4 Mbps over the lost span.) The five spans sum to about 44 s
+of the 48; the rest is not placed. Cloudflare kept the connection with no error and SRT's sender dropped nothing, yet
+the recording lost whole spans of picture and sound. By the reading above, span by span:
+
+- **Lock 2:** the sender steady at its rate through the 15 s lost, buffer peak 278 ms, lost 0: the hold is downstream
+  of SRT's sender.
+- **Lock 1:** the send buffer grew to 652 ms (677 KB) 0.7 s after screen-on, at the unlock that lost 7 s: the phone's
+  side of the reading, though the rate held and nothing dropped. Mixed.
+- **Lock 3:** one thin second (25 packets, 255 kbps) with a 1021 ms frame gap, then a 7.5 Mbps burst: a falling rate,
+  the phone's side, at a span that lost about 4 s. Mixed.
+- **Home 1 and the slate:** unsettled. Home 1's seconds were read only as the ledger's summary; the slate's lines were
+  capped at one per 10 s from 6 s in (below), so its seconds cannot be read one by one.
+
+So where the media is lost is not settled: downstream of SRT's sender at lock 2, mixed or unread at the rest. The
+suspect is the stream's own timing at a transition (`pipeline-lag` lines up to 2.4 s there: the media's timestamps
+against when its bytes arrive), unproven.
+
+**The cap bit (R-QDX4).** A stretch open since about the first lock reached 120 lines at 14:29:22, 6 s into the slate,
+so the slate got one line per 10 s: the design limit the re-review named. Fixed on this branch before merge (the owner's
+"yes", 2026-12-01): a transition starts a new stretch even inside an open window (`SrtStats.transitioned`), so the
+seconds after a lock or a focus change get a line each again, but for the first: inside a capped stretch it carries
+every reading held since the last line, a span of up to 10 s (the test pins 7 s). A `pipeline-lag` line or a connect
+inside an open window still does not reset it (`SrtStatsLineTest`). A run of transitions is not capped: at most one
+line a second from the link reading, about 3,600 an hour, held by the record file's own size bound and by Send
+record's cut, which keeps `srt-stats` last with `vendor-log` (`CHATTY_KINDS`). Core's tests only: device-unproven.
+
+**Open:** where the media is lost at a transition: downstream of SRT's sender at lock 2, mixed or unread at the rest
+(above). Next: a development-only build
+that writes the exact bytes the phone sends (after the pad) to files on the phone from each transition and each
+connect until 60 s after the last, to compare arrival with the stream's PCR and PTS (the owner's "yes", 2026-12-01; a
+local branch, never merged).

@@ -13,8 +13,12 @@ import { START_KIND } from '@/services/recordPins';
  * what Send picks here.
  */
 
-/** StreamPack's own lines: 95% of the 40-minute run's 10,662 (session 66753ccd). They give way first when over a cap. */
-export const CHATTY_KINDS: ReadonlySet<string> = new Set(['vendor-log']);
+/**
+ * The lines that give way first when over a cap. StreamPack's own: 95% of the 40-minute run's 10,662 (session 66753ccd).
+ * Native's per-second `srt-stats` (N62): a standing pipeline lag or a reconnect loop keeps its window open, up to about
+ * 120 lines and then one per 10 s, so it must never push out the broadcast's own lines.
+ */
+export const CHATTY_KINDS: ReadonlySet<string> = new Set(['vendor-log', 'srt-stats']);
 
 /**
  * Share record's cap, in UTF-16 code units: React Native's share sheet carries the text as the intent's `EXTRA_TEXT`

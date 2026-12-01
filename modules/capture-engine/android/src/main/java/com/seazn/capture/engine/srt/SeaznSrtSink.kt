@@ -29,6 +29,7 @@ import com.seazn.capture.engine.srt.connect.SrtBind
 import com.seazn.capture.engine.srt.connect.SrtConnection
 import com.seazn.capture.engine.srt.connect.SrtSocketPort
 import com.seazn.capture.engine.srt.connect.SrtStartGate
+import com.seazn.capture.engine.srt.connect.TsPadTally
 import io.github.thibaultbee.srtdroid.core.enums.Boundary
 import io.github.thibaultbee.srtdroid.core.enums.SockOpt
 import io.github.thibaultbee.srtdroid.core.enums.Transtype
@@ -70,6 +71,7 @@ class SeaznSrtSink(
   private val lookup = HostLookup()
   private val binding = SrtBind(SrtNetworkBinder, line)
   private val startGate = SrtStartGate(line, SystemClock::elapsedRealtime)
+  private val padTally = TsPadTally(line, SystemClock::elapsedRealtime) // N57: one ts-pad line per connection
   override val isOpenFlow = connection.isOpen
 
   @Volatile private var socket: CoroutineSrtSocket? = null
@@ -100,6 +102,7 @@ class SeaznSrtSink(
       connection.connect(Port(opened), id, target) {
         opened.setSockFlag(SockOpt.MAXBW, plan.maxBwBytesPerSecond) // F-P5-11: after connect, in bytes per second
         startGate.connected() // N55: before the socket is held, so no write meets the old connection's gate
+        padTally.connected()
         socket = opened
         attemptId = id
       }
@@ -126,10 +129,14 @@ class SeaznSrtSink(
 
   override suspend fun close() {
     startGate.closed()
+    padTally.closed()
     connection.closed { socket?.close() }
     socket = null
     attemptId = null
   }
+
+  /** N57: [PaddedTsEndpoint][com.seazn.capture.engine.endpoints.PaddedTsEndpoint] padded a frame of this connection. */
+  fun padded(video: Boolean, added: Int) = padTally.padded(video, added)
 
   fun setMaxBw(forAttempt: Int, bytesPerSecond: Long) {
     if (attemptId == forAttempt) socket?.setSockFlag(SockOpt.MAXBW, bytesPerSecond)
@@ -139,7 +146,7 @@ class SeaznSrtSink(
   fun counters(forAttempt: Int): LinkCounters? {
     if (attemptId != forAttempt) return null
     val stats = socket?.bistats(clear = false, instantaneous = true) ?: return null // 1.10.1: bistats(Boolean, Boolean): Stats
-    // 1.10.1 Stats: byteSentTotal and pktSentTotal Long; pktRetransTotal, pktSndDropTotal, pktSndLossTotal, msSndBuf Int; msRTT, mbpsBandwidth Double (N4).
+    // 1.10.1 Stats: byteSentTotal and pktSentTotal Long; pktRetransTotal, pktSndDropTotal, pktSndLossTotal, msSndBuf, byteSndBuf Int; msRTT, mbpsBandwidth Double (N4).
     return LinkCounters(
       stats.byteSentTotal,
       stats.pktSentTotal,
@@ -149,6 +156,7 @@ class SeaznSrtSink(
       stats.msRTT.toInt(),
       stats.msSndBuf.takeIf { it >= 0 },
       (stats.mbpsBandwidth * 1_000_000).toLong(),
+      stats.byteSndBuf.takeIf { it >= 0 }, // N62: the send buffer's bytes, for the srt-stats line
     )
   }
 

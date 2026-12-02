@@ -836,7 +836,7 @@ class GlueRulesTest {
     assertTrue("val air = onAir()" in reroute, "on air read once, when the reroute runs: $reroute")
     assertEquals(6, Regex("""turn\.withLock \{""").findAll(camera).count(), "the five preview calls and the reroute, each whole: $camera")
     val factory = code(glue("OverlayProcessorFactory.kt"))
-    // Task 7, fix round 1: the route is the session's (core ViewfinderRoute: a page held, never moved on air), never the targets.
+    // Task 7, fix round 1: the route is the session's (core VIEWFINDER_ROUTED since the RootEncoder copy), never the targets.
     assertTrue("fun routesViewfinder(): Boolean = routed()" in factory, "the session's route, read at each set: $factory")
     assertFalse("drawsOn" in factory, "never keyed on the targets, which move at every ready, stale and failure: $factory")
     assertTrue(Regex("""override fun <T> getPreviewSize\(targetSize: Size, targetClass: Class<T>\): Size \{""").containsMatchIn(camera), "the preview's size: $camera")
@@ -1666,6 +1666,8 @@ class GlueRulesTest {
     val pairing = code(glue("PairingOverlay.kt"))
     assertTrue("is PageOrder.Load -> slot.open().load(order.url, order.env, order.epoch)" in pairing, "the load carries the build's environment (carry 4)")
     assertTrue("fun targets(): OverlayTargets = aimed" in pairing && "@Volatile private var aimed" in pairing, "a volatile read on the GL thread (carry 6)")
+    // RootEncoder copy, item 1: routed from the process's start, page or none, so no first preview set is the camera's own.
+    assertTrue("@Volatile private var routes = true" in pairing && "fun routed(): Boolean = routes" in pairing, "the viewfinder is routed from the start: $pairing")
     assertTrue("rerouting = scope.launch { EngineHost.overlay(context).routeHandOvers.collect { rerouted() } }" in code(glue("CapturePreviewView.kt")), "the preview sets itself again when the route moves (carry 5)")
     val preview = code(glue("CapturePreviewView.kt"))
     assertTrue("sixteenNine.reroute(::onAir)" in preview && "EngineHost.core(context).broadcastHeld()" in preview, "the reroute reads on air when it runs, not when it was queued (fix round 2)")

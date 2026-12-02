@@ -109,7 +109,7 @@ enum class PageNavigation { FOLLOW, REFUSE, FAIL }
  *   landing after the new one was asked for, is ignored ([hears]).
  * - [shows]: a page was asked for and loaded on a display ([load], then [loaded]), and not since cleared, refused or
  *   released; the page's events are heard only while it holds ([hears]). The viewfinder's route is not decided here
- *   ([ViewfinderRoute], Task 7).
+ *   (always routed, [VIEWFINDER_ROUTED]).
  * - [failed]: a load's failure is said once (true), however many errors it has; a new load may fail again.
  * - [release] is for good: nothing loads, shows, follows or fails after it.
  */

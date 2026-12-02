@@ -86,9 +86,9 @@ class SixteenNineCamera(
 
   /**
    * Task 5b (spec §6.1): the view's surface becomes our processor's viewfinder, and the camera previews into the
-   * processor's preview input, so the score is drawn on the viewfinder. Fix round 1, ruling 2: only when the processor
-   * routes the viewfinder (a page that may draw on the preview); otherwise, as without our processor or when it cannot
-   * give its input in time, the camera previews into the view's surface exactly as before Stage A.
+   * processor's preview input, so the score is drawn on the viewfinder. Fix round 1, ruling 2: when the processor
+   * routes the viewfinder, which since the RootEncoder copy's item 1 is always, page or none; without our processor, or
+   * when it cannot give its input in time, the camera previews into the view's surface exactly as before Stage A.
    */
   override suspend fun setPreview(surface: Surface) = turn.withLock { set(surface) }
 
@@ -122,8 +122,8 @@ class SixteenNineCamera(
   override suspend fun resetPreview() = turn.withLock { reset() }
 
   /**
-   * Task 7, carry 5: the route is read only at a set, so when it moves (a page says ready, a stale score is removed, a
-   * page is cleared) the preview is set again, in [ViewfinderRestart]'s order: the camera stopped, the set (which lets
+   * Task 7, carry 5: the route is read only at a set, so when it moves (since the RootEncoder copy's item 1, only a
+   * fallback set direct meeting the always-routed route) the preview is set again, in [ViewfinderRestart]'s order: the camera stopped, the set (which lets
    * the processor's viewfinder go first, carry 7), started again. Nothing when the route has not moved.
    */
   suspend fun reroute(onAir: () -> Boolean) =

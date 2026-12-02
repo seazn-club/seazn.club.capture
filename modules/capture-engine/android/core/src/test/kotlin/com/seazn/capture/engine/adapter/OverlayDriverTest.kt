@@ -71,7 +71,7 @@ class OverlayDriverTest {
   }
 
   @Test
-  fun `a first page on air routes the viewfinder once, at the broadcast's end`() {
+  fun `a first page on air hands the route over once, at the broadcast's end`() {
     val withOverlay = Configs.descriptor().let { BroadcastDescriptor(it.primary, it.fallback, it.holdWindowSeconds, it.playbackUrl, it.label, it.maxDurationMinutes, it.scoreUpdates, ScoreOverlay(ScoreSource.PHONE, page)) }
     val onAir = MachineRig(descriptor = withOverlay).armed().phase.let { it.withPairing(it.pairing!!.copy(waiting = it.pairing!!.waiting.copy(scoreOverlay = ScoreOverlay(ScoreSource.PHONE, page)))) }
     assertTrue(onAir.holdsBroadcast, "Arming holds the broadcast: $onAir")
@@ -96,13 +96,47 @@ class OverlayDriverTest {
     val onAir = MachineRig(descriptor = withOverlay).armed().phase.let { it.withPairing(it.pairing!!.copy(waiting = it.pairing!!.waiting.copy(scoreOverlay = ScoreOverlay(ScoreSource.PHONE, page)))) }
     driver.hold()
     driver.publish(withPage, 0)
-    assertEquals(listOf(true), platform.routes)
+    assertEquals(emptyList(), platform.routes, "routed from the start (RootEncoder copy, item 1): nothing to hand over")
     driver.publish(onAir, 500)
     driver.publish(onAir, 1_000)
-    assertEquals(listOf(true), platform.routes, "nothing on air")
+    assertEquals(emptyList(), platform.routes, "nothing on air")
     driver.publish(withPage, 1_500)
     driver.publish(withPage, 2_000)
-    assertEquals(listOf(true, true), platform.routes, "once at the end, unchanged, and not again")
+    assertEquals(listOf(true), platform.routes, "once at the end, and not again")
+  }
+
+  /**
+   * RootEncoder copy, item 1 (owner, 2026-12-02): the viewfinder goes through our processor with or without a page, so on
+   * air Home or a lock keeps the camera session (N59's open half). With no page ever held, the broadcast's end hands over
+   * a routed viewfinder, never the camera's own.
+   */
+  @Test
+  fun `with no page ever held the broadcast's end hands over a routed viewfinder`() {
+    val plain = assertIs<Phase.Paired>(MachineRig().paired().phase)
+    val onAir = MachineRig().armed().phase
+    assertTrue(onAir.holdsBroadcast)
+    driver.hold()
+    driver.publish(plain, 0)
+    driver.publish(onAir, 500)
+    driver.publish(onAir, 1_000)
+    assertEquals(emptyList(), platform.routes, "no hand-over before or on air")
+    driver.publish(plain, 1_500)
+    driver.publish(plain, 2_000)
+    assertEquals(listOf(true), platform.routes, "routed at the end, with no page")
+  }
+
+  @Test
+  fun `a page loaded and blanked off air never moves the route`() {
+    val plain = assertIs<Phase.Paired>(MachineRig().paired().phase)
+    driver.hold()
+    driver.publish(withPage, 0)
+    driver.signal(1, PageSignal.Ready, withPage, 100)
+    driver.release()
+    driver.publish(plain, 1_000)
+    driver.hold()
+    driver.publish(withPage, 1_500)
+    driver.publish(plain, 2_000)
+    assertEquals(emptyList(), platform.routes, "a page coming and going is no route change")
   }
 
   @Test

@@ -55,8 +55,9 @@ interface Platform {
   fun overlayTargets(targets: OverlayTargets)
 
   /**
-   * Task 7, fix round 1: whether the viewfinder goes through the processor ([com.seazn.capture.engine.core.ViewfinderRoute]),
-   * on a change only. Each change is one re-set of the preview, so none is sent while a broadcast is held.
+   * Task 7, fix round 1: whether the viewfinder goes through the processor. Since the RootEncoder copy (item 1) always
+   * routed ([com.seazn.capture.engine.core.VIEWFINDER_ROUTED]), handed over at a broadcast's end only, so the preview
+   * checks its route again then; never while a broadcast is held.
    */
   fun overlayRoute(routed: Boolean)
 

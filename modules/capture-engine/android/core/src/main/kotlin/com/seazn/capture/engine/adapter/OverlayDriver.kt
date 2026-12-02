@@ -11,7 +11,7 @@ import com.seazn.capture.engine.core.PageSignal
 import com.seazn.capture.engine.core.Phase
 import com.seazn.capture.engine.core.RecordEntry
 import com.seazn.capture.engine.core.ScoreOverlay
-import com.seazn.capture.engine.core.ViewfinderRoute
+import com.seazn.capture.engine.core.VIEWFINDER_ROUTED
 import com.seazn.capture.engine.core.camera
 import com.seazn.capture.engine.core.heldSid
 import com.seazn.capture.engine.core.holdsBroadcast
@@ -54,12 +54,9 @@ internal class OverlayDriver(
   private var fed: Config? = null
   private var env = Environment.STAGING
 
-  /** A load was ordered and not blanked since: only then is there a page to clear, and a page held (the route's key). */
+  /** A load was ordered and not blanked since: only then is there a page to clear. */
   private var loaded = false
   private var aimed = OverlayTargets.NONE
-
-  /** The viewfinder's route as last handed over ([ViewfinderRoute]); false with no host. */
-  private var routed = false
 
   /**
    * Fix round 2: the one numberer. Each load ordered gets the next number ([loads], for the process's life) on its
@@ -84,10 +81,7 @@ internal class OverlayDriver(
     hosted = true
   }
 
-  /**
-   * `Release`: the host and its page are gone. The policy starts afresh and nothing is drawn. The viewfinder's route
-   * goes back to the camera's own at the publish that follows every Release ([aim]: no page held, no broadcast held).
-   */
+  /** `Release`: the host and its page are gone. The policy starts afresh and nothing is drawn. The route stays routed. */
   fun release() {
     hosted = false
     state = OverlayPolicy.initial()
@@ -159,14 +153,9 @@ internal class OverlayDriver(
     point(last?.takeIf { hosted && !slated }?.targets() ?: OverlayTargets.NONE)
     val ended = onAir && !phase.holdsBroadcast
     onAir = phase.holdsBroadcast
-    route(ViewfinderRoute.routes(pageHeld = loaded, onAir = onAir, routedNow = routed), again = ended)
-  }
-
-  /** On a change; and [again] at a broadcast's end, unchanged too, for a glue reroute that found the phone on air. */
-  private fun route(next: Boolean, again: Boolean) {
-    if (next == routed && !again) return
-    routed = next
-    platform.overlayRoute(next)
+    // RootEncoder copy, item 1: the viewfinder is always routed, so the route never changes; it is handed over at a
+    // broadcast's end alone, for a glue reroute that found the phone on air and for a kept preview's owed stop and reset.
+    if (ended) platform.overlayRoute(VIEWFINDER_ROUTED)
   }
 
   private fun point(targets: OverlayTargets) {

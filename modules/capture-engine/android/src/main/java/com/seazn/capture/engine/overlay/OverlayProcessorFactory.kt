@@ -81,10 +81,10 @@ class OverlayProcessorFactory(
     )
 
   /**
-   * Whether the camera previews through the processor, asked at each preview set: the session's route ([routed];
-   * core `ViewfinderRoute`, Task 7 fix round 1): while a page is held for the pairing, and never moved while a
-   * broadcast is held. Otherwise the viewfinder is the camera's straight into the view, as before Stage A. A routed
-   * viewfinder the targets leave out is drawn with the camera alone.
+   * Whether the camera previews through the processor, asked at each preview set: the session's route ([routed]; core
+   * `VIEWFINDER_ROUTED`): always, page or none, since the RootEncoder copy's item 1 (owner, 2026-12-02), so on air Home
+   * or a lock never recreates the camera session (N59). A routed viewfinder the targets leave out is drawn with the
+   * camera alone.
    */
   fun routesViewfinder(): Boolean = routed()
 

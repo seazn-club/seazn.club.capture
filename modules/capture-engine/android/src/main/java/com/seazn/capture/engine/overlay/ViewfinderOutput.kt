@@ -8,12 +8,12 @@ import android.view.Surface
  * [previewInput], an input of the processor's own beside StreamPack's stream input; each of its frames is drawn on the
  * surface [showViewfinder] names, with the encoder's transform, and never into the encoder.
  *
- * Fix round 1: only when [routesViewfinder] says so; otherwise the camera previews straight into the view, as before
- * Stage A. A show hands back a token, and a hide names it, so an old camera wrapper's late hide never takes a newer
+ * Fix round 1: only when [routesViewfinder] says so, which since the RootEncoder copy's item 1 is always; the camera
+ * previews straight into the view only as a fallback (the camera wrapper's). A show hands back a token, and a hide names it, so an old camera wrapper's late hide never takes a newer
  * show of the same surface.
  */
 interface ViewfinderOutput {
-  /** Whether the viewfinder goes through the processor now: a page is attached that may draw on the preview. Cheap. */
+  /** Whether the viewfinder goes through the processor now: always, since the RootEncoder copy's item 1. Cheap. */
   fun routesViewfinder(): Boolean
 
   /** The surface the camera previews into. Off the GL thread only; throws when the processor cannot make it in time. */

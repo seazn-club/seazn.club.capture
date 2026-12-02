@@ -145,7 +145,7 @@
     "lagMs": "native: capture-clock, how far the first video frame's capture time trails the wall clock; pipeline-lag, the largest such lag of a second (stall fix D)",
     "late": "native: start-answered, true when the answer came after its hold was retired (C0b I1)",
     "listed": "native: preview-size, how many sizes the camera lists for a SurfaceHolder, the class StreamPack's PreviewView asks for",
-    "lost": "native: bitrate, SRT's lost packets since the reading before; RTMPS reports none, so 0 (R-990P); link-stuck, at the reading judged stuck; srt-stats, the packets the receiver reported lost over the line's span (N62); audio-gap, the microphone's gaps over 2 s, left unfilled, since its last line (N66)",
+    "lost": "native: bitrate, SRT's lost packets since the reading before; RTMPS reports none, so 0 (R-990P); link-stuck, at the reading judged stuck; srt-stats, the packets the receiver reported lost over the line's span (N62); audio-gap, the microphone's gaps left unfilled since its last line: those over 2 s (N66), and each run of audio its full 4 s queue dropped (N71)",
     "minuteEpochMs": "native: beats, the minute's start on the wall clock",
     "msSinceAdvance": "native: video-stalled, the time since the last frame",
     "ok": "native: camera-reopened, whether the camera came back; camera-probe, whether our camera opened (N45)",
@@ -175,7 +175,7 @@
   },
   "kinds": {
     "armed": "native: the code answered open and the session is armed",
-    "audio-gap": "native: the microphone lost audio and the gap was filled with silence stamped in it, or was over 2 s and left, at most one line a minute and one at a stop: ms, the silence filled; count, the gaps filled; lost, the gaps left; dropped, the stamps refused for a backlog over 2 s (N66)",
+    "audio-gap": "native: the microphone lost audio and the gap was filled with silence stamped in it, or was over 2 s and left, or its full 4 s queue dropped the oldest (N71), at most one line a minute and one at a stop: ms, the silence filled; count, the gaps filled; lost, the gaps left; dropped, the stamps refused for a backlog over 2 s (N66)",
     "automatic": "native: the operator switched automatic start",
     "beat-interval": "native: the beat cadence changed (plan D §3.4), with the gap since the beat before",
     "beats": "native: one minute's beats: how many went, how many failed, and the last answer word (plan D §3.4)",

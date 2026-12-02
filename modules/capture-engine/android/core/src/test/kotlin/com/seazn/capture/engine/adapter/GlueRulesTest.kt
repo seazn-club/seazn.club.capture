@@ -1331,11 +1331,50 @@ class GlueRulesTest {
       "a cancelled build releases its streamer, then rethrows",
     )
     val mic = code(glue("ClockedMicSource.kt"))
-    assertTrue("clock = AudioClock(config.sampleRate, format.frameSizeInBytes, size)" in mic, "the recording's buffer bounds the backlog (M4)")
+    assertTrue("AudioClock(config.sampleRate, frameBytes, made.bufferSizeInFrames * frameBytes)" in mic, "the recording's buffer, as granted, bounds the backlog (M4, N71)")
     assertTrue("flushGaps()" in body(mic, "override suspend fun stopStream()"), "a stop says the gaps held")
     assertTrue("flushGaps()" in body(mic, "override fun release()"), "and a release")
-    assertTrue("queued.afterGap(next, real).into(buffer)" in mic, "the order is SilenceQueue's (M7)")
+    assertTrue("queue.put(epoch, clock.next(length, stamp), pcm, length)" in mic, "the order is MicQueue's (M7, N71)")
     assertTrue("\"dropped\" to report.dropped" in mic, "the refused stamps are in the audio-gap line (N2)")
+  }
+
+  /**
+   * N71 (R-489H): the microphone is read on a thread of its own into [MicQueue], never on the audio encoder's input path,
+   * so a stalled encoder or muxer never leaves it unread. The reader runs at urgent-audio priority, asks its own flag
+   * whether to stop (never `getRecordingState`, which waits on the stop's lock), and stamps every read; the encoder's
+   * take waits at most [MicPlan.waitNanos]; the stop ends the reader before `AudioRecord.stop` wakes its read, then waits
+   * a bounded join, and a release does the same before it frees the recording.
+   */
+  @Test
+  fun `N71 the microphone is read on its own thread, and the encoder only takes`() {
+    val mic = code(glue("ClockedMicSource.kt"))
+    val fill = mic.substringAfter("override fun fillAudioFrame(").substringBefore("private fun ")
+    assertEquals(0, Regex("""\.read\(""").findAll(fill).count(), "the encoder's thread never reads the mic")
+    assertTrue("queue.take(buffer, plan.waitNanos)" in fill, "it takes, waiting two reads at most")
+    assertFalse("recordingState" in fill, "nor asks the recording's state, which waits on a stop")
+    val reader = mic.substringAfter("private class MicReader(").substringBefore("class Factory(")
+    assertTrue("Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)" in reader, "audio priority")
+    assertTrue("held.read(pcm, plan.readBytes)" in reader, "a blocking read of one AAC frame")
+    assertTrue("MicRead.of(length, reading)" in reader, "every answer through MicRead")
+    assertTrue("getTimestamp(timestamp, AudioTimestamp.TIMEBASE_MONOTONIC)" in reader, "stamped at read time")
+    assertFalse("recordingState" in reader, "its own flag, never the recording's state")
+    assertTrue(".setBufferSizeInBytes(plan.recordBufferBytes)" in mic, "a recording of 500 ms, not the minimum")
+    val start = body(mic, "override suspend fun startStream()")
+    assertTrue(start.indexOf("val epoch = queue.clear()") in 0 until start.indexOf("held.startRecording()"), "a start empties the queue first, its reader putting under the new epoch")
+    assertTrue(start.indexOf("held.startRecording()") < start.indexOf("MicReader(held, plan, clock, queue, epoch)"), "and reads once recording")
+    for (signature in listOf("override suspend fun stopStream()", "override fun release()")) {
+      val ends = body(mic, signature)
+      val finish = ends.indexOf("reading?.finish()")
+      assertTrue(finish >= 0 && finish < ends.indexOf("held.stop()"), "$signature: the reader's flag falls before the stop wakes its read")
+      assertTrue(ends.indexOf("held.stop()") < ends.indexOf("reading?.join(MicPlan.JOIN_MS)"), "$signature: then a bounded join")
+    }
+    val release = body(mic, "override fun release()")
+    val freed = Regex("""\bheld\??\.release\(\)""").findAll(release).map { it.range.first }.toList()
+    assertTrue(freed.isNotEmpty() && freed.all { it > release.indexOf("reading?.join(MicPlan.JOIN_MS)") }, "the reader ends before the recording is freed")
+    assertEquals(0, Regex("""\.join\(\)""").findAll(mic).count(), "no unbounded join")
+    assertTrue("clock.countLost(queue.takeOverflows())" in fill, "the queue's drops are lost gaps in the audio-gap line")
+    assertTrue("clock.countLost(it.takeOverflows())" in body(mic, "private fun flushGaps()"), "and a stop's or a release's line counts them")
+    assertFalse("SilenceQueue" in mic, "the order moved into MicQueue")
   }
 
   /**

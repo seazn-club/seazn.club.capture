@@ -23,12 +23,17 @@ package com.seazn.capture.engine.adapter
  * a read cut short by a stop is not the size of the silence). A gap over max(1.5 × buffer, 30 ms) and up to 2 s is
  * filled with silent buffers of that size, stamped from the previous end, at most [MAX_SILENT] of them; a longer one is
  * not filled (the session's own rules apply) and is counted ([gapReport], [flush]). Pure: no Android. Synchronized: the
- * audio encoder's thread stamps, the start restarts, the stop flushes.
+ * mic's own reader stamps (N71), the audio encoder's thread reports, the start restarts, the stop flushes.
+ *
+ * N71 kept the 2 s limit (the controller's ruling): R-489H's 2–2.8 s gaps came from a mic read on the encoder's path,
+ * which a reader of its own with a 500 ms recording ([MicPlan]) removes; a gap over 2 s now means an urgent-audio thread
+ * starved for 2.5 s or the recording interrupted, which silence would only hide, and the fill would crowd [MicQueue]'s
+ * 4 s. The silence for a gap is its normal read, 1 024 frames, so 2 s at 48 kHz is 94 buffers, under [MAX_SILENT].
  */
 class AudioClock(
   private val sampleRate: Int,
   private val bytesPerFrame: Int,
-  /** The recording's buffer, in bytes (`AudioRecord.getMinBufferSize`, as configured): the most backlog the mic holds. */
+  /** The recording's buffer, in bytes, as the platform granted it (N71: 500 ms asked): the most backlog the mic holds. */
   bufferBytes: Int,
   /** The monotonic clock in ns, for the first buffer only when it has no timestamp. */
   private val nowNanos: () -> Long = System::nanoTime,
@@ -106,6 +111,12 @@ class AudioClock(
     val last = reportedAtMs
     if (last != null && nowMs - last < REPORT_EVERY_MS) return null
     return flush(nowMs)
+  }
+
+  /** N71: [gaps] left unfilled outside the clock (the mic's queue dropped its oldest audio), counted as [GapReport.lost]. */
+  @Synchronized
+  fun countLost(gaps: Int) {
+    lost += gaps
   }
 
   /** What is held, at once, whatever the minute: a stop or a release says it (review M3). Null when nothing is held. */

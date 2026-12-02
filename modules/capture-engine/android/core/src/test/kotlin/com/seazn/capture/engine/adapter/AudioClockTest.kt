@@ -259,6 +259,19 @@ class AudioClockTest {
     assertEquals(GapReport(filledMs = 100, count = 1, lost = 0), clock.gapReport(80_000))
   }
 
+  @Test
+  fun `gaps lost elsewhere join the lost count, within the minute`() {
+    // N71: the queue the mic is read into drops its oldest audio when full; each run of drops is a gap left unfilled.
+    val clock = clock()
+    clock.countLost(2)
+    assertEquals(GapReport(filledMs = 0, count = 0, lost = 2), clock.gapReport(10_000), "said at once, as any first gap")
+    clock.countLost(1)
+    assertNull(clock.gapReport(20_000), "held for the minute")
+    assertEquals(GapReport(filledMs = 0, count = 0, lost = 1), clock.flush(20_000))
+    clock.countLost(0)
+    assertNull(clock.flush(30_000), "none is nothing to say")
+  }
+
   private companion object {
     /** A clock now that a test must never reach: a stamp at it would be seconds from every expectation. */
     const val NO_NOW = 77_000_000_000L

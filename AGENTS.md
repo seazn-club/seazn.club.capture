@@ -762,6 +762,10 @@ D2 §4.1, which stands for the reason it was made: no second render path).
   cap is under 1M; a new network, or validation on another network after a
   link made unvalidated, restarts it from 1.5M with no cap, and the same
   network keeps the failed rate (N53).
+- The encoders' MediaCodec events never run on main: StreamPack makes the
+  codecs on our provider's `default`, a looper of the streamer's own
+  (`LooperDispatchers`), and the mic is ours (`ClockedMicSource`), stamping
+  each buffer's first sample and filling a lost gap with silence (N66).
 
 **Degradation ladder — in this order, never reordered (D2 §4.2):**
 

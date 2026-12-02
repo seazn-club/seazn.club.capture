@@ -2116,3 +2116,55 @@ met for no cut, no floor, the `overshoot` lines rate-limited and `headroom` with
   text 228.7), not the 640 and 298 dp `stripTextFit.test.ts` assumed; "Auto off — start and stop by hand" (235.6) showed
   cut. The test measures the laid-out width now and the ratchet grew from 71 strings to 202 (AGENTS.md §6; N35's
   convention for the owner's phone). Copy is unchanged: one line and an ellipsis is the house rule.
+
+### N66 — At a lock, an unlock or Home the encoders' events waited on the main thread, and audio was stamped by its newest frame
+
+**Status:** built (the owner's "double check before starting and do", 2026-12-02, to the
+[focus-edge A/V design](docs/superpowers/specs/2026-12-02-focus-edge-av-design.md)), on `fix/regulator-overshoot`.
+Device round pending: its result is added here after it.
+**Where:** capture app · `LooperDispatchers` · `ClockedMicSource` · `AudioClock` · `EncoderThreads` · `StreamerAdapter`
+
+**Seen:** R-RE1N (build 1571; Perfetto and the development-only TS tap): Cloudflare dropped 7.6 s at the lock and 7.3 s
+at the unlock (`SEGMENT_DROPPED_AV_DESYNC` at 15:41:48Z); in R-650Z (N65's round) 13.6 s at the lock and 21.6 s at
+Home. The phone kept publishing; Cloudflare threw the segments away. At each focus edge the whole phone was saturated
+for 1 to 2 s (8 cores at 100%: system_server, systemui, the camera service, kswapd), and the GL thread waited for CPU:
+video holes of 100 to 433 ms, not ours to fix. Both encoders delivered their `MediaCodec.Callback` events on the main
+looper, which blocked 460 to 1,052 ms at each edge; the audio input thread then waited up to 1,014 ms for input
+buffers, the mic overran, and the stream had audio holes of 360 to 981 ms, one for one with logcat's lost-mic-data
+lines. After the first edge, audio ran 145 ± 15 ms ahead of video until the next reconnect. GOPs stayed 2.998 to 4.098
+s, inside Cloudflare's 2 to 10 s. `INPUT_GOP_OUT_OF_RANGE` after the reconnect (15:46:41) is not explained, and is
+watched in the round.
+
+**Why:** StreamPack 3.2.1's `MediaCodecEncoder` sets its callback with no handler (javap:
+`MediaCodec.setCallback:(Callback)V`), so Android uses the looper of the thread that made the codec, else main's, and
+StreamPack makes both codecs inside `withContext(dispatcherProvider.default)` (`EncodingPipelineOutput.withContextMutex`
+-> `buildAudioEncoder` / `buildVideoEncoder` -> `MediaCodecEncoder.<init>` -> `MediaCodecUtils.createCodec` ->
+`MediaCodec.createByCodecName`), a `Dispatchers.Default` worker with no looper: main. Its `AudioRecordSource` stamps
+each buffer with `AudioTimestamp.nanoTime`, the time of the newest frame the mic holds, ignoring `framePosition`, so a
+backlog of unread audio moves every later stamp.
+
+**So:**
+
+1. The streamer's dispatcher provider is ours (`LooperDispatchers`). Its `default`, where StreamPack makes the codecs,
+   is a looper thread of the streamer's own (`media-default`, at the video priority), so the codecs' events come there,
+   never on main. It carries the rest of StreamPack's default work too, which is control work: the media paths keep
+   StreamPack's own dispatchers at stall fix A's priorities. It is quit once, after the streamer's release, or when a
+   build fails. The design named the encoders' own dispatchers for the looper; they are not where the codecs are made,
+   so they stay StreamPack's and are only watched: every codec callback dispatches onto them at once, so the
+   dispatching thread is the events' thread, and the first of each encoder in a broadcast is one
+   `encoder-thread {source, word}` line.
+2. The microphone is ours (`ClockedMicSource`): StreamPack's source in all but the stamp (CAMCORDER, the minimum buffer,
+   no effects, the same failures on the same calls). Each buffer is stamped with its first sample's time on the
+   monotonic clock, `t_first = nanoTime − (framePosition − framesReadBefore) × 1e9 / rate`, counted from each
+   recording's start (AOSP's `AudioRecord::start` zeroes the frames read and rebases the server position on them; the
+   position counts only frames released to the client, so frames lost to an overrun land as a gap). A stamp at or
+   before the previous one moves to the previous end; a buffer with no timestamp continues from the previous end (the
+   first, with nothing before it, ends at the monotonic now); a gap over max(1.5 × buffer, 30 ms) and up to 2 s is
+   filled with silent buffers stamped from the previous end, before the real one; a longer one is left (`AudioClock`).
+   At most one `audio-gap {ms, count, lost}` line a minute.
+3. The broadcast's session id, which MicWatch, N8's check and speech processing read, is our source's, typed, so the
+   reflection into StreamPack's private `audioRecord` (`AudioSessionIds`) and its keep rule are gone.
+
+**Device-only:** that the codecs' events leave main (the round's trace, and the `encoder-thread` lines), that the mic
+holes close and that A/V holds within ±20 ms (the tap), and that Cloudflare loses nothing at a lock, an unlock or Home.
+The round: live; lock 20 s; wait 30 s; Home 20 s; wait 30 s; two shade pulls; Stop.

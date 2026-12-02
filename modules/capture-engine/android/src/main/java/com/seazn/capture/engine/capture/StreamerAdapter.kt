@@ -139,9 +139,10 @@ class StreamerAdapter(
    * Stage A: our copy of StreamPack's surface processor, which draws the score page's picture into the outputs the
    * targets name. The source is the pairing's page (Task 6) and the targets are the session's (Task 7: the overlay
    * policy's, none while the slate is up or no page is ready): until a page says ready, the camera alone. Sponsor
-   * airtime: the pairing's score frames, and the proof reader's answer, which the overlay hands to the session.
+   * airtime: the pairing's score frames, and the proof reader's answer, which the overlay hands to the session. N70: the
+   * repeats a processor draws are counted in the frame tally, so the stall watch reads camera frames alone.
    */
-  private val overlayFactory = OverlayProcessorFactory(overlay, overlay::targets, overlay::routed, overlay.scoreFrames, overlay::answer)
+  private val overlayFactory = OverlayProcessorFactory(overlay, overlay::targets, overlay::routed, overlay.scoreFrames, overlay::answer, tally::repeated)
 
   /** Session 7, item 2: RTMPS's link reading, for the RTMPS attempt begun at its start. */
   private val rtmps = RtmpsLink()

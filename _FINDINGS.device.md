@@ -2366,11 +2366,28 @@ from), with our stamps.
   start or a reconnect normally hands the encoder no empty pts-0 buffer.
 - M1: `VendorLines` writes a run of identical lines (level, tag, message, throwable class) once per 10 s; the first line
   after the window carries `count`, the lines it stands for (an existing key, its reason added). Lines held at a run's
-  very end are said only by the next identical line.
+  end are said at the next stop or release (re-review m2, below).
 - M2: a take waits two reads or the platform's minimum buffer, whichever is longer (a HAL with long periods or bursts
   asks a longer minimum). The granted 500 ms is the backlog, not a period, so it is not the bound.
 - M4: a codec input buffer under one frame throws `IllegalArgumentException` ("Input buffer under one frame"), never
   "no audio". It cannot be checked at configure: the codec's buffers are made after the source's configure.
+
+**Re-review 1 (APPROVED; the controller's rulings on its minors, 2026-12-02):**
+
+- m1: AGENTS §8 names the three bounded waits of ours on the codecs' looper (a start after a timed-out stop, 1 s; a
+  stop's or a release's wait for the reader, 200 ms) and on the audio encoder's thread (the first take after a start,
+  500 ms).
+- m2: a broadcast's stop and the capture's release say every run's held `vendor-log` lines at once
+  (`VendorLines.flush`), one line each with the `count` it stands for, so a run's count is its own broadcast's.
+- m3: a steady take waits the platform's minimum 100 ms at most (`MicPlan.MAX_WAIT_MS`), never under two reads.
+- m4: a clear (a start, a stop) wakes a take still waiting, which gives nothing, so a stop never waits behind it.
+- m5: the runs `VendorLines` keeps are tested bounded once their windows end; a flush lets held runs go too.
+- m6: the two timing tests have hundreds of ms of slack.
+- m7: a reader that ended on a throw is restarted once a start, on the same recording and epoch, from the encoder's
+  next empty take (`MicReaders.restart`), said as a `vendor-log` line ("…; restarted once"); a second throw stands until
+  the next start, and the take's failure names it, as before.
+- m8: `MicReaders` is synchronized: the encoder's restart and the control thread's start, stop and release both reach
+  it. A stop before the restart leaves none to replace; a restart before the stop is stopped by it (core-tested).
 
 **Device-only:** that the reader keeps reading through a lock, an unlock and Home (the trace: `seazn-mic` running while
 the encoder's threads stall; no `BIRecord timeDiffMs` over 500), that the tap shows no audio hole and A/V within ±20 ms
@@ -2379,3 +2396,59 @@ longer says "Unknown audio record error: 0", how often the empty take's `vendor-
 steady state (its `count`), the number of "No microphone audio within the take's wait" lines at each start (expected
 none), the first audio PTS against the first video PTS, whether "The microphone reader still reads after 200 ms" ever
 appears, and the buffer each phone grants for 500 ms. The round: N66's, with `audio-gap`'s `lost` read at each edge.
+
+### N72 — The codecs' looper was quit after a Stop, so the released camera's next call cancelled the new preview
+
+**Status:** built on `fix/regulator-overshoot` (N66 regression, build 1580). Device round pending.
+**Where:** `LooperDispatchers` · `StreamerAdapter` (build, release) · GlueRulesTest (N72)
+
+**Seen:** R-528Z (build 1580). At the stop, the streamer was released and N66's `media-default` looper quit after it
+(`LooperDispatchers.close`). The preview view still held the released streamer's camera: StreamPack 3.2.1's
+`CameraSourceFactory.create` hands the provider's `default` to `CameraSource` and its `CameraController`, and every
+preview call dispatches onto it (`withContext(defaultDispatcher)`). At the viewfinder's rebuild (Back, 23:24:03), the
+view's switch to the new streamer stopped the old camera's preview first (`PreviewView.setVideoSourceProvider` ->
+`SixteenNineCamera.stopPreview` -> `CameraSource.stopPreview`), which posted to the dead thread (logcat 23:24:04.003,
+"sending message to a Handler on a dead thread", the same handler until 23:29), and kotlinx cancelled the view's job
+(`HandlerContext.cancelOnRejection`). The new streamer's camera was never previewed (the preview stayed black), and the
+next Go live broadcast black for 5 minutes.
+
+**So:** the looper is one `HandlerThread` for the process, made by the first streamer and never quit; streamers share
+it one after another. A released `CameraController` has no outputs, so the late call does nothing
+(`removeTarget` returns at `outputs[name] ?: return`, 3.2.1). The other dispatchers we hand StreamPack were already
+safe: the RTMP and SRT IO pools are made once with the adapter and never shut down, and the GL thread is the
+processor's own, made by the provider and quit by the processor's own release (StreamPack's rule). GlueRulesTest pins
+all of it: one `HandlerThread(` in `LooperDispatchers`, kept in its companion, no quit, close or shutdown in the files
+that make or hold those dispatchers.
+
+**No core rule:** the failure is Android's (a `Handler` on a quit `Looper`) and kotlinx's rejection, which a JVM test
+cannot run; the rule that guards it is the glue rule above. The regression scenarios are device-only.
+
+**Device-only:** start, stop, the viewfinder's rebuild (Back, then Live Stream again), start again: the preview shows
+the camera and the broadcast is the picture; stop, a camera switch, start; no "dead thread" line in logcat for the
+app; `media-default` one thread across both streamers (a trace).
+
+### N73 — R-528Z's black broadcast had camera frames reaching the encoder, so a fresh-frame rule would not have seen it
+
+**Status:** open; not built. The controller's B (a fresh-frame camera-lost rule) is held: its premise does not match
+the evidence. The controller decides.
+**Where:** R-528Z's logcat (build 1580) · `FrameTally` · `StallWatchdog` · `OverlayProcessor`
+
+**Seen:** the brief read R-528Z's `videoFps` of about 30 with a black picture as frames that were not fresh. Build 1580
+was 13 commits before this branch's head and had no N70 repeats: every encoded frame was drawn by the processor's
+`onFrameAvailable`, which only a camera input's frame calls. The device's own encoder counter agrees: the camera opened
+for the start at 23:24:28, and the AVC encoder's input ran at 29 fps from 23:24:29 (`OplusFeedbackInfo ... inputFps=29`,
+then 23 and 19 by 23:26). So frames from the camera reached the encoder through the black broadcast, and both rules the
+brief offers (`FrameTally`'s fresh count, encoded less repeats; or the camera's own frame callback) would have counted
+them and found nothing wrong. With N70, a camera that truly stops is already caught on air: its repeats are not fresh,
+so the stall watchdog's zero test rebuilds after 3 s (`StallWatchdog.STALL_MS`), or 5 s for a first frame.
+
+**Not known:** why the frames that reached the encoder were black. N72 explains the black preview (the view's switch was
+cancelled) and is the likeliest cause of the black broadcast too, but not shown: the new camera opened and delivered.
+Candidates to settle on a device: N72's fix alone ends it (the scenario above); the new camera's frames were black from
+the start (exposure never converged, or a session the cancelled preview left half configured; at 23:29:34 a later
+start met "Unsupported set of inputs/outputs"); the processor drew an empty texture.
+
+**Options for the controller:** (a) wait for N72's device round; (b) a content check, the mean luma of a small read of
+the encoded picture, which the sponsor proof's reader already does for the score layer alone (`OverlayProofReader`), a
+new GL readback on the camera's pixels, which is a decision (§7 keeps the proof's reader off them); (c) the brief's fresh-frame rule anyway, for a camera that stops, knowing it
+would not have caught R-528Z and duplicates the stall watchdog on air.

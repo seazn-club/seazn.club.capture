@@ -120,7 +120,7 @@ object EngineHost {
         make = { ScoreOverlayHost(app) { epoch, signal -> core.overlaySignal(epoch, signal) } },
         answered = { ticket, picture, inVideo, glMs -> core.scoreLayerPicture(ticket, picture, inVideo, glMs) },
       )
-    val capture = StreamerAdapter(app, FrameTally(), AttemptSignals(), cameras, coreCalls { core }, pose::side, cameraLosses, busyOpens, overlay)
+    val capture = StreamerAdapter(app, FrameTally(), AttemptSignals(), cameras, coreCalls { core }, pose::side, cameraLosses, busyOpens, overlay, vendor::flush)
     val device = DeviceSampler(app, report, toCore)
     val keeper = keeper(app) { core }
     // Task 34: a debug build's seam may hold another HTTP path; a release build's never does.

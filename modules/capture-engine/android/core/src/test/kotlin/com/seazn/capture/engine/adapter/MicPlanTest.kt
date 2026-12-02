@@ -40,6 +40,16 @@ class MicPlanTest {
   }
 
   @Test
+  fun `re-review m3 a platform minimum is waited 100 ms at most, never under two reads`() {
+    // 192 000 bytes at 48 kHz stereo 16-bit is 1 s: the take holds the encoder's thread 100 ms, not a second.
+    assertEquals(100_000_000L, MicPlan(48_000, 4, 192_000).waitNanos)
+    // 76 800 bytes is 400 ms: still the cap.
+    assertEquals(100_000_000L, MicPlan(48_000, 4, 76_800).waitNanos)
+    // At 8 kHz two reads are 2 048 frames, 256 ms: the floor stands over the cap.
+    assertEquals(256_000_000L, MicPlan(8_000, 2, 64_000).waitNanos)
+  }
+
+  @Test
   fun `the first take after a start waits up to 500 ms`() = assertEquals(500_000_000L, MicPlan(48_000, 4, 3_840).startWaitNanos)
 
   @Test

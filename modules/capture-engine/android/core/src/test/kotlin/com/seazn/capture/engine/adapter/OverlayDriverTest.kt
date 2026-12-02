@@ -174,6 +174,22 @@ class OverlayDriverTest {
   }
 
   @Test
+  fun `a Hold released inside the settle window, or before its view was shown, owes no hand-over after it`() {
+    val plain = assertIs<Phase.Paired>(MachineRig().paired().phase)
+    driver.hold()
+    driver.publish(plain, 0, viewShown = true)
+    driver.publish(plain, 1_500, viewShown = true)
+    driver.release()
+    driver.publish(plain, 2_500, viewShown = true)
+    driver.publish(plain, 6_000, viewShown = true)
+    assertEquals(emptyList(), platform.routes, "released inside the 2 s: no Hold is left to hand over")
+    driver.hold()
+    driver.release()
+    driver.publish(plain, 9_000, viewShown = true)
+    assertEquals(emptyList(), platform.routes, "released before its view was shown: nothing owed")
+  }
+
+  @Test
   fun `a view hidden before 2 s starts its count again, and on air nothing is handed over until the end`() {
     val plain = assertIs<Phase.Paired>(MachineRig().paired().phase)
     val onAir = MachineRig().armed().phase

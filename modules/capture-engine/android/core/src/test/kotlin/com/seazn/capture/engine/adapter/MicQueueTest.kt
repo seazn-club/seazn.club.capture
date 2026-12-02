@@ -133,15 +133,39 @@ class MicQueueTest {
     val queue = queue()
     queue.clear()
     val start = System.nanoTime()
-    assertNull(queue.take(ByteBuffer.allocate(8), waitNanos = 10_000_000, startWaitNanos = 80_000_000))
-    assertTrue(System.nanoTime() - start >= 70_000_000, "the start wait, not the short one")
+    // Re-review m6: a 400 ms start wait against a 10 ms one, so a loaded CI machine has 300 ms of slack either way.
+    assertNull(queue.take(ByteBuffer.allocate(8), waitNanos = 10_000_000, startWaitNanos = 400_000_000))
+    assertTrue(System.nanoTime() - start >= 390_000_000, "the start wait, not the short one")
     val next = System.nanoTime()
-    assertNull(queue.take(ByteBuffer.allocate(8), waitNanos = 10_000_000, startWaitNanos = 80_000_000))
-    assertTrue(System.nanoTime() - next < 60_000_000, "then the short one: a dead mic is not waited on twice")
+    assertNull(queue.take(ByteBuffer.allocate(8), waitNanos = 10_000_000, startWaitNanos = 400_000_000))
+    assertTrue(System.nanoTime() - next < 300_000_000, "then the short one: a dead mic is not waited on twice")
     queue.clear()
     val again = System.nanoTime()
-    assertNull(queue.take(ByteBuffer.allocate(8), waitNanos = 10_000_000, startWaitNanos = 80_000_000))
-    assertTrue(System.nanoTime() - again >= 70_000_000, "each start waits again")
+    assertNull(queue.take(ByteBuffer.allocate(8), waitNanos = 10_000_000, startWaitNanos = 400_000_000))
+    assertTrue(System.nanoTime() - again >= 390_000_000, "each start waits again")
+  }
+
+  @Test
+  fun `re-review m4 a clear wakes a waiting take, which then gives nothing`() {
+    val queue = queue()
+    queue.clear()
+    val gave = CountDownLatch(1)
+    var answer: Long? = -1L
+    var waitedNs = 0L
+    val taking = thread {
+      val start = System.nanoTime()
+      answer = queue.take(ByteBuffer.allocate(8), waitNanos = 10_000_000, startWaitNanos = 5_000_000_000)
+      waitedNs = System.nanoTime() - start
+      gave.countDown()
+    }
+    Thread.sleep(50)
+    queue.clear()
+    assertTrue(gave.await(2, TimeUnit.SECONDS), "woken by the clear itself, not left to its 5 s start wait")
+    queue.put(queue.epoch(), Next.Real(9), pcm(1, 2, 3, 4), 4)
+    taking.join()
+    assertNull(answer, "a take begun before the clear gives nothing of the new start's")
+    assertTrue(waitedNs < 2_000_000_000)
+    assertEquals(bytes(1, 2, 3, 4) to 9L, take(queue), "the new start's audio is the next take's")
   }
 
   @Test

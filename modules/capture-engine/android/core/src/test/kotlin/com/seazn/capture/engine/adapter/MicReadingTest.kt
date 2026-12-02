@@ -145,7 +145,7 @@ class MicReadingTest {
     reader.finish()
     running.join()
     val reads = synchronized(recording.calls) { recording.calls.size }
-    assertTrue(reads in 2..20, "about one read per 21 ms, not a spin: $reads")
+    assertTrue(reads in 2..150, "about one read per 21 ms, not a spin (thousands; re-review m6 slack): $reads")
   }
 
   @Test

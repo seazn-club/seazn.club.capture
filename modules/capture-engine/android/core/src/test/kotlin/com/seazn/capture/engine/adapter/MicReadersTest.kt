@@ -104,6 +104,69 @@ class MicReadersTest {
   @Test
   fun `a release with no reader is the caller's`() = assertTrue(MicReaders().callerFrees())
 
+  /** A recording whose first read throws. */
+  private class Throwing : MicRecording {
+    override fun read(pcm: ByteBuffer, size: Int): Int = throw IllegalStateException("made up")
+
+    override fun stamp(): AudioClock.Stamp? = null
+
+    override fun release() = Unit
+  }
+
+  private fun ended(readers: MicReaders, recording: MicRecording): MicReading {
+    val it = reading(recording)
+    readers.start(it)
+    it.run()
+    return it
+  }
+
+  @Test
+  fun `re-review m7 a reader that threw is restarted once a start, then the failure stands`() {
+    val readers = MicReaders()
+    ended(readers, Throwing())
+    val again = reading(Throwing())
+    assertSame(again, readers.restart { again }, "the first throw: one new reader")
+    assertSame(again, readers.current)
+    again.run()
+    assertNull(readers.restart { reading(Throwing()) }, "the second: the failure stands")
+    assertSame(again, readers.current, "and its throw is the take's answer")
+    readers.stop()
+    assertTrue(readers.mayStart(0))
+    ended(readers, Throwing())
+    assertTrue(readers.restart { reading(Throwing()) } != null, "a new start allows one again")
+  }
+
+  @Test
+  fun `re-review m7 a reader still running, or one that ended without a throw, or none, is never restarted`() {
+    val readers = MicReaders()
+    assertNull(readers.restart { reading(Throwing()) }, "none")
+    val recording = Blocking()
+    started(readers, recording)
+    assertNull(readers.restart { reading(Throwing()) }, "still running")
+    readers.stop()
+    recording.woken.countDown()
+    assertNull(readers.restart { reading(Throwing()) }, "stopped")
+    assertTrue(readers.mayStart(2_000))
+    val quiet = reading(Blocking().also { it.woken.countDown() })
+    readers.start(quiet)
+    quiet.finish()
+    quiet.run()
+    assertNull(readers.restart { reading(Throwing()) }, "ended without a throw")
+  }
+
+  @Test
+  fun `re-review m8 a stop racing the encoder's restart leaves one reader at most, and it stopped`() {
+    repeat(200) {
+      val readers = MicReaders()
+      ended(readers, Throwing())
+      val again = reading(Blocking().also { it.woken.countDown() })
+      val restarting = thread { readers.restart { again } }
+      readers.stop()
+      restarting.join()
+      assertNull(readers.current, "a restart before the stop was stopped by it; one after found none to replace")
+    }
+  }
+
   @Test
   fun `a running reader is stopped by the release's stop`() {
     val readers = MicReaders()

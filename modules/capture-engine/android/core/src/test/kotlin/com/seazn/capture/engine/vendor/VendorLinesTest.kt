@@ -131,6 +131,51 @@ class VendorLinesTest {
    * after that is written with `count`, the lines it stands for, itself included, and starts the next 10 s.
    */
   @Test
+  fun `re-review m2 a stop or a release says the lines held, each run once, with the count it stands for`() {
+    var now = 0L
+    val written = mutableListOf<Pair<String, Map<String, Any?>>>()
+    val vendor = VendorLines(nowMs = { now }) { level, fields -> written += level to fields }
+    repeat(4) { vendor.e("AudioEncoder(1)", "dry", null) }
+    vendor.w("Other", "once", IllegalStateException())
+    repeat(2) { vendor.w("Third", "twice", null) }
+    assertEquals(3, written.size, "each run's first")
+    now = 1_000
+    vendor.flush()
+    assertEquals(5, written.size, "the two runs that held lines, nothing for the run that held none")
+    val flushed = written.drop(3).toMap()
+    assertEquals(mapOf("tag" to "AudioEncoder:1", "message" to "dry", "error" to null, "count" to 3), flushed["error"], "3 held: the line stands for them")
+    assertEquals(mapOf("tag" to "Third", "message" to "twice", "error" to null), flushed["warn"], "1 held: one line, no count")
+    vendor.flush()
+    assertEquals(5, written.size, "a second flush says nothing new")
+    now = 10_500
+    vendor.e("AudioEncoder(1)", "dry", null)
+    assertEquals(5, written.size, "the window runs on from the flush (1 000 ms), not from the run's first line (0)")
+    now = 11_000
+    vendor.e("AudioEncoder(1)", "dry", null)
+    assertEquals(2, written.last().second["count"], "after the window: the one held since the flush, and itself")
+  }
+
+  @Test
+  fun `re-review m5 the runs kept are bounded once their windows end`() {
+    var now = 0L
+    val vendor = VendorLines(nowMs = { now }) { _, _ -> }
+    for (i in 0 until 1_000) {
+      now = i * 11_000L
+      vendor.e("T", "line $i", null)
+    }
+    assertTrue(vendor.trackedRuns() <= 65, "ended runs with nothing held are forgotten: ${vendor.trackedRuns()}")
+    for (i in 0 until 200) {
+      vendor.e("T", "burst $i", null)
+      vendor.e("T", "burst $i", null)
+    }
+    assertTrue(vendor.trackedRuns() > 200, "runs still holding lines are kept until said")
+    vendor.flush()
+    now += 11_000
+    vendor.e("T", "after", null)
+    assertTrue(vendor.trackedRuns() <= 65, "a flush says them, and they go: ${vendor.trackedRuns()}")
+  }
+
+  @Test
   fun `N71 M1 identical lines within 10 s are one line, then one with their count`() {
     var now = 0L
     val lines = mutableListOf<String>()

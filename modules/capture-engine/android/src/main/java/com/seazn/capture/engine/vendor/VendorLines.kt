@@ -23,10 +23,31 @@ class VendorLines(
   private val nowMs: () -> Long = { System.nanoTime() / 1_000_000 },
   private val line: (level: String, fields: Map<String, Any?>) -> Unit,
 ) {
-  /** One run of identical lines: when its last line was written, and those held since. */
-  private class Run(var writtenAtMs: Long, var held: Int)
+  /** One run of identical lines: its line, when it was last written, and those held since. */
+  private class Run(val level: String, val fields: Map<String, Any?>, var writtenAtMs: Long, var held: Int)
 
   private val runs = HashMap<String, Run>()
+
+  /**
+   * Re-review m2: a stop or a release says every run's held lines now, as one line with the `count` they stand for (none
+   * for one), so a run's count is its broadcast's, never a later one's. The window runs on from here.
+   */
+  fun flush() {
+    val said = synchronized(this) {
+      val now = nowMs()
+      runs.values.filter { it.held > 0 }.map { run ->
+        val count = run.held
+        run.held = 0
+        run.writtenAtMs = now
+        run.level to if (count > 1) run.fields + ("count" to count) else run.fields
+      }
+    }
+    said.forEach { (level, fields) -> line(level, fields) }
+  }
+
+  /** Re-review m5: the runs kept, for the bound's test. */
+  @Synchronized
+  internal fun trackedRuns(): Int = runs.size
 
   fun e(tag: String, message: String, tr: Throwable?) = forward("error", tag, message, tr)
 
@@ -34,8 +55,8 @@ class VendorLines(
 
   private fun forward(level: String, tag: String, message: String, tr: Throwable?) {
     val error = tr?.javaClass?.name
-    admit(listOf(level, tag, message, error).joinToString("\u0000"))?.let { count ->
-      val fields = mapOf("tag" to plainTag(tag), "message" to message, "error" to error)
+    val fields = mapOf("tag" to plainTag(tag), "message" to message, "error" to error)
+    admit(listOf(level, tag, message, error).joinToString("\u0000"), level, fields)?.let { count ->
       line(level, if (count > 1) fields + ("count" to count) else fields)
     }
     if (tag == CAMERA_UTILS) camera(message)
@@ -44,11 +65,11 @@ class VendorLines(
   /**
    * N71 review 1 M1: a run of identical lines (level, tag, message, throwable class) is written once per
    * [REPEAT_WINDOW_MS]: the first at once, the rest held, and the first after the window with `count`, the lines it
-   * stands for, itself included. Null holds this one. Lines held at a run's very end are not written; the next identical
-   * line, whenever it comes, says them.
+   * stands for, itself included. Null holds this one. Lines held at a run's end are said by the next stop's or
+   * release's [flush] (re-review m2).
    */
   @Synchronized
-  private fun admit(key: String): Int? {
+  private fun admit(key: String, level: String, fields: Map<String, Any?>): Int? {
     val now = nowMs()
     val run = runs[key]
     if (run != null && now - run.writtenAtMs < REPEAT_WINDOW_MS) {
@@ -56,7 +77,7 @@ class VendorLines(
       return null
     }
     val count = (run?.held ?: 0) + 1
-    runs[key] = Run(now, 0)
+    runs[key] = Run(level, fields, now, 0)
     if (runs.size > MAX_RUNS) runs.entries.removeAll { it.key != key && now - it.value.writtenAtMs >= REPEAT_WINDOW_MS && it.value.held == 0 }
     return count
   }

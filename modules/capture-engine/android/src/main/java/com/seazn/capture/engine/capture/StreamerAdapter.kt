@@ -115,6 +115,8 @@ class StreamerAdapter(
   private val busies: Flow<String>,
   /** Stage A, Task 6: the pairing's score page (EngineHost's PairingOverlay), which outlives every streamer. */
   overlay: PairingOverlay,
+  /** N71 re-review m2: EngineHost's `VendorLines.flush`, so a stop's and a release's held vendor lines are said then. */
+  private val vendorFlush: () -> Unit,
 ) : Capture {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, t -> calls.failure(t) })
   private val shown = PeakMeter()
@@ -368,6 +370,7 @@ class StreamerAdapter(
         quietly("close") { held.close() }
         quietly("release") { held.release() }
       }
+      vendorFlush() // re-review m2: and the capture's, at its release
       cameras.held(null) // C6: another app's take of our old camera is heard again
       cameras.sessionEnded()
       tally.begin(-1)
@@ -409,6 +412,7 @@ class StreamerAdapter(
       val gate = gateEncoder(held)
       quietly("stop") { held.stopStream() }
       quietly("close") { held.close() }
+      vendorFlush() // re-review m2: the broadcast's held vendor lines, counted as its own
       // Review minor 2: read after the stop and the close, not at the confirm's bound: a GL thread that was slow has run
       // the no-op by now, and only a stuck one has not.
       return StopGate.of(gate)

@@ -111,7 +111,12 @@ class MicReading(
 /**
  * N71, review 1 I1: one source's readers, so two never read one recording. A stopped reader is kept until it has ended:
  * a start may go only once it has ([mayStart]), and at a release the recording is freed by its caller only when no reader
- * still runs, else by the reader itself as it ends ([callerFrees]). Called on the source's control thread.
+ * still runs, else by the reader itself as it ends ([callerFrees]).
+ *
+ * Re-review m7: a reader that ended on a throw is replaced once a start ([restart], from the encoder's take), and a
+ * second throw stands until the next start. Re-review m8: the source's control thread (start, stop, release) and the
+ * encoder's (a restart) both reach it, so every change is under this object's monitor; [mayStart]'s wait is outside it,
+ * so the encoder's read of [current] never waits on a start.
  */
 class MicReaders {
   /** The reader of the recording now, which the encoder's takes ask about its failure. */
@@ -120,21 +125,43 @@ class MicReaders {
 
   private var stopped: MicReading? = null
 
+  /** A reader has been restarted since the last start: a second throw stands. */
+  private var restarted = false
+
   /** Whether a new reader may start, waiting up to [waitMs] for a stopped one still in its read. */
   fun mayStart(waitMs: Long): Boolean {
-    if (current != null) return false
-    val last = stopped ?: return true
+    val last =
+      synchronized(this) {
+        if (current != null) return false
+        stopped ?: return true
+      }
     if (!last.awaitExit(waitMs)) return false
-    stopped = null
+    synchronized(this) { if (stopped === last) stopped = null }
     return true
   }
 
+  @Synchronized
   fun start(reading: MicReading) {
     check(mayStart(0)) { "A microphone reader is still running" }
     current = reading
+    restarted = false
+  }
+
+  /**
+   * Re-review m7: the current reader ended on a throw and none has been restarted since the start: [make]'s reader
+   * replaces it, answered for the caller to run. Null otherwise (none, still running, stopped, ended clean, or restarted
+   * once already), and the failure stands.
+   */
+  @Synchronized
+  fun restart(make: () -> MicReading): MicReading? {
+    val ended = current ?: return null
+    if (restarted || ended.thrown == null) return null // thrown is set only as its run ends
+    restarted = true
+    return make().also { current = it }
   }
 
   /** Tells the current reader to stop and keeps it until it ends; it, or null when none ran. */
+  @Synchronized
   fun stop(): MicReading? {
     val running = current ?: return null
     running.finish()
@@ -144,6 +171,7 @@ class MicReaders {
   }
 
   /** At a release: stops any reader, and answers whether the caller frees the recording (no reader still runs). */
+  @Synchronized
   fun callerFrees(): Boolean {
     stop()
     val last = stopped ?: return true

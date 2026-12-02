@@ -15,9 +15,8 @@ import kotlin.concurrent.withLock
  * until the next take is one gap left unfilled ([takeOverflows]). [take] waits at most its wait for a chunk (the first
  * take after a [clear], its start wait: review 1 I3) and gives out one, cut to the room at a whole frame, the rest
  * stamped later by the frames given out; a room under one frame is a wrong buffer, never "no audio" (review 1 M4), and
- * throws. [clear] (a start, a stop)
- * empties the ring and moves the [epoch], so a put from a reader it replaced is refused. Pure: `ByteBuffer` is the
- * JVM's.
+ * throws. [clear] (a start, a stop) empties the ring and moves the [epoch], so a put from a reader it replaced is
+ * refused, and wakes a take still waiting, which gives nothing (re-review m4). Pure: `ByteBuffer` is the JVM's.
  */
 class MicQueue(private val slotBytes: Int, slots: Int, private val bytesPerFrame: Int, private val sampleRate: Int) {
   private class Slot(val bytes: ByteArray) {
@@ -66,8 +65,9 @@ class MicQueue(private val slotBytes: Int, slots: Int, private val bytesPerFrame
       require(into.remaining() >= bytesPerFrame) { "Input buffer under one frame: ${into.remaining()} bytes" }
       var left = if (starting) maxOf(waitNanos, startWaitNanos) else waitNanos
       starting = false
-      while (size == 0) {
-        if (left <= 0) return null
+      val began = epoch
+      while (size == 0 || epoch != began) {
+        if (left <= 0 || epoch != began) return null // re-review m4: a clear ends a take begun before it
         left = filled.awaitNanos(left)
       }
       val slot = ring[head]
@@ -101,6 +101,7 @@ class MicQueue(private val slotBytes: Int, slots: Int, private val bytesPerFrame
       dropping = false
       starting = true
       epoch += 1
+      filled.signalAll() // re-review m4: a take waiting now gives nothing at once, so a stop never waits behind it
       epoch
     }
 

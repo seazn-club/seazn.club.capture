@@ -17,7 +17,8 @@ package com.seazn.capture.engine.adapter
  * - A take waits two reads ([waitNanos], 42.7 ms at 48 kHz), or the platform's minimum buffer when that is longer: the
  *   next read is due within one, two reads are what one of StreamPack's 2 048-frame blocking reads cost the encoder's
  *   thread before (N66), and a HAL that delivers in longer periods or bursts asks a minimum of a period or more, so a
- *   healthy mic on it never runs the queue dry between deliveries (review 1 M2).
+ *   healthy mic on it never runs the queue dry between deliveries (review 1 M2), but no more than [MAX_WAIT_MS] of it
+ *   (re-review m3).
  * - The first take after a start waits up to [START_WAIT_MS], 500 ms (the recording's size), or until the first read
  *   lands, which AudioRecord's start makes 40 to 200 ms late: so a start hands the encoder no empty buffer (review 1 I3).
  * - A read that answers nothing or an error pauses one read ([pauseMs]) before the next, so a stopped or dead
@@ -30,7 +31,8 @@ class MicPlan(private val sampleRate: Int, bytesPerFrame: Int, minBufferBytes: I
 
   val queueSlots: Int = ((sampleRate.toLong() * QUEUE_MS / 1_000 + READ_FRAMES - 1) / READ_FRAMES).toInt()
 
-  val waitNanos: Long = maxOf(2L * READ_FRAMES, (minBufferBytes / bytesPerFrame).toLong()) * 1_000_000_000L / sampleRate
+  val waitNanos: Long =
+    maxOf(2L * READ_FRAMES * 1_000_000_000L / sampleRate, minOf((minBufferBytes / bytesPerFrame).toLong() * 1_000_000_000L / sampleRate, MAX_WAIT_MS * 1_000_000L))
 
   val startWaitNanos: Long = START_WAIT_MS * 1_000_000L
 
@@ -41,6 +43,12 @@ class MicPlan(private val sampleRate: Int, bytesPerFrame: Int, minBufferBytes: I
     const val RECORD_BUFFER_MS = 500L
     const val QUEUE_MS = 4_000L
     const val START_WAIT_MS = 500L
+
+    /**
+     * Re-review m3: the most of the platform's minimum a steady take waits, since it holds the encoder's thread and
+     * StreamPack's processing mutex. A HAL asking more than 100 ms is waited 100 ms; two reads always.
+     */
+    const val MAX_WAIT_MS = 100L
 
     /** The longest a stop or a release waits for the reader to end, after `AudioRecord.stop` woke its read (RootEncoder's 200). */
     const val JOIN_MS = 200L

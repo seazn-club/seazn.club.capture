@@ -94,6 +94,7 @@ internal class OverlayDriver(
   /** `Release`: the host and its page are gone. The policy starts afresh and nothing is drawn. The route stays routed. */
   fun release() {
     hosted = false
+    heldUnrouted = false // the controller's ruling (m4 re-review): a Hold that ended owes no hand-over
     state = OverlayPolicy.initial()
     last = null
     fed = null

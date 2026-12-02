@@ -234,7 +234,7 @@ class GlueRulesTest {
     val calls = Regex("""\bStreamerAdapter\(""").findAll(build).toList()
     assertEquals(1, calls.size, "one capture built")
     val args = arguments(build, calls.single().range.last)
-    assertTrue(args.trimEnd().endsWith("pose::side, cameraLosses, busyOpens, overlay)"), "the side supplier is the pose watch's: $args")
+    assertTrue(args.trimEnd().endsWith("pose::side, cameraLosses, busyOpens, overlay, vendor::flush)"), "the side supplier is the pose watch's: $args")
     for (side in listOf("Side.LEFT", "Side.RIGHT")) assertFalse(side in glue("EngineHost.kt"), "EngineHost names $side")
   }
 
@@ -253,7 +253,7 @@ class GlueRulesTest {
     assertTrue("val vendor = VendorLines({ id -> cameraLosses.tryEmit(id) }, { id -> busyOpens.tryEmit(id) })" in build, "each loss, and each busy open, is told to its own")
     assertTrue("Logger.logger = VendorLogger(vendor)" in build, "StreamPack's logger is that VendorLines")
     val capture = Regex("""\bStreamerAdapter\(""").findAll(build).single()
-    assertTrue(arguments(build, capture.range.last).trimEnd().endsWith(", cameraLosses, busyOpens, overlay)"), "the capture is given both, and the pairing's page (Stage A, Task 6)")
+    assertTrue(arguments(build, capture.range.last).trimEnd().endsWith(", cameraLosses, busyOpens, overlay, vendor::flush)"), "the capture is given both, and the pairing's page (Stage A, Task 6)")
     val adapter = glue("StreamerAdapter.kt")
     assertTrue("private val losses: Flow<String>," in adapter, "the adapter takes it")
     assertTrue("override fun cameraLosses(): Flow<String> = losses" in adapter, "and hands it to the run")
@@ -1292,6 +1292,7 @@ class GlueRulesTest {
     assertEquals(1, looper.split("HandlerThread(").size - 1, "made in one place")
     assertTrue(Regex("""@Synchronized\s+fun mediaLooper\(priority: Int\): Looper\s+=\s+\(shared \?: HandlerThread""").containsMatchIn(looper), "made at most once, for the process, under the companion's lock")
     assertTrue("private var shared: HandlerThread? = null" in looper, "held by the companion, never by a streamer")
+    assertTrue(".apply { start() }.also { shared = it }).looper" in looper, "kept once made, so the next streamer finds it")
     for (quit in listOf(".quit()", ".quitSafely()", "fun close(")) assertFalse(quit in looper, "never quit: $quit")
     assertTrue("const val ENCODER = \"encoder-\"" in looper, "StreamPack's encoder dispatchers' name (DispatcherProvider.THREAD_NAME_ENCODER_PREFIX)")
     assertTrue("if (componentName == ENCODER) watched(it, video = false)" in looper, "the audio encoder's dispatcher is watched")
@@ -1407,7 +1408,15 @@ class GlueRulesTest {
     assertEquals(0, Regex("""\.join\(""").findAll(mic).count(), "no join of a thread: the reader's own bounded wait")
     assertTrue("clock.countLost(queue.takeOverflows())" in fill, "the queue's drops are lost gaps in the audio-gap line")
     assertTrue("clock.countLost(it.takeOverflows())" in body(mic, "private fun flushGaps()"), "and a stop's or a release's line counts them")
-    assertTrue("reading.thrown?.let { throw IllegalStateException(" in fill, "review 1 I2: what ended the reader is the take's failure")
+    val thrown = fill.substringAfter("reading.thrown?.let {")
+    assertTrue(thrown.indexOf("restartOnce(it)") in 0 until thrown.indexOf("throw IllegalStateException(\"The microphone reader ended: "), "review 1 I2, re-review m7: restarted once, and this take's failure is what ended it")
+    val restart = body(mic, "private fun restartOnce(")
+    assertTrue("val again = readers.restart { MicReading(Recording(held), plan, clock, queue, queue.epoch()) } ?: return" in restart, "the core's once-a-start rule decides")
+    assertTrue(restart.indexOf("Thread({ readAtAudioPriority(again) }, THREAD_NAME).start()") < restart.indexOf("Logger.w(TAG,"), "run as the first is, then said")
+    val adapter = code(glue("StreamerAdapter.kt"))
+    assertTrue(body(adapter, "override suspend fun stop()").let { it.indexOf("held.close()") < it.indexOf("vendorFlush()") }, "re-review m2: a stop says the broadcast's held vendor lines")
+    assertTrue(body(adapter, "override suspend fun release()").let { it.indexOf("held.release()") < it.indexOf("vendorFlush()") }, "and a release")
+    assertTrue("busyOpens, overlay, vendor::flush)" in code(glue("EngineHost.kt")), "the one VendorLines' flush")
     assertFalse("SilenceQueue" in mic, "the order moved into MicQueue")
   }
 

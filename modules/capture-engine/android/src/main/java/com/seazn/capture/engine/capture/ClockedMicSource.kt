@@ -140,8 +140,26 @@ class ClockedMicSource private constructor(private val line: (RecordEntry) -> Un
     clock.countLost(queue.takeOverflows())
     clock.gapReport(SystemClock.elapsedRealtime())?.let(::reportGaps)
     queue.take(buffer, plan.waitNanos, plan.startWaitNanos)?.let { return it }
-    reading.thrown?.let { throw IllegalStateException("The microphone reader ended: ${it.javaClass.name}") }
+    reading.thrown?.let {
+      restartOnce(it)
+      throw IllegalStateException("The microphone reader ended: ${it.javaClass.name}")
+    }
     throw reading.failedCode?.let { IllegalArgumentException(errorWord(it)) } ?: IllegalStateException(NO_AUDIO)
+  }
+
+  /**
+   * Re-review m7: a reader that ended on [thrown] is replaced once a start ([MicReaders.restart]), on the same recording
+   * and queue epoch, and the restart is said as a `vendor-log` line; a second throw stands until the next start. A stop or
+   * a release first leaves no reader to replace, so nothing reads a stopped or freed recording.
+   */
+  private fun restartOnce(thrown: Throwable) {
+    val held = record ?: return
+    val plan = plan ?: return
+    val clock = clock ?: return
+    val queue = queue ?: return
+    val again = readers.restart { MicReading(Recording(held), plan, clock, queue, queue.epoch()) } ?: return
+    Thread({ readAtAudioPriority(again) }, THREAD_NAME).start()
+    Logger.w(TAG, "The microphone reader ended on ${thrown.javaClass.name}; restarted once")
   }
 
   /** The stop's bounded wait for the reader; a timeout is said, and the reader is kept until it ends ([MicReaders]). */

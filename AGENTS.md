@@ -209,7 +209,7 @@ page in the main repo, not here. Do not grow the app to accommodate them.
   `scoringLink` answers a scoring credential: its URL is never in a snapshot,
   the record, a beat or a store, it goes to the one caller that asked, and its
   secret is masked in both records before the caller has it. On a court code
-  the answer may carry the match's label (the court's next called match, O10),
+  the answer may carry the match's label (the court's match in play, else its next called match, O10),
   shown on the panel and never written to the record; `no_match` is the
   seventh word. The third is `readRecord` (N53; owner, 2026-11-26): one call
   that resolves native's record file, both rotations, oldest line first, as

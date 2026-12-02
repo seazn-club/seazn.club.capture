@@ -1,14 +1,12 @@
 import { useCallback, useMemo } from 'react';
 import type { SessionState } from '@/domain/session/SessionState';
 import { airStage, type AirStage } from '@/domain/session/viewersConfirmed';
-import { selectShedding } from '@/hooks/advisory';
 import {
   selectAutomaticOn,
   selectCourt,
   selectDestination,
   selectNextLabel,
   selectNextStartMs,
-  selectPlaybackUrl,
   selectScheduledStartMs,
   selectBackupOnly,
   selectConfirmLate,
@@ -76,10 +74,6 @@ export type Viewfinder = {
   readonly shutter: boolean;
   /** A pairing is held, so Remote scoring is offered (spec §10, Q-C2): Paired and on air, before and during live. */
   readonly scoring: boolean;
-  /** On air with a viewer picture to play (carry 13): the peek's one gate. */
-  readonly peekable: boolean;
-  /** The ladder shed (D2 §4.2): What viewers see is closed and disabled. */
-  readonly shed: boolean;
   /**
    * "Starts {time}" in the venue's zone; null with no scheduled start. The
    * column shows it, and AUTO, only beside Go live (its one gate).
@@ -131,8 +125,6 @@ export function useViewfinder(): Viewfinder {
   const countdown = useHoldCountdown();
   const waiting = useWaitingFields();
   const intents = useIntents();
-  const playable = useEngineSelector(selectPlaybackUrl) !== null;
-  const shed = useEngineSelector(selectShedding);
   const engineSilent = useEngineSilent();
   const court = useEngineSelector(selectCourt);
   const starting = useEngineSelector(selectStarting);
@@ -145,8 +137,6 @@ export function useViewfinder(): Viewfinder {
         preflight,
         blocker,
         engineKey,
-        playable,
-        shed,
         waiting,
         engineSilent,
         court,
@@ -162,8 +152,6 @@ export function useViewfinder(): Viewfinder {
       preflight,
       blocker,
       engineKey,
-      playable,
-      shed,
       waiting,
       engineSilent,
       court,
@@ -181,8 +169,6 @@ type ProjectInput = {
   readonly preflight: Preflight;
   readonly blocker: Blocker | null;
   readonly engineKey: StatusKey;
-  readonly playable: boolean;
-  readonly shed: boolean;
   readonly waiting: WaitingFields;
   /** CD17: no report for three seconds while native holds a pairing. */
   readonly engineSilent: boolean;
@@ -218,8 +204,6 @@ function project(
     onAir: action === 'stop',
     shutter: kind === 'paired' || action === 'stop',
     scoring: kind === 'paired' || action === 'stop',
-    peekable: action === 'stop' && input.playable,
-    shed: input.shed,
     starting,
     ...waiting,
   };

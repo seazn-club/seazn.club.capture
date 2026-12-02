@@ -103,9 +103,10 @@ const REALISTIC = ROWS.filter((row) => row.destination === '-' || row.destinatio
 const name = (row: Row) => `${row.lang} ${row.key}`;
 
 // What may be cut at 229 dp (640 × 360 as laid out, NARROW_AS_LAID_OUT), by language: the ratchet. Each list is the
-// strings wider than the text, sorted. 71 of the 202 were already on it at the 298 dp this file assumed until
-// 2026-12-02; the other 131 came on with the laid-out width (most of the copy is longer than 229 dp, so on a
-// 640 × 360 phone the strip's line is the exception that fits, not the rule).
+// strings wider than the text, sorted. 71 of the 199 were already on it at the 298 dp this file assumed until
+// 2026-12-02; the other 128 came on with the laid-out width (most of the copy is longer than 229 dp, so on a
+// 640 × 360 phone the strip's line is the exception that fits, not the rule). The spec's heat caption, which named
+// What viewers see, left it on 2026-12-02 with the view: 3 of the 202 (es, fr, nl; the en one fitted).
 const OVER_NARROW: Readonly<Record<string, readonly string[]>> = {
   en: [
     'stream.advisory.keepOpen',
@@ -159,7 +160,6 @@ const OVER_NARROW: Readonly<Record<string, readonly string[]>> = {
   es: [
     'stream.advisory.keepOpen',
     'stream.advisory.notCharging',
-    'stream.advisory.shed',
     'stream.leaveOnAir',
     'stream.status.cameraReopening',
     'stream.status.cameraTaken',
@@ -211,7 +211,6 @@ const OVER_NARROW: Readonly<Record<string, readonly string[]>> = {
   fr: [
     'stream.advisory.keepOpen',
     'stream.advisory.notCharging',
-    'stream.advisory.shed',
     'stream.leaveOnAir',
     'stream.status.cameraInUse',
     'stream.status.cameraReopening',
@@ -264,7 +263,6 @@ const OVER_NARROW: Readonly<Record<string, readonly string[]>> = {
   nl: [
     'stream.advisory.keepOpen',
     'stream.advisory.notCharging',
-    'stream.advisory.shed',
     'stream.leaveOnAir',
     'stream.status.cameraInUse',
     'stream.status.cameraReopening',
@@ -350,10 +348,10 @@ describe('the strip’s one message line, measured in every language (owner, 202
     expect(NARROW_AS_LAID_OUT).toBeLessThan(textWidth(640));
   });
 
-  it('measures 60 status strings and 5 captions in each of the four languages, and every glyph is in the font', () => {
+  it('measures 60 status strings and 4 captions in each of the four languages, and every glyph is in the font', () => {
     // Anti-vacuity: the table is the whole copy, not a sample. 59 `stream.status.*` keys and Back's refusal; the
-    // captions are keep the app open, not charging, and heat's three (the spec's, which names What viewers see, and
-    // "Phone hot · still live" and "Phone hot" with the view hidden: the owner's ruling, 2026-10-09).
+    // captions are keep the app open, not charging, and heat's two ("Phone hot · still live" and "Phone hot"; a third,
+    // which named What viewers see, went with the view: the owner, 2026-12-02).
     for (const [lang] of LANGUAGES) {
       const rows = REALISTIC.filter((row) => row.lang === lang);
       expect(
@@ -363,11 +361,11 @@ describe('the strip’s one message line, measured in every language (owner, 202
       expect(
         rows.filter((row) => row.kind === 'caption'),
         lang,
-      ).toHaveLength(5);
+      ).toHaveLength(4);
     }
-    expect(REALISTIC).toHaveLength(4 * 65);
+    expect(REALISTIC).toHaveLength(4 * 64);
     // The destination variants add two rows to the waiting line in each language.
-    expect(ROWS).toHaveLength(4 * 65 + 4 * 2);
+    expect(ROWS).toHaveLength(4 * 64 + 4 * 2);
     // A code point the font lacks is measured as its .notdef: the width would be wrong. None is missing.
     const missing = new Set<string>();
     for (const row of ROWS) {
@@ -417,13 +415,13 @@ describe('the strip’s one message line, measured in every language (owner, 202
     for (const row of over) byLanguage[row.lang]?.push(row.key);
     for (const keys of Object.values(byLanguage)) keys.sort();
     expect(byLanguage).toEqual(OVER_NARROW);
-    // 202 strings: 47 en, 50 es, 51 fr, 54 nl. At the 298 dp this file assumed until 2026-12-02 it was 71 (11 en,
+    // 199 strings: 47 en, 49 es, 50 fr, 53 nl. At the 298 dp this file assumed until 2026-12-02 it was 71 (11 en,
     // 19 es, 20 fr, 21 nl: Stage A's stale score line, cut in all four; its unavailable line fits in all four since
     // final review M5's "camera only"; court stream added the Next line with its time, one per language, and the
     // start's no_match refusal, cut in es, fr and nl; E2 the court's refused automatic start, three lines cut in nl and
     // the destination one in fr), and every one of them is wider than 229 too.
-    expect(over).toHaveLength(202);
-    expect(Object.values(OVER_NARROW).map((keys) => keys.length)).toEqual([47, 50, 51, 54]);
+    expect(over).toHaveLength(199);
+    expect(Object.values(OVER_NARROW).map((keys) => keys.length)).toEqual([47, 49, 50, 53]);
   });
 
   // The ratchet's edge, as measured: the six strings within 4 dp of 229 on either side, so a font or size change that
@@ -449,8 +447,8 @@ describe('the strip’s one message line, measured in every language (owner, 202
     const fits = REALISTIC.filter((row) => row.width <= NARROW_AS_LAID_OUT);
     expect(fits.length).toBeGreaterThan(0);
     expect(REALISTIC.length - fits.length).toBeGreaterThan(0);
-    // 58 fit (18 en, 15 es, 14 fr, 11 nl) and 202 do not.
-    expect(fits).toHaveLength(58);
+    // 57 fit (17 en, 15 es, 14 fr, 11 nl) and 199 do not.
+    expect(fits).toHaveLength(57);
     // The captions: the widest is the Dutch keep-the-app-open, past 229 and well inside 462.
     const widest = (kind: Row['kind']) =>
       REALISTIC.filter((row) => row.kind === kind).reduce((a, b) => (b.width > a.width ? b : a));
@@ -637,10 +635,9 @@ describe('the strip’s one message line, measured in every language (owner, 202
     });
   });
 
-  // The heat caption with What viewers see hidden (the owner's ruling, 2026-10-09): both wordings are ONE line at 229 dp
-  // (640 × 360 as laid out) in every language, with room to spare (the widest is fr's at 206.9), so neither is ever cut. fr keeps "toujours" here: the spec's caption, which
-  // names the view, has no room for it (docs/i18n-glossary.md, "still live").
-  it('fits the hidden view’s heat captions, "Phone hot · still live" and "Phone hot", at 229 dp in all four languages', () => {
+  // The heat caption (the controller's ruling, 2026-10-09): both wordings are ONE line at 229 dp (640 × 360 as laid out)
+  // in every language, with room to spare (the widest is fr's at 206.9), so neither is ever cut.
+  it('fits the heat captions, "Phone hot · still live" and "Phone hot", at 229 dp in all four languages', () => {
     const widths = (key: string) =>
       LANGUAGES.map(
         ([, dictionary]) =>

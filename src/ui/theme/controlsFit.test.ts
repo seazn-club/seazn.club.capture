@@ -23,7 +23,6 @@ const LANGUAGES = [
   ['nl', nl],
 ] as const;
 
-const barlow600 = loadFont('barlow-condensed-600');
 const barlow700 = loadFont('barlow-condensed-700');
 const geist500 = loadFont('geist-500');
 
@@ -40,10 +39,6 @@ const stateWidth = (text: string) =>
 const actionWidth = (text: string) =>
   barlow700.width(text.toUpperCase(), typeScale.action.fontSize) +
   typeScale.action.letterSpacing * [...text].length;
-/** `actionSecondary`: Barlow Condensed 600, uppercase, letter-spaced. The peek button's label. */
-const peekLabelWidth = (text: string) =>
-  barlow600.width(text.toUpperCase(), typeScale.actionSecondary.fontSize) +
-  typeScale.actionSecondary.letterSpacing * [...text].length;
 /** `metricUnit`: Geist 500 at 12. The reasons, the start line, the photo line. */
 const unitWidth = (text: string) => geist500.width(text, typeScale.metricUnit.fontSize);
 /** `control`: Geist 500 at 14. The AUTO chip's word. */
@@ -58,12 +53,9 @@ const controlWidth = (text: string) => geist500.width(text, typeScale.control.fo
  * from the declared makeup, the same worked by hand]`: the hand-worked number is what a dropped term fails by.
  *  - icons before air: Settings, Home, Take photo, Remote scoring: four 48 dp buttons, three gaps. On a court code that
  *    waits it adds More (Exit's ⋯), last: five buttons, four gaps (272), which the plate row's 278 still holds.
- *  - icons on air, as shipped: Settings, Take photo, Remote scoring: three 48 dp buttons, two gaps. What viewers see
- *    is hidden (the owner's ruling, 2026-10-09), and no cell flexes: the buttons pack from the start, as before air
- *    (StreamScreen.viewerHidden.test.tsx pins it on the rendered tree).
- *  - icons on air with What viewers see built in: Settings, Take photo, Remote scoring and then the peek, which is not
- *    an icon but a labelled button, and the row's remaining width: three 48 dp buttons, three gaps and the least cell
- *    the peek holds. The half still holds it, so the switch can be turned on without a layout change.
+ *  - icons on air: Settings, Take photo, Remote scoring: three 48 dp buttons, two gaps. No cell flexes: the buttons
+ *    pack from the start, as before air (StreamScreen.layout.test.tsx pins it on the rendered tree). The row once held
+ *    a fourth cell, What viewers see, which the owner removed on 2026-12-02; it was narrower than the plate row.
  *  - chips: camera, sound and network, and AUTO when automatic mode is on: the row is one line (it wraps in the
  *    component, but a second line is 44 + 8 dp the 360 dp stack has no room for), so all four sit side by side.
  *  - the plate row: the tally plate and the clock (on air) or the sound meter (before), a cell each, one gap.
@@ -81,14 +73,9 @@ const ROWS = [
     272,
   ],
   [
-    'icons on air as shipped, What viewers see hidden: three buttons',
+    'icons on air: three buttons',
     3 * layout.iconButton + 2 * GAP, // 3 × 48 + 2 × 8
     160,
-  ],
-  [
-    'icons on air with What viewers see built in: three buttons and the peek cell',
-    3 * layout.iconButton + 3 * GAP + layout.peekCell, // 3 × 48 + 3 × 8 + 101
-    269,
   ],
   [
     'chips with AUTO',
@@ -110,8 +97,8 @@ describe('the controls half is as wide as its widest row (owner, 2026-10-08)', (
     expect(width).toBe(worked);
   });
 
-  it('is the widest of the six rows plus the half’s padding either side: 278 + 2 × 16 = 310', () => {
-    expect(ROWS).toHaveLength(6);
+  it('is the widest of the five rows plus the half’s padding either side: 278 + 2 × 16 = 310', () => {
+    expect(ROWS).toHaveLength(5);
     expect(NEEDED).toBe(278);
     expect(layout.controlsHalf).toBe(NEEDED + 2 * layout.controlsPad);
     expect(layout.controlsHalf).toBe(310);
@@ -130,19 +117,17 @@ describe('the controls half is as wide as its widest row (owner, 2026-10-08)', (
   });
 
   // So the derivation below need not count it: whatever the button and the gap, the shipped on-air row is narrower.
-  it('the shipped on-air row is the before-air row less one button and one gap, so it can never govern', () => {
+  it('the on-air row is the before-air row less one button and one gap, so it can never govern', () => {
     const width = (name: string) => ROWS.find((row) => row[0].startsWith(name))?.[1] ?? NaN;
-    expect(width('icons before air') - width('icons on air as shipped')).toBe(
-      layout.iconButton + GAP,
-    );
-    expect(CONTENT - width('icons on air as shipped')).toBe(118);
+    expect(width('icons before air') - width('icons on air')).toBe(layout.iconButton + GAP);
+    expect(CONTENT - width('icons on air')).toBe(118);
   });
 });
 
-// With the shipped cells ONE row governs, so a derivation that dropped any of the other three would read the same.
+// With the shipped cells ONE row governs, so a derivation that dropped any of the other two would read the same.
 // Each row is therefore made the widest in turn, with the others small, and the result worked by hand.
 describe('the derivation takes every row into account (the width is a max, not a sum of what happens to govern)', () => {
-  const SMALL = { peekCell: 0, autoChip: 0, clockCell: 0 };
+  const SMALL = { autoChip: 0, clockCell: 0 };
   const TURNS = [
     // [which row governs, the cells, the result: that row + 2 × 16]
     // The four-button row can never govern: a court code's five buttons, in the same cells, are wider (court stream §6.4).
@@ -150,11 +135,6 @@ describe('the derivation takes every row into account (the width is a max, not a
       'icons before air on a court code (five buttons)',
       { ...layout, ...SMALL },
       5 * 48 + 4 * 8 + 32,
-    ],
-    [
-      'icons on air (three buttons and a 300 dp peek)',
-      { ...layout, ...SMALL, peekCell: 300 },
-      3 * 48 + 3 * 8 + 300 + 32,
     ],
     [
       'chips (three and a 300 dp AUTO)',
@@ -172,9 +152,9 @@ describe('the derivation takes every row into account (the width is a max, not a
     expect(controlsHalfWidth(cells)).toBe(worked);
   });
 
-  it('counted four rows, and the token is the derivation of the shipped cells', () => {
-    expect(TURNS).toHaveLength(4);
-    expect(new Set(TURNS.map((turn) => turn[2])).size).toBe(4);
+  it('counted three rows, and the token is the derivation of the shipped cells', () => {
+    expect(TURNS).toHaveLength(3);
+    expect(new Set(TURNS.map((turn) => turn[2])).size).toBe(3);
     expect(controlsHalfWidth(layout)).toBe(layout.controlsHalf);
   });
 
@@ -185,7 +165,7 @@ describe('the derivation takes every row into account (the width is a max, not a
 });
 
 // ---------------------------------------------------------------------------------------------------------------
-// (B) The three cells that hold text, each the least whole dp that holds its words
+// (B) The two cells that hold text, each the least whole dp that holds its words
 // ---------------------------------------------------------------------------------------------------------------
 
 describe('the clock cell holds the clock at its widest', () => {
@@ -311,45 +291,6 @@ describe('the AUTO chip is as wide as its word needs', () => {
     expect(Math.round(Math.max(...widths) * 10) / 10).toBe(51.8);
     expect(layout.autoChip).toBe(Math.ceil(Math.max(...widths)));
     expect(layout.autoChip).toBe(52);
-  });
-});
-
-describe('the peek cell is the least the peek control holds', () => {
-  // The peek (on air) is the icon row's remaining width: a 1 dp border and 8 dp of padding either side of its label,
-  // the label at most `peekLabelLines` lines and each reason (no picture; the phone hot, D2 §4.2) at most
-  // `peekReasonLines`, every word whole.
-  const padding = 2 * layout.iconBorder + 2 * space.sm;
-  function holds(cell: number): boolean {
-    return LANGUAGES.every(([, dictionary]) => {
-      const label = (dictionary as Dictionary)['stream.peek.label'] ?? '';
-      const reasons = ['stream.peek.unavailable', 'stream.peek.hot'].map(
-        (key) => (dictionary as Dictionary)[key] ?? '',
-      );
-      return (
-        wordsOf(label).every((word) => peekLabelWidth(word) <= cell - padding) &&
-        reasons.every((reason) => wordsOf(reason).every((word) => unitWidth(word) <= cell)) &&
-        linesOf(label, cell - padding, peekLabelWidth) <= layout.peekLabelLines &&
-        reasons.every((reason) => linesOf(reason, cell, unitWidth) <= layout.peekReasonLines)
-      );
-    });
-  }
-  const LEAST = (() => {
-    for (let cell = 0; cell <= 400; cell += 1) if (holds(cell)) return cell;
-    return NaN;
-  })();
-
-  it('is found at 101 dp, with 100 not enough', () => {
-    expect(LEAST).toBe(101);
-    expect(holds(100)).toBe(false);
-    expect(holds(101)).toBe(true);
-    expect(layout.peekCell).toBe(LEAST);
-  });
-
-  it('the cell the half really gives is no narrower: 278 - 3 × 48 - 3 × 8 = 110', () => {
-    const cell = CONTENT - 3 * layout.iconButton - 3 * GAP;
-    expect(cell).toBe(110);
-    expect(cell).toBeGreaterThanOrEqual(layout.peekCell);
-    expect(holds(cell)).toBe(true);
   });
 });
 

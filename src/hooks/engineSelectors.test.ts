@@ -25,7 +25,6 @@ import {
   selectCodeEndedPending,
   selectCourt,
   selectCourtMatchKey,
-  selectDelivery,
   selectDestination,
   selectEndReason,
   selectHoldsOrientation,
@@ -34,7 +33,6 @@ import {
   selectNextLabel,
   selectCourtWaiting,
   selectNextStartMs,
-  selectPlaybackUrl,
   selectScheduledStartMs,
   selectRoundLine,
   selectStarting,
@@ -100,25 +98,6 @@ describe('selectEngineStatus', () => {
     [{ kind: 'ended', reason: 'fatal-error', durationMs: null }, 'failed'],
   ])('%j is %s', (state, status) => {
     expect(selectEngineStatus(snapshot(state))).toBe(status);
-  });
-});
-
-describe('selectDelivery (spec §9: the word the viewer layer waits on)', () => {
-  it('reads native’s delivery word, each of the three, off the telemetry', () => {
-    const words: readonly Telemetry['delivery'][] = ['ok', 'stalled', 'unknown'];
-    const read = words.map((delivery) => selectDelivery(snapshot(LIVE, { delivery })));
-    expect(read).toEqual(['ok', 'stalled', 'unknown']);
-    expect(read).toHaveLength(3);
-  });
-
-  it('reads the word whatever the state is: a hold, a pairing and an idle engine carry one too', () => {
-    const states: readonly SessionState[] = [{ kind: 'idle' }, PAIRING, PAIRED, ARMING, LIVE];
-    for (const state of states)
-      expect([state.kind, selectDelivery(snapshot(state, { delivery: 'stalled' }))]).toEqual([
-        state.kind,
-        'stalled',
-      ]);
-    expect(states).toHaveLength(5);
   });
 });
 
@@ -208,11 +187,9 @@ describe('the pairing and broadcast selectors (D8: the snapshot carries no secre
   it('read the pairing alone while paired', () => {
     const paired = snapshot(PAIRED, {}, { pairing: FAKE_PAIRING });
     expect({
-      playback: selectPlaybackUrl(paired),
       label: selectLabel(paired),
       zone: selectVenueZone(paired),
     }).toEqual({
-      playback: null,
       label: 'Seazn XI v Fake CC',
       zone: 'Europe/London',
     });
@@ -220,22 +197,12 @@ describe('the pairing and broadcast selectors (D8: the snapshot carries no secre
 
   it('read the broadcast over the pairing while one is held', () => {
     const live = snapshot(LIVE, {}, { pairing: FAKE_PAIRING, broadcast: BROADCAST });
-    expect({
-      playback: selectPlaybackUrl(live),
-      label: selectLabel(live),
-    }).toEqual({
-      playback: 'https://video.example/fake/manifest/video.m3u8',
-      label: 'Seazn XI v Fake CC (broadcast)',
-    });
+    expect({ label: selectLabel(live) }).toEqual({ label: 'Seazn XI v Fake CC (broadcast)' });
   });
 
   it('read null with nothing held', () => {
     const idle = snapshot({ kind: 'idle' });
-    expect([selectPlaybackUrl(idle), selectLabel(idle), selectVenueZone(idle)]).toEqual([
-      null,
-      null,
-      null,
-    ]);
+    expect([selectLabel(idle), selectVenueZone(idle)]).toEqual([null, null]);
   });
 
   it('read an empty label or zone (a claim not yet answered) as none', () => {

@@ -3,7 +3,6 @@ import { StyleSheet, View } from 'react-native';
 import { useT } from '@/hooks/useLanguage';
 import { usePhoto } from '@/hooks/usePhoto';
 import type { BlockerKey } from '@/hooks/preflight';
-import type { ViewerCheckView } from '@/hooks/useViewerCheck';
 import type { Viewfinder, ViewfinderAction } from '@/hooks/useViewfinder';
 import type { PhotoOutcome } from '@/services/photoPort';
 import { AudioMeter } from '@/ui/components/AudioMeter';
@@ -13,14 +12,11 @@ import { IconButton } from '@/ui/components/IconButton';
 import { PreflightChips } from '@/ui/components/PreflightChips';
 import { TallyPlate } from '@/ui/components/TallyPlate';
 import { Text } from '@/ui/components/Text';
-import { ViewerPeek } from '@/ui/components/ViewerPeek';
 import { colour, layout, space } from '@/ui/theme/tokens';
 import { typeScale } from '@/ui/theme/type';
 
 type ColumnProps = {
   readonly view: Viewfinder;
-  /** What viewers see; null when it is hidden (`FEATURES.viewerCheck`, the owner's ruling of 2026-10-09): no cell. */
-  readonly viewer: ViewerCheckView | null;
   readonly canLeave: boolean;
   readonly onHome: () => void;
   readonly onSettings: () => void;
@@ -44,7 +40,7 @@ type ColumnProps = {
  * its horizontal padding is the board's, which the half's width is made of.
  */
 export const StreamColumn = memo(function StreamColumn(props: ColumnProps) {
-  const { view, viewer } = props;
+  const { view } = props;
   const photo = usePhoto();
   return (
     <View testID="controls-half" style={styles.half}>
@@ -67,10 +63,6 @@ export const StreamColumn = memo(function StreamColumn(props: ColumnProps) {
       </View>
       <IconRow
         onAir={view.onAir}
-        peekable={view.peekable}
-        shed={view.shed}
-        open={viewer !== null && viewer.kind !== 'idle'}
-        onPeek={viewer === null ? null : viewer.toggle}
         shutter={view.shutter}
         onShutter={photo.take}
         scoring={view.scoring}
@@ -95,9 +87,8 @@ export const StreamColumn = memo(function StreamColumn(props: ColumnProps) {
   );
 });
 
-type IconRowProps = Omit<PeekProps, 'onPeek'> & {
-  /** The view's tap, or null with What viewers see hidden: then the row draws no cell for it. */
-  readonly onPeek: (() => void) | null;
+type IconRowProps = {
+  readonly onAir: boolean;
   readonly shutter: boolean;
   readonly onShutter: () => void;
   readonly scoring: boolean;
@@ -112,14 +103,12 @@ type IconRowProps = Omit<PeekProps, 'onPeek'> & {
 
 /**
  * The icon row (spec §3), 48 dp buttons: Settings in every state, live
- * included (AGENTS §6), then Home whenever leaving is allowed (never on air),
- * and on air What viewers see after Settings. Diagnostics is Settings' (§6).
+ * included (AGENTS §6), then Home whenever leaving is allowed (never on air). Diagnostics is Settings' (§6).
  * Take photo (§8) and Remote scoring (§10) are present or absent, never dimmed, and travel together as the
- * camera-side pair, Remote scoring last of the two: after Home before air, and after Settings on air, ahead of
- * What viewers see. Remote scoring is pressed in while its panel is up (B5).
+ * camera-side pair, Remote scoring last of the two: after Home before air, and after Settings on air. Remote scoring
+ * is pressed in while its panel is up (B5).
  * On a court code that waits, More (Exit's ⋯, court stream §6.4) is last: five buttons, never on air.
- * With What viewers see hidden (the owner's ruling, 2026-10-09) the on-air row ends at Remote scoring, and no cell
- * flexes: the buttons pack from the start, as the four do before air.
+ * The on-air row ends at Remote scoring, and no cell flexes: the buttons pack from the start, as the four do before air.
  * Primitives and stable handlers, so memo skips (M7).
  */
 const IconRow = memo(function IconRow(props: IconRowProps) {
@@ -145,15 +134,6 @@ const IconRow = memo(function IconRow(props: IconRowProps) {
     <View testID="icon-row" style={styles.iconRow}>
       <IconButton glyph="settings" label={t('stream.link.settings')} onPress={props.onSettings} />
       {props.onAir ? camera : null}
-      {props.onPeek === null ? null : (
-        <ColumnPeek
-          onAir={props.onAir}
-          peekable={props.peekable}
-          shed={props.shed}
-          open={props.open}
-          onPeek={props.onPeek}
-        />
-      )}
       {props.canLeave ? (
         <IconButton glyph="home" label={t('stream.home')} onPress={props.onHome} />
       ) : null}
@@ -185,30 +165,6 @@ const PhotoNotice = memo(function PhotoNotice({
     >
       {t(NOTICE_KEY[notice])}
     </Text>
-  );
-});
-
-type PeekProps = {
-  readonly onAir: boolean;
-  readonly peekable: boolean;
-  /** The ladder's first rung (D2 §4.2): any step down disables the view, with its reason. */
-  readonly shed: boolean;
-  readonly open: boolean;
-  readonly onPeek: () => void;
-};
-
-/**
- * What viewers see, on air only, and the row's remaining width. Off, with its reason, when the phone is hot (D2 §4.2)
- * or there is no picture (carry 13). Primitives and a stable handler, so memo skips (M7).
- */
-const ColumnPeek = memo(function ColumnPeek({ onAir, peekable, shed, open, onPeek }: PeekProps) {
-  const { t } = useT();
-  if (!onAir) return null;
-  const reason = shed ? t('stream.peek.hot') : peekable ? null : t('stream.peek.unavailable');
-  return (
-    <View testID="peek-cell" style={styles.peekCell}>
-      <ViewerPeek disabled={shed || !peekable} reason={reason} open={open} onPress={onPeek} />
-    </View>
   );
 });
 
@@ -287,5 +243,4 @@ const styles = StyleSheet.create({
   saved: { color: colour.lime },
   problem: { color: colour.caution },
   iconRow: { flexDirection: 'row', gap: space.sm },
-  peekCell: { flex: 1 },
 });

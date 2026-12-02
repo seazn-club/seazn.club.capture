@@ -1,48 +1,22 @@
-import { createElement, useEffect } from 'react';
-import type { Surfaces, VideoProps, VideoStatus } from '@/services/surfaces';
+import { createElement } from 'react';
+import type { Surfaces } from '@/services/surfaces';
 
 export type FakeSurfaces = Surfaces & {
   /** The preview throwing on every render until `restorePreview`, to reach its own boundary (CD19). */
   crashPreview(): void;
   /** The preview renders again; Show preview then brings it back (I4). */
   restorePreview(): void;
-  /** The Video on screen reporting a player status, as the native player's listener would (spec §9). */
-  videoStatus(status: VideoStatus): void;
-  /** How many Videos have mounted, a remount by key (a retry) included; a re-render is not one. */
-  videoMounts(): number;
 };
 
 /** Plain elements tests can find; `react` only, so node tests can build ports too. Render them to use them. */
 export function createFakeSurfaces(): FakeSurfaces {
-  let reportStatus: ((status: VideoStatus) => void) | null = null;
-  let mounts = 0;
   let previewCrashing = false;
   function Preview() {
     if (previewCrashing) throw new Error('preview crashed');
     return createElement('div', { 'data-testid': 'preview' });
   }
-  function Video({ url, playing, onStatus }: VideoProps) {
-    useEffect(() => {
-      mounts += 1;
-    }, []);
-    // Held only while this Video is on screen: a torn-down player reports nothing.
-    useEffect(() => {
-      reportStatus = onStatus ?? null;
-      return () => {
-        if (reportStatus === onStatus) reportStatus = null;
-      };
-    }, [onStatus]);
-    return createElement('div', {
-      'data-testid': 'viewer-video',
-      'data-url': url,
-      'data-playing': String(playing),
-    });
-  }
   return {
     Preview,
-    Video,
-    videoStatus: (status) => reportStatus?.(status),
-    videoMounts: () => mounts,
     crashPreview: () => {
       previewCrashing = true;
     },

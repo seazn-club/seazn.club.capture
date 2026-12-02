@@ -171,7 +171,7 @@ const base = {
   chipBorder: 2,
   /** Spec §3: icon-row buttons are 48 dp square. */
   iconButton: 48,
-  /** The icon button's hairline outline, GhostButton's and the peek control's. */
+  /** The icon button's hairline outline, GhostButton's. */
   iconBorder: 1,
   /** B5 (owner's board): an icon button whose panel is open has a 2 dp lime outline, in place of the hairline. */
   iconBorderOn: 2,
@@ -197,19 +197,15 @@ const base = {
   controlsPadV: 8,
   controlsColumnGap: 8,
   /**
-   * The three cells of the controls half that hold text, each the least whole dp that holds its words in all four
+   * The two cells of the controls half that hold text, each the least whole dp that holds its words in all four
    * languages, measured from the shipped fonts and the dictionaries by controlsFit.test.ts (which fails by the new
    * number when a string or a type role changes):
    *  - the clock's cell, in the plate row: HH:MM:SS at Barlow Condensed 700 38 in the font's TABULAR figures, which
    *    `tabular-nums` selects and which are wider than its proportional ones (a clock sized from those wrapped in a
    *    browser). The plate beside it (a word of up to 98.5 dp) is narrower.
-   *  - the peek's cell, on air, the icon row's fourth cell when What viewers see is built in (it is hidden as
-   *    shipped, the owner's ruling of 2026-10-09: `FEATURES.viewerCheck`): the label in two lines (`peekLabelLines`)
-   *    and the reason in two (`peekReasonLines`), every word whole.
    *  - the AUTO chip: its word at `control`, 8 dp of padding and a 2 dp border either side.
    */
   clockCell: 135,
-  peekCell: 101,
   autoChip: 52,
   /** Board "Before": the status strip's padding and gap (Q4 A: vertical 8, not the board's 10). */
   stripPadV: 8,
@@ -285,12 +281,6 @@ const base = {
    * fits the smallest half with the title, the hint, Hide and 4 dp to spare (scoringFit.test.ts derives it).
    */
   qrSize: 171,
-  /**
-   * The lines the peek's label and its reason may take in the 120 dp cell at 640 once Remote scoring joined the row:
-   * measured by scoringFit.test.ts, read by it and by viewfinderFit.test.ts.
-   */
-  peekLabelLines: 2,
-  peekReasonLines: 2,
   /** B3 (owner's board): the Remote scoring countdown's track is 6 dp high. */
   scoringBar: 6,
   /** Board "Settings": the Diagnostics card's section column (the section name sits in it). */
@@ -621,7 +611,7 @@ const base = {
 
 /** The cells the controls half's width is made of (`base` holds the shipped ones). */
 type ControlsCells = Readonly<
-  Record<'iconButton' | 'chip' | 'peekCell' | 'autoChip' | 'clockCell' | 'controlsPad', number>
+  Record<'iconButton' | 'chip' | 'autoChip' | 'clockCell' | 'controlsPad', number>
 >;
 
 /**
@@ -629,18 +619,18 @@ type ControlsCells = Readonly<
  * the camera half takes the rest). It is the WIDEST ROW of the half, in any state, plus the half's padding either side:
  *  - icons before air: Settings, Home, Take photo, Remote scoring, four 48 dp buttons and three gaps (216); on a court
  *    code that waits, More (Exit's ⋯) is a fifth, last: five buttons and four gaps (272);
- *  - icons on air: Settings, Take photo, Remote scoring and the peek, three buttons, three gaps and the peek's cell (269),
- *    with What viewers see built in. Hidden, as shipped (the owner's ruling, 2026-10-09), the row is the three buttons
- *    and two gaps (160), narrower than the row before air, so it is not counted; the peek's row is, so the switch can
- *    be turned on with no change of layout;
+ *  - icons on air: Settings, Take photo and Remote scoring, three buttons and two gaps (160), narrower than the row
+ *    before air, so it is not counted (the row once held a fourth cell, What viewers see, which the owner removed on
+ *    2026-12-02);
  *  - chips: camera, sound, network and AUTO, four boxes and three gaps, on ONE line (208);
  *  - the plate row: the tally plate and the clock, a cell each and a gap (278), which governs. The two cells are kept
- *    EQUAL on purpose (the balanced look): the plate's word is narrower than the clock (98.5
- *    against 135), so the content's real need is 269, the icon row on air, and the equal cells cost 9 dp of it (278 - 269).
+ *    EQUAL on purpose (the balanced look): the plate's word is narrower than the clock (98.5 against 135), so the
+ *    content's real need is 272, the court code's five buttons before air, and the equal cells cost 6 dp of it
+ *    (278 - 272).
  * Each row's gap is `space.sm`, as the icon row, the chip row and the plate row set it. Every other line of text in
  * the half (the hold label, its reason, the start line, the photo line, the plate's words) is narrower than the content
  * (controlsFit.test.ts measures each), so it can wrap or not as the vertical budget (viewfinderFit.test.ts) already
- * counts it, and nothing is clipped. controlsFit.test.ts writes the four rows out again from the same atoms and pins the
+ * counts it, and nothing is clipped. controlsFit.test.ts writes the rows out again from the same atoms and pins the
  * sum, and makes each row the widest in turn, so a dropped term fails even while another row governs.
  */
 export function controlsHalfWidth(cells: ControlsCells): number {
@@ -648,7 +638,6 @@ export function controlsHalfWidth(cells: ControlsCells): number {
     4 * cells.iconButton + 3 * space.sm,
     // A court code that waits adds More (Exit's ⋯) to the row before air: five buttons (court stream §6.4).
     5 * cells.iconButton + 4 * space.sm,
-    3 * cells.iconButton + 3 * space.sm + cells.peekCell,
     3 * cells.chip + 3 * space.sm + cells.autoChip,
     2 * cells.clockCell + space.sm,
   );

@@ -1,7 +1,6 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HOLD_MS } from '@/hooks/useHold';
-import type { ViewerCheckView } from '@/hooks/useViewerCheck';
 import type { Viewfinder } from '@/hooks/useViewfinder';
 import en from '@/i18n/en.json';
 import { StreamColumn } from '@/ui/components/StreamColumn';
@@ -10,12 +9,6 @@ import { pressIn, pressOut } from '../../../test/press';
 import { fillOf, heldOnGround } from '../../../test/pressState';
 import { renderWithPorts } from '../../../test/renderWithPorts';
 
-const VIEWER: ViewerCheckView = {
-  kind: 'idle',
-  toggle: vi.fn(),
-  close: vi.fn(),
-  firstFrame: vi.fn(),
-};
 const GREEN = { camera: true, network: true, sound: true };
 /** What StreamScreen hands the icon row; these tests are of the column's own gates, not of leaving. */
 const ICONS = {
@@ -45,8 +38,6 @@ const viewOf = (overrides: Partial<Viewfinder>): Viewfinder => ({
   onAir: false,
   shutter: false,
   scoring: false,
-  peekable: false,
-  shed: false,
   startsAt: null,
   auto: false,
   destination: 'YouTube · Fake CC',
@@ -65,7 +56,7 @@ describe('StreamColumn’s Go live', () => {
 
   it('starts after the hold when paired with nothing blocking', () => {
     const view = viewOf({});
-    renderWithPorts(<StreamColumn view={view} {...ICONS} viewer={VIEWER} />);
+    renderWithPorts(<StreamColumn view={view} {...ICONS} />);
     pressIn(goLive());
     act(() => vi.advanceTimersByTime(HOLD_MS));
     expect(view.start).not.toHaveBeenCalled();
@@ -80,7 +71,7 @@ describe('StreamColumn’s Go live', () => {
     'stays off while the engine is %s, even with every chip green',
     (kind) => {
       const view = viewOf({ kind, plate: 'starting' });
-      renderWithPorts(<StreamColumn view={view} {...ICONS} viewer={VIEWER} />);
+      renderWithPorts(<StreamColumn view={view} {...ICONS} />);
       pressIn(goLive());
       act(() => vi.advanceTimersByTime(HOLD_MS));
       pressOut(goLive());
@@ -91,15 +82,12 @@ describe('StreamColumn’s Go live', () => {
   // A3: Stop ends the broadcast and the pairing, and its label says so.
   // Owner decision 1 (2026-10-05): Stop unpairs only once live; before, it says it stops, and nothing more.
   it('labels Stop for a screen reader as stopping and unpairing once live, as stopping before; Go live keeps its own', () => {
-    const { rerender } = renderWithPorts(
-      <StreamColumn view={viewOf({})} {...ICONS} viewer={VIEWER} />,
-    );
+    const { rerender } = renderWithPorts(<StreamColumn view={viewOf({})} {...ICONS} />);
     expect(goLive()).toBeTruthy();
     rerender(
       <StreamColumn
         view={viewOf({ kind: 'connecting', action: 'stop', onAir: true, plate: 'connecting' })}
         {...ICONS}
-        viewer={VIEWER}
       />,
     );
     expect(screen.getByRole('button', { name: 'Hold to stop' })).toBeTruthy();
@@ -114,7 +102,6 @@ describe('StreamColumn’s Go live', () => {
           plate: 'live',
         })}
         {...ICONS}
-        viewer={VIEWER}
       />,
     );
     expect(screen.getByRole('button', { name: 'Hold to stop and unpair' })).toBeTruthy();
@@ -130,7 +117,7 @@ describe('StreamColumn’s Go live', () => {
       plate: 'connecting',
       statusKey: 'stream.status.connecting',
     });
-    const { rerender } = renderWithPorts(<StreamColumn view={view} {...ICONS} viewer={VIEWER} />);
+    const { rerender } = renderWithPorts(<StreamColumn view={view} {...ICONS} />);
     const control = screen.getByRole('button', { name: en['stream.action.starting'] });
     expect(control.getAttribute('aria-disabled')).toBe('true');
     expect(within(control).getByText(en['stream.action.starting'])).toBeTruthy();
@@ -140,7 +127,7 @@ describe('StreamColumn’s Go live', () => {
     pressOut(control);
     expect(view.start).not.toHaveBeenCalled();
     // Answered: the same control is Go live again.
-    rerender(<StreamColumn view={viewOf({})} {...ICONS} viewer={VIEWER} />);
+    rerender(<StreamColumn view={viewOf({})} {...ICONS} />);
     expect(goLive().getAttribute('aria-disabled')).not.toBe('true');
     // Not reachable through native (Arming retires the start), pinned here: Stop is never worded Starting….
     rerender(
@@ -153,7 +140,6 @@ describe('StreamColumn’s Go live', () => {
           starting: true,
         })}
         {...ICONS}
-        viewer={VIEWER}
       />,
     );
     expect(
@@ -166,11 +152,7 @@ describe('StreamColumn’s Go live', () => {
   // Go live nor Stop (nor the old Scan another); its positive pair is the 'goLive' column above.
   it('offers no hold control when the action is none', () => {
     renderWithPorts(
-      <StreamColumn
-        view={viewOf({ kind: 'ended', action: 'none', plate: 'ended' })}
-        {...ICONS}
-        viewer={VIEWER}
-      />,
+      <StreamColumn view={viewOf({ kind: 'ended', action: 'none', plate: 'ended' })} {...ICONS} />,
     );
     expect(screen.queryByRole('button', { name: /Press and hold|Hold to stop/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Scan another/ })).toBeNull();
@@ -180,13 +162,9 @@ describe('StreamColumn’s Go live', () => {
   it('says the reason it is given, and only once paired', () => {
     const reason = 'stream.blocker.sound' as const;
     const blocked = { blocker: 'sound', reason, preflight: { ...GREEN, sound: false } } as const;
-    const { rerender } = renderWithPorts(
-      <StreamColumn view={viewOf(blocked)} {...ICONS} viewer={VIEWER} />,
-    );
+    const { rerender } = renderWithPorts(<StreamColumn view={viewOf(blocked)} {...ICONS} />);
     expect(screen.getByText('Mic not available')).toBeTruthy();
-    rerender(
-      <StreamColumn view={viewOf({ ...blocked, kind: 'pairing' })} {...ICONS} viewer={VIEWER} />,
-    );
+    rerender(<StreamColumn view={viewOf({ ...blocked, kind: 'pairing' })} {...ICONS} />);
     expect(screen.queryByText('Mic not available')).toBeNull();
   });
 });
@@ -201,7 +179,6 @@ describe('StreamColumn’s icon row (spec §3)', () => {
       onScoringLink={vi.fn()}
       scoringOpen={false}
       onMore={null}
-      viewer={VIEWER}
     />
   );
 
@@ -234,62 +211,39 @@ describe('StreamColumn’s icon row (spec §3)', () => {
     const onHome = vi.fn();
     const handlers = { ...ICONS, onScoringLink, onSettings, onHome };
     const { rerender } = renderWithPorts(
-      <StreamColumn view={viewOf({ scoring: true })} {...handlers} viewer={VIEWER} />,
+      <StreamColumn view={viewOf({ scoring: true })} {...handlers} />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Remote scoring' }));
     expect(onScoringLink).toHaveBeenCalledTimes(1);
     expect(onSettings).not.toHaveBeenCalled();
     expect(onHome).not.toHaveBeenCalled();
     // No pairing held: the button goes and Settings stays, so the absence is not an empty row.
-    rerender(<StreamColumn view={viewOf({ scoring: false })} {...handlers} viewer={VIEWER} />);
+    rerender(<StreamColumn view={viewOf({ scoring: false })} {...handlers} />);
     expect(screen.queryByRole('button', { name: 'Remote scoring' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy();
   });
 
   it('before air it is the last of the row, after Take photo', () => {
-    renderWithPorts(
-      <StreamColumn view={viewOf({ scoring: true, shutter: true })} {...ICONS} viewer={VIEWER} />,
-    );
+    renderWithPorts(<StreamColumn view={viewOf({ scoring: true, shutter: true })} {...ICONS} />);
     expect(rowNames()).toEqual(['Settings', 'Home', 'Take photo', 'Remote scoring']);
   });
 
-  it('on air it follows Take photo and leads What viewers see, and Home is not offered (leaving is not allowed on air)', () => {
+  it('on air it follows Take photo and ends the row at Remote scoring, and Home is not offered (leaving is not allowed on air)', () => {
     renderWithPorts(
       <StreamColumn
         view={viewOf({ onAir: true, action: 'stop', scoring: true, shutter: true })}
         {...ICONS}
         canLeave={false}
-        viewer={VIEWER}
-      />,
-    );
-    expect(rowNames()).toEqual(['Settings', 'Take photo', 'Remote scoring', 'What viewers see']);
-  });
-
-  // The owner's ruling, 2026-10-09: with What viewers see hidden the screen hands the column no viewer, and the on-air
-  // row ends at Remote scoring, a picture to show or not.
-  it('on air with What viewers see hidden (no viewer), it ends the row: no cell is drawn for the view', () => {
-    renderWithPorts(
-      <StreamColumn
-        view={viewOf({ onAir: true, action: 'stop', scoring: true, shutter: true, peekable: true })}
-        {...ICONS}
-        canLeave={false}
-        viewer={null}
       />,
     );
     expect(rowNames()).toEqual(['Settings', 'Take photo', 'Remote scoring']);
-    expect(screen.queryByTestId('peek-cell')).toBeNull();
   });
 
   // B5: the button is pressed in while its panel shows, and only that button.
   it('marks Remote scoring selected while its panel is open, unselected when it is not, and no other button either way', () => {
     const scoringButton = () => screen.getByRole('button', { name: 'Remote scoring' });
     const { rerender } = renderWithPorts(
-      <StreamColumn
-        view={viewOf({ scoring: true, shutter: true })}
-        {...ICONS}
-        scoringOpen
-        viewer={VIEWER}
-      />,
+      <StreamColumn view={viewOf({ scoring: true, shutter: true })} {...ICONS} scoringOpen />,
     );
     expect(scoringButton().getAttribute('aria-selected')).toBe('true');
     const others = () =>
@@ -304,90 +258,10 @@ describe('StreamColumn’s icon row (spec §3)', () => {
         view={viewOf({ scoring: true, shutter: true })}
         {...ICONS}
         scoringOpen={false}
-        viewer={VIEWER}
       />,
     );
     expect(scoringButton().getAttribute('aria-selected')).toBe('false');
     expect(others().every((state) => state === null)).toBe(true);
-  });
-});
-
-describe('the peek cell’s reasons (D2 §4.2, carry 13)', () => {
-  it('says the phone is hot when the ladder shed, ahead of no picture', () => {
-    const view = viewOf({
-      kind: 'publishing',
-      action: 'stop',
-      onAir: true,
-      plate: 'live',
-      peekable: false,
-      shed: true,
-    });
-    renderWithPorts(<StreamColumn view={view} {...ICONS} viewer={VIEWER} />);
-    expect(screen.getByText(en['stream.peek.hot'])).toBeTruthy();
-    expect(screen.queryByText(en['stream.peek.unavailable'])).toBeNull();
-  });
-
-  it('says the phone is hot with the picture there too, and the peek is off', () => {
-    const view = viewOf({
-      kind: 'publishing',
-      action: 'stop',
-      onAir: true,
-      plate: 'live',
-      peekable: true,
-      shed: true,
-    });
-    renderWithPorts(<StreamColumn view={view} {...ICONS} viewer={VIEWER} />);
-    expect(screen.getByText(en['stream.peek.hot'])).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: en['stream.peek.label'] }).getAttribute('aria-disabled'),
-    ).toBe('true');
-  });
-
-  it('says there is no viewer picture on air with no playback URL', () => {
-    const view = viewOf({
-      kind: 'publishing',
-      action: 'stop',
-      onAir: true,
-      plate: 'live',
-      peekable: false,
-    });
-    renderWithPorts(<StreamColumn view={view} {...ICONS} viewer={VIEWER} />);
-    expect(screen.getByText(en['stream.peek.unavailable'])).toBeTruthy();
-  });
-
-  // Hidden (owner ruling, 2026-10-09): neither reason has a cell to stand under, so neither is drawn.
-  it.each([
-    ['hot', { shed: true, peekable: true }],
-    ['no picture', { shed: false, peekable: false }],
-  ] as const)('with What viewers see hidden, gives no reason: %s', (_name, overrides) => {
-    const view = viewOf({
-      kind: 'publishing',
-      action: 'stop',
-      onAir: true,
-      plate: 'live',
-      ...overrides,
-    });
-    renderWithPorts(<StreamColumn view={view} {...ICONS} viewer={null} />);
-    expect(screen.queryByText(en['stream.peek.hot'])).toBeNull();
-    expect(screen.queryByText(en['stream.peek.unavailable'])).toBeNull();
-  });
-
-  it('gives no reason, and reads selected, while the view is open', () => {
-    const view = viewOf({
-      kind: 'publishing',
-      action: 'stop',
-      onAir: true,
-      plate: 'live',
-      peekable: true,
-    });
-    renderWithPorts(
-      <StreamColumn view={view} {...ICONS} viewer={{ ...VIEWER, kind: 'showing' }} />,
-    );
-    const peek = screen.getByRole('button', { name: en['stream.peek.label'] });
-    expect(peek.getAttribute('aria-selected')).toBe('true');
-    expect(peek.getAttribute('aria-disabled')).toBeNull();
-    expect(screen.queryByText(en['stream.peek.hot'])).toBeNull();
-    expect(screen.queryByText(en['stream.peek.unavailable'])).toBeNull();
   });
 });
 
@@ -398,7 +272,7 @@ describe('StreamColumn’s icon row, held', () => {
   it.each([false, true])(
     'on air %s: a held Settings takes the press fill on the half’s night ground',
     (onAir) => {
-      renderWithPorts(<StreamColumn view={viewOf({ onAir })} {...ICONS} viewer={VIEWER} />);
+      renderWithPorts(<StreamColumn view={viewOf({ onAir })} {...ICONS} />);
       const { ground, held, released } = heldOnGround(
         () => screen.getByRole('button', { name: en['stream.link.settings'] }),
         () => screen.getByTestId('controls-half'),

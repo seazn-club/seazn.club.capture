@@ -11,7 +11,8 @@ describe('native dependencies', () => {
   it('carries no WebView', () => {
     expect(Object.keys(pkg.dependencies)).not.toContain('react-native-webview');
     expect(Object.keys(pkg.devDependencies ?? {})).not.toContain('react-native-webview');
-    // Anti-vacuity: this is the app's own manifest, which carries the viewers' video player.
+    // Anti-vacuity: this is the app's own manifest. It still carries expo-video, whose only user, the viewers' video
+    // surface, went with What viewers see (owner, 2026-12-02); dropping the package is a native-dependency decision.
     expect(Object.keys(pkg.dependencies)).toContain('expo-video');
   });
 });

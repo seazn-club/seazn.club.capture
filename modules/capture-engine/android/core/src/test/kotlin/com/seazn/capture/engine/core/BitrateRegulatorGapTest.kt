@@ -109,6 +109,25 @@ class BitrateRegulatorGapTest {
     assertEquals(expected, raises(start, 1_000, 200_000))
   }
 
+  /**
+   * Review 1, m7, ruling C2-6: a cut is still sized from the last 10 clean readings, 10 s at one a second, as before the
+   * 4 s cadence; it now may hold three targets of a climb, not two. Each reading carries the egress expected of the target
+   * it was read at, (target + 128_000) × 115 / 100: 1_872_200 at 1_500_000 (1 s to 5 s), 2_303_450 at 1_875_000 (6 s to
+   * 9 s), 2_626_887 at 2_156_250 (10 s). A backlog at 11 s: a quarter off is 1_617_187; the egress sizing, the mean
+   * (5 × 1_872_200 + 4 × 2_303_450 + 2_626_887) / 10 = 2_120_168, × 80 / 115 = 1_474_899, less 128_000, is 1_346_899,
+   * the deeper, so it binds: what the link carried cleanly in the last 10 s.
+   */
+  @Test
+  fun `a cut right after a 4 s climb is sized from the last 10 s of clean egress, three targets of it (C2-6)`() {
+    var state = BitrateRegulator.sessionStarted()
+    for (t in 1_000L..10_000L step 1_000) {
+      state = BitrateRegulator.next(state, reading(egress = Encode.expectedEgressBps(state.targetBps)), t, Transport.SRT, latency)
+    }
+    assertEquals(2_156_250, state.targetBps)
+    val backlog = LinkSample(0, 0, 1_200, null, Encode.expectedEgressBps(state.targetBps), bytes = 0)
+    assertEquals(1_346_899, BitrateRegulator.next(state, backlog, 11_000, Transport.SRT, latency).targetBps)
+  }
+
   @Test
   fun `a quiet picture still holds, since the 4 s interval must pass the tested gate`() {
     // F-P5-7's gate at 1_500_000: (1_500_000 + 128_000) × 1.15 × 0.7 = 1_310_540, rounded up.

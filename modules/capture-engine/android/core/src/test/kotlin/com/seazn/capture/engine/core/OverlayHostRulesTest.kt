@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
 /**
  * Stage A, Task 6: the score page host's rules, pure. Expected values are the controller's rulings for Task 6 (1: a
  * detach naming a texture the host no longer holds is ignored, an attach replaces; 3: no page loaded, nothing shows;
- * the viewfinder's route is [ViewfinderRoute]'s since Task 7) and spec §6.2.9 (no navigation away; a failure said once per load), never the code's.
+ * the viewfinder's route is [VIEWFINDER_ROUTED], always routed since N68) and spec §6.2.9 (no navigation away; a failure said once per load), never the code's.
  */
 class OverlayHostRulesTest {
   private class Tex(val name: String) {

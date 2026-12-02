@@ -25,35 +25,34 @@ class FrameRepeats {
     data object Idle : Tick
   }
 
-  private var frameAtMs: Long? = null
-  private var repeatAtMs: Long? = null
-  private var stampNs: Long? = null
+  /**
+   * The last camera frame's time, the last stamp drawn, and when the next repeat is due (null until the first): one value,
+   * so no state can hold a frame without a stamp, and nothing in the GL handler's tick can throw (review 1, m5).
+   */
+  private data class Last(val frameAtMs: Long, val stampNs: Long, val repeatAtMs: Long? = null)
+
+  private var last: Last? = null
 
   /** A camera frame at [nowMs] stamped [ptsNs]: true when it is drawn into the encoder, false when a repeat is past it. */
   fun camera(nowMs: Long, ptsNs: Long): Boolean {
-    frameAtMs = nowMs
-    repeatAtMs = null
-    val drawn = stampNs?.let { ptsNs > it } ?: true
-    if (drawn) stampNs = ptsNs
+    val stamp = last?.stampNs
+    val drawn = stamp == null || ptsNs > stamp
+    last = Last(nowMs, if (stamp == null || drawn) ptsNs else stamp)
     return drawn
   }
 
   fun tick(nowMs: Long): Tick {
-    val frameAt = frameAtMs ?: return Tick.Idle
-    val stamp = checkNotNull(stampNs) { "a camera frame always leaves a stamp" }
+    val (frameAt, stamp, repeatAt) = last ?: return Tick.Idle
     if (nowMs - frameAt >= LIMIT_MS) return Tick.Idle
-    val due = repeatAtMs ?: (frameAt + QUIET_MS)
+    val due = repeatAt ?: (frameAt + QUIET_MS)
     if (nowMs < due) return Tick.Wait(due - nowMs)
     val repeat = stamp + EVERY_MS * NS_PER_MS
-    stampNs = repeat
-    repeatAtMs = nowMs + EVERY_MS
+    last = Last(frameAt, repeat, nowMs + EVERY_MS)
     return Tick.Repeat(repeat, EVERY_MS)
   }
 
   fun forget() {
-    frameAtMs = null
-    repeatAtMs = null
-    stampNs = null
+    last = null
   }
 
   companion object {

@@ -96,13 +96,13 @@ class OverlayDriverTest {
     val onAir = MachineRig(descriptor = withOverlay).armed().phase.let { it.withPairing(it.pairing!!.copy(waiting = it.pairing!!.waiting.copy(scoreOverlay = ScoreOverlay(ScoreSource.PHONE, page)))) }
     driver.hold()
     driver.publish(withPage, 0)
-    assertEquals(emptyList(), platform.routes, "routed from the start (RootEncoder copy, item 1): nothing to hand over")
+    assertEquals(listOf(true), platform.routes, "the Hold's hand-over, off air (review 1, m4)")
     driver.publish(onAir, 500)
     driver.publish(onAir, 1_000)
-    assertEquals(emptyList(), platform.routes, "nothing on air")
+    assertEquals(listOf(true), platform.routes, "nothing on air")
     driver.publish(withPage, 1_500)
     driver.publish(withPage, 2_000)
-    assertEquals(listOf(true), platform.routes, "once at the end, and not again")
+    assertEquals(listOf(true, true), platform.routes, "once at the end, and not again")
   }
 
   /**
@@ -119,14 +119,14 @@ class OverlayDriverTest {
     driver.publish(plain, 0)
     driver.publish(onAir, 500)
     driver.publish(onAir, 1_000)
-    assertEquals(emptyList(), platform.routes, "no hand-over before or on air")
+    assertEquals(listOf(true), platform.routes, "the Hold's alone before air, none on air")
     driver.publish(plain, 1_500)
     driver.publish(plain, 2_000)
-    assertEquals(listOf(true), platform.routes, "routed at the end, with no page")
+    assertEquals(listOf(true, true), platform.routes, "routed at the end, with no page")
   }
 
   @Test
-  fun `a page loaded and blanked off air never moves the route`() {
+  fun `a page loaded and blanked off air never moves the route, and each Hold hands it over once`() {
     val plain = assertIs<Phase.Paired>(MachineRig().paired().phase)
     driver.hold()
     driver.publish(withPage, 0)
@@ -136,7 +136,33 @@ class OverlayDriverTest {
     driver.hold()
     driver.publish(withPage, 1_500)
     driver.publish(plain, 2_000)
-    assertEquals(emptyList(), platform.routes, "a page coming and going is no route change")
+    assertEquals(listOf(true, true), platform.routes, "one per Hold: a page coming and going is no route change")
+  }
+
+  /**
+   * Review 1, m4: a first preview set that fell back direct (its input not made within the processor's 500 ms wait) was
+   * rerouted before air by a page's load while the route followed the page. Routed from the start, the Hold hands the
+   * route over once, at its first publish off air, so that preview gets the same second chance; a Hold on air (a rejoin)
+   * waits for the broadcast's end, where it is handed over once.
+   */
+  @Test
+  fun `the Hold hands the route over once, off air, and a Hold on air waits for the broadcast's end`() {
+    val plain = assertIs<Phase.Paired>(MachineRig().paired().phase)
+    val onAir = MachineRig().armed().phase
+    driver.hold()
+    driver.publish(plain, 0)
+    driver.publish(plain, 500)
+    driver.publish(plain, 1_000)
+    assertEquals(listOf(true), platform.routes, "once, at the Hold's first publish")
+    val rejoin = RecordingPlatform()
+    val held = OverlayDriver(rejoin, {}) {}
+    held.hold()
+    held.publish(onAir, 0)
+    held.publish(onAir, 500)
+    assertEquals(emptyList(), rejoin.routes, "never on air")
+    held.publish(plain, 1_000)
+    held.publish(plain, 1_500)
+    assertEquals(listOf(true), rejoin.routes, "once, at the end, for the Hold and the broadcast both")
   }
 
   @Test

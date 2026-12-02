@@ -98,4 +98,42 @@ class FrameRepeatsTest {
     assertTrue(repeats.camera(200, 5_000_000))
     assertEquals(Tick.Repeat(38_000_000, 33), repeats.tick(300))
   }
+
+  /**
+   * Review 1, m5: the tick runs in a GL handler's Runnable, where a throw ends the process on air. In any order of camera
+   * frames, ticks and forgets, nothing throws, and the stamps drawn (a fresh camera frame's or a repeat's) only move
+   * forward between forgets.
+   */
+  @Test
+  fun `in any order of calls nothing throws, and the stamps drawn only move forward`() {
+    val repeats = FrameRepeats()
+    var seed = 7L
+    fun next(bound: Int): Int {
+      seed = seed * 6_364_136_223_846_793_005L + 1_442_695_040_888_963_407L
+      return ((seed ushr 33) % bound).toInt()
+    }
+    var now = 0L
+    var last: Long? = null
+    repeat(20_000) {
+      now += next(60)
+      when (next(10)) {
+        0 -> {
+          repeats.forget()
+          last = null
+        }
+        1, 2, 3 -> {
+          val pts = now * 1_000_000 - next(200) * 1_000_000L
+          if (repeats.camera(now, pts)) {
+            last?.let { assertTrue(pts > it, "a camera stamp behind $it was drawn") }
+            last = pts
+          }
+        }
+        else ->
+          (repeats.tick(now) as? Tick.Repeat)?.let { repeat ->
+            last?.let { assertTrue(repeat.ptsNs > it, "a repeat behind $it") }
+            last = repeat.ptsNs
+          }
+      }
+    }
+  }
 }

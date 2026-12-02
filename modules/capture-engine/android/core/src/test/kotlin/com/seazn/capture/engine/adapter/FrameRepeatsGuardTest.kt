@@ -35,6 +35,9 @@ class FrameRepeatsGuardTest {
     assertTrue("if (!fresh) return@forEach" in frame, "the encoder's timestamps only move forward")
     assertTrue("postRepeat(FrameRepeats.QUIET_MS)" in frame, "the quiet wait starts at each camera frame")
     assertTrue(Regex("""renderer\.render\(\s*ptsNs,""").containsMatchIn(frame), "the camera's draw is stamped as the repeats judged it")
+    // Review 1, m6: a frame not drawn into the encoder is no airtime.
+    val proof = frame.substringAfter("proofFrame(quad,").substringBefore("\n")
+    assertTrue("fresh &&" in proof, "in video only when fresh: $proof")
   }
 
   @Test

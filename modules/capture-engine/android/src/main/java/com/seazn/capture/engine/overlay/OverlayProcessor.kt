@@ -427,8 +427,9 @@ internal class OverlayProcessor(
             }
         }
 
-        // Changed by Seazn (sponsor airtime): this frame's facts, and the capture asked for, after the encoder's frames.
-        proofFrame(quad, quad != null && !isMuted && frameTargets.drawsOn(OverlayOutput.ENCODER) && encoderGate.drawsEncoder(isStreaming()))
+        // Changed by Seazn (sponsor airtime): this frame's facts, and the capture asked for, after the encoder's frames. N70,
+        // review 1 m6: a frame not drawn into the encoder (not fresh) is no airtime.
+        proofFrame(quad, fresh && quad != null && !isMuted && frameTargets.drawsOn(OverlayOutput.ENCODER) && encoderGate.drawsEncoder(isStreaming()))
 
         // Surface, size and transform matrix for JPEG Surface if exists
         if (pendingSnapshots.isNotEmpty()) {

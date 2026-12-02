@@ -70,7 +70,10 @@ class PairingOverlay(
   /** Any thread, at each preview set: the route the session named last. */
   fun routed(): Boolean = routes
 
-  /** The engine's thread, at a broadcast's end (never while one is held): the viewfinder's route, always routed. */
+  /**
+   * The engine's thread, at a broadcast's end and once per Hold off air (never while one is held): the viewfinder's
+   * route, always routed. Each hand-over lets a preview that fell back direct check its route again (N68, review 1 m4).
+   */
   fun route(routed: Boolean) {
     routes = routed
     handOvers.value += 1

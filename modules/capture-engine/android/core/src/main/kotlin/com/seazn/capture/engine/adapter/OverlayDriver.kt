@@ -71,6 +71,9 @@ internal class OverlayDriver(
   /** Whether the last publish found a broadcast held: its end hands the route over again (fix round 2). */
   private var onAir = false
 
+  /** A Hold whose route was not yet handed over: at its first publish off air, or at the broadcast's end (review 1, m4). */
+  private var heldUnrouted = false
+
   /** The policy's word for the snapshot (`pairing.overlay`); OFF with no host. */
   @Volatile
   var word: OverlayWord = OverlayWord.OFF
@@ -79,6 +82,7 @@ internal class OverlayDriver(
   /** `Hold`: the pairing's page host exists from here. */
   fun hold() {
     hosted = true
+    heldUnrouted = true
   }
 
   /** `Release`: the host and its page are gone. The policy starts afresh and nothing is drawn. The route stays routed. */
@@ -153,9 +157,13 @@ internal class OverlayDriver(
     point(last?.takeIf { hosted && !slated }?.targets() ?: OverlayTargets.NONE)
     val ended = onAir && !phase.holdsBroadcast
     onAir = phase.holdsBroadcast
-    // RootEncoder copy, item 1: the viewfinder is always routed, so the route never changes; it is handed over at a
-    // broadcast's end alone, for a glue reroute that found the phone on air and for a kept preview's owed stop and reset.
-    if (ended) platform.overlayRoute(VIEWFINDER_ROUTED)
+    // RootEncoder copy, item 1: the viewfinder is always routed, so the route never changes. It is handed over at a
+    // broadcast's end, for a glue reroute that found the phone on air and for a kept preview's owed stop and reset, and
+    // once per Hold off air (review 1, m4), so a first preview that fell back direct is rerouted before air.
+    if (ended || (heldUnrouted && !onAir)) {
+      heldUnrouted = false
+      platform.overlayRoute(VIEWFINDER_ROUTED)
+    }
   }
 
   private fun point(targets: OverlayTargets) {

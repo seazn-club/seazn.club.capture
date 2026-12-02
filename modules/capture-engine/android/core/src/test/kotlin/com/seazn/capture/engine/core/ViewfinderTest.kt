@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
  * preview target, so the operator sees the score with a `server` source and the video never does. Expected values are
  * the spec's and the coordinator's ruling's, written out, never the code's.
  */
-class ViewfinderRouteTest {
+class ViewfinderRoutedTest {
   // RootEncoder copy, item 1 (owner, 2026-12-02), superseding Task 7 fix round 1's page-keyed route: the camera always
   // previews through the processor, page or none. The driver's hand-overs are OverlayDriverTest's.
   @Test

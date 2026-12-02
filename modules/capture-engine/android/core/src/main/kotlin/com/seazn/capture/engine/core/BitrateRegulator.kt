@@ -213,7 +213,8 @@ object BitrateRegulator {
    * sample over the ratio moves it half the way to it, so a quiet picture turning busy is asked its corrected target
    * within two settled samples (1.15 to a steady 1.5: the output 1.30, then 1.13, then 1.06 times the desired output),
    * where a tenth took 20 s to close 80% of the gap, in the choke class N65 fixes (R-SRRA, 21:16:24). The cost if wrong:
-   * after one busy second the ratio sits high a few seconds, a slightly softer picture, no choke.
+   * after one busy burst the ratio stays high about 15 s, relaxing a tenth a sample (N65), a slightly softer picture,
+   * no choke.
    */
   const val RATIO_RISE_PERCENT = 50
 

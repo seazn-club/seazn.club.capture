@@ -117,38 +117,41 @@ class ForgetTest {
   }
 
   /**
-   * O12 (owner, 2026-11-15): a court's notification carries no Forget, so a tap that lands anyway (posted before the
-   * court was known, or late) is ignored and recorded, and the court stays paired: Exit, which asks first, is the only
-   * way off a court.
+   * O12 (owner, 2026-11-15) kept the notification off a court; the owner's 2026-12-01 ruling ("show leave in
+   * notification bar if court stream is connected but not live") puts Leave on it while the court waits. A court
+   * pairing in Paired with no start awaited leaves exactly as a stream code's Forget does: Idle, unpaired `forgotten`
+   * (JS forgets the saved court code from it and Home shows no panel, as for a Forget), the service released and the
+   * marker written for a process death before JS hears it.
    */
   @Test
-  fun `a late Forget tap on a court pairing is ignored and recorded - the pairing stays Paired`() {
-    val r = Configs.pairRequest()
-    val rig = MachineRig(request = PairRequest(r.code, r.slot, r.token, r.codeUrl, r.heartbeatUrl, r.startUrl, r.language, r.automatic, r.claim, r.environment, court = "Court 2")).paired()
-    val before = rig.phase
-    val commands = rig.send(Input.Forget)
-    assertEquals(before, rig.phase)
-    assertIs<Phase.Paired>(rig.phase)
-    val line = commands.filterIsInstance<Command.Record>().single().entry
-    assertEquals("intent-ignored", line.kind)
-    assertEquals(listOf<Pair<String, Any?>>("intent" to "forget", "phase" to "paired", "court" to true), line.fields)
-    assertTrue(commands.none { it == Command.Release || it is Command.WriteForgotten }, "$commands")
-    assertNull(rig.snapshot.unpaired)
-    // Four questions (1): a second tap is the same.
+  fun `Leave on a court pairing that waits - Idle, unpaired forgotten, released, the marker written`() {
+    val rig = courtRig().paired()
+    val name = rig.phase.pairing!!.name
     rig.send(Input.Forget)
-    assertIs<Phase.Paired>(rig.phase)
-    assertEquals(2, rig.records("intent-ignored").size)
-    assertTrue(rig.sent<Command.WriteForgotten>().isEmpty())
+    assertEquals(Unpaired(UnpairReason.FORGOTTEN, name), assertIs<Phase.Idle>(rig.phase).unpaired)
+    assertEquals(1, rig.sent<Command.Release>().size)
+    assertEquals(name, rig.sent<Command.WriteForgotten>().single().name)
+    assertEquals(UnpairReason.FORGOTTEN, rig.records("unpaired").last().field("reason"))
+    // Four questions (1): a second tap is ignored; one release, one marker. A stream code's second tap names no court.
+    rig.send(Input.Forget)
+    assertEquals(1, rig.sent<Command.Release>().size)
+    assertEquals(1, rig.sent<Command.WriteForgotten>().size)
+    assertEquals(listOf("forget", "idle"), rig.records("intent-ignored").last().let { listOf(it.field("intent"), it.field("phase")) })
+  }
+
+  private fun courtRig(): MachineRig {
+    val r = Configs.pairRequest()
+    return MachineRig(request = PairRequest(r.code, r.slot, r.token, r.codeUrl, r.heartbeatUrl, r.startUrl, r.language, r.automatic, r.claim, r.environment, court = "Court 2"))
   }
 
   /**
-   * P2 review m1: the court is named first. A court tap made while the operator's start is in flight is the same court
-   * tap, so its line names the court too; nothing is released or written either way.
+   * P2 review m1: the court is named first. A court tap made while the operator's start is in flight is not waiting
+   * either (N48's guard holds for a court as for a stream code), so its line names the court; nothing is released or
+   * written.
    */
   @Test
   fun `a court Forget tap while the operator's start is in flight is recorded naming the court`() {
-    val r = Configs.pairRequest()
-    val rig = MachineRig(request = PairRequest(r.code, r.slot, r.token, r.codeUrl, r.heartbeatUrl, r.startUrl, r.language, r.automatic, r.claim, r.environment, court = "Court 2")).paired()
+    val rig = courtRig().paired()
     rig.hear("waiting")
     rig.ready()
     rig.send(Input.Start)

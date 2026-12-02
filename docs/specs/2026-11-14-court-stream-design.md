@@ -33,7 +33,7 @@ Start and stopped after its result, with the phone untouched all day.
 | O8 | That QR shows only on a tap, never by itself | "someone tap" |
 | O9 | A court link's destination must be a connected YouTube account (a broadcast per session); a plain stream key is not offered for courts, since YouTube may join back-to-back matches into one video | "all 3 Ok" (to the controller's rec) |
 | O10 | A tap always shows the court's **next** called match's scoring QR, streamed or not | "all 3 Ok" |
-| O12 | The notification's one-tap Forget is hidden on court pairings; Exit (which asks first) is the only way off a court | "yes" (2026-11-15, to the controller's rec) |
+| O12 | The notification's one-tap Forget is hidden on court pairings; Exit (which asks first) is the only way off a court. **Superseded for the notification only by O17** | "yes" (2026-11-15, to the controller's rec) |
 | O13 | The server refuses a court code from an app build without court support, with a refusal old builds already show ("Not valid for streaming"). Revised 2026-11-19 (N46, web #1265): a claim beat from a build below `COURT_MIN_APP_VERSION` is answered 426 `app_outdated`; the phone unpairs with `app-outdated` and Home says "Update the app" (§6.2) | "yes" (2026-11-15, to the controller's rec) |
 | O11 | O2 supersedes the web Match Day design §8's court-idle card; that web spec is amended to match | "all 3 Ok" |
 
@@ -125,7 +125,7 @@ Beat answers (`contracts/capture-beat.v1.json`):
 
 Auto start on a court code ignores the per-fixture `auto_stream` flag: the Stream switch is the
 organiser's decision **(my call)**. The phone's own automatic switch (phone Settings, default on)
-still applies (A4); off, the waiting screen says "Automatic off" and the volunteer's hold starts
+still applies (A4); off, the waiting screen says "Auto off — start and stop by hand" (owner, 2026-12-01) and the volunteer's hold starts
 it.
 
 ### 5.4 Ending a match's video
@@ -299,3 +299,7 @@ Resolved 2026-11-14: Q1 → O11. Remaining:
 **Controller's ruling (2026-11-16, applying O14's intent):** a linked court that is free lists its whole queue on the desk, each row with its Stream switch (the "Due here next" match once), so the day's matches can be switched on in the morning. An unlinked free court is unchanged (Match Day §7).
 
 **Staging infrastructure (device check, 2026-11-16):** the composed path needs Cloudflare Access bypasses for `/api/internal/relay/*` (the runner's calls back), `/overlay/*` and `/_next/static/*` (the compositor's overlay page). Production needs the same check before its first composed stream.
+
+**O17 (owner, 2026-12-01: "show leave in notification bar if court stream is connected but not live", to the controller's rec):** a court pairing's notification carries one action, **Leave**, while the pairing is connected and waiting (Paired, nothing live, no start in flight or awaited). It supersedes O12 for the notification only: Home's Continue card still carries no Forget, and Exit (⋯, which asks first) stays. A tap has no confirmation (a notification cannot ask, as R7) and acts as a stream code's Forget does: native unpairs, releases the service and the wake lock and writes the durable marker, so a process death before JS hears it still reads `unpaired.reason: forgotten`; JS forgets the saved court code from that reason, as it does for any Forget, and Home shows no panel. Any other phase removes the action, and a late tap, or one while the operator's start is in flight or awaiting a beat (N48), is ignored and recorded with `court: true`. The label is the dictionary's `stream.notification.leave` (Leave, Salir, Quitter, Verlaten); a stream code's stays Forget.
+
+**Refused start on a court (owner, 2026-12-01, R-VQTS: "yes make the line change"):** a court's `no_match` refusal (the operator held Go live before the match was in play) is not a failure: the server starts the match by itself when it goes in play (§5.3). The status line is the routine "Waiting for the match — starts by itself" (`stream.status.courtWaitingForMatch`), below every line that outranks a calm one (a failure end, no destination, Automatic off, the server's `autoRefusal`), until the next start clears the refusal. A stream code's `no_match` and every other refusal word keep their urgent lines. In the same ruling (owner: "say that auto is off so match start and stop manually") the Automatic off line now says "Auto off — start and stop by hand" (`stream.status.courtAutomaticOff`).

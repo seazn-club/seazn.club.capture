@@ -99,7 +99,7 @@ describe.each([
   ['fr', fr],
   ['nl', nl],
 ] as const)('%s court waiting lines', (_lang, dictionary: Readonly<Record<string, string>>) => {
-  it('has the nine stream.status.court* keys, each within 48 characters filled with the widest values', () => {
+  it('has the ten stream.status.court* keys, each within 48 characters filled with the widest values', () => {
     const keys = Object.keys(dictionary).filter((key) => key.startsWith('stream.status.court'));
     expect(keys.sort()).toEqual([
       'stream.status.courtAutomaticOff',
@@ -111,6 +111,7 @@ describe.each([
       'stream.status.courtNone',
       'stream.status.courtRefusedDestination',
       'stream.status.courtStartRetrying',
+      'stream.status.courtWaitingForMatch',
     ]);
     for (const key of keys) expect(fill(dictionary[key] ?? '').length).toBeLessThanOrEqual(48);
   });

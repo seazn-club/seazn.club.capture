@@ -256,8 +256,12 @@ const CALM_ENDS: ReadonlySet<LastEnd> = new Set<LastEnd>([
  */
 function pairedKey(snapshot: EngineSnapshot): StatusKey {
   if (selectStarting(snapshot)) return GOING_LIVE.operator;
-  if (snapshot.refusal !== null) return REFUSED[snapshot.refusal];
   const court = selectCourt(snapshot) !== null;
+  // Owner, 2026-12-01 (R-VQTS): on a court the server starts the match by itself once it is in play, so its no_match
+  // refusal is a wait, not a failure. It says so below, after everything that outranks a calm line; any other refusal,
+  // and every refusal on a stream code, is the table's.
+  const waitsForMatch = court && snapshot.refusal === 'no_match';
+  if (snapshot.refusal !== null && !waitsForMatch) return REFUSED[snapshot.refusal];
   const { lastEnd } = snapshot;
   if (lastEnd !== null && !(court && CALM_ENDS.has(lastEnd))) return LAST_END[lastEnd];
   if (!selectHeard(snapshot)) return 'stream.status.pairing';
@@ -266,6 +270,7 @@ function pairedKey(snapshot: EngineSnapshot): StatusKey {
   if (snapshot.pairing?.automatic === false) return 'stream.status.courtAutomaticOff';
   const autoRefusal = snapshot.pairing?.autoRefusal ?? null;
   if (autoRefusal !== null) return AUTO_REFUSED[autoRefusal];
+  if (waitsForMatch) return 'stream.status.courtWaitingForMatch';
   return nextKey(snapshot) ?? 'stream.status.courtNone';
 }
 
@@ -350,6 +355,8 @@ export const LINE_TIER: Readonly<Record<LineKey, LineTier>> = {
   'stream.status.refusedCredit': 'urgent',
   'stream.status.refusedEntitlement': 'urgent',
   'stream.status.refusedNoMatch': 'urgent',
+  // Owner, 2026-12-01: a court's no_match is a wait, and the server starts the match by itself.
+  'stream.status.courtWaitingForMatch': 'routine',
   'stream.status.refusedUnknown': 'urgent',
   'stream.status.startFailed': 'urgent',
   'stream.status.startRetrying': 'urgent',

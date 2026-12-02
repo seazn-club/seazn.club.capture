@@ -776,8 +776,11 @@ D2 §4.1, which stands for the reason it was made: no second render path).
   each buffer's first sample and filling a lost gap with silence (N66). It is
   read on a thread of its own (`seazn-mic`, urgent-audio priority) into a 4 s
   queue (`MicQueue`) from a 500 ms recording, never on the audio encoder's
-  input path, which only takes, waiting two reads at most, so a stalled
-  encoder or muxer never leaves the mic unread (N71).
+  input path, which only takes, waiting two reads (or the platform's minimum
+  buffer; the first take after a start, up to 500 ms), so a stalled encoder
+  or muxer never leaves the mic unread. Never two readers on one recording,
+  and a reader still in its read frees the recording itself (`MicReaders`;
+  N71).
 
 **Degradation ladder — in this order, never reordered (D2 §4.2):**
 

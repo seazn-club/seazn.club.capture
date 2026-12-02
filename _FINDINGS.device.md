@@ -2295,8 +2295,8 @@ into, shows the camera's last picture.
 
 **Status:** built (RootEncoder copy, the mic reader; the owner approved copying RootEncoder's approach, 2026-12-02), on
 `fix/regulator-overshoot`. Device round pending.
-**Where:** core `MicQueue` · `MicPlan` · `MicRead` · `AudioClock.countLost` · `ClockedMicSource` (`MicReader`) ·
-`src/scrub/allow-list.json` (`lost`, `audio-gap`) · AGENTS §8
+**Where:** core `MicQueue` · `MicPlan` · `MicRead` · `MicReading` · `MicReaders` · `AudioClock.countLost` ·
+`ClockedMicSource` · `VendorLines` · `src/scrub/allow-list.json` (`lost`, `count`, `audio-gap`, `vendor-log`) · AGENTS §8
 
 **Seen:** R-489H (build 1580; Perfetto and the development-only TS tap): at the lock, the unlock and Home every core ran
 at 100% and ART's garbage collector held locks while short of CPU (4.4 s at the lock). The video output thread stalled
@@ -2347,8 +2347,30 @@ from), with our stamps.
   interrupted, which silence would only hide, and its fill would crowd the 4 s queue. A 1,024-frame silence buffer puts
   2 s at 94 buffers, under its 256.
 
+**Review 1 (the controller's rulings, 2026-12-02):**
+
+- I1, never two readers on one recording: the loop is core's (`MicReading`, behind a `MicRecording` port, JVM-tested,
+  M5) and asks its flag before every read. A stopped reader is kept until it ends (`MicReaders`): a start waits for it
+  at most 1 s (`START_JOIN_MS`) and fails rather than start a second; a release frees the recording only once its reader
+  has ended, else the reader frees it after its last read, so nothing reads or stamps a freed recording. A stop whose
+  200 ms wait times out is a `vendor-log` line ("The microphone reader still reads after 200 ms").
+- I2: the reader catches anything thrown, keeps it, and ends; the encoder's next empty take throws "The microphone reader
+  ended: <class>", as StreamPack's own source failure would surface. A refused urgent-audio priority is one
+  `vendor-log` line a process, and the reader reads at its thread's own priority.
+- I3: the first take after a start waits up to 500 ms or until the first read lands (`MicPlan.startWaitNanos`), so a
+  start or a reconnect normally hands the encoder no empty pts-0 buffer.
+- M1: `VendorLines` writes a run of identical lines (level, tag, message, throwable class) once per 10 s; the first line
+  after the window carries `count`, the lines it stands for (an existing key, its reason added). Lines held at a run's
+  very end are said only by the next identical line.
+- M2: a take waits two reads or the platform's minimum buffer, whichever is longer (a HAL with long periods or bursts
+  asks a longer minimum). The granted 500 ms is the backlog, not a period, so it is not the bound.
+- M4: a codec input buffer under one frame throws `IllegalArgumentException` ("Input buffer under one frame"), never
+  "no audio". It cannot be checked at configure: the codec's buffers are made after the source's configure.
+
 **Device-only:** that the reader keeps reading through a lock, an unlock and Home (the trace: `seazn-mic` running while
 the encoder's threads stall; no `BIRecord timeDiffMs` over 500), that the tap shows no audio hole and A/V within ±20 ms
 at each edge, that Cloudflare drops nothing, that a stop no longer waits in `getRecordingState` and a reconnect no
-longer says "Unknown audio record error: 0", how often the empty take's `vendor-log` line fires at an edge, and the
-buffer each phone grants for 500 ms. The round: N66's, with `audio-gap`'s `lost` read at each edge.
+longer says "Unknown audio record error: 0", how often the empty take's `vendor-log` line fires at an edge and in
+steady state (its `count`), the number of "No microphone audio within the take's wait" lines at each start (expected
+none), the first audio PTS against the first video PTS, whether "The microphone reader still reads after 200 ms" ever
+appears, and the buffer each phone grants for 500 ms. The round: N66's, with `audio-gap`'s `lost` read at each edge.

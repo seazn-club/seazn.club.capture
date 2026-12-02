@@ -61,6 +61,7 @@ import io.github.thibaultbee.streampack.core.pipelines.utils.HandlerThreadExecut
 import io.github.thibaultbee.streampack.core.utils.InternalStreamPackApi
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.suspendCancellableCoroutine
 
@@ -160,9 +161,16 @@ internal class OverlayProcessor(
             SurfaceInput(Surface(surfaceTexture), surfaceTexture).also { surfaceInputs.add(it) }
         }
 
-        // Changed by Seazn (N66, review I1): StreamPack calls this on its default dispatcher, the streamer's looper, where
-        // both codecs' events arrive: bounded as [previewInput] is, so a stuck GL thread fails the call, never the looper.
-        return future.get(GL_WAIT_MS, TimeUnit.MILLISECONDS).surface
+        // Changed by Seazn (N66, review I1, fix round 2 N1): StreamPack calls this on its default dispatcher, the
+        // streamer's looper, where both codecs' events arrive, and on every build: a backstop of its own, longer than any
+        // GL wait a saturated phone showed (433 ms at a lock), so a slow GL thread still builds and a stuck one fails the
+        // call, never holds the looper. When it fires it is said, as a `vendor-log` line (StreamPack's Logger, ours).
+        return try {
+            future.get(INPUT_BACKSTOP_MS, TimeUnit.MILLISECONDS).surface
+        } catch (e: TimeoutException) {
+            Logger.e(TAG, "Input surface not made within $INPUT_BACKSTOP_MS ms", e)
+            throw e
+        }
     }
 
     override fun removeInputSurface(surface: Surface) {
@@ -785,6 +793,9 @@ internal class OverlayProcessor(
 
         // Changed by Seazn: how long a caller off the GL thread waits for it (the preview input, the viewfinder's hide).
         private const val GL_WAIT_MS = 500L
+
+        // Changed by Seazn (N66, fix round 2 N1): the input surface's wait, a backstop for the build, not a fail-fast.
+        private const val INPUT_BACKSTOP_MS = 5_000L
 
         /** Runs a future's listener on the thread that completes it (the GL thread), which only resumes a coroutine. */
         private val DIRECT = Executor { it.run() }

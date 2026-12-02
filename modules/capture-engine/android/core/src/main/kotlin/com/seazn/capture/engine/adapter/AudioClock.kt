@@ -12,8 +12,11 @@ package com.seazn.capture.engine.adapter
  * `framesReadBefore` counts frames read since the recording's start ([restart]): AOSP's `AudioRecord::start` zeroes
  * the client's frames read and rebases the server position onto it, and the position counts only frames released to
  * the client, so frames the mic lost to an overrun are not counted and the next buffer's `t_first` lands after them:
- * the gap. A backlog larger than the recording's buffer and this read is no stamp: the mic cannot hold more, so the
- * position did not count from zero at the start (review M4, the guard on that AOSP reading). A stamp at or before the
+ * the gap. A backlog over max(the recording's buffer and this read, 2 s) is no stamp, and is counted: the position
+ * did not count from zero at the start (review M4, the guard on that AOSP reading), which carries a whole earlier
+ * recording, seconds to minutes. A read delayed at a lock or Home holds up to about 1 s of real backlog, and the
+ * recording may hold more than the size asked for, so the bound is never the buffer alone (the controller's ruling on
+ * re-review N2, fix round 2). A stamp at or before the
  * previous one moves to the previous end; a buffer with no usable timestamp continues from the previous end, counted in
  * frames from the last real stamp so a buffer of 2 048 frames (42 666.67 µs) never drifts (review M5); the first one,
  * with nothing before it, ends at the monotonic now. "Buffer" below is the normal read, the largest one seen (review M2:
@@ -41,10 +44,14 @@ class AudioClock(
     data class SilenceFirst(val silentPtsUs: List<Long>, val silentBytes: Int, val ptsUs: Long) : Next
   }
 
-  /** Since the last report: the silence filled, in ms, the gaps it filled, and the gaps over [MAX_FILL_US] left. */
-  data class GapReport(val filledMs: Long, val count: Int, val lost: Int)
+  /**
+   * Since the last report: the silence filled, in ms, the gaps it filled, the gaps left unfilled, and the stamps refused
+   * for a backlog over [maxBacklogFrames].
+   */
+  data class GapReport(val filledMs: Long, val count: Int, val lost: Int, val dropped: Int = 0)
 
   private val bufferFrames = (bufferBytes / bytesPerFrame).toLong()
+  private val twoSecondsFrames = 2L * sampleRate
   private var framesRead = 0L
   private var previousPtsUs: Long? = null
 
@@ -58,6 +65,7 @@ class AudioClock(
   private var filledUs = 0L
   private var filled = 0
   private var lost = 0
+  private var dropped = 0
   private var reportedAtMs: Long? = null
 
   /** A new recording: its frames count from zero and nothing came before its first buffer. The tally stays. */
@@ -103,24 +111,32 @@ class AudioClock(
   /** What is held, at once, whatever the minute: a stop or a release says it (review M3). Null when nothing is held. */
   @Synchronized
   fun flush(nowMs: Long): GapReport? {
-    if (filled == 0 && lost == 0) return null
-    val report = GapReport(filledUs / 1_000, filled, lost)
+    if (filled == 0 && lost == 0 && dropped == 0) return null
+    val report = GapReport(filledUs / 1_000, filled, lost, dropped)
     filledUs = 0
     filled = 0
     lost = 0
+    dropped = 0
     reportedAtMs = nowMs
     return report
   }
 
   /**
    * Null when the position is behind the frames already read with this one (no mic captures fewer than were read), or
-   * further ahead of them than the recording's buffer and this read hold (no mic holds more).
+   * further ahead of them than [maxBacklogFrames] (the position carries an earlier recording): that one is counted.
    */
   private fun firstSampleUs(stamp: Stamp, frames: Long): Long? {
     val backlog = stamp.framePosition - framesRead
-    if (backlog < frames || backlog > bufferFrames + frames) return null
+    if (backlog < frames) return null
+    if (backlog > maxBacklogFrames(frames)) {
+      dropped += 1
+      return null
+    }
     return (stamp.nanoTime - backlog * 1_000_000_000L / sampleRate) / 1_000
   }
+
+  /** The most backlog a real stamp has: the recording's buffer and this read, or 2 s of frames when that is more. */
+  private fun maxBacklogFrames(frames: Long): Long = maxOf(bufferFrames + frames, twoSecondsFrames)
 
   private fun previousEndUs(): Long = anchorUs + usOf(framesSinceAnchor)
 

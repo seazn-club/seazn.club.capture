@@ -60,10 +60,12 @@ StreamPack version; any JS, snapshot or contract change.
   buffers of the normal size stamped from the previous end, before the real buffer is given out. A gap
   longer than 2 s is not filled (the stream is reconnecting or stopped; the session's own rules apply),
   and is recorded.
-- **Record:** at most one `audio-gap {ms, count, lost}` line a minute, like `overshoot` (N65), and one at
-  a stop or a release for what is held: `ms` the silence filled, `count` the gaps filled, `lost` the gaps
-  left unfilled (over 2 s, or over 256 buffers) (amended after review 1, M1, M3: the record's keys must be the contract's listed keys,
-  and `filledMs` is not one; N66). No credential, no snapshot field.
+- **Record:** at most one `audio-gap {ms, count, lost, dropped}` line a minute, like `overshoot` (N65),
+  and one at a stop or a release for what is held: `ms` the silence filled, `count` the gaps filled,
+  `lost` the gaps left unfilled (over 2 s, or over 256 buffers), `dropped` the stamps refused for a
+  backlog over max(the recording's buffer and the read, 2 s) (amended after review 1, M1, M3, and fix
+  round 2, N2: the record's keys must be the contract's listed keys, and `filledMs` is not one; N66).
+  No credential, no snapshot field.
 
 ## Proof
 

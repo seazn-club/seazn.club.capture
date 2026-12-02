@@ -203,13 +203,33 @@ class AudioClockTest {
   }
 
   @Test
-  fun `a backlog over the recording's buffer and this read is no stamp`() {
+  fun `a backlog over 2 s is no stamp, and is counted`() {
     // Were AudioRecord.start not to count from zero, the second recording's position would carry the first's frames:
-    // its backlog would be larger than the mic can hold. A 40 ms buffer and a 20 ms read hold at most 2 880 frames.
-    val atMost = clock(now = 5_000_000_000)
-    assertEquals(1_000_000L - 60_000L, real(atMost.next(ms20, Stamp(1_000_000_000, 2_880))), "2 880 frames back: a stamp")
+    // seconds to minutes of them. A read delayed at a lock or Home holds up to about 1 s, real (fix round 2, ruling on
+    // review N2): so the bound is 2 s of frames, 96 000 at 48 kHz, or the buffer and the read when that is more.
+    val atBound = clock(now = 5_000_000_000)
+    assertEquals(8_000_000L, real(atBound.next(ms20, Stamp(10_000_000_000, 96_000))), "96 000 frames back: a stamp")
+    assertNull(atBound.flush(0), "and nothing counted")
     val over = clock(now = 5_000_000_000)
-    assertEquals(4_980_000L, real(over.next(ms20, Stamp(1_000_000_000, 2_881))), "2 881: none, so the monotonic now")
+    assertEquals(4_980_000L, real(over.next(ms20, Stamp(10_000_000_000, 96_001))), "96 001: none, so the monotonic now")
+    assertEquals(GapReport(filledMs = 0, count = 0, lost = 0, dropped = 1), over.flush(0), "the refusal is recorded")
+  }
+
+  @Test
+  fun `a 1 s backlog at a focus edge stamps true`() {
+    val clock = clock()
+    assertEquals(1_000_000L, real(clock.next(ms20, Stamp(1_020_000_000, 960))))
+    // The next read is 1 s late: the mic holds 49 920 frames (1.04 s) past those read, the newest captured at 2.065 s,
+    // so this buffer's first sample is at 1.025 s, 5 ms after the previous end (jitter, no gap): its own stamp, not the
+    // fallback's 1.02 s.
+    assertEquals(1_025_000L, real(clock.next(ms20, Stamp(2_065_000_000, 960 + 49_920))))
+    assertNull(clock.flush(0))
+  }
+
+  @Test
+  fun `a buffer larger than 2 s raises the bound to the buffer and the read`() {
+    val clock = clock(now = 5_000_000_000, bufferBytes = 144_000 * 4) // 3 s
+    assertEquals(6_980_000L, real(clock.next(ms20, Stamp(10_000_000_000, 144_960))), "3 s and 20 ms back: a stamp")
   }
 
   @Test

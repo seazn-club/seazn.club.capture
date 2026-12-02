@@ -129,7 +129,7 @@
     "bytes": "JS: record.send, the size of the body Send record to Seazn sent or would have sent (R3); native: encoder-dump, the bytes the dump wrote; srt-stats, SRT's send buffer in bytes at the reading, left out when there is none (N62); ts-pad, the bytes the pad added on the connection (N57)",
     "camera": "native: readiness, whether the camera has frames",
     "counted": "native: connect-failed and dropped, whether the failure counted toward a fallback",
-    "dropped": "native: bitrate, the sender's dropped packets since the reading before (R-990P); link-stuck, at the reading judged stuck; srt-gate, the SRT packets the start gate dropped on its connection (N55); srt-stats, the sender's drops over the line's span, libsrt's too-late ones and a full send buffer's (N62)",
+    "dropped": "native: bitrate, the sender's dropped packets since the reading before (R-990P); link-stuck, at the reading judged stuck; srt-gate, the SRT packets the start gate dropped on its connection (N55); srt-stats, the sender's drops over the line's span, libsrt's too-late ones and a full send buffer's (N62); audio-gap, the microphone's timestamps refused since its last line, their backlog over what a mic holds (N66)",
     "egressBps": "native: bitrate, the egress the move was decided on, or null: a cut's reading, and a raise's interval mean that passed F-P5-7's gate (review of #23); bitrate-held, the mean egress of the interval the gate held, or null when none of its readings measured any (R-990P); link-stuck, at the reading judged stuck; srt-stats, the bits sent a second over the line's span, or null for a span of 0 (N62)",
     "encodeListed": "native: preview-size, whether the camera lists the encode's own size (1280 x 720) among the sizes StreamPack's PreviewView chooses from",
     "exitAtMs": "native: previous-session-lost, when the process exited (epoch ms), or null",
@@ -175,7 +175,7 @@
   },
   "kinds": {
     "armed": "native: the code answered open and the session is armed",
-    "audio-gap": "native: the microphone lost audio and the gap was filled with silence stamped in it, or was over 2 s and left, at most one line a minute: ms, the silence filled; count, the gaps filled; lost, the gaps left (N66)",
+    "audio-gap": "native: the microphone lost audio and the gap was filled with silence stamped in it, or was over 2 s and left, at most one line a minute and one at a stop: ms, the silence filled; count, the gaps filled; lost, the gaps left; dropped, the stamps refused for a backlog over 2 s (N66)",
     "automatic": "native: the operator switched automatic start",
     "beat-interval": "native: the beat cadence changed (plan D §3.4), with the gap since the beat before",
     "beats": "native: one minute's beats: how many went, how many failed, and the last answer word (plan D §3.4)",

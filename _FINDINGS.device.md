@@ -2153,8 +2153,10 @@ backlog of unread audio moves every later stamp.
    runs once per audio frame there. The other media paths keep StreamPack's own dispatchers at stall fix A's
    priorities, and the RTMP endpoint's scope, where its FLV-tag loop runs, has a `default` of its own
    (`RtmpDispatcherProvider`, `Dispatchers.Default`, as before N66). Nothing of ours blocks the looper (I1): the overlay
-   processor's snapshot suspends until the GL thread answers, never `get()`, and its input surface waits at most
-   500 ms, as the preview input does. A cancelled build releases its streamer before its looper is quit (M8). It is
+   processor's snapshot suspends until the GL thread answers, never `get()`, and its input surface, made on every
+   build, waits at most 5 s, a backstop past any GL wait the trace saw (433 ms at a lock), never the preview's 500 ms
+   fail-fast, which would fail a rebuild at a lock (re-review N1, fix round 2); when it fires it is a `vendor-log`
+   line. A cancelled build releases its streamer before its looper is quit (M8). It is
    quit once, after the streamer's release, or when a
    build fails. The design named the encoders' own dispatchers for the looper; they are not where the codecs are made,
    so they stay StreamPack's and are only watched: every codec callback dispatches onto them at once, so the
@@ -2169,8 +2171,10 @@ backlog of unread audio moves every later stamp.
    first, with nothing before it, ends at the monotonic now); a gap over max(1.5 × buffer, 30 ms) and up to 2 s is
    filled with silent buffers stamped from the previous end, before the real one; a longer one is left (`AudioClock`).
    Review 1 sharpened it: the silence is the normal read's size, the largest read seen, never a short read's, and at
-   most 256 buffers a gap, else the gap is left (M2); a backlog larger than the recording's buffer and the read is no
-   stamp, the guard on the AOSP reading above (M4); with no timestamp the end is counted in frames from the last real
+   most 256 buffers a gap, else the gap is left (M2); a backlog over max(the recording's buffer and the read, 2 s of
+   frames) is no stamp, the guard on the AOSP reading above (M4), since a read delayed at a lock holds up to about 1 s
+   of real backlog (the controller's ruling on re-review N2, fix round 2), and each is counted as `dropped` in the
+   `audio-gap` line; with no timestamp the end is counted in frames from the last real
    stamp, so 2,048-frame buffers do not drift (M5); the order the silence and the held-back read go out in is
    `SilenceQueue`'s (M7). At most one `audio-gap {ms, count, lost}` line a minute, and a stop or a release says what is
    held (M3).
@@ -2190,5 +2194,11 @@ the cases that exercise it.
 holes close and that A/V holds within ±20 ms (the tap), that Cloudflare loses nothing at a lock, an unlock or Home,
 and that the snapshot's and the input surface's waits never hold the looper (no JVM test reaches them: GL). The round:
 live; lock 20 s; wait 30 s; Home 20 s; wait 30 s; two shade pulls; Take photo on air twice; a camera switch on air;
-Stop; a second broadcast in one pairing (the stamps after a restart, M4), with the tap reading audio holes throughout
-and the trace showing the meter's per-frame work on `media-default`.
+Stop; a second broadcast in one pairing (the stamps after a restart, M4), with the tap reading audio holes throughout,
+the trace showing the meter's per-frame work on `media-default`, `audio-gap`'s `dropped` read at each edge, and the
+`capture-rebuilt` lines read for a rebuild at a lock.
+
+**Open:** the overlay processor's constructor still waits for `renderer.init` with no bound (`future.get()`), on
+`default` through StreamPack's `buildSurfaceProcessor`. Harmless at a build, before any codec exists; it would hold the
+looper only if StreamPack rebuilt the processor while a codec runs, which 3.2.1 does not today (re-review, out of
+scope; left for a later change).

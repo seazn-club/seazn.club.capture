@@ -1314,7 +1314,12 @@ class GlueRulesTest {
     assertTrue(".get(" !in snapshot.substringBefore("future.addListener("), "never a blocking get() on the looper")
     assertTrue("suspendCoroutine " !in snapshot, "never StreamPack's blocking shape")
     val input = body(overlay, "override fun createInputSurface(")
-    assertTrue("return future.get(GL_WAIT_MS, TimeUnit.MILLISECONDS).surface" in input, "bounded, as previewInput is")
+    assertTrue("future.get(INPUT_BACKSTOP_MS, TimeUnit.MILLISECONDS).surface" in input, "bounded by a backstop of its own (N1)")
+    assertTrue("private const val INPUT_BACKSTOP_MS = 5_000L" in overlay, "5 s, past any GL wait a saturated phone showed")
+    assertTrue(
+      Regex("""catch \(e: TimeoutException\) \{\s*Logger\.e\(TAG, [^)]*\)\s*throw e""").containsMatchIn(input),
+      "said as a vendor-log line when it fires, then failed",
+    )
     assertTrue("future.get()" !in input, "no unbounded wait")
     val rtmp = code(glue("RtmpDispatcherProvider.kt"))
     assertTrue("override val default: CoroutineDispatcher = Dispatchers.Default" in rtmp, "the RTMP endpoint's scope is not the codecs' looper")
@@ -1330,6 +1335,7 @@ class GlueRulesTest {
     assertTrue("flushGaps()" in body(mic, "override suspend fun stopStream()"), "a stop says the gaps held")
     assertTrue("flushGaps()" in body(mic, "override fun release()"), "and a release")
     assertTrue("queued.afterGap(next, real).into(buffer)" in mic, "the order is SilenceQueue's (M7)")
+    assertTrue("\"dropped\" to report.dropped" in mic, "the refused stamps are in the audio-gap line (N2)")
   }
 
   /**

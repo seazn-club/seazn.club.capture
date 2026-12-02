@@ -126,7 +126,7 @@ class ClockedMicSource private constructor(private val line: (RecordEntry) -> Un
   }
 
   private fun reportGaps(report: AudioClock.GapReport) =
-    line(RecordEntry("audio-gap", listOf("ms" to report.filledMs, "count" to report.count, "lost" to report.lost)))
+    line(RecordEntry("audio-gap", listOf("ms" to report.filledMs, "count" to report.count, "lost" to report.lost, "dropped" to report.dropped)))
 
   /** Our source for every streamer; one of ours already set is kept (`AudioInput.setSource` skips an equal source). */
   class Factory(private val line: (RecordEntry) -> Unit) : IAudioSource.Factory {

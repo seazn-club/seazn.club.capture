@@ -16,6 +16,7 @@ import com.seazn.capture.engine.adapter.CameraFailures
 import com.seazn.capture.engine.adapter.EncoderDumpRules
 import com.seazn.capture.engine.adapter.EncoderFormatLine
 import com.seazn.capture.engine.adapter.EncoderKeys
+import com.seazn.capture.engine.adapter.EncoderThreads
 import com.seazn.capture.engine.adapter.FrameTally
 import com.seazn.capture.engine.adapter.MicSilenceWatch
 import com.seazn.capture.engine.adapter.PeakMeter
@@ -68,7 +69,6 @@ import io.github.thibaultbee.streampack.core.elements.sources.video.camera.exten
 import io.github.thibaultbee.streampack.core.elements.sources.video.camera.extensions.frontCameras
 import io.github.thibaultbee.streampack.core.elements.sources.video.camera.extensions.isBackCamera
 import io.github.thibaultbee.streampack.core.interfaces.startStream
-import io.github.thibaultbee.streampack.core.pipelines.DispatcherProvider
 import io.github.thibaultbee.streampack.core.streamers.single.SingleStreamer
 import io.github.thibaultbee.streampack.core.streamers.single.cameraSingleStreamer
 import io.github.thibaultbee.streampack.ext.srt.configuration.mediadescriptor.SrtMediaDescriptor
@@ -159,6 +159,12 @@ class StreamerAdapter(
    * by the build once `setVideoConfig` returns.
    */
   @Volatile private var lastMode: BitrateMode = BitrateMode.VBR
+
+  /** N66: the held streamer's dispatchers, whose looper its codecs' events come on; quit after its release. */
+  @Volatile private var mediaDispatchers: LooperDispatchers? = null
+
+  /** N66: the thread each encoder's events came on, said once a broadcast. */
+  private val threads = EncoderThreads()
   private var readinessJob: Job? = null
 
   /** D2 (1): a scope of its own, so a throw on a photo cannot reach `scope`'s handler above, which fails the session. */
@@ -224,6 +230,9 @@ class StreamerAdapter(
   /** N66: the broadcast's recording's session id, our own source's ([ClockedMicSource]). */
   private fun streamerSession(): Int? = (current.value?.audioInput?.sourceFlow?.value as? ClockedMicSource)?.sessionId
 
+  /** N66: a dispatch onto an encoder's own dispatcher, on the thread its codec's event came on. */
+  private fun encoderDispatch(video: Boolean, thread: String) = threads.seen(video, thread)?.let(calls.line)
+
   private fun level(peak: Double) {
     shown.offer(peak)
     ready.offer(peak)
@@ -285,6 +294,18 @@ class StreamerAdapter(
     override suspend fun build(rotation: Int, tuning: Tuning): Built {
       val id = context.cameraManager.backCameras.firstOrNull() ?: context.defaultCameraId
       cameras.selfChange(SystemClock.elapsedRealtime()) // our own open's availability events are ours
+      // Stall fix A's priorities; N66: the codecs are made, and their events come, on a looper of this streamer's own.
+      val dispatchers = LooperDispatchers(Process.THREAD_PRIORITY_AUDIO, Process.THREAD_PRIORITY_VIDEO, ::encoderDispatch)
+      var kept = false
+      try {
+        return buildOn(dispatchers, id, rotation, tuning).also { kept = it is Built.Ready }
+      } finally {
+        if (!kept) dispatchers.close()
+      }
+    }
+
+    /** [build] on [dispatchers], which the caller quits unless the streamer is held. */
+    private suspend fun buildOn(dispatchers: LooperDispatchers, id: String, rotation: Int, tuning: Tuning): Built {
       val made =
         try {
           // Spec 2026-11-24-capture-tuning §3.1: CAMCORDER with no effects: match sound on is the ground's sound. Speech
@@ -296,7 +317,7 @@ class StreamerAdapter(
             endpointFactory = endpoints,
             defaultRotation = rotation,
             surfaceProcessorFactory = overlayFactory,
-            dispatcherProvider = MEDIA_DISPATCHERS,
+            dispatcherProvider = dispatchers,
           )
         } catch (e: CancellationException) {
           throw e
@@ -306,7 +327,9 @@ class StreamerAdapter(
       lastMode = BitrateMode.of(tuning.constantBitrate, supported = null)
       configured(made, tuning)?.let { return Built.Failed(id, accessReason(it), encoder = true, error = it) }
       cameraId = id
+      mediaDispatchers = dispatchers
       current.value = made
+      threads.arm()
       sound.start()
       readinessJob = scope.launch { reportReadiness() }
       return Built.Ready(id, lastMode) // I-2: asked for, not opened: StreamPack opens it at the first preview or the start
@@ -345,6 +368,8 @@ class StreamerAdapter(
         quietly("close") { held.close() }
         quietly("release") { held.release() }
       }
+      mediaDispatchers?.close() // N66: after the streamer's own release, which runs on its looper
+      mediaDispatchers = null
       cameras.held(null) // C6: another app's take of our old camera is heard again
       cameras.sessionEnded()
       tally.begin(-1)
@@ -437,6 +462,7 @@ class StreamerAdapter(
     }
 
     override suspend fun afterBroadcast() {
+      threads.arm() // N66: the next broadcast says its encoders' threads
       dump?.broadcastOver()
       slate(false)
       tally.begin(-1)
@@ -630,15 +656,6 @@ class StreamerAdapter(
      */
     val BUSY_WORDS = setOf("Camera already in use", "Max cameras in use")
 
-    /**
-     * Stall fix A: StreamPack 3.2.1's own media threads, named and pinned. Its encoders' output (`processDispatcher`), the
-     * pipeline output's collector (which runs the muxer and our sink's send, `EncodingPipelineOutput.kt:321`) and the
-     * GL thread (`createVideoHandlerExecutor`, our `OverlayProcessorFactory`) take the video priority; the audio read and
-     * its encoder the audio one (`DispatcherProvider.kt:81`, `EncodingPipelineOutput.kt:152`). 3.2.1's default gives the
-     * same on API 28 and up (`ThreadUtils.defaultVideoPriorityValue`); written out, a later default cannot lower them.
-     */
-    val MEDIA_DISPATCHERS =
-      DispatcherProvider(audioThreadPriority = Process.THREAD_PRIORITY_AUDIO, videoThreadPriority = Process.THREAD_PRIORITY_VIDEO)
 
     // StreamPack's TSServiceInfo declares `id: Short` (3.2.0's source, TSServiceInfo.kt:20; 3.2.1 javap).
     val SERVICE = TSServiceInfo(TSServiceInfo.ServiceType.DIGITAL_TV, 0x4698.toShort(), "Seazn", "Seazn Capture")

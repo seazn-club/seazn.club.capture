@@ -113,7 +113,7 @@
     "sid": "native: a broadcast id; no secret (amendment, A17)",
     "site": "native: where a failed start's first throw was made, as Type.method, names only (capture-start-failed, F-S4-1)",
     "slot": "both: a camera position on the match",
-    "source": "native: which server answer a line is about, a closed word (waiting-unreadable: beat or descriptor), which of T46's delivery words changed (server-delivery: relay, programme, camera-ingest, programme-ingest), or which stabiliser a stabilisation line is about (optical); or which encoder an encoder-format line is about, the codec's name (c2.qti.avc.encoder); or which fact confirmed a viewers-confirmed line, playlist or beat (R-1PG4)",
+    "source": "native: which server answer a line is about, a closed word (waiting-unreadable: beat or descriptor), which of T46's delivery words changed (server-delivery: relay, programme, camera-ingest, programme-ingest), or which stabiliser a stabilisation line is about (optical); or which encoder an encoder-format line is about, the codec's name (c2.qti.avc.encoder); or which fact confirmed a viewers-confirmed line, playlist or beat (R-1PG4); or which encoder an encoder-thread line is about, video or audio (N66)",
     "startFailed": "native: StartFailure wire",
     "state": "both: a state word; native: a stabilisation line's stabiliser state (on or unavailable), a speech-processing line's (on, off or unavailable), a bitrate-mode line's mode (vbr, cbr or unsupported) or an antibanding line's mode (auto, 50hz, 60hz, off, unavailable or unread), or a zoom line's ratio, a number to a tenth; an encoder-format line's stream format, profile-level-entropy (high-4.1-cabac), or an encoder-dump line's end (written, full, overflow, cut or failed)",
     "status": "both: an HTTP status (JS code.error; native code, final-beat, stopped-delivered), a thermal status (native thermal), a check word, or the nudge socket's WebSocket close code (native nudges)",
@@ -121,7 +121,7 @@
     "to": "native: a transport (fell-back), a bitrate in bits per second (bitrate), or a state or phase name",
     "tokenTag": "both: which issue of a code, eight hex digits; never the token (carry 2)",
     "transport": "both: srt or rtmps",
-    "word": "native: the class name of a ServerWord verdict; JS: chess method chosen (scoring.chess.method), one short word"
+    "word": "native: the class name of a ServerWord verdict; native: encoder-thread, the name of the thread an encoder's events arrived on (N66); JS: chess method chosen (scoring.chess.method), one short word"
   },
   "scalars": {
     "audioFps": "native: video-stalled, audio packets per second, or null",
@@ -249,6 +249,7 @@
     "speech-processing": "native: the speech processing (echo cancelling, noise suppression) on the broadcast's microphone, state on, off or unavailable (the phone has neither effect), when it changes in an opening: off for match sound on (spec 2026-11-24-capture-tuning)",
     "bitrate-mode": "native: the mode the video encoder was asked for at a build, state vbr, cbr, or unsupported (constant bitrate asked for, the encoder does not list CBR, so VBR) (spec 2026-11-24-capture-tuning)",
     "antibanding": "native: a camera StreamPack reported open (never a busy open's false report) and its antibanding as the capture result said it, state auto, 50hz, 60hz or off, unavailable (the camera does not list AUTO; nothing set) or unread (no result within the bound), when the camera or its state changes in an opening (spec 2026-11-24-capture-tuning)",
+    "encoder-thread": "native: the thread an encoder's MediaCodec events first arrived on in a broadcast, once per encoder: source, video or audio; word, the thread's name (N66: never main)",
     "encoder-format": "native: the video encoder's output as the first video frame of an attempt carries it, when it differs from the last said: mode, the bitrate mode asked for (vbr, cbr or unsupported); state, the stream's format from its SPS and PPS as one word, profile-level-entropy (high-4.1-cabac; entropy cabac or cavlc; a part unread when its set is missing); source, the codec's name (spec 2026-11-25-encoder-diagnostics)",
     "encoder-dump": "native, the dev twin only (never the production app): a dump of a broadcast's first encoded video to the app's files ended, state written (10 s), full (8 MB), overflow (the writer fell behind and the rest was dropped), cut (the attempt stopped first) or failed (error, a class name), with its mode, frames (count), bytes and span (ms) (spec 2026-11-25-encoder-diagnostics)",
     "zoom": "native: the pinch zoom in use as a broadcast's first attempt starts, its ratio to a tenth under state (spec 2026-11-25-zoom-and-metering); once a broadcast",

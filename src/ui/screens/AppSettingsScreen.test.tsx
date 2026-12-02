@@ -350,11 +350,12 @@ describe('Open-source licences', () => {
     for (const entry of [
       'libsrt — MPL-2.0',
       'StreamPack — Apache-2.0',
-      'expo-video — MIT',
       'React Native — MIT',
       'Expo — MIT',
     ])
       expect(screen.getByText(entry)).toBeTruthy();
+    // Those four and no other (expo-video went with What viewers see, owner, 2026-12-02).
+    expect(screen.getAllByText(/ — (MPL-2\.0|Apache-2\.0|MIT)$/)).toHaveLength(4);
     expect(screen.getByText('libsrt source code: https://github.com/Haivision/srt')).toBeTruthy();
     fireEvent.click(row());
     expect(screen.queryByText('libsrt — MPL-2.0')).toBeNull();

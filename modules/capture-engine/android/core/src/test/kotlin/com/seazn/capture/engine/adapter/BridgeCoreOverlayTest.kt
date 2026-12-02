@@ -367,7 +367,7 @@ class BridgeCoreOverlayTest : BridgeCoreTestKit() {
     paired()
     goLive()
     val broadcast = core.current()["broadcast"] as Map<*, *>
-    assertEquals(watch, broadcast["playbackUrl"], "JS keeps it, for the hidden What viewers see")
+    assertEquals(watch, broadcast["playbackUrl"], "JS keeps it: the viewers-confirmed rule reads it")
     core.log("info", "js-line", mapOf("seen" to watch, "message" to "playing $watch"))
     scheduler.advanceBy(Engine.TICK_MS)
     assertTrue(kinds().contains("js-line"))

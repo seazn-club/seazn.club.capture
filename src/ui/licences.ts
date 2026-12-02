@@ -2,7 +2,6 @@
 export const LICENCES: readonly { readonly name: string; readonly licence: string }[] = [
   { name: 'libsrt', licence: 'MPL-2.0' },
   { name: 'StreamPack', licence: 'Apache-2.0' },
-  { name: 'expo-video', licence: 'MIT' },
   { name: 'React Native', licence: 'MIT' },
   { name: 'Expo', licence: 'MIT' },
 ];

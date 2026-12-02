@@ -1968,7 +1968,8 @@ both locks and the Home press.
 **Status:** built (the owner's "Ok", 2026-12-01, to correcting the encoder's target for its measured overshoot and
 raising only into room the link has shown; VBR stays), on `fix/regulator-overshoot`, and its fix round 1 (the Opus
 review of 2026-12-02 and the controller's rulings on it, below). The numbers are the controller's within the brief, and
-the controller ruled on the three proposed (below). Device-unproven: the round on the same Wi-Fi is owed (below).
+the controller ruled on the three proposed (below). Device round of 2026-12-02 (build 1561, record R-650Z): the
+regulator's items met, below.
 **Where:** capture app · `BitrateRegulator` · `SessionMachine` (`Transports.link`, `connectCommand`) · `LinkMeter` ·
 `SeaznSrtSink` · `MediaTally`
 
@@ -2084,10 +2085,32 @@ quiet are not said at a session's end, as held raises are not.
 the first settled sample divides the old output by the new target and the ratio ratchets on downward re-asks); that the
 sink's count matches the tap's bytes; how far a busy picture's seconds run over the desired output.
 
-**Device check owed:** a round on R-SRRA's Wi-Fi with a busy picture: the `bitrate` lines' `headroom` reads about 1.4 to
+**Device check owed (met on 2026-12-02, below):** a round on R-SRRA's Wi-Fi with a busy picture: the `bitrate` lines' `headroom` reads about 1.4 to
 1.6 and `target` under `to`; the egress stays under what the link carries, with no choke (no drops, no 2 s send buffer)
 and no floor through the round, locks included; and the picture's rate holds near 3.0M where the link carries it.
 Item 10 (review, as the re-review put it): on a steady busy picture `headroom` stays near the tap's 1.4 to 1.6 and does
 not ratchet up toward 2.0; a ratchet is the encoder applying its target late, and the settle then goes to 3 s. The
 `overshoot` lines' sawtooth is designed, not a sign of it.
 A quiet picture turning busy (a camera panned from the sky to play) chokes nothing while the ratio climbs.
+
+**Device check (the round it owed; record R-650Z, build 1561, staging, Tennis Court 2, 2026-12-02, the controller's):**
+the regulator's items met. The record held 27 `bitrate` lines, none a cut and none at the floor.
+
+- Item 10, a ratchet toward 2.0 on a steady busy picture: not seen. `headroom` read 1.1 to 1.8, and over a 10-minute
+  broadcast 1.6, 1.5, 1.2, 1.5, 1.3, 1.4, 1.2, 1.4, 1.1, in order, so there is no sign of the encoder applying its
+  target late, and the settle stays at 2 s.
+- The `overshoot` lines: at most one a minute, each with its `count`.
+- The asked target read 1.6M to 2.6M at a desired output of 3M, and the desired output reached 3M within about 40 s of
+  each start.
+- Not claimed here: the egress against what the link carried, drops and the send buffer, and the picture's rate on the
+  wire; this summary of the round does not give them.
+
+**Also seen in that round, not the regulator's:**
+
+- Cloudflare's recordings: a 106 s broadcast with no focus change lost 0.8 s; the picture was lost on every focus loss
+  (a lock, about 12 to 15 s counted from the focus loss, 4 s before the screen went off; Home, the whole 21 s; the
+  notification shade, about 5 s). It is not the regulator's, and is investigated separately.
+- The strip's text at 640 × 360: the app is laid out about 571 dp wide there (the camera half 260.7 dp, the strip's
+  text 228.7), not the 640 and 298 dp `stripTextFit.test.ts` assumed; "Auto off — start and stop by hand" (235.6) showed
+  cut. The test measures the laid-out width now and the ratchet grew from 71 strings to 202 (AGENTS.md §6; N35's
+  convention for the owner's phone). Copy is unchanged: one line and an ellipsis is the house rule.

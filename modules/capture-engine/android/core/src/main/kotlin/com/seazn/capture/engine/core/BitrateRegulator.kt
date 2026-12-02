@@ -42,7 +42,11 @@ data class Regulation(
   val floorSaidAtMs: Long? = null,
   /** The rule of the last cut at the floor: what the session's end says [floorCuts] under (N49 fix round 1, item 5). */
   val floorReason: BitrateMove? = null,
-  /** N65: the target the encoder is asked ([BitrateRegulator.askedFor]); the desired output until a ratio is measured. */
+  /**
+   * N65: the target the encoder is asked ([BitrateRegulator.askedFor]); the desired output until a ratio is measured. Its
+   * default is read once, at construction: every later move of [targetBps] goes through the regulator's `asked` or
+   * `askedAgain`, which move this with it (review gap hunt; a `copy(targetBps = …)` elsewhere leaves it stale).
+   */
   val askedBps: Int = targetBps,
   /**
    * N65: the encoder's measured output over the target it was asked, in thousandths, smoothed; 1_000 until measured. A
@@ -56,6 +60,13 @@ data class Regulation(
   val settleFromMs: Long? = null,
   /** N65: the clean readings' egress of the last [BitrateRegulator.ROOM_WINDOW_MS], oldest first. A new network forgets it. */
   val carried: List<Carried> = emptyList(),
+  /**
+   * N65 fix round 1 (review item 2): the ratio's re-asks since the last `overshoot` line, which none has said. A drop, a
+   * new attempt and a new network keep it, as [untestedRaises].
+   */
+  val overshootAsks: Int = 0,
+  /** When the last `overshoot` line was said; null before the first. A drop, a new attempt and a new network keep it. */
+  val overshootSaidAtMs: Long? = null,
 )
 
 /** Why a reading moved the target: the `bitrate` line's `reason` (R-990P). */
@@ -100,8 +111,9 @@ data class HeldRaise(val targetBps: Int, val egressBps: Long?, val gateBps: Long
 data class Tested(val egressBps: Long, val heldBefore: Int)
 
 /**
- * One reading's outcome: the next state, the rule that moved the target (null when it is where it was), a held line due,
- * and what a raise was decided on.
+ * One reading's outcome: the next state, the rule that moved the target (null when it is where it was, or when the ratio
+ * alone moved the target asked within a minute of the last `overshoot` line), a held line due, and what a raise was
+ * decided on.
  */
 data class Regulated(
   val state: Regulation,
@@ -109,6 +121,8 @@ data class Regulated(
   val held: HeldRaise? = null,
   val tested: Tested? = null,
   val floor: FloorCut? = null,
+  /** N65 fix round 1: the count an `overshoot` line says, the ratio's re-asks since the last one, when one is due. */
+  val overshoot: Int? = null,
 )
 
 /**
@@ -165,6 +179,13 @@ object BitrateRegulator {
   /** At most one `bitrate-floor` line in this long, as for [HELD_LINE_MS]. */
   const val FLOOR_LINE_MS = HELD_LINE_MS
 
+  /**
+   * N65 fix round 1 (review item 2; the controller's ruling, 2026-12-02): at most one `overshoot` line in this long, as
+   * for [HELD_LINE_MS]. Each re-ask still reaches the encoder; the line keeps Send's 1,000 lines for events, at the cost
+   * of a coarser trace of the ratio (a 3 h match at one swing a minute wrote 806 lines, the review's model).
+   */
+  const val OVERSHOOT_LINE_MS = HELD_LINE_MS
+
   /** A drop within this long of the link failing restarts at half; later, at the healthy target. */
   const val FAILING_LOOKBACK_MS = 10_000L
 
@@ -188,10 +209,19 @@ object BitrateRegulator {
   const val RATIO_MAX_PERMILLE = 2_000
 
   /**
-   * N65: each sample moves the ratio a tenth of the way to it, about a 10 s average at the Link poller's 1 s. R-SRRA's
-   * per-second output ran 6-20% over its 10 s mean; a tenth of that moves the ratio 2% at most. The controller's number.
+   * N65 fix round 1 (review item 1; the controller's ruling, 2026-12-02: fast to protect the link, slow to relax): a
+   * sample over the ratio moves it half the way to it, so a quiet picture turning busy is asked its corrected target
+   * within two settled samples (1.15 to a steady 1.5: the output 1.30, then 1.13, then 1.06 times the desired output),
+   * where a tenth took 20 s to close 80% of the gap, in the choke class N65 fixes (R-SRRA, 21:16:24). The cost if wrong:
+   * after one busy second the ratio sits high a few seconds, a slightly softer picture, no choke.
    */
-  const val RATIO_WEIGHT_PERCENT = 10
+  const val RATIO_RISE_PERCENT = 50
+
+  /**
+   * N65: a sample under the ratio moves it a tenth of the way to it, about a 10 s average at the Link poller's 1 s, so a
+   * quiet second in a busy picture does not ask the encoder for more. The controller's number.
+   */
+  const val RATIO_FALL_PERCENT = 10
 
   /**
    * N65: no sample within 2 s of the encoder's target changing, or of frames coming back after a gap: a second's reading
@@ -310,8 +340,9 @@ object BitrateRegulator {
    *
    * @param link null when nothing could be read, which holds the target and the clean wait. A reading
    *   with no usable send buffer ([usableBufferMs]) is still judged on its drops and loss.
-   * @param framesFlowing N65: our own camera's frames at the stall watch's floors. A reading without them measures no
-   *   ratio, and the next one with them starts the settle again.
+   * @param measurable N65: whether a reading may measure the encoder's ratio: our own camera's frames, a frame within the
+   *   last [FRAMES_FLOWING_MS], and not within N64's window after a lock, a wake or a focus change (the session
+   *   machine's `measurable`). A reading without it measures no ratio, and the next one with it starts the settle again.
    */
   fun regulate(
     state: Regulation,
@@ -319,9 +350,9 @@ object BitrateRegulator {
     nowMs: Long,
     transport: Transport,
     srtLatencyMs: Int,
-    framesFlowing: Boolean = true,
+    measurable: Boolean = true,
   ): Regulated {
-    val measured = measured(state, link, nowMs, framesFlowing)
+    val measured = measured(state, link, nowMs, measurable)
     val current = measured.copy(targetBps = measured.targetBps.coerceIn(Encode.FLOOR_BPS, Encode.CEILING_BPS))
     val judged = if (link == null) Regulated(current) else judged(current, link, nowMs, transport, srtLatencyMs)
     val moved = judged.state.targetBps != state.targetBps
@@ -335,21 +366,37 @@ object BitrateRegulator {
         asked.askedBps != state.askedBps -> BitrateMove.OVERSHOOT
         else -> null
       }
+    if (move == BitrateMove.OVERSHOOT) return overshoot(judged.copy(state = asked), nowMs)
     return judged.copy(state = asked, move = move)
   }
 
   /**
-   * N65: a reading's sample of the encoder's output over its target, held to [RATIO_MIN_PERMILLE]-[RATIO_MAX_PERMILLE],
-   * moves the ratio [RATIO_WEIGHT_PERCENT] of the way to it, when frames flow, the reading measured some output, and the
-   * settle has run [RATIO_SETTLE_MS].
+   * N65 fix round 1: the ratio alone re-asked the encoder. The first re-ask since [OVERSHOOT_LINE_MS] is said, with the
+   * count since the last line, this one included, as `bitrate-held` counts; the others move the encoder and say nothing.
    */
-  private fun measured(state: Regulation, link: LinkSample?, nowMs: Long, framesFlowing: Boolean): Regulation {
-    if (!framesFlowing) return state.copy(settleFromMs = null)
-    val media = link?.mediaBps?.takeIf { it > 0 } ?: return state
+  private fun overshoot(regulated: Regulated, nowMs: Long): Regulated {
+    val state = regulated.state
+    val count = state.overshootAsks + 1
+    if (since(state.overshootSaidAtMs, nowMs) < OVERSHOOT_LINE_MS) return regulated.copy(state = state.copy(overshootAsks = count), move = null)
+    return regulated.copy(state = state.copy(overshootAsks = 0, overshootSaidAtMs = nowMs), move = BitrateMove.OVERSHOOT, overshoot = count)
+  }
+
+  /**
+   * N65: a reading's sample of the encoder's output over its target, held to [RATIO_MIN_PERMILLE]-[RATIO_MAX_PERMILLE],
+   * moves the ratio [RATIO_RISE_PERCENT] of the way to it when it is over the ratio and [RATIO_FALL_PERCENT] when under,
+   * when the reading is [measurable], it measured some output, and the settle has run [RATIO_SETTLE_MS]. A reading with
+   * no output while measurable (the muxer's stall; review item 8) starts the settle again, as a frames gap does, so the
+   * catch-up after it is no sample. A reading with no count at all (RTMPS) leaves it.
+   */
+  private fun measured(state: Regulation, link: LinkSample?, nowMs: Long, measurable: Boolean): Regulation {
+    if (!measurable) return state.copy(settleFromMs = null)
+    val media = link?.mediaBps ?: return state
+    if (media <= 0) return state.copy(settleFromMs = null)
     val from = state.settleFromMs ?: return state.copy(settleFromMs = nowMs)
     if (nowMs - from < RATIO_SETTLE_MS) return state
     val sample = (media * 1_000 / state.askedBps).coerceIn(RATIO_MIN_PERMILLE.toLong(), RATIO_MAX_PERMILLE.toLong()).toInt()
-    return state.copy(ratioPermille = state.ratioPermille + (sample - state.ratioPermille) * RATIO_WEIGHT_PERCENT / 100)
+    val weight = if (sample > state.ratioPermille) RATIO_RISE_PERCENT else RATIO_FALL_PERCENT
+    return state.copy(ratioPermille = state.ratioPermille + (sample - state.ratioPermille) * weight / 100)
   }
 
   /** N65: a moved desired output asks the encoder exactly; the ratio alone re-asks it at [ASK_STEP_PERCENT] off. */

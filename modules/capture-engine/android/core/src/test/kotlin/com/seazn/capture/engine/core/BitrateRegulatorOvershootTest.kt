@@ -9,8 +9,9 @@ import kotlin.test.assertTrue
  * N65 (R-SRRA, build 1549, 2026-12-01): VBR overshot the encoder's target 1.4-1.6 times (the tap: 1.35M gave about
  * 1.84 Mb/s, 1.8M 2.6-3.0, 0.5M about 0.8), so a 1.8M target choked a link that carried 3.2 Mb/s. The regulator's target
  * is now the desired output, what should go out, and the encoder is asked that over the measured ratio of its output to
- * its target. Every number is worked by hand: ratios in thousandths, each settled reading moving it a tenth of the way to
- * its sample (integer division), and a re-ask when the target it would ask is 5% or more from the one it has.
+ * its target. Every number is worked by hand: ratios in thousandths, each settled reading moving it half the way to a
+ * sample over it and a tenth of the way to one under it (fix round 1, review item 1; integer division, toward zero), and
+ * a re-ask when the target it would ask is 5% or more from the one it has.
  */
 class BitrateRegulatorOvershootTest {
   private val latency = 2_000
@@ -19,7 +20,7 @@ class BitrateRegulatorOvershootTest {
     LinkSample(dropped, 0, buffer, null, egress, bytes = 0, mediaBps = media)
 
   private fun regulated(state: Regulation, sample: LinkSample, nowMs: Long, flowing: Boolean = true, transport: Transport = Transport.SRT) =
-    BitrateRegulator.regulate(state, sample, nowMs, transport, latency, framesFlowing = flowing)
+    BitrateRegulator.regulate(state, sample, nowMs, transport, latency, measurable = flowing)
 
   @Test
   fun `N65 the encoder is asked the desired output over the ratio, never under the floor`() {
@@ -33,26 +34,70 @@ class BitrateRegulatorOvershootTest {
   }
 
   @Test
-  fun `N65 each settled reading moves the ratio a tenth of the way to its sample, and a 5 percent change re-asks`() {
-    // Asked 1_000_000, settled since 0. 1_400_000 of media is a sample of 1_400: 1_000 + 400 × 10 / 100 = 1_040. It would
+  fun `N65 a settled reading over the ratio moves it half the way to its sample, and a 5 percent change re-asks`() {
+    // Asked 1_000_000, settled since 0. 1_080_000 of media is a sample of 1_080: 1_000 + 80 × 50 / 100 = 1_040. It would
     // ask 1_000_000_000 / 1_040 = 961_538, 38_462 off, under 5% of 1_000_000 (50_000): the encoder keeps 1_000_000.
-    val first = regulated(Regulation(1_000_000, settleFromMs = 0), reading(media = 1_400_000), 5_000)
+    val first = regulated(Regulation(1_000_000, settleFromMs = 0), reading(media = 1_080_000), 5_000)
     assertEquals(1_040, first.state.ratioPermille)
     assertEquals(1_000_000, first.state.askedBps)
     assertNull(first.move)
-    // 1_040 + 360 × 10 / 100 = 1_076; 1_000_000_000 / 1_076 = 929_368, 70_632 off: asked, and said as overshoot.
-    val second = regulated(first.state, reading(media = 1_400_000), 6_000)
-    assertEquals(1_076, second.state.ratioPermille)
-    assertEquals(929_368, second.state.askedBps)
+    // 1_040 + 40 × 50 / 100 = 1_060; 1_000_000_000 / 1_060 = 943_396, 56_604 off: asked, and said as overshoot.
+    val second = regulated(first.state, reading(media = 1_080_000), 6_000)
+    assertEquals(1_060, second.state.ratioPermille)
+    assertEquals(943_396, second.state.askedBps)
     assertEquals(6_000L, second.state.settleFromMs)
     assertEquals(BitrateMove.OVERSHOOT, second.move)
     assertEquals(1_000_000, second.state.targetBps, "the desired output did not move")
   }
 
   @Test
+  fun `N65 fix round 1 - a quiet picture turning busy closes most of the gap in two settled samples`() {
+    // Review item 1: the encoder now sends 1.5 times its target, and the ratio was 1.15 from a quieter picture. 1_500_000
+    // of output is asked 1_500_000_000 / 1_150 = 1_304_347, which sends 1_956_520 (1.30 times). A failed 1_875_000
+    // caps raises at 1_500_000, so only the ratio moves.
+    val failed = FailedRate(1_875_000, 0)
+    fun busy(state: Regulation, nowMs: Long) = regulated(state, reading(media = state.askedBps.toLong() * 3 / 2), nowMs)
+    val start = Regulation(1_500_000, askedBps = 1_304_347, ratioPermille = 1_150, settleFromMs = 0, failed = failed)
+    // 1_956_520_000 / 1_304_347 = 1_499.99: a sample of 1_499. 1_150 + 349 × 50 / 100 = 1_324, asking 1_132_930.
+    val first = busy(start, 5_000)
+    assertEquals(1_324, first.state.ratioPermille)
+    assertEquals(1_132_930, first.state.askedBps)
+    // The re-ask starts the 2 s: nothing at 6_000. At 7_000 the sample is 1_500: 1_324 + 176 × 50 / 100 = 1_412, asking
+    // 1_062_322, which sends 1_593_483: within 10% of 1_500_000 after two settled samples.
+    val second = busy(busy(first.state, 6_000).state, 7_000)
+    assertEquals(1_412, second.state.ratioPermille)
+    assertEquals(1_062_322, second.state.askedBps)
+    assertTrue(second.state.askedBps.toLong() * 3 / 2 <= 1_650_000, "output ${second.state.askedBps.toLong() * 3 / 2}")
+    // At 9_000: 1_412 + 88 × 50 / 100 = 1_456, 1_030_219, inside 5%; at 10_000 1_478; at 11_000 1_489 asks 1_007_387.
+    var state = busy(busy(second.state, 8_000).state, 9_000).state
+    assertEquals(1_456, state.ratioPermille)
+    assertEquals(1_062_322, state.askedBps)
+    state = busy(busy(state, 10_000).state, 11_000).state
+    assertEquals(1_489, state.ratioPermille)
+    assertEquals(1_007_387, state.askedBps)
+  }
+
+  @Test
+  fun `N65 fix round 1 - a busy picture turning quiet relaxes the ratio a tenth at a time`() {
+    // The other way, slow on purpose: the encoder now sends 1.15 times its 1_000_000, a sample of 1_150. 1_500 −
+    // 350 × 10 / 100 = 1_465 asks 1_023_890, inside 5%; − 315 × 10 / 100 (31) = 1_434, 1_046_025, inside 5%; − 284 ×
+    // 10 / 100 (28) = 1_406, 1_066_856: the first re-ask, three samples on, a little softer picture meanwhile.
+    var state = Regulation(1_500_000, askedBps = 1_000_000, ratioPermille = 1_500, settleFromMs = 0, failed = FailedRate(1_875_000, 0))
+    val ratios = mutableListOf<Int>()
+    val asked = mutableListOf<Int>()
+    for (t in listOf(5_000L, 6_000L, 7_000L)) {
+      state = regulated(state, reading(media = 1_150_000), t).state
+      ratios += state.ratioPermille
+      asked += state.askedBps
+    }
+    assertEquals(listOf(1_465, 1_434, 1_406), ratios)
+    assertEquals(listOf(1_000_000, 1_000_000, 1_066_856), asked)
+  }
+
+  @Test
   fun `N65 a sample is held to 1_0 and 2_0 before it moves the ratio`() {
-    // 3_000_000 over 1_000_000 is 3_000, held to 2_000: 1_000 + 1_000 × 10 / 100 = 1_100 (3_000 would make 1_200).
-    assertEquals(1_100, regulated(Regulation(1_000_000, settleFromMs = 0), reading(media = 3_000_000), 5_000).state.ratioPermille)
+    // 3_000_000 over 1_000_000 is 3_000, held to 2_000: 1_000 + 1_000 × 50 / 100 = 1_500 (3_000 would make 2_000).
+    assertEquals(1_500, regulated(Regulation(1_000_000, settleFromMs = 0), reading(media = 3_000_000), 5_000).state.ratioPermille)
     // 500_000 over 1_000_000 is 500, held to 1_000: 1_500 − 500 × 10 / 100 = 1_450 (500 would make 1_400).
     val quiet = Regulation(1_000_000, settleFromMs = 0, ratioPermille = 1_500)
     assertEquals(1_450, regulated(quiet, reading(media = 500_000), 5_000).state.ratioPermille)
@@ -66,12 +111,13 @@ class BitrateRegulatorOvershootTest {
     val oneSecond = regulated(unseen.state, reading(media = 1_400_000), 6_000)
     assertEquals(1_000, oneSecond.state.ratioPermille)
     val twoSeconds = regulated(oneSecond.state, reading(media = 1_400_000), 7_000)
-    assertEquals(1_040, twoSeconds.state.ratioPermille, "2 s on, settled")
-    // The re-ask at 6_000 above starts it again: nothing at 7_000, a sample at 8_000.
-    val reasked = regulated(regulated(Regulation(1_000_000, settleFromMs = 0), reading(media = 1_400_000), 5_000).state, reading(media = 1_400_000), 6_000).state
-    assertEquals(1_076, regulated(reasked, reading(media = 1_400_000), 7_000).state.ratioPermille)
-    // At 8_000 the sample is 1_400_000 over 929_368 = 1_506 (1_400_000_000 / 929_368 = 1_506.4): 1_076 + 430 / 10 = 1_119.
-    assertEquals(1_119, regulated(reasked, reading(media = 1_400_000), 8_000).state.ratioPermille)
+    assertEquals(1_200, twoSeconds.state.ratioPermille, "2 s on, settled: 1_000 + 400 × 50 / 100")
+    // 1_200 asks 1_000_000_000 / 1_200 = 833_333, a re-ask at 5_000 that starts it again: nothing at 6_000, a sample at
+    // 7_000 of 1_400_000 over 833_333 = 1_680 (1_400_000_000 / 833_333 = 1_680.0006): 1_200 + 480 × 50 / 100 = 1_440.
+    val reasked = regulated(Regulation(1_000_000, settleFromMs = 0), reading(media = 1_400_000), 5_000).state
+    assertEquals(833_333, reasked.askedBps)
+    assertEquals(1_200, regulated(reasked, reading(media = 1_400_000), 6_000).state.ratioPermille)
+    assertEquals(1_440, regulated(reasked, reading(media = 1_400_000), 7_000).state.ratioPermille)
   }
 
   @Test
@@ -96,7 +142,70 @@ class BitrateRegulatorOvershootTest {
     val back = regulated(gap, reading(media = 1_400_000), 6_000).state
     assertEquals(6_000L, back.settleFromMs)
     assertEquals(1_000, regulated(back, reading(media = 1_400_000), 7_000).state.ratioPermille)
-    assertEquals(1_040, regulated(back, reading(media = 1_400_000), 8_000).state.ratioPermille)
+    assertEquals(1_200, regulated(back, reading(media = 1_400_000), 8_000).state.ratioPermille)
+  }
+
+  @Test
+  fun `N65 fix round 1 - a second with frames and no bytes at the sink starts the 2 s again, as a frames gap does`() {
+    // Review item 8: settled since 0, a reading of no media at 5_000 is the muxer's stall. Bytes at 6_000 start the
+    // settle, so 7_000 takes no sample (a catch-up burst would otherwise be one) and 8_000 does: 1_000 + 400 × 50 / 100.
+    val stalled = regulated(Regulation(1_000_000, settleFromMs = 0), reading(media = 0), 5_000).state
+    assertNull(stalled.settleFromMs)
+    assertEquals(1_000, stalled.ratioPermille)
+    val back = regulated(stalled, reading(media = 1_400_000), 6_000).state
+    assertEquals(6_000L, back.settleFromMs)
+    assertEquals(1_000, back.ratioPermille)
+    assertEquals(1_000, regulated(back, reading(media = 1_400_000), 7_000).state.ratioPermille)
+    assertEquals(1_200, regulated(back, reading(media = 1_400_000), 8_000).state.ratioPermille)
+    // No count at all (RTMPS, a sink with none) is no stall: the settle stands.
+    assertEquals(0L, regulated(Regulation(1_000_000, settleFromMs = 0), reading(media = null), 5_000).state.settleFromMs)
+  }
+
+  @Test
+  fun `N65 fix round 1 - a move of the desired output that leaves the target asked where it was keeps the settle`() {
+    // Review item 3: at a ratio of 2.0, 1_000_000 of output asks 500_000. Drops cut it to 500_000, which asks
+    // 250_000, held to the floor: 500_000 again, so the encoder hears nothing and the settle begun at 4_500 stands.
+    val state = Regulation(1_000_000, askedBps = 500_000, ratioPermille = 2_000, settleFromMs = 4_500)
+    val cut = regulated(state, reading(media = 1_000_000, dropped = 10), 5_000)
+    assertEquals(BitrateMove.DROPS, cut.move)
+    assertEquals(500_000, cut.state.targetBps)
+    assertEquals(500_000, cut.state.askedBps)
+    assertEquals(4_500L, cut.state.settleFromMs)
+  }
+
+  @Test
+  fun `N65 fix round 1 - the ratio's re-asks are said at most once a minute, with how many there were`() {
+    // Review item 2: every re-ask reaches the encoder; the `overshoot` line is said as bitrate-held is, the first in
+    // HELD_LINE_MS (60 s) with the count since the last one, this one included. With no reading, nothing but the ratio
+    // moves the target asked: each state below asks 5% or more under the one before.
+    fun reask(state: Regulation, desired: Int, nowMs: Long) =
+      BitrateRegulator.regulate(state.copy(targetBps = desired), null, nowMs, Transport.SRT, latency)
+    val first = BitrateRegulator.regulate(Regulation(950_000, askedBps = 1_000_000), null, 5_000, Transport.SRT, latency)
+    assertEquals(BitrateMove.OVERSHOOT, first.move)
+    assertEquals(1, first.overshoot)
+    assertEquals(5_000L, first.state.overshootSaidAtMs)
+    // 900_000 is 50_000 under 950_000 (5.3%), at 30_000: the encoder is asked it, and nothing is said.
+    val second = reask(first.state, 900_000, 30_000)
+    assertEquals(900_000, second.state.askedBps)
+    assertNull(second.move)
+    assertNull(second.overshoot)
+    assertEquals(1, second.state.overshootAsks)
+    // 59_999 ms after the line: still nothing said.
+    val third = reask(second.state, 850_000, 64_999)
+    assertEquals(850_000, third.state.askedBps)
+    assertNull(third.move)
+    assertEquals(2, third.state.overshootAsks)
+    // A minute after the line: said, with the three re-asks since the last line.
+    val fourth = reask(third.state, 800_000, 65_000)
+    assertEquals(800_000, fourth.state.askedBps)
+    assertEquals(BitrateMove.OVERSHOOT, fourth.move)
+    assertEquals(3, fourth.overshoot)
+    assertEquals(0, fourth.state.overshootAsks)
+    assertEquals(65_000L, fourth.state.overshootSaidAtMs)
+    // And the next minute starts from it.
+    val fifth = reask(fourth.state, 760_000, 70_000)
+    assertNull(fifth.move)
+    assertEquals(1, fifth.state.overshootAsks)
   }
 
   @Test
@@ -156,16 +265,18 @@ class BitrateRegulatorOvershootTest {
     for (t in 1_000L..120_000L step 1_000) {
       val media = state.askedBps.toLong() * 3 / 2
       val next = regulated(state, reading(media = media, egress = media), t)
-      if (next.move == BitrateMove.OVERSHOOT) reasks += 1
+      // Fix round 1: a re-ask is the target asked moving; its line is said at most once a minute.
+      if (next.state.askedBps != state.askedBps) reasks += 1
       state = next.state
     }
     assertEquals(1_500_000, state.targetBps)
-    // A sample is 1_500, or 1_499 when 1.5 × asked rounds down; a tenth of a gap under 10 rounds to nothing.
-    assertTrue(state.ratioPermille in 1_490..1_500, "ratio ${state.ratioPermille}")
-    // The encoder's target only falls, and stays within 5% of the one it would ask, 1_500_000_000 / 1_490 = 1_006_711
-    // at most: under 1_006_711 / 0.95 = 1_059_696. So the output, 1.5 × asked, is 1_500_000 to 1_589_544.
+    // A sample is 1_500, or 1_499 when 1.5 × asked rounds down; half a gap of 1 rounds to nothing, and a tenth of 1 under
+    // it too, so the ratio stops at 1_498 to 1_500 (fix round 1: a tenth of a rising gap stopped it at 1_490).
+    assertTrue(state.ratioPermille in 1_498..1_500, "ratio ${state.ratioPermille}")
+    // The encoder's target only falls, and stays within 5% of the one it would ask, 1_500_000_000 / 1_498 = 1_001_335
+    // at most: under 1_001_335 / 0.95 = 1_054_036.8. So the output, 1.5 × asked, is 1_500_000 to 1_581_054.
     val output = state.askedBps.toLong() * 3 / 2
-    assertTrue(output in 1_500_000L..1_589_544L, "output $output, asked ${state.askedBps}")
+    assertTrue(output in 1_500_000L..1_581_054L, "output $output, asked ${state.askedBps}")
     // From 1_500_000 to 1_000_000 in steps of at least 5%: 0.95^8 = 0.66 is past 2/3, so 8 at most.
     assertTrue(reasks in 1..8, "re-asks $reasks")
   }
@@ -205,11 +316,14 @@ class BitrateRegulatorOvershootTest {
 
   @Test
   fun `N65 a new attempt and a new network keep the ratio, and start the 2 s again`() {
-    val held = Regulation(1_500_000, askedBps = 1_000_000, ratioPermille = 1_500, settleFromMs = 4_000)
+    val held = Regulation(1_500_000, askedBps = 1_000_000, ratioPermille = 1_500, settleFromMs = 4_000, overshootAsks = 2, overshootSaidAtMs = 3_000)
     val attempt = BitrateRegulator.attemptStarted(held)
     assertEquals(1_500, attempt.ratioPermille)
     assertEquals(1_000_000, attempt.askedBps)
     assertNull(attempt.settleFromMs)
+    // Fix round 1: the overshoot line's minute and count are kept, as bitrate-held's are.
+    assertEquals(2, attempt.overshootAsks)
+    assertEquals(3_000L, attempt.overshootSaidAtMs)
     // The floor restarts at the start rate on a new network: 1_500_000 over 1.5.
     val network = BitrateRegulator.newNetwork(Regulation(500_000, askedBps = 500_000, ratioPermille = 1_500, settleFromMs = 4_000, lastCutAtMs = 1))
     assertEquals(1_500_000, network.targetBps)

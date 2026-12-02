@@ -36,6 +36,8 @@ describe('the bitrate line with the target asked and the ratio, against the reco
       expect(typeof line.target).toBe('number');
       expect(typeof line.headroom).toBe('number');
     }
+    // Fix round 1: an overshoot line is said at most once a minute, with the re-asks since the last one.
+    expect(parsed[0].count).toBe(1);
   });
 
   it.each(vectors.lines)('admits $why', ({ line }) => {

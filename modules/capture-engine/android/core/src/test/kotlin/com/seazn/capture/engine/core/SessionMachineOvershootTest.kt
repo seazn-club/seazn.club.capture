@@ -35,12 +35,11 @@ class SessionMachineOvershootTest {
   /**
    * Connected, a second of frames (live()), then readings a second apart, each 2_250_000 b/s of media at 1_500_000
    * asked: a sample of 1_500. The first reading starts the settle, counted from the connect's own zero; the second is
-   * 1 s in; the third moves the ratio to 1_000 + 500 × 10 / 100 = 1_050, which would ask 1_500_000_000 / 1_050 =
-   * 1_428_571, 71_429 off, under 5% of 1_500_000 (75_000); the fourth to 1_050 + 450 × 10 / 100 = 1_095, which asks
-   * 1_500_000_000 / 1_095 = 1_369_863, 130_137 off.
+   * 1 s in; the third moves the ratio half the way (fix round 1) to 1_000 + 500 × 50 / 100 = 1_250, which asks
+   * 1_500_000_000 / 1_250 = 1_200_000, 300_000 off.
    */
   private fun overshot(rig: MachineRig): List<Command> {
-    repeat(3) { assertEquals(emptyList(), rig.reading(2_250_000).moves(), "reading ${it + 1}") }
+    repeat(2) { assertEquals(emptyList(), rig.reading(2_250_000).moves(), "reading ${it + 1}") }
     return rig.reading(2_250_000)
   }
 
@@ -48,29 +47,64 @@ class SessionMachineOvershootTest {
   fun `N65 the ratio re-asks the encoder on air, and the line says overshoot with the target asked and the ratio`() {
     val rig = MachineRig().live()
     val commands = overshot(rig)
-    // SRTO_MAXBW at 1_369_863: (1_369_863 + 128_000) × 115 / 100 = 1_722_542, × 2 / 8 = 430_635.
-    assertEquals(listOf(Command.SetBitrate(1, 1_369_863), Command.SetMaxBw(1, 430_635)), commands.moves())
+    // SRTO_MAXBW at 1_200_000: (1_200_000 + 128_000) × 115 / 100 = 1_527_200, × 2 / 8 = 381_800.
+    assertEquals(listOf(Command.SetBitrate(1, 1_200_000), Command.SetMaxBw(1, 381_800)), commands.moves())
     val reading = listOf("egressBps" to 500_000L, "dropped" to 0L, "lost" to 0L, "sendBufferMs" to 50, "bandwidthBps" to null)
-    val said = listOf("target" to 1_369_863, "headroom" to 1.095)
+    // Fix round 1: the first re-ask in a minute is said, with the count of re-asks since the last line, this one.
+    val said = listOf("count" to 1, "target" to 1_200_000, "headroom" to 1.25)
     assertEquals(listOf("from" to 1_500_000, "to" to 1_500_000, "reason" to BitrateMove.OVERSHOOT) + reading + said, commands.bitrateLines().single().fields)
+  }
+
+  @Test
+  fun `N65 fix round 1 - a re-ask within the minute of the last line reaches the encoder and says nothing`() {
+    val rig = MachineRig().live()
+    overshot(rig)
+    rig.reading(2_250_000)
+    // Two seconds after the re-ask, 2_250_000 over 1_200_000 is a sample of 1_875: 1_250 + 625 × 50 / 100 = 1_562 asks
+    // 1_500_000_000 / 1_562 = 960_307. SRTO_MAXBW: (960_307 + 128_000) × 115 / 100 = 1_251_553, × 2 / 8 = 312_888.
+    val commands = rig.reading(2_250_000)
+    assertEquals(listOf(Command.SetBitrate(1, 960_307), Command.SetMaxBw(1, 312_888)), commands.moves())
+    assertEquals(emptyList(), commands.bitrateLines())
+    assertEquals(1, rig.session.regulation.overshootAsks)
+  }
+
+  @Test
+  fun `N65 fix round 1 - no sample within N64's 10 s of a lock, a wake or a focus change`() {
+    // Review item 7: a transition starves the media threads (R-0ZXK: 8.3 fps), so its seconds are not the picture's
+    // ratio. The settle begun by the first reading is dropped, and starts again at the first reading outside the window.
+    val rig = MachineRig().live()
+    rig.reading(2_250_000)
+    rig.send(Input.Transitioned(Transition.SCREEN_OFF))
+    val at = rig.mono
+    repeat(9) { rig.reading(2_250_000) }
+    assertEquals(1_000, rig.session.regulation.ratioPermille)
+    assertNull(rig.session.regulation.settleFromMs)
+    assertTrue(rig.sent<Command.SetBitrate>().isEmpty())
+    rig.reading(2_250_000)
+    assertEquals(at + 10_000, rig.session.regulation.settleFromMs, "10 s on, outside the window")
+    rig.reading(2_250_000)
+    rig.reading(2_250_000)
+    assertEquals(1_250, rig.session.regulation.ratioPermille, "2 s later, settled: 1_000 + 500 × 50 / 100")
   }
 
   @Test
   fun `N65 a reconnect asks the encoder the corrected target, and caps SRT at it`() {
     val rig = MachineRig().live()
     overshot(rig)
-    // A clean link's drop restores the healthy output, 1_500_000, where it was: the encoder keeps 1_369_863.
+    // A clean link's drop restores the healthy output, 1_500_000, where it was: the encoder keeps 1_200_000.
     rig.send(Input.Dropped(1, DropReason.ENDPOINT_CLOSED, null))
     rig.advance(2_000)
     val connect = rig.connects().last()
-    assertEquals(1_369_863, connect.startBitrateBps)
-    assertEquals(430_635L, connect.maxBwBytesPerSecond)
+    assertEquals(1_200_000, connect.startBitrateBps)
+    assertEquals(381_800L, connect.maxBwBytesPerSecond)
   }
 
   @Test
   fun `N65 a raise asks the encoder the raised output over the ratio, and every line names the target it set`() {
     // A clean 4 Mbps link and an encoder that sends 1.5 times what it is asked. The desired output climbs; the encoder
-    // is asked less than it, and each SetBitrate is the target its line names, or the desired output when they agree.
+    // is asked less than it, and each line names the SetBitrate sent with it, or the desired output when they agree. Fix
+    // round 1: the ratio's re-asks after the first in a minute are SetBitrates with no line, so the lines' targets are
+    // the SetBitrates in order with those left out.
     val rig = MachineRig()
     var asked = Encode.START_BPS
     var sent = 0L
@@ -87,7 +121,15 @@ class SessionMachineOvershootTest {
     val raise = lines.first { it.field("reason") == BitrateMove.RAISE }
     assertEquals(1_800_000, raise.field("to"))
     assertTrue((raise.field("target") as Int) < 1_800_000, "asked under the raised output: ${raise.fields}")
-    assertEquals(lines.map { it.field("target") ?: it.field("to") }, rig.sent<Command.SetBitrate>().map { it.bps })
+    // Each line comes right after its SetBitrate and SetMaxBw.
+    for ((i, command) in rig.commands.withIndex()) {
+      val entry = (command as? Command.Record)?.entry?.takeIf { it.kind == "bitrate" } ?: continue
+      val named = entry.fields.firstOrNull { it.first == "target" }?.second ?: entry.field("to")
+      assertEquals(Command.SetBitrate(1, named as Int), rig.commands[i - 2], "the line ${entry.fields}")
+    }
+    val said = lines.map { it.field("target") ?: it.field("to") }
+    val reasked = rig.sent<Command.SetBitrate>().map { it.bps }
+    assertTrue(reasked.size > said.size, "a re-ask the minute kept quiet: $reasked, $said")
   }
 
   @Test

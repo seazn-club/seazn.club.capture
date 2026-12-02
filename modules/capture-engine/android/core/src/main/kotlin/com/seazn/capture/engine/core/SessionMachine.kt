@@ -616,7 +616,7 @@ internal object Transports {
     val session = phase.session
     val (meter, sample) = phase.meter.read(input.counters, now.monoMs)
     val latency = (session.config.target(Transport.SRT) as? SrtTarget)?.latencyMs ?: 0
-    val regulated = BitrateRegulator.regulate(session.regulation, sample, now.monoMs, phase.transport, latency, framesFlowing(phase, now))
+    val regulated = BitrateRegulator.regulate(session.regulation, sample, now.monoMs, phase.transport, latency, measurable(phase, now))
     val regulation = regulated.state
     val counters = input.counters
     val srt = if (phase.transport == Transport.SRT) SrtTelemetry(counters.packetsSent, counters.packetsRetransmitted, counters.packetsDropped, counters.rttMs) else null
@@ -644,11 +644,14 @@ internal object Transports {
   }
 
   /**
-   * N65: our own camera's frames still coming, a frame within [BitrateRegulator.FRAMES_FLOWING_MS]: a slate, a reopen, a
-   * switch or a gap measures no ratio.
+   * N65: whether a reading may measure the encoder's ratio. Our own camera's frames still coming, a frame within
+   * [BitrateRegulator.FRAMES_FLOWING_MS]: a slate, a reopen, a switch or a gap measures none. Fix round 1 (review item 7):
+   * nor does a reading within N64's [Transitions.TRANSITION_QUIET_MS] of a lock, a wake or a focus change, whose starved
+   * seconds (R-0ZXK: 8.3 fps) are not the picture's ratio.
    */
-  private fun framesFlowing(phase: Phase.OnAir, now: Now): Boolean {
+  private fun measurable(phase: Phase.OnAir, now: Now): Boolean {
     val lastFrame = phase.watchdog.lastAdvanceAtMs ?: return false
+    if (Transitions.quiet(phase.session.transitionAtMs, now.monoMs)) return false
     return phase.session.camera == CameraState.OWN && now.monoMs - lastFrame < BitrateRegulator.FRAMES_FLOWING_MS
   }
 
@@ -716,7 +719,8 @@ internal object Transports {
 
   /**
    * R-990P: the move, the rule that made it, and the reading it was made on. A raise was decided on its interval's mean
-   * egress, not the reading's, so its line carries that mean, and the due raises held before it (`count`).
+   * egress, not the reading's, so its line carries that mean, and the due raises held before it (`count`). N65 fix round
+   * 1: an overshoot line's `count` is the ratio's re-asks since the last one, this one included.
    */
   private fun bitrateLine(before: Int, regulated: Regulated, sample: LinkSample): Command {
     val tested = regulated.tested
@@ -731,7 +735,8 @@ internal object Transports {
         "sendBufferMs" to sample.sendBufferMs,
         "bandwidthBps" to sample.bandwidthBps,
       )
-    return Command.Record(RecordEntry("bitrate", fields + listOfNotNull(tested?.let { "count" to it.heldBefore }) + asked(regulated.state)))
+    val count = tested?.let { "count" to it.heldBefore } ?: regulated.overshoot?.let { "count" to it }
+    return Command.Record(RecordEntry("bitrate", fields + listOfNotNull(count) + asked(regulated.state)))
   }
 
   /** R-RTRF (N49): cuts that found the target at the floor, which no `bitrate` line says, and the reading said on. */

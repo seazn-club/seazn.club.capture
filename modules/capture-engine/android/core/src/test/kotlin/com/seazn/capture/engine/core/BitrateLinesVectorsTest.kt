@@ -35,10 +35,10 @@ class BitrateLinesVectorsTest {
 
   private fun List<Command>.bitrate(): RecordEntry = filterIsInstance<Command.Record>().map { it.entry }.single { it.kind == "bitrate" }
 
-  /** SessionMachineOvershootTest's case: the fourth reading of 2_250_000 b/s at 1_500_000 asked. */
+  /** SessionMachineOvershootTest's case: the third reading of 2_250_000 b/s at 1_500_000 asked (fix round 1). */
   private fun overshoot(): RecordEntry {
     val rig = fresh()
-    repeat(3) { rig.reading(500_000, 2_250_000) }
+    repeat(2) { rig.reading(500_000, 2_250_000) }
     return rig.reading(500_000, 2_250_000).bitrate()
   }
 

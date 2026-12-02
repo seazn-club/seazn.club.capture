@@ -710,10 +710,12 @@ D2 §4.1, which stands for the reason it was made: no second render path).
   score never opens a gap in the outgoing video: the page lives for the whole
   pairing, and a rebuild of the screen, a background before air or a reconnect
   does not reload it (spec §6.2.3; the background case is device-unproven until
-  the Stage A device check, since the spike did not meet it). The accepted
-  cost: a page first held mid-broadcast reaches the operator's preview only
-  after the broadcast ends (the controller's ruling, not the owner's). The
-  slate carries no score.
+  the Stage A device check, since the spike did not meet it). The viewfinder
+  goes through native's processor from the start, page or none (N68, owner,
+  2026-12-02), so a page first held mid-broadcast reaches the operator's
+  preview as soon as it says ready; only a first preview that fell back to
+  the window's own surface waits, for the Hold's second chance before air or
+  the broadcast's end. The slate carries no score.
 - **The score is never shed for heat** (spec §6.2.6); the ladder (§8) is
   unchanged and heat is recorded. The owner's part is animation only: never cut
   animation to save heat (owner, 2026-11-28).
@@ -765,7 +767,8 @@ D2 §4.1, which stands for the reason it was made: no second render path).
   and closes a quarter of the gap to what bounds it (3000k, a failed rate's
   cap, N65's room), never less than 5% or 100k, and a cut still waits 30 s
   (RootEncoder's adapter, owner, 2026-12-02; N69): the floor reaches 3000k
-  in 40 s, not 100.
+  at 41 s, not 101. A low cap stays a raise's aim for its hold and 5 min
+  after, N53's repeat window, so a probe past it is the least step (C2-5).
 - The encoders' MediaCodec events never run on main: StreamPack makes the
   codecs on our provider's `default`, a looper of the streamer's own
   (`LooperDispatchers`), which nothing of ours may block and the RTMP

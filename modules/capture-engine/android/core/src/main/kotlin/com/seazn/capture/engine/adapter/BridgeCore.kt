@@ -591,7 +591,7 @@ class BridgeCore(
     // end reads it over and pays a hidden viewfinder's kept stop and reset (core KeptPreview).
     held = engine.phase.holdsBroadcast
     // Stage A, Task 7: every publish feeds the overlay policy (a tick is one, twice a second), and its word goes up.
-    overlaid("publish") { overlay.publish(engine.phase, clock.monotonicMs()) }
+    overlaid("publish") { overlay.publish(engine.phase, clock.monotonicMs(), viewShown = viewfinder) }
     // Sponsor airtime: every publish, in every phase, ticks the proof policy and its queue (each tick is one, twice a
     // second), so a card's 60 s, a capture's 500 ms, a retry's wait and a proof's 30 min are each read within a tick.
     proofed("publish") { proofs.publish(engine.phase, machine.state, clock.monotonicMs(), clock.wallMs()) }

@@ -71,7 +71,8 @@ class PairingOverlay(
   fun routed(): Boolean = routes
 
   /**
-   * The engine's thread, at a broadcast's end and once per Hold off air (never while one is held): the viewfinder's
+   * The engine's thread, at a broadcast's end and once per Hold, off air 2 s after the preview view is shown (never while
+   * one is held): the viewfinder's
    * route, always routed. Each hand-over lets a preview that fell back direct check its route again (N68, review 1 m4).
    */
   fun route(routed: Boolean) {

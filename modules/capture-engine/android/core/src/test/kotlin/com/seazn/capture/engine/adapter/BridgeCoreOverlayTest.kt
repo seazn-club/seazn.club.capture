@@ -423,7 +423,7 @@ class BridgeCoreOverlayTest : BridgeCoreTestKit() {
     scheduler.advanceBy(Engine.TICK_MS)
     assertEquals("ready", word(), "ready after the reload")
     assertEquals("publishing", state())
-    assertEquals(listOf(true), platform.routes, "the Hold's hand-over before air (review 1, m4), and none on air")
+    assertEquals(emptyList(), platform.routes, "no view shown, so no Hold hand-over, and none on air")
   }
 
   @Test
@@ -431,18 +431,18 @@ class BridgeCoreOverlayTest : BridgeCoreTestKit() {
     serve(waitingUrl = page1, sessionUrl = null)
     paired()
     signal(PageSignal.Ready)
-    assertEquals(listOf(true), platform.routes, "routed from the start, page or none (RootEncoder copy, item 1): the Hold's hand-over")
+    assertEquals(emptyList(), platform.routes, "routed from the start, page or none (RootEncoder copy, item 1)")
     goLive()
     assertEquals("publishing", state())
     assertEquals(listOf(PageOrder.Clear), platform.orders.filterIsInstance<PageOrder.Clear>(), "the broadcast names no page")
     assertEquals(OverlayTargets.NONE, aimed(), "nothing drawn")
     scheduler.advanceBy(30_000)
-    assertEquals(listOf(true), platform.routes, "on air the route stays")
+    assertEquals(emptyList(), platform.routes, "on air the route stays")
     core.send(mapOf("kind" to "stop"))
     scheduler.advanceBy(Engine.TICK_MS)
     // Fix round 2: the broadcast's end hands the route over again (a re-set the glue held off on air catches up, and a
     // kept preview's owed stop and reset are paid); with no page now it is still routed, never the camera's own.
-    assertEquals(listOf(true, true), platform.routes, "once more, at the broadcast's end, routed")
+    assertEquals(listOf(true), platform.routes, "once, at the broadcast's end, routed")
   }
 
   /** RootEncoder copy, item 1: no page at any point, and the viewfinder is still routed, so Home or a lock keeps the session. */
@@ -455,7 +455,23 @@ class BridgeCoreOverlayTest : BridgeCoreTestKit() {
     assertEquals(emptyList(), loads(), "no page")
     core.send(mapOf("kind" to "stop"))
     scheduler.advanceBy(Engine.TICK_MS)
-    assertEquals(listOf(true, true), platform.routes, "the Hold's, then the end's")
+    assertEquals(listOf(true), platform.routes, "the end's: no view was shown")
+  }
+
+  /** Review 1, m4, fix round 2: the glue's preview view, shown (CD37's `viewfinder`), reaches the driver's Hold hand-over. */
+  @Test
+  fun `the preview view shown 2 s off air hands the route over once, so a preview set direct is rerouted`() {
+    serve(waitingUrl = null, sessionUrl = null)
+    paired()
+    scheduler.advanceBy(5_000)
+    assertEquals(emptyList(), platform.routes, "no view shown")
+    core.viewfinder(true)
+    scheduler.advanceBy(OverlayDriver.VIEW_SETTLE_MS - Engine.TICK_MS)
+    assertEquals(emptyList(), platform.routes, "not yet")
+    scheduler.advanceBy(2 * Engine.TICK_MS)
+    assertEquals(listOf(true), platform.routes, "once the view has been shown 2 s")
+    scheduler.advanceBy(10_000)
+    assertEquals(listOf(true), platform.routes, "once per Hold")
   }
 
   /**

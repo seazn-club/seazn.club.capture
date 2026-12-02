@@ -764,7 +764,8 @@ D2 §4.1, which stands for the reason it was made: no second render path).
   network keeps the failed rate (N53).
 - The encoders' MediaCodec events never run on main: StreamPack makes the
   codecs on our provider's `default`, a looper of the streamer's own
-  (`LooperDispatchers`), and the mic is ours (`ClockedMicSource`), stamping
+  (`LooperDispatchers`), which nothing of ours may block and the RTMP
+  endpoint does not share, and the mic is ours (`ClockedMicSource`), stamping
   each buffer's first sample and filling a lost gap with silence (N66).
 
 **Degradation ladder — in this order, never reordered (D2 §4.2):**

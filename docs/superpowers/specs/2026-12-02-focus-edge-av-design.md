@@ -60,13 +60,15 @@ StreamPack version; any JS, snapshot or contract change.
   buffers of the normal size stamped from the previous end, before the real buffer is given out. A gap
   longer than 2 s is not filled (the stream is reconnecting or stopped; the session's own rules apply),
   and is recorded.
-- **Record:** at most one `audio-gap {filledMs, count}` line a minute, like `overshoot` (N65). No
-  credential, no snapshot field.
+- **Record:** at most one `audio-gap {ms, count, lost}` line a minute, like `overshoot` (N65), and one at
+  a stop or a release for what is held: `ms` the silence filled, `count` the gaps filled, `lost` the gaps
+  left unfilled (over 2 s, or over 256 buffers) (amended after review 1, M1, M3: the record's keys must be the contract's listed keys,
+  and `filledMs` is not one; N66). No credential, no snapshot field.
 
 ## Proof
 
 - JVM tests for the clock rules, written first (failing): backlog keeps stamps true; overrun gap filled;
-  >2 s not filled; timestamp failure fallback; monotonic.
+  > 2 s not filled; timestamp failure fallback; monotonic.
 - The dispatcher: an Android-side check is device-only; the build records the encoder callback thread
   name once per broadcast (`encoder-thread {video, audio}`), and the round's logcat/trace shows main
   free of codec events.

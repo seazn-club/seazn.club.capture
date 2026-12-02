@@ -2147,8 +2147,15 @@ backlog of unread audio moves every later stamp.
 
 1. The streamer's dispatcher provider is ours (`LooperDispatchers`). Its `default`, where StreamPack makes the codecs,
    is a looper thread of the streamer's own (`media-default`, at the video priority), so the codecs' events come there,
-   never on main. It carries the rest of StreamPack's default work too, which is control work: the media paths keep
-   StreamPack's own dispatchers at stall fix A's priorities. It is quit once, after the streamer's release, or when a
+   never on main. It carries the rest of StreamPack's default work too, which is not control work only (review 1, I2):
+   the control calls (pipeline start, stop and release, codec flush and stop, the endpoint's open, a snapshot, a source
+   change) and one per-frame launch, the audio processor's consumer effects, so our level meter (`AudioLevelEffect`)
+   runs once per audio frame there. The other media paths keep StreamPack's own dispatchers at stall fix A's
+   priorities, and the RTMP endpoint's scope, where its FLV-tag loop runs, has a `default` of its own
+   (`RtmpDispatcherProvider`, `Dispatchers.Default`, as before N66). Nothing of ours blocks the looper (I1): the overlay
+   processor's snapshot suspends until the GL thread answers, never `get()`, and its input surface waits at most
+   500 ms, as the preview input does. A cancelled build releases its streamer before its looper is quit (M8). It is
+   quit once, after the streamer's release, or when a
    build fails. The design named the encoders' own dispatchers for the looper; they are not where the codecs are made,
    so they stay StreamPack's and are only watched: every codec callback dispatches onto them at once, so the
    dispatching thread is the events' thread, and the first of each encoder in a broadcast is one
@@ -2161,10 +2168,27 @@ backlog of unread audio moves every later stamp.
    before the previous one moves to the previous end; a buffer with no timestamp continues from the previous end (the
    first, with nothing before it, ends at the monotonic now); a gap over max(1.5 × buffer, 30 ms) and up to 2 s is
    filled with silent buffers stamped from the previous end, before the real one; a longer one is left (`AudioClock`).
-   At most one `audio-gap {ms, count, lost}` line a minute.
+   Review 1 sharpened it: the silence is the normal read's size, the largest read seen, never a short read's, and at
+   most 256 buffers a gap, else the gap is left (M2); a backlog larger than the recording's buffer and the read is no
+   stamp, the guard on the AOSP reading above (M4); with no timestamp the end is counted in frames from the last real
+   stamp, so 2,048-frame buffers do not drift (M5); the order the silence and the held-back read go out in is
+   `SilenceQueue`'s (M7). At most one `audio-gap {ms, count, lost}` line a minute, and a stop or a release says what is
+   held (M3).
 3. The broadcast's session id, which MicWatch, N8's check and speech processing read, is our source's, typed, so the
    reflection into StreamPack's private `audioRecord` (`AudioSessionIds`) and its keep rule are gone.
 
+**The controller's ruling on the looper (review 1, I3, 2026-12-02), not the owner's:** keep StreamPack's `default` on
+the streamer's own looper. The codecs are made under `withContext(default)` (the chain under **Why**), so it is the
+only seam that moves their callbacks without a fork or reflection. Rejected: the encoders' own dispatchers alone, which
+do not move the callbacks (they are not where the codecs are made); forking StreamPack, for the maintenance of a
+private copy of the library; reflection into it, which AGENTS bans. Its cost is that every StreamPack control path runs
+on one serial thread per streamer, not a pool, and a blocking wait there freezes both encoders' events; the
+conditions, met in this branch: nothing of ours blocks it (I1) and the RTMP endpoint is off it (I2), and the round adds
+the cases that exercise it.
+
 **Device-only:** that the codecs' events leave main (the round's trace, and the `encoder-thread` lines), that the mic
-holes close and that A/V holds within ±20 ms (the tap), and that Cloudflare loses nothing at a lock, an unlock or Home.
-The round: live; lock 20 s; wait 30 s; Home 20 s; wait 30 s; two shade pulls; Stop.
+holes close and that A/V holds within ±20 ms (the tap), that Cloudflare loses nothing at a lock, an unlock or Home,
+and that the snapshot's and the input surface's waits never hold the looper (no JVM test reaches them: GL). The round:
+live; lock 20 s; wait 30 s; Home 20 s; wait 30 s; two shade pulls; Take photo on air twice; a camera switch on air;
+Stop; a second broadcast in one pairing (the stamps after a restart, M4), with the tap reading audio holes throughout
+and the trace showing the meter's per-frame work on `media-default`.

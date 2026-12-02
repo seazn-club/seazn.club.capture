@@ -14,8 +14,12 @@ package com.seazn.capture.engine.adapter
  * - The queue holds [QUEUE_MS], 4 s, rounded up to whole reads (768 KB at 48 kHz stereo, made once at configure). The
  *   worst encoder-side stall R-489H measured left the mic unread 2.8 s, which the queue now holds instead; and a gap's
  *   silence, up to 2 s ([AudioClock]), goes in at once on top of what is queued.
- * - A take waits two reads at most ([waitNanos], 42.7 ms at 48 kHz): the next read is due within one, and the wait is
- *   what one of StreamPack's 2 048-frame blocking reads cost the encoder's thread before (N66), never more.
+ * - A take waits two reads ([waitNanos], 42.7 ms at 48 kHz), or the platform's minimum buffer when that is longer: the
+ *   next read is due within one, two reads are what one of StreamPack's 2 048-frame blocking reads cost the encoder's
+ *   thread before (N66), and a HAL that delivers in longer periods or bursts asks a minimum of a period or more, so a
+ *   healthy mic on it never runs the queue dry between deliveries (review 1 M2).
+ * - The first take after a start waits up to [START_WAIT_MS], 500 ms (the recording's size), or until the first read
+ *   lands, which AudioRecord's start makes 40 to 200 ms late: so a start hands the encoder no empty buffer (review 1 I3).
  * - A read that answers nothing or an error pauses one read ([pauseMs]) before the next, so a stopped or dead
  *   recording never spins the reader.
  */
@@ -26,7 +30,9 @@ class MicPlan(private val sampleRate: Int, bytesPerFrame: Int, minBufferBytes: I
 
   val queueSlots: Int = ((sampleRate.toLong() * QUEUE_MS / 1_000 + READ_FRAMES - 1) / READ_FRAMES).toInt()
 
-  val waitNanos: Long = 2L * READ_FRAMES * 1_000_000_000L / sampleRate
+  val waitNanos: Long = maxOf(2L * READ_FRAMES, (minBufferBytes / bytesPerFrame).toLong()) * 1_000_000_000L / sampleRate
+
+  val startWaitNanos: Long = START_WAIT_MS * 1_000_000L
 
   val pauseMs: Long = READ_FRAMES * 1_000L / sampleRate
 
@@ -34,8 +40,15 @@ class MicPlan(private val sampleRate: Int, bytesPerFrame: Int, minBufferBytes: I
     const val READ_FRAMES = 1_024
     const val RECORD_BUFFER_MS = 500L
     const val QUEUE_MS = 4_000L
+    const val START_WAIT_MS = 500L
 
     /** The longest a stop or a release waits for the reader to end, after `AudioRecord.stop` woke its read (RootEncoder's 200). */
     const val JOIN_MS = 200L
+
+    /**
+     * The longest a start waits for a stopped reader still in its read (review 1 I1): on the codecs' looper, but only
+     * after a stop whose join timed out; the start fails rather than put a second reader on the recording.
+     */
+    const val START_JOIN_MS = 1_000L
   }
 }

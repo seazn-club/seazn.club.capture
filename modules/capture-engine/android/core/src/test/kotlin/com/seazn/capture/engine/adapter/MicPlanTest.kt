@@ -34,6 +34,15 @@ class MicPlanTest {
   }
 
   @Test
+  fun `a platform minimum longer than two reads is waited instead`() {
+    // Review 1 M2: a HAL with 40 ms periods, or bursts, asks a minimum of two periods or more; 19 200 bytes is 100 ms.
+    assertEquals(100_000_000L, MicPlan(48_000, 4, 19_200).waitNanos)
+  }
+
+  @Test
+  fun `the first take after a start waits up to 500 ms`() = assertEquals(500_000_000L, MicPlan(48_000, 4, 3_840).startWaitNanos)
+
+  @Test
   fun `a pause after an empty or failed read is one read`() {
     assertEquals(21L, MicPlan(48_000, 4, 3_840).pauseMs, "1 024 frames at 48 kHz: 21.3 ms")
     assertEquals(23L, MicPlan(44_100, 2, 3_528).pauseMs)

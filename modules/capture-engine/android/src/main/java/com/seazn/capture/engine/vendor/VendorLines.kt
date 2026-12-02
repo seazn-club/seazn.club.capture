@@ -19,15 +19,46 @@ package com.seazn.capture.engine.vendor
 class VendorLines(
   private val cameraLost: (id: String) -> Unit = {},
   private val busyOpen: (id: String) -> Unit = {},
+  /** The monotonic clock in ms, for [REPEAT_WINDOW_MS]. */
+  private val nowMs: () -> Long = { System.nanoTime() / 1_000_000 },
   private val line: (level: String, fields: Map<String, Any?>) -> Unit,
 ) {
+  /** One run of identical lines: when its last line was written, and those held since. */
+  private class Run(var writtenAtMs: Long, var held: Int)
+
+  private val runs = HashMap<String, Run>()
+
   fun e(tag: String, message: String, tr: Throwable?) = forward("error", tag, message, tr)
 
   fun w(tag: String, message: String, tr: Throwable?) = forward("warn", tag, message, tr)
 
   private fun forward(level: String, tag: String, message: String, tr: Throwable?) {
-    line(level, mapOf("tag" to plainTag(tag), "message" to message, "error" to tr?.javaClass?.name))
+    val error = tr?.javaClass?.name
+    admit(listOf(level, tag, message, error).joinToString("\u0000"))?.let { count ->
+      val fields = mapOf("tag" to plainTag(tag), "message" to message, "error" to error)
+      line(level, if (count > 1) fields + ("count" to count) else fields)
+    }
     if (tag == CAMERA_UTILS) camera(message)
+  }
+
+  /**
+   * N71 review 1 M1: a run of identical lines (level, tag, message, throwable class) is written once per
+   * [REPEAT_WINDOW_MS]: the first at once, the rest held, and the first after the window with `count`, the lines it
+   * stands for, itself included. Null holds this one. Lines held at a run's very end are not written; the next identical
+   * line, whenever it comes, says them.
+   */
+  @Synchronized
+  private fun admit(key: String): Int? {
+    val now = nowMs()
+    val run = runs[key]
+    if (run != null && now - run.writtenAtMs < REPEAT_WINDOW_MS) {
+      run.held += 1
+      return null
+    }
+    val count = (run?.held ?: 0) + 1
+    runs[key] = Run(now, 0)
+    if (runs.size > MAX_RUNS) runs.entries.removeAll { it.key != key && now - it.value.writtenAtMs >= REPEAT_WINDOW_MS && it.value.held == 0 }
+    return count
   }
 
   /**
@@ -53,6 +84,10 @@ class VendorLines(
      */
     const val STREAMPACK = "3.2.1"
     const val CAMERA_UTILS = "CameraUtils"
+    const val REPEAT_WINDOW_MS = 10_000L
+
+    /** Runs kept before ended ones with nothing held are forgotten: a vendor's distinct lines are few. */
+    const val MAX_RUNS = 64
     val DISCONNECTED = Regex("Camera (\\S+) has been disconnected")
     val IN_ERROR = Regex("Camera (\\S+) is in error (\\d+)")
 

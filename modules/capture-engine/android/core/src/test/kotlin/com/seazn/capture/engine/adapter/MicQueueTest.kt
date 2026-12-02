@@ -7,6 +7,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -100,11 +101,47 @@ class MicQueueTest {
   }
 
   @Test
-  fun `a room under one frame takes nothing`() {
+  fun `a room under one frame is a wrong buffer, never no audio`() {
+    // Review 1 M4: "nothing queued" and "no room" must not read the same: a too-small input buffer is no silent mic.
     val queue = queue()
     queue.put(queue.epoch(), Next.Real(5), pcm(1, 2, 3, 4), 4)
-    assertNull(take(queue, room = 1))
+    assertFailsWith<IllegalArgumentException> { take(queue, room = 1) }
     assertEquals(bytes(1, 2, 3, 4) to 5L, take(queue), "the chunk is still there")
+  }
+
+  @Test
+  fun `the first take after a start waits for the first read, the next ones their own wait`() {
+    // Review 1 I3: the reader's first read lands 40 to 200 ms after a start; the encoder's first take waits for it.
+    val queue = queue()
+    val epoch = queue.clear()
+    val putter = thread {
+      Thread.sleep(120)
+      queue.put(epoch, Next.Real(42), pcm(1, 2, 3, 4), 4)
+    }
+    val start = System.nanoTime()
+    assertEquals(42L, queue.take(ByteBuffer.allocate(8), waitNanos = 10_000_000, startWaitNanos = 2_000_000_000))
+    val waited = System.nanoTime() - start
+    assertTrue(waited in 100_000_000 until 1_500_000_000, "woken by the read, not its own short wait: ${waited / 1_000_000} ms")
+    putter.join()
+    val next = System.nanoTime()
+    assertNull(queue.take(ByteBuffer.allocate(8), waitNanos = 10_000_000, startWaitNanos = 2_000_000_000))
+    assertTrue(System.nanoTime() - next < 1_000_000_000, "only the first take after a start waits that long")
+  }
+
+  @Test
+  fun `a first take that finds nothing gives up at the start wait, once`() {
+    val queue = queue()
+    queue.clear()
+    val start = System.nanoTime()
+    assertNull(queue.take(ByteBuffer.allocate(8), waitNanos = 10_000_000, startWaitNanos = 80_000_000))
+    assertTrue(System.nanoTime() - start >= 70_000_000, "the start wait, not the short one")
+    val next = System.nanoTime()
+    assertNull(queue.take(ByteBuffer.allocate(8), waitNanos = 10_000_000, startWaitNanos = 80_000_000))
+    assertTrue(System.nanoTime() - next < 60_000_000, "then the short one: a dead mic is not waited on twice")
+    queue.clear()
+    val again = System.nanoTime()
+    assertNull(queue.take(ByteBuffer.allocate(8), waitNanos = 10_000_000, startWaitNanos = 80_000_000))
+    assertTrue(System.nanoTime() - again >= 70_000_000, "each start waits again")
   }
 
   @Test

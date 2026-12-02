@@ -12,8 +12,10 @@ import kotlin.concurrent.withLock
  * A ring of [slots] chunks of [slotBytes], made once (no allocation on either thread after that). [put] takes what
  * [AudioClock] said of a read: a gap's silence first, then the read, each at its own stamp (N66 review M7, which was
  * `SilenceQueue`'s). A full ring drops its OLDEST chunk (the newest audio is the live picture's), and each run of drops
- * until the next take is one gap left unfilled ([takeOverflows]). [take] waits at most its wait for a chunk and gives
- * out one, cut to the room at a whole frame, the rest stamped later by the frames given out. [clear] (a start, a stop)
+ * until the next take is one gap left unfilled ([takeOverflows]). [take] waits at most its wait for a chunk (the first
+ * take after a [clear], its start wait: review 1 I3) and gives out one, cut to the room at a whole frame, the rest
+ * stamped later by the frames given out; a room under one frame is a wrong buffer, never "no audio" (review 1 M4), and
+ * throws. [clear] (a start, a stop)
  * empties the ring and moves the [epoch], so a put from a reader it replaced is refused. Pure: `ByteBuffer` is the
  * JVM's.
  */
@@ -32,6 +34,9 @@ class MicQueue(private val slotBytes: Int, slots: Int, private val bytesPerFrame
   private var epoch = 0L
   private var dropping = false
   private var overflows = 0
+
+  /** No take has waited since the last clear: the next one is a start's. */
+  private var starting = true
 
   /** The ring's epoch now: a reader started now puts under it. */
   fun epoch(): Long = lock.withLock { epoch }
@@ -53,11 +58,14 @@ class MicQueue(private val slotBytes: Int, slots: Int, private val bytesPerFrame
 
   /**
    * The oldest chunk, written into [into] from its position, cut to its room at a whole frame; the position is left at
-   * the start and the limit at the end. Its stamp, or null when none came within [waitNanos] or the room holds no frame.
+   * the start and the limit at the end. Its stamp, or null when none came within [waitNanos], or [startWaitNanos] for
+   * the first take after a clear. A room under one frame throws `IllegalArgumentException`.
    */
-  fun take(into: ByteBuffer, waitNanos: Long): Long? =
+  fun take(into: ByteBuffer, waitNanos: Long, startWaitNanos: Long = 0): Long? =
     lock.withLock {
-      var left = waitNanos
+      require(into.remaining() >= bytesPerFrame) { "Input buffer under one frame: ${into.remaining()} bytes" }
+      var left = if (starting) maxOf(waitNanos, startWaitNanos) else waitNanos
+      starting = false
       while (size == 0) {
         if (left <= 0) return null
         left = filled.awaitNanos(left)
@@ -65,7 +73,6 @@ class MicQueue(private val slotBytes: Int, slots: Int, private val bytesPerFrame
       val slot = ring[head]
       val room = into.remaining() - into.remaining() % bytesPerFrame
       val given = minOf(slot.length, room)
-      if (given <= 0) return null
       val start = into.position()
       into.put(slot.bytes, slot.offset, given)
       into.limit(start + given)
@@ -92,6 +99,7 @@ class MicQueue(private val slotBytes: Int, slots: Int, private val bytesPerFrame
       head = 0
       size = 0
       dropping = false
+      starting = true
       epoch += 1
       epoch
     }

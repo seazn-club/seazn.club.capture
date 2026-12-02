@@ -125,6 +125,68 @@ class VendorLinesTest {
     assertEquals(rows.size, checked, "the sweep's own count")
   }
 
+  /**
+   * N71 review 1 M1: a dry mic queue makes StreamPack's audio encoder log the same line ~23 times a second. The first of
+   * a run is written; identical ones (level, tag, message, throwable class) within 10 s of it are held; the next one
+   * after that is written with `count`, the lines it stands for, itself included, and starts the next 10 s.
+   */
+  @Test
+  fun `N71 M1 identical lines within 10 s are one line, then one with their count`() {
+    var now = 0L
+    val lines = mutableListOf<String>()
+    val record = SessionRecord { lines += it }
+    val vendor = VendorLines(nowMs = { now }) { level, fields -> record.append(0, RecordEntry("vendor-log", fields.toList(), level)) }
+    val dry = "Failed to get input buffer: java.lang.IllegalStateException: No microphone audio within two reads"
+    for (step in 0 until 230) {
+      now = step * 43L // 9.89 s of takes
+      vendor.e("AudioEncoder(204331718)", dry, null)
+    }
+    assertEquals(1, lines.size, "the first, alone")
+    assertTrue(JSONObject(lines.single()).isNull("count"), "a line that stands for itself carries no count")
+    now = 10_000
+    vendor.e("AudioEncoder(204331718)", dry, null)
+    assertEquals(2, lines.size)
+    assertEquals(230, JSONObject(lines.last()).getInt("count"), "229 held and itself")
+    assertEquals(dry, JSONObject(lines.last()).getString("message"))
+    now = 10_043
+    vendor.e("AudioEncoder(204331718)", dry, null)
+    assertEquals(2, lines.size, "the next 10 s counts from that line")
+  }
+
+  @Test
+  fun `N71 M1 another level, tag, message or throwable is a run of its own`() {
+    val written = mutableListOf<Map<String, Any?>>()
+    val vendor = VendorLines(nowMs = { 0L }) { _, fields -> written += fields }
+    vendor.e("T", "m", null)
+    vendor.w("T", "m", null)
+    vendor.e("U", "m", null)
+    vendor.e("T", "n", null)
+    vendor.e("T", "m", IllegalStateException())
+    vendor.e("T", "m", null)
+    assertEquals(5, written.size, "the last repeats the first within 10 s: held")
+  }
+
+  @Test
+  fun `N71 M1 many distinct lines never forget a run still in its window`() {
+    val written = mutableListOf<Map<String, Any?>>()
+    val vendor = VendorLines(nowMs = { 0L }) { _, fields -> written += fields }
+    for (i in 0 until 70) vendor.e("T", "line $i", null)
+    vendor.e("T", "line 69", null)
+    vendor.e("T", "line 0", null)
+    assertEquals(70, written.size, "both repeats held: only ended runs with nothing held are forgotten")
+  }
+
+  @Test
+  fun `N71 M1 a held camera line still names the camera lost`() {
+    val lost = mutableListOf<String>()
+    val written = mutableListOf<String>()
+    val vendor = VendorLines(lost::add, {}, nowMs = { 0L }) { _, fields -> written += fields["message"].toString() }
+    vendor.w("CameraUtils", "Camera 0 has been disconnected", null)
+    vendor.w("CameraUtils", "Camera 0 has been disconnected", null)
+    assertEquals(listOf("0", "0"), lost, "every loss is told, written or held")
+    assertEquals(1, written.size)
+  }
+
   @Test
   fun `C6 m-4 a call with no throwable writes no error`() {
     val lines = recorded { vendor, _ -> vendor.w("RtmpClient", "slow ack", null) }

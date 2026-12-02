@@ -2221,8 +2221,11 @@ preview set direct). Take photo, the slate, the 16:9 preview, zoom, pan, meterin
 targets' and unchanged: a routed viewfinder the targets leave out is the camera alone.
 
 Review 1, m4: the page-keyed route used to reroute a first preview that fell back direct (its input not made within the
-processor's 500 ms wait) when a page loaded before air. The driver now hands the route over once per Hold, at its first
-publish off air (a Hold on air waits for the broadcast's end), so that preview keeps its second chance before air.
+processor's 500 ms wait) when a page loaded before air. A hand-over reaches a preview only once a view surface is set
+(`ViewfinderRestart.steps`), and the view attaches after the Hold, so the driver hands the route over once per Hold at
+the first publish off air after the glue's preview view has been shown for 2 s (CD37's `viewfinder`;
+`OverlayDriver.VIEW_SETTLE_MS`), and at each broadcast's end; a Hold on air waits for the end. A view shown under 2 s
+before Go live gets the end's alone (fix round 2, the controller's ruling).
 
 **Device-only:** that a broadcast with no page held keeps one camera session across Home and a lock (the round: no
 page, live, Home 20 s, lock 20 s, Stop; one `capture-built` until the stop), and that the routed viewfinder before air on
@@ -2247,8 +2250,9 @@ over 4 s), the 30 s wait after a cut, the caps' holds, the new-network restart, 
 Conflicts, ours wins (the implementer's rulings under the owner's "ours wins", ratified by the controller on
 2026-12-02): C2-1, the least step stays 100k (RootEncoder's 5% is 25k at the floor). C2-2, RootEncoder's ceiling that a
 cut may halve only once in a row is not adopted: our rule is the failed rate's 80% cap and its holds (5 min, or N53's
-60 s doubling for a low cap). A cascade of cuts does halve twice in a row (2400k → 1200k → 600k, each a 50% drops cut)
-and that is accepted: each cut names a rate the link just failed, and N53's low cap at the bottom is deliberate. C2-3, the 30 s wait after a cut stays (RootEncoder raises 4 s after one). C2-5, found
+60 s doubling for a low cap). A cascade of cuts does halve twice in a row (2400k → 1200k → 600k, each a 50% drop
+cut) and that is accepted: each cut names a rate the link just failed, and N53's low cap at the bottom is deliberate.
+C2-3, the 30 s wait after a cut stays (RootEncoder raises 4 s after one). C2-5, found
 while building: aimed at 3000k once a low cap's 60 s hold ended, the first probe leapt to about 1.35M, failed there with
 a cap over two floors, and N53's repeat count reset, so the 60 s probes ran every minute again (N53's oscillation test).
 A low cap now stays the gap's aim for its hold plus 5 min, N53's repeat window: a probe past it is the least step, and
@@ -2275,12 +2279,13 @@ time.
 **So:** when no camera frame has reached the processor for 100 ms, the last frame is drawn into the encoder again every
 33 ms, for at most 3 s (`StallWatchdog.STALL_MS`), on the processor's own GL thread's handler, never the codecs'
 looper. Each repeat is stamped one 33 ms past the last stamp drawn, and a camera frame stamped at or behind a repeat is
-not drawn into the encoder, so its timestamps only move forward. A repeat passes the N64 gate, carries the score when
-the targets name the encoder, and is never drawn on the viewfinder (the operator sees the camera's real state) nor
-counted as sponsor airtime; nor is a camera frame skipped as not fresh (review 1, m6). The repeats' state is one value,
-so nothing in the GL handler's tick can throw (review 1, m5). The repeats forget at a source swap (the slate), a new encoder, a gate with no streaming
-encoder and release. They run on the GL thread, so they fill a hole only where the camera went quiet and the GL thread
-did not: N66's holes from the GL thread itself waiting for CPU are not theirs to fill.
+not drawn into the encoder, so its timestamps only move forward.
+
+A repeat passes the N64 gate and carries the score when the targets name the encoder. It is never drawn on the
+viewfinder, and neither it nor a skipped camera frame counts as sponsor airtime (review 1, m6). The repeats forget at a
+source swap (the slate), a new encoder, a gate with no streaming encoder and release; their state is one value, so the
+tick cannot throw (review 1, m5). They run on the GL thread, so N66's holes from that thread waiting for CPU are not
+theirs to fill.
 
 What the stall watch measures: `FrameTally`'s video count is now the encoded frames that reached the endpoint less the
 repeats drawn, held to its high-water mark: fresh camera frames out of the encoder. So a stopped camera still reads

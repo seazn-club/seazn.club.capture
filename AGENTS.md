@@ -713,9 +713,10 @@ D2 §4.1, which stands for the reason it was made: no second render path).
   the Stage A device check, since the spike did not meet it). The viewfinder
   goes through native's processor from the start, page or none (N68, owner,
   2026-12-02), so a page first held mid-broadcast reaches the operator's
-  preview as soon as it says ready; only a first preview that fell back to
-  the window's own surface waits, for the Hold's second chance before air or
-  the broadcast's end. The slate carries no score.
+  preview as soon as it says ready. A preview that fell back to the window's
+  own surface (the processor's input not made in time) is tried through the
+  processor again once per pairing, 2 s after the preview view is shown off
+  air, and at each broadcast's end; never on air. The slate carries no score.
 - **The score is never shed for heat** (spec §6.2.6); the ladder (§8) is
   unchanged and heat is recorded. The owner's part is animation only: never cut
   animation to save heat (owner, 2026-11-28).

@@ -59,10 +59,10 @@ import io.github.thibaultbee.streampack.core.elements.utils.time.VideoTimebaseCo
 import io.github.thibaultbee.streampack.core.logger.Logger
 import io.github.thibaultbee.streampack.core.pipelines.utils.HandlerThreadExecutor
 import io.github.thibaultbee.streampack.core.utils.InternalStreamPackApi
+import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 @OptIn(InternalStreamPackApi::class)
 internal class OverlayProcessor(
@@ -155,12 +155,14 @@ internal class OverlayProcessor(
                 TimeUtils.systemTimeProvider
             )
             streamInputSize = surfaceSize // Changed by Seazn: the camera's preview target is made the same size
-            SurfaceInput(Surface(surfaceTexture), surfaceTexture)
+            // Changed by Seazn (N66, review I1): tracked here, on the GL thread, so an input made after the caller gave up
+            // waiting is still released with the processor.
+            SurfaceInput(Surface(surfaceTexture), surfaceTexture).also { surfaceInputs.add(it) }
         }
 
-        val surfaceInput = future.get()
-        surfaceInputs.add(surfaceInput)
-        return surfaceInput.surface
+        // Changed by Seazn (N66, review I1): StreamPack calls this on its default dispatcher, the streamer's looper, where
+        // both codecs' events arrive: bounded as [previewInput] is, so a stuck GL thread fails the call, never the looper.
+        return future.get(GL_WAIT_MS, TimeUnit.MILLISECONDS).surface
     }
 
     override fun removeInputSurface(surface: Surface) {
@@ -328,14 +330,20 @@ internal class OverlayProcessor(
      * @return The snapshot as a [Bitmap].
      */
     override suspend fun takeSnapshot(rotationDegrees: Int): Bitmap {
-        return suspendCoroutine { continuation ->
-            val listener = snapshot(rotationDegrees)
-            try {
-                val bitmap = listener.get()
-                continuation.resume(bitmap)
-            } catch (e: Exception) {
-                continuation.resumeWith(Result.failure(e))
-            }
+        // Changed by Seazn (N66, review I1): StreamPack calls this on its default dispatcher, now the streamer's looper,
+        // where both codecs' events arrive. It suspends until the GL thread completes the snapshot, never blocking that
+        // thread in `get()` (StreamPack's waits for the next camera frame there); a cancelled photo cancels the wait.
+        val future = snapshot(rotationDegrees)
+        return suspendCancellableCoroutine { continuation ->
+            continuation.invokeOnCancellation { future.cancel(false) }
+            future.addListener({
+                val done = try {
+                    Result.success(future.get()) // done: the listener runs once the future has completed
+                } catch (e: Exception) {
+                    Result.failure(e)
+                }
+                if (continuation.isActive) continuation.resumeWith(done)
+            }, DIRECT)
         }
     }
 
@@ -777,6 +785,9 @@ internal class OverlayProcessor(
 
         // Changed by Seazn: how long a caller off the GL thread waits for it (the preview input, the viewfinder's hide).
         private const val GL_WAIT_MS = 500L
+
+        /** Runs a future's listener on the thread that completes it (the GL thread), which only resumes a coroutine. */
+        private val DIRECT = Executor { it.run() }
     }
 
     private data class SurfaceInput(val surface: Surface, val surfaceTexture: SurfaceTexture)

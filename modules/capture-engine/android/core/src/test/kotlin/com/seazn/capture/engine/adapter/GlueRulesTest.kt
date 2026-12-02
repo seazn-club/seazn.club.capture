@@ -1299,6 +1299,40 @@ class GlueRulesTest {
   }
 
   /**
+   * N66, review 1: the codecs' looper is StreamPack's `default`, so nothing of ours blocks it and no per-frame work of the
+   * RTMP endpoint runs on it. StreamPack's snapshot and source change call our processor there: the snapshot suspends on
+   * the GL thread's answer (I1), and the input surface waits at most [GL_WAIT_MS] as the preview input does. The RTMP
+   * endpoint's scope has a `default` of its own (I2). A cancelled build releases its streamer before the looper quits
+   * (M8); a stop and a release say the gaps held (M3). The waits themselves are device-only.
+   */
+  @Test
+  fun `N66 review 1 nothing of ours blocks the codecs' looper, RTMP is off it, and a cancelled build releases`() {
+    val overlay = code(glue("OverlayProcessor.kt"))
+    val snapshot = body(overlay, "override suspend fun takeSnapshot(")
+    assertTrue("suspendCancellableCoroutine" in snapshot && "future.addListener(" in snapshot, "suspends on the GL thread's answer")
+    assertTrue("invokeOnCancellation { future.cancel(false) }" in snapshot, "a cancelled photo stops waiting")
+    assertTrue(".get(" !in snapshot.substringBefore("future.addListener("), "never a blocking get() on the looper")
+    assertTrue("suspendCoroutine " !in snapshot, "never StreamPack's blocking shape")
+    val input = body(overlay, "override fun createInputSurface(")
+    assertTrue("return future.get(GL_WAIT_MS, TimeUnit.MILLISECONDS).surface" in input, "bounded, as previewInput is")
+    assertTrue("future.get()" !in input, "no unbounded wait")
+    val rtmp = code(glue("RtmpDispatcherProvider.kt"))
+    assertTrue("override val default: CoroutineDispatcher = Dispatchers.Default" in rtmp, "the RTMP endpoint's scope is not the codecs' looper")
+    val adapter = code(glue("StreamerAdapter.kt"))
+    val configured = adapter.substringAfter("private suspend fun configured(").substringBefore("override suspend fun release()")
+    assertTrue(
+      Regex("""catch \(e: CancellationException\) \{\s*withContext\(NonCancellable\) \{ quietly\("release"\) \{ made\.release\(\) \} \}\s*throw e""")
+        .containsMatchIn(configured),
+      "a cancelled build releases its streamer, then rethrows",
+    )
+    val mic = code(glue("ClockedMicSource.kt"))
+    assertTrue("clock = AudioClock(config.sampleRate, format.frameSizeInBytes, size)" in mic, "the recording's buffer bounds the backlog (M4)")
+    assertTrue("flushGaps()" in body(mic, "override suspend fun stopStream()"), "a stop says the gaps held")
+    assertTrue("flushGaps()" in body(mic, "override fun release()"), "and a release")
+    assertTrue("queued.afterGap(next, real).into(buffer)" in mic, "the order is SilenceQueue's (M7)")
+  }
+
+  /**
    * Stall fix C: the core's transition window ([com.seazn.capture.engine.core.Transitions]) is an inert seam unless the
    * glue reports every transition. The screen's are a receiver registered at run time, started with the other watches;
    * the activity's focus is the module's lifecycle, both ways, through the engine host.

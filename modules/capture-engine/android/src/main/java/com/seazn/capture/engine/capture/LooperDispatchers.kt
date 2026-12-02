@@ -19,8 +19,12 @@ import kotlinx.coroutines.android.asCoroutineDispatcher
  * (`MediaCodecEncoder.configureUnsafe`), so Android delivers the events on the making thread's looper, and a
  * `Dispatchers.Default` worker has none: the main looper, which a lock, an unlock or Home blocks for up to a second
  * (R-RE1N). So [default] is a looper thread of this streamer's own, at the video priority: the codecs are made there and
- * their events come there. It also carries the rest of StreamPack's default work, which is control work only (the media
- * paths run on the dispatchers below). The encoders' own dispatchers (`processDispatcher`), the outputs', the audio
+ * their events come there. It also carries the rest of StreamPack's default work, which is not control work only
+ * (review I2): the control calls (pipeline start, stop and release, codec flush and stop, the endpoint's open, a
+ * snapshot, a source change), and one per-frame launch, the audio processor's consumer effects, so our level meter
+ * (`AudioLevelEffect`) runs once per audio frame here. Nothing of ours blocks it: the processor's snapshot suspends and
+ * its input surface waits at most 500 ms (review I1), and the RTMP endpoint's scope is not it (`RtmpDispatcherProvider`).
+ * The encoders' own dispatchers (`processDispatcher`), the outputs', the audio
  * read's and the GL thread are StreamPack's own [DispatcherProvider]'s, at the priorities stall fix A pinned; the
  * encoders' are watched ([watched]): every codec callback dispatches onto them at once, so the dispatching thread is the
  * thread the events came on, and [encoderDispatch] hears it.

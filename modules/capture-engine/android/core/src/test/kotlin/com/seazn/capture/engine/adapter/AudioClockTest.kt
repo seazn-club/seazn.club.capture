@@ -17,7 +17,8 @@ import kotlin.test.assertNull
 class AudioClockTest {
   private val ms20 = 960 * 4 // bytes in 20 ms
 
-  private fun clock(now: Long = NO_NOW) = AudioClock(48_000, 4) { now }
+  /** The recording's buffer: 40 ms, 1 920 frames, as a phone's minimum buffer for 48 kHz stereo is about. */
+  private fun clock(now: Long = NO_NOW, bufferBytes: Int = 1_920 * 4) = AudioClock(48_000, 4, bufferBytes) { now }
 
   /** The pts of a [Next] that must be a plain real buffer. */
   private fun real(next: Next): Long = (next as Next.Real).ptsUs
@@ -85,7 +86,7 @@ class AudioClockTest {
     assertEquals(1_000_000L, real(clock.next(ms20, Stamp(1_020_000_000, 960))))
     // The mic lost 400 ms: this buffer's first sample was captured at 1.42 s, 400 ms after the previous end.
     val next = clock.next(ms20, Stamp(1_440_000_000, 1_920))
-    assertEquals(Next.SilenceFirst(List(20) { 1_020_000L + it * 20_000L }, 1_420_000L), next)
+    assertEquals(Next.SilenceFirst(List(20) { 1_020_000L + it * 20_000L }, ms20, 1_420_000L), next)
     assertEquals(1_440_000L, real(clock.next(ms20, Stamp(1_460_000_000, 2_880))), "and the buffer after it runs on")
   }
 
@@ -122,7 +123,7 @@ class AudioClockTest {
     val ms40 = 1_920 * 4
     clock.next(ms40, Stamp(1_040_000_000, 1_920))
     assertEquals(1_090_000L, real(clock.next(ms40, Stamp(1_130_000_000, 3_840))), "50 ms late is under 60 ms")
-    assertEquals(Next.SilenceFirst(listOf(1_130_000L), 1_191_000L), clock.next(ms40, Stamp(1_231_000_000, 5_760)), "61 ms late is over it")
+    assertEquals(Next.SilenceFirst(listOf(1_130_000L), ms40, 1_191_000L), clock.next(ms40, Stamp(1_231_000_000, 5_760)), "61 ms late is over it")
   }
 
   @Test
@@ -171,10 +172,71 @@ class AudioClockTest {
   }
 
   @Test
-  fun `a read shorter than one frame is never a gap to fill`() {
+  fun `with no read of a whole frame yet, no gap is filled`() {
+    val clock = clock()
+    clock.next(2, Stamp(1_000_000_000, 0))
+    assertEquals(1_400_000L, real(clock.next(2, Stamp(1_400_000_000, 0))), "no normal size to fill a gap with")
+  }
+
+  @Test
+  fun `a short read's gap is filled with silence of the normal read's size`() {
     val clock = clock()
     clock.next(ms20, Stamp(1_020_000_000, 960))
-    assertEquals(1_420_000L, real(clock.next(2, Stamp(1_420_000_000, 960))), "no duration to fill a gap with")
+    clock.next(ms20, Stamp(1_040_000_000, 1_920)) // ends at 1.04 s
+    // One frame, read 200 ms after the previous end (a read cut short by a stop): 10 silent buffers of 20 ms, not
+    // 9 600 of one frame each.
+    val next = clock.next(4, Stamp(1_240_000_000 + 20_833, 1_921))
+    assertEquals(Next.SilenceFirst(List(10) { 1_040_000L + it * 20_000L }, ms20, 1_240_000L), next)
+  }
+
+  @Test
+  fun `a gap needing more than 256 silent buffers is left, not filled`() {
+    val clock = clock()
+    val ms1 = 48 * 4
+    clock.next(ms1, Stamp(1_001_000_000, 48)) // 1 ms buffers, ending at 1.001 s
+    val filled = clock.next(ms1, Stamp(1_258_000_000, 96)) as Next.SilenceFirst
+    assertEquals(256, filled.silentPtsUs.size, "256 ms of 1 ms buffers: filled")
+    assertEquals(1_257_000L, filled.ptsUs)
+    clock.gapReport(0)
+    assertEquals(1_515_000L, real(clock.next(ms1, Stamp(1_516_000_000, 144))), "257 ms: left")
+    assertEquals(GapReport(filledMs = 0, count = 0, lost = 1), clock.gapReport(60_000))
+  }
+
+  @Test
+  fun `a backlog over the recording's buffer and this read is no stamp`() {
+    // Were AudioRecord.start not to count from zero, the second recording's position would carry the first's frames:
+    // its backlog would be larger than the mic can hold. A 40 ms buffer and a 20 ms read hold at most 2 880 frames.
+    val atMost = clock(now = 5_000_000_000)
+    assertEquals(1_000_000L - 60_000L, real(atMost.next(ms20, Stamp(1_000_000_000, 2_880))), "2 880 frames back: a stamp")
+    val over = clock(now = 5_000_000_000)
+    assertEquals(4_980_000L, real(over.next(ms20, Stamp(1_000_000_000, 2_881))), "2 881: none, so the monotonic now")
+  }
+
+  @Test
+  fun `the fallback counts frames since the last real stamp, so 2 048-frame buffers do not drift`() {
+    val clock = clock(bufferBytes = 4_096 * 4)
+    val read = 2_048 * 4 // 42 666.67 µs
+    assertEquals(1_000_000L, real(clock.next(read, Stamp(1_000_000_000 + 42_666_666, 2_048))))
+    // With no timestamp, buffer k starts k × 2 048 frames after the stamp: 42 666, 85 333, 128 000 µs, never
+    // 3 × 42 666 = 127 998.
+    assertEquals(1_042_666L, real(clock.next(read, null)))
+    assertEquals(1_085_333L, real(clock.next(read, null)))
+    assertEquals(1_128_000L, real(clock.next(read, null)))
+  }
+
+  @Test
+  fun `flush reports what is held at once, whatever the minute`() {
+    val clock = clock()
+    clock.next(ms20, Stamp(1_020_000_000, 960))
+    clock.next(ms20, Stamp(1_440_000_000, 1_920)) // 400 ms filled
+    assertEquals(GapReport(filledMs = 400, count = 1, lost = 0), clock.gapReport(10_000))
+    clock.next(ms20, Stamp(1_560_000_000, 2_880)) // 100 ms filled, held: under a minute since
+    assertNull(clock.gapReport(20_000))
+    assertEquals(GapReport(filledMs = 100, count = 1, lost = 0), clock.flush(20_000), "a stop says what was held")
+    assertNull(clock.flush(20_001), "nothing twice")
+    clock.next(ms20, Stamp(1_680_000_000, 3_840)) // 100 ms filled
+    assertNull(clock.gapReport(79_999), "the minute counts from the flush")
+    assertEquals(GapReport(filledMs = 100, count = 1, lost = 0), clock.gapReport(80_000))
   }
 
   private companion object {

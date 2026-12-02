@@ -80,6 +80,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
@@ -94,6 +95,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Capture and publish with StreamPack (CD27, CD37, CD42). Holds no rule: [CaptureRun] decides which call
@@ -339,7 +341,11 @@ class StreamerAdapter(
     private fun accessReason(e: Throwable): Int? =
       generateSequence(e) { it.cause }.take(8).filterIsInstance<CameraAccessException>().firstOrNull()?.reason
 
-    /** The codecs and the level effect; the streamer is released when they fail, and the failure returned. */
+    /**
+     * The codecs and the level effect; the streamer is released when they fail, and the failure returned. A cancelled
+     * build releases it too, before [build] quits its looper, so no codec of a streamer nobody holds posts to a dead
+     * looper (review M8).
+     */
     private suspend fun configured(made: SingleStreamer, tuning: Tuning): Exception? =
       try {
         made.setAudioConfig(AUDIO)
@@ -347,6 +353,7 @@ class StreamerAdapter(
         made.audioInput.processor.add(AudioLevelEffect(::level))
         null
       } catch (e: CancellationException) {
+        withContext(NonCancellable) { quietly("release") { made.release() } }
         throw e
       } catch (e: Exception) {
         quietly("release") { made.release() }

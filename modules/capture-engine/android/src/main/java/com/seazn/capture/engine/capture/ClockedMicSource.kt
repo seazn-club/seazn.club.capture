@@ -8,6 +8,7 @@ import android.media.AudioTimestamp
 import android.media.MediaRecorder
 import android.os.SystemClock
 import com.seazn.capture.engine.adapter.AudioClock
+import com.seazn.capture.engine.adapter.SilenceQueue
 import com.seazn.capture.engine.core.RecordEntry
 import io.github.thibaultbee.streampack.core.elements.sources.audio.AudioSourceConfig
 import io.github.thibaultbee.streampack.core.elements.sources.audio.IAudioSource
@@ -27,8 +28,12 @@ import kotlinx.coroutines.flow.asStateFlow
  * refused or busy mic fails `configure`, `startStream` or the read, as before), and no effects: match sound is the
  * ground's sound (spec 2026-11-24-capture-tuning §3.1), and speech processing is ours on [sessionId] (`SpeechEffects`).
  *
- * `configure`, `startStream`, `stopStream` and `release` run on StreamPack's default dispatcher, `fillAudioFrame` on its
- * audio read thread; the silence queue is shared under [lock]. The recording is released once: `release` drops it.
+ * `configure`, `startStream`, `stopStream` and `release` run on StreamPack's default dispatcher. `fillAudioFrame` is
+ * called by StreamPack's `CallbackAudioPort` on the audio encoder's dispatcher, once per `onInputBufferAvailable`
+ * (`cameraSingleStreamer`'s audio input is CALLBACK mode, 3.2.1): an encoder whose events wait is a mic that is not
+ * read, which is why the codec events' looper must never block (review M6, I1). The silence queue ([SilenceQueue]) is
+ * cleared at start and stop. A stop and a release report the gaps held for the minute ([AudioClock.flush], review M3).
+ * The recording is released once: `release` drops it.
  */
 @OptIn(InternalStreamPackApi::class)
 @SuppressLint("MissingPermission") // CD37: the capture opens only after CAMERA and RECORD_AUDIO are granted
@@ -44,9 +49,8 @@ class ClockedMicSource private constructor(private val line: (RecordEntry) -> Un
   private val streaming = MutableStateFlow(false)
   override val isStreamingFlow: StateFlow<Boolean> = streaming.asStateFlow()
 
-  private val timestamp = AudioTimestamp() // the read thread's alone
-  private val lock = Any()
-  private val queued = ArrayDeque<Queued>()
+  private val timestamp = AudioTimestamp() // the audio encoder's thread's alone
+  private val queued = SilenceQueue()
 
   override val minBufferSize: Int
     get() = bufferSize ?: throw IllegalStateException("Audio source is not initialized")
@@ -62,7 +66,7 @@ class ClockedMicSource private constructor(private val line: (RecordEntry) -> Un
     val made = AudioRecord.Builder().setAudioFormat(format).setBufferSizeInBytes(size).setAudioSource(MediaRecorder.AudioSource.CAMCORDER).build()
     record = made // held even when it failed, as StreamPack's: release() frees it
     bufferSize = size
-    clock = AudioClock(config.sampleRate, format.frameSizeInBytes)
+    clock = AudioClock(config.sampleRate, format.frameSizeInBytes, size)
     if (made.state != AudioRecord.STATE_INITIALIZED) throw IllegalArgumentException("Failed to initialized audio source with config: $config")
     sessionId = made.audioSessionId
   }
@@ -70,7 +74,7 @@ class ClockedMicSource private constructor(private val line: (RecordEntry) -> Un
   override suspend fun startStream() {
     val held = requireNotNull(record)
     if (held.recordingState == AudioRecord.RECORDSTATE_RECORDING) return
-    synchronized(lock) { queued.clear() }
+    queued.clear()
     clock?.restart() // AudioRecord.start counts its frames from zero again (AOSP AudioRecord.cpp, start())
     held.startRecording()
     streaming.tryEmit(true)
@@ -80,14 +84,16 @@ class ClockedMicSource private constructor(private val line: (RecordEntry) -> Un
     val held = record ?: return
     if (held.recordingState != AudioRecord.RECORDSTATE_RECORDING) return
     held.stop()
-    synchronized(lock) { queued.clear() }
+    queued.clear()
+    flushGaps()
     streaming.tryEmit(false)
   }
 
   override fun release() {
     streaming.tryEmit(false)
     sessionId = null
-    synchronized(lock) { queued.clear() }
+    queued.clear()
+    flushGaps()
     val held = record ?: return
     record = null
     held.release()
@@ -95,7 +101,7 @@ class ClockedMicSource private constructor(private val line: (RecordEntry) -> Un
 
   /** A queued buffer first (silence for a gap, then the real one it held back); else a read, stamped by [AudioClock]. */
   override fun fillAudioFrame(buffer: ByteBuffer): Long {
-    synchronized(lock) { queued.removeFirstOrNull() }?.let { return it.into(buffer) }
+    queued.take()?.let { return it.into(buffer) }
     val held = requireNotNull(record) { "Audio source is not initialized" }
     if (held.recordingState != AudioRecord.RECORDSTATE_RECORDING) throw IllegalStateException("Audio source is not recording")
     val start = buffer.position()
@@ -105,35 +111,22 @@ class ClockedMicSource private constructor(private val line: (RecordEntry) -> Un
     val stamp = if (held.getTimestamp(timestamp, AudioTimestamp.TIMEBASE_MONOTONIC) == AudioRecord.SUCCESS) AudioClock.Stamp(timestamp.nanoTime, timestamp.framePosition) else null
     val clock = checkNotNull(clock) { "Audio source is not initialized" }
     val next = clock.next(length, stamp)
-    clock.gapReport(SystemClock.elapsedRealtime())?.let { line(RecordEntry("audio-gap", listOf("ms" to it.filledMs, "count" to it.count, "lost" to it.lost))) }
+    clock.gapReport(SystemClock.elapsedRealtime())?.let(::reportGaps)
     return when (next) {
       is AudioClock.Next.Real -> next.ptsUs
-      is AudioClock.Next.SilenceFirst -> silenceFirst(buffer, start, length, next)
+      is AudioClock.Next.SilenceFirst -> {
+        val real = ByteArray(length).also { buffer.duplicate().get(it) } // the read held back behind the silence
+        queued.afterGap(next, real).into(buffer)
+      }
     }
   }
 
-  /** The real read is held back behind the gap's silence: this buffer becomes the first silent one. */
-  private fun silenceFirst(buffer: ByteBuffer, start: Int, length: Int, next: AudioClock.Next.SilenceFirst): Long {
-    val real = ByteArray(length).also { buffer.duplicate().get(it) }
-    synchronized(lock) {
-      next.silentPtsUs.drop(1).forEach { queued.addLast(Queued(null, length, it)) }
-      queued.addLast(Queued(real, length, next.ptsUs))
-    }
-    buffer.position(start)
-    return Queued(null, length, next.silentPtsUs.first()).into(buffer)
+  private fun flushGaps() {
+    clock?.flush(SystemClock.elapsedRealtime())?.let(::reportGaps)
   }
 
-  /** A buffer to give out without a read: [bytes], or silence when null, of [length] bytes, stamped [ptsUs]. */
-  private class Queued(private val bytes: ByteArray?, private val length: Int, private val ptsUs: Long) {
-    fun into(buffer: ByteBuffer): Long {
-      val start = buffer.position()
-      val size = minOf(length, buffer.capacity() - start)
-      buffer.limit(start + size)
-      buffer.put(bytes ?: ByteArray(size), 0, size)
-      buffer.position(start)
-      return ptsUs
-    }
-  }
+  private fun reportGaps(report: AudioClock.GapReport) =
+    line(RecordEntry("audio-gap", listOf("ms" to report.filledMs, "count" to report.count, "lost" to report.lost)))
 
   /** Our source for every streamer; one of ours already set is kept (`AudioInput.setSource` skips an equal source). */
   class Factory(private val line: (RecordEntry) -> Unit) : IAudioSource.Factory {

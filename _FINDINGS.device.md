@@ -2177,7 +2177,7 @@ backlog of unread audio moves every later stamp.
    of real backlog (the controller's ruling on re-review N2, fix round 2), and each is counted as `dropped` in the
    `audio-gap` line; with no timestamp the end is counted in frames from the last real
    stamp, so 2,048-frame buffers do not drift (M5); the order the silence and the held-back read go out in is
-   `SilenceQueue`'s (M7). At most one `audio-gap {ms, count, lost}` line a minute, and a stop or a release says what is
+   `SilenceQueue`'s (M7; `MicQueue`'s since N71). At most one `audio-gap {ms, count, lost}` line a minute, and a stop or a release says what is
    held (M3).
 3. The broadcast's session id, which MicWatch, N8's check and speech processing read, is our source's, typed, so the
    reflection into StreamPack's private `audioRecord` (`AudioSessionIds`) and its keep rule are gone.
@@ -2279,3 +2279,65 @@ kind: repeats show only as the encoder's count above the tally's, which the reco
 **Device-only:** whether a hiccup reaches Cloudflare as a held picture rather than a hole (the tap), whether repeats on a
 starved codec make the GL thread wait longer at a lock, and that the re-drawn texture, which both camera inputs latch
 into, shows the camera's last picture.
+
+### N71 — The mic was read on the audio encoder's input path, so a stalled muxer left it unread and its audio was lost
+
+**Status:** built (RootEncoder copy, the mic reader; the owner approved copying RootEncoder's approach, 2026-12-02), on
+`fix/regulator-overshoot`. Device round pending.
+**Where:** core `MicQueue` · `MicPlan` · `MicRead` · `AudioClock.countLost` · `ClockedMicSource` (`MicReader`) ·
+`src/scrub/allow-list.json` (`lost`, `audio-gap`) · AGENTS §8
+
+**Seen:** R-489H (build 1580; Perfetto and the development-only TS tap): at the lock, the unlock and Home every core ran
+at 100% and ART's garbage collector held locks while short of CPU (4.4 s at the lock). The video output thread stalled
+545 ms holding `TsMuxer.write`'s lock, the audio output waited 472 ms behind it, and the audio encoder's
+`queueInputBuffer` took up to 686 ms with no free input buffer. N66's mic was read inside `fillAudioFrame`, which
+StreamPack's `CallbackAudioPort` calls on that encoder's thread (`StreamPack-audio-encoder-0`), so it went unread for
+2,799, 2,048 and 2,655 ms; AudioRecord overran (logcat `getTimestamp: BIRecord timeDiffMs` 2800, 2060, 2660), N66's
+2 s fill limit left those gaps, the audio's stamps jumped 2 to 2.8 s, and Cloudflare dropped segments for A/V desync.
+`media-default`, the codecs' looper, slept through every edge: not the cause. Also: at a stop the mic thread waited 73
+ms in `getRecordingState()` while `media-default` ran `AudioRecord.native_stop()`, and around a reconnect the source
+threw "Unknown audio record error: 0": a read the stop woke with 0, taken for an error.
+
+**So:** RootEncoder's shape (`MicrophoneManager` 2.8.2: a thread of its own reads the mic into a queue the encoder takes
+from), with our stamps.
+
+1. `ClockedMicSource` starts a reader thread (`seazn-mic`, `THREAD_PRIORITY_URGENT_AUDIO`) at each start, which loops a
+   blocking `AudioRecord.read` of 1,024 frames (one AAC frame), stamps each read with `AudioClock` at once (N66's
+   formula, unchanged) and puts it in `MicQueue`. The encoder's `fillAudioFrame` only takes.
+2. `MicQueue` is a ring made once at configure, 4 s of reads (188 at 48 kHz; 768 KB stereo), so neither thread allocates
+   per buffer. A gap's silence goes in before the read that found it (N66's M7, moved here from `SilenceQueue`, which is
+   gone). Full, it drops its oldest read; each run of drops until the next take is one gap left unfilled, counted in
+   `audio-gap`'s `lost` (the allow-list's reason says so; no new key or kind). A start and a stop clear it and move its
+   epoch, so a put from a reader it replaced is refused.
+3. The recording is 500 ms (`MicPlan`), not the platform minimum: the mic's own backlog while the reader is late, 96 KB
+   at 48 kHz stereo, with no added latency (a blocking read returns once its frames are there). `AudioClock`'s bound is
+   the buffer the platform granted (`bufferSizeInFrames`), not the one asked for.
+4. The stop's race: the reader asks its own flag whether to go on, never `getRecordingState` (`MicRead`); the stop lowers
+   the flag, then `AudioRecord.stop` wakes the read in flight, whose 0 or part is the stop, never an error; then a join
+   of at most 200 ms (RootEncoder's), on the codecs' looper. A release does the same before it frees the recording.
+   A 0 while reading is no error; below 0 is AudioRecord's, kept for the encoder's next empty take; either pauses one
+   read so a stopped or dead recording never spins the reader.
+
+**The controller's rulings, not the owner's:**
+
+- The queue's size, 4 s: the worst encoder-side stall R-489H measured left the mic unread 2.8 s, which the queue now
+  holds, and a gap's silence (up to 2 s) goes in at once on top of what is queued. Oldest dropped, as the brief asked;
+  RootEncoder drops the newest (`AudioEncoder.inputPCMData`: a full `offer` is refused), which would keep stale audio
+  ahead of the live picture.
+- An empty queue: the take waits two reads at most (42.7 ms at 48 kHz, what one of StreamPack's 2,048-frame blocking
+  reads cost the encoder's thread before), then throws, as StreamPack's own source does for a failed read. StreamPack
+  then queues an empty input buffer and logs a `vendor-log` line (`MediaCodecEncoder.onInputBufferAvailable`, 3.2.1);
+  no frame reaches the meter, whose "no buffer" is "no mic" (`PeakMeter`). Rejected: an empty frame of our own, which
+  would read a dead mic as a silent room on the meter; silence with a made-up stamp, which is the fill's to decide once
+  the reader resumes; RootEncoder's unbounded `queue.take()`, which would hold StreamPack's processing mutex, and the
+  encoder's stop behind it, for as long as the mic is gone.
+- `AudioClock`'s 2 s no-fill limit stays. R-489H's 2 to 2.8 s gaps came from the read on the encoder's path, which this
+  removes; a gap over 2 s now needs an urgent-audio thread starved past its 500 ms recording, or the recording
+  interrupted, which silence would only hide, and its fill would crowd the 4 s queue. A 1,024-frame silence buffer puts
+  2 s at 94 buffers, under its 256.
+
+**Device-only:** that the reader keeps reading through a lock, an unlock and Home (the trace: `seazn-mic` running while
+the encoder's threads stall; no `BIRecord timeDiffMs` over 500), that the tap shows no audio hole and A/V within ±20 ms
+at each edge, that Cloudflare drops nothing, that a stop no longer waits in `getRecordingState` and a reconnect no
+longer says "Unknown audio record error: 0", how often the empty take's `vendor-log` line fires at an edge, and the
+buffer each phone grants for 500 ms. The round: N66's, with `audio-gap`'s `lost` read at each edge.

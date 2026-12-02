@@ -770,7 +770,11 @@ D2 §4.1, which stands for the reason it was made: no second render path).
   codecs on our provider's `default`, a looper of the streamer's own
   (`LooperDispatchers`), which nothing of ours may block and the RTMP
   endpoint does not share, and the mic is ours (`ClockedMicSource`), stamping
-  each buffer's first sample and filling a lost gap with silence (N66).
+  each buffer's first sample and filling a lost gap with silence (N66). It is
+  read on a thread of its own (`seazn-mic`, urgent-audio priority) into a 4 s
+  queue (`MicQueue`) from a 500 ms recording, never on the audio encoder's
+  input path, which only takes, waiting two reads at most, so a stalled
+  encoder or muxer never leaves the mic unread (N71).
 
 **Degradation ladder — in this order, never reordered (D2 §4.2):**
 

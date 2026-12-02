@@ -6,7 +6,6 @@ import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCharacteristics
 import android.media.AudioFormat
 import android.media.MediaFormat
-import android.media.MediaRecorder
 import android.os.Process
 import android.os.SystemClock
 import android.util.Size
@@ -58,7 +57,6 @@ import com.seazn.capture.engine.preview.PreviewSizes
 import com.seazn.capture.engine.srt.SeaznSrtSink
 import io.github.thibaultbee.streampack.core.elements.encoders.AudioCodecConfig
 import io.github.thibaultbee.streampack.core.elements.encoders.VideoCodecConfig
-import io.github.thibaultbee.streampack.core.elements.sources.audio.audiorecord.MicrophoneSourceFactory
 import io.github.thibaultbee.streampack.core.elements.endpoints.composites.muxers.ts.data.TSServiceInfo
 import io.github.thibaultbee.streampack.core.elements.sources.video.IVideoSourceInternal
 import io.github.thibaultbee.streampack.core.elements.sources.video.camera.CameraException
@@ -223,8 +221,8 @@ class StreamerAdapter(
    */
   fun audioSessionId(): Int? = MicSilenceWatch.ours(sound.sessionId(), ::streamerSession)
 
-  /** StreamPack's AudioRecord's session id, by reflection (StreamPack keeps it private). */
-  private fun streamerSession(): Int? = current.value?.audioInput?.sourceFlow?.value?.let(AudioSessionIds::of)
+  /** N66: the broadcast's recording's session id, our own source's ([ClockedMicSource]). */
+  private fun streamerSession(): Int? = (current.value?.audioInput?.sourceFlow?.value as? ClockedMicSource)?.sessionId
 
   private fun level(peak: Double) {
     shown.offer(peak)
@@ -289,12 +287,12 @@ class StreamerAdapter(
       cameras.selfChange(SystemClock.elapsedRealtime()) // our own open's availability events are ours
       val made =
         try {
-          // Spec 2026-11-24-capture-tuning §3.1: CAMCORDER, StreamPack's own source, with none of its default effects
-          // (AEC and NS): match sound on is the ground's sound. Speech processing, when wanted, is ours ([speech]).
+          // Spec 2026-11-24-capture-tuning §3.1: CAMCORDER with no effects: match sound on is the ground's sound. Speech
+          // processing, when wanted, is ours ([speech]). N66: our own source, which stamps each buffer's first sample.
           cameraSingleStreamer(
             context,
             cameraId = id,
-            audioSourceFactory = MicrophoneSourceFactory(MediaRecorder.AudioSource.CAMCORDER, emptySet()),
+            audioSourceFactory = ClockedMicSource.Factory(calls.line),
             endpointFactory = endpoints,
             defaultRotation = rotation,
             surfaceProcessorFactory = overlayFactory,

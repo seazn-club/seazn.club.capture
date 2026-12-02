@@ -163,7 +163,10 @@ class GlueRulesTest {
   fun `I-1 MicWatch reads the meter's session before air and StreamPack's after the connect stops the meter`() {
     val adapter = glue("StreamerAdapter.kt")
     assertTrue("fun audioSessionId(): Int? = MicSilenceWatch.ours(sound.sessionId(), ::streamerSession)" in adapter, "the meter's session first")
-    assertTrue("private fun streamerSession(): Int? = current.value?.audioInput?.sourceFlow?.value?.let(AudioSessionIds::of)" in adapter, "StreamPack's, by reflection")
+    assertTrue(
+      "private fun streamerSession(): Int? = (current.value?.audioInput?.sourceFlow?.value as? ClockedMicSource)?.sessionId" in adapter,
+      "N66: our own source's, typed, never by reflection",
+    )
     assertTrue(Regex("""^\{\s+sound\.stop\(\)\n""").containsMatchIn(body(adapter, "override fun beforeConnect(")), "the connect stops the meter first")
     assertTrue("sound.start()" in body(adapter, "override suspend fun afterBroadcast()"), "G-2: a new meter after the broadcast")
     assertTrue("override fun micSessionKnown(): Boolean = streamerSession() != null" in adapter, "N8 asks after StreamPack's")
@@ -576,21 +579,18 @@ class GlueRulesTest {
   }
 
   /**
-   * Final review M6: AudioSessionIds reads StreamPack's `audioRecord` by name, so an app that minifies must keep
-   * that name. The module hands its keep rule to the app (`consumerProguardFiles`), and the rule keeps the very
-   * field the reflection reads, on the class that declares it (StreamPack 3.2.1, javap).
+   * Final review M6, superseded by N66: the microphone is our own source ([ClockedMicSource]), whose session id is a
+   * typed read, so nothing reads StreamPack's private `audioRecord` by name any more, and its keep rule went with the
+   * reflection. The module still hands one rule file to the app (`consumerProguardFiles`).
    */
   @Test
-  fun `M6 the field AudioSessionIds reads by name is kept for an app that minifies`() {
-    val read = Regex("""\bit\.name == "(\w+)"""").findAll(glue("AudioSessionIds.kt")).map { it.groupValues[1] }.toList()
-    assertEquals(listOf("audioRecord"), read, "the one field read by name")
+  fun `M6 N66 no glue reads StreamPack's recording by name, and no rule keeps it`() {
+    assertTrue(sources().none { it.name == "AudioSessionIds.kt" }, "the reflection is gone")
+    for (file in sources()) assertFalse("\"audioRecord\"" in file.readText(), "${file.name} reads a field by the name audioRecord")
     val gradle = File(src.parentFile, "build.gradle").readText()
     val named = Regex("""consumerProguardFiles\s+'([^']+)'""").findAll(gradle).map { it.groupValues[1] }.toList()
     assertEquals(listOf("consumer-rules.pro"), named, "the module hands one rule file to the app")
-    val rules = File(src.parentFile, named.single()).readText()
-    val rule = Regex("""-keepclassmembers class ([\w.]+) \{\s*private android\.media\.AudioRecord (\w+);\s*\}""")
-    val kept = rule.findAll(rules).map { it.groupValues[1] to it.groupValues[2] }.toList()
-    assertEquals(listOf("io.github.thibaultbee.streampack.core.elements.sources.audio.audiorecord.AudioRecordSource" to read.single()), kept)
+    assertFalse("AudioRecordSource" in File(src.parentFile, named.single()).readText(), "no rule keeps StreamPack's recording")
   }
 
   /**
@@ -882,10 +882,15 @@ class GlueRulesTest {
   @Test
   fun `capture tuning - a microphone with no effects of StreamPack's, CBR only where the encoder lists it, AUTO antibanding`() {
     val adapter = glue("StreamerAdapter.kt")
-    assertTrue(
-      "audioSourceFactory = MicrophoneSourceFactory(MediaRecorder.AudioSource.CAMCORDER, emptySet())" in adapter,
-      "CAMCORDER with none of StreamPack's default effects: match sound is the ground's sound",
-    )
+    assertTrue("audioSourceFactory = ClockedMicSource.Factory(calls.line)" in adapter, "N66: our own microphone source")
+    assertEquals(0, uses(adapter, "MicrophoneSourceFactory"), "never StreamPack's, whose stamps are the newest frame's")
+    val mic = code(glue("ClockedMicSource.kt"))
+    assertTrue(".setAudioSource(MediaRecorder.AudioSource.CAMCORDER)" in mic, "CAMCORDER, as StreamPack's was asked for")
+    for (effect in listOf("AudioEffect", "AcousticEchoCanceler", "NoiseSuppressor", "AutomaticGainControl", "addEffect")) {
+      assertFalse(effect in mic, "no effects on the recording ($effect): match sound is the ground's sound, speech is ours")
+    }
+    assertTrue("getTimestamp(timestamp, AudioTimestamp.TIMEBASE_MONOTONIC)" in mic, "the monotonic clock, video's")
+    assertTrue("clock.next(length, stamp)" in mic, "every real read goes through AudioClock")
     assertTrue("val mode = BitrateMode.of(constant, if (constant) EncoderModes.cbrSupported(this) else null)" in adapter, "CBR only where listed")
     assertTrue("EncoderKeys.video(mode).forEach { (key, value) -> setInteger(key, value) }" in adapter, "the keys follow the mode")
     assertFalse("EncoderKeys.VIDEO.forEach" in adapter, "never the fixed keys alone")

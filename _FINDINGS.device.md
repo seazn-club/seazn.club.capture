@@ -1553,7 +1553,8 @@ core tests that drive `Command.SwitchCamera`.
 ### N59 — On air without a score page, Home or a lock still recreates the camera session
 
 **Status:** fixed for the routed path (a page held, Stage A's default) on `feat/stage-a-phone-overlay` (`4ea9baf8`,
-`11f8c8a9`) and seen on builds 1470 and 1487. The direct path is open, a follow-up after #81 (the controller's ruling,
+`11f8c8a9`) and seen on builds 1470 and 1487. The direct path is closed by N68 (2026-12-02, built, device round
+pending): the viewfinder is now always routed. Before that it was open, a follow-up after #81 (the controller's ruling,
 2026-11-30: it is the behaviour before Stage A, N28; cost if wrong: an organiser with a refused page gets the old ~3 s
 cut).
 **Where:** `SixteenNinePreview` (`stopPreview`, `resetPreview`, `settle`) · core `HiddenViewfinder.keepsCamera`,
@@ -2202,3 +2203,79 @@ the trace showing the meter's per-frame work on `media-default`, `audio-gap`'s `
 `default` through StreamPack's `buildSurfaceProcessor`. Harmless at a build, before any codec exists; it would hold the
 looper only if StreamPack rebuilt the processor while a codec runs, which 3.2.1 does not today (re-review, out of
 scope; left for a later change).
+
+### N68 — The viewfinder always goes through our processor, so Home or a lock on air never recreates the camera session
+
+**Status:** built (RootEncoder copy, item 1; the owner, 2026-12-02: "items 1–3 OK", "do it now"), on
+`fix/regulator-overshoot` (`7710568c`). Device round pending. Closes N59's open half.
+**Where:** core `VIEWFINDER_ROUTED` (`Viewfinder.kt`) · `OverlayDriver.aim` · `PairingOverlay` (`routes = true`)
+
+**Seen:** N59: with no page held (a refused page or display, a phone that cannot draw), the viewfinder was the window's
+own surface, so Home or a lock on air recreated the camera session twice.
+
+**So:** RootEncoder draws every preview through its own GL pipeline (its `GlStreamInterface`), so the camera only ever
+feeds its inputs. Ours now does the same: the route no longer follows the page. The camera's preview output is the
+processor's own input whatever the page, so N59's keep (`HiddenViewfinder.keepsCamera`, `KeptPreview`) applies with or
+without one. The driver hands the route over only at a broadcast's end (for the owed stop and reset, and a fallback
+preview set direct). Take photo, the slate, the 16:9 preview, zoom, pan, metering, the proof reader and §7's rules are the
+targets' and unchanged: a routed viewfinder the targets leave out is the camera alone.
+
+**Device-only:** that a broadcast with no page held keeps one camera session across Home and a lock (the round: no
+page, live, Home 20 s, lock 20 s, Stop; one `capture-built` until the stop), and that the routed viewfinder before air on
+a phone with no page looks as the direct one did.
+
+### N69 — Raises came every 10 s at 20%, so the floor took 100 s to reach 3000k
+
+**Status:** built (RootEncoder copy, item 2; the owner, 2026-12-02), on `fix/regulator-overshoot` (`47c61602`). Device
+round pending.
+**Where:** core `BitrateRegulator` (`raiseStepBps`, `raiseAim`, `remembersMs`, `RAISE_INTERVAL_MS`) · shared
+`src/scrub/bitrate-lines.json` · AGENTS §8
+
+**Seen:** R-990P's 20% per 10 s (2026-10-26) took a clean link from the 500k floor to 3000k in 10 raises over 101 s, and
+from the 1.5M start in 41 s. RootEncoder's `QueueAwareBitrateAdapter` raises after 4 clean seconds, by 25% of the gap
+to its ceiling and never less than 5%.
+
+**So:** a raise comes after 4 clean seconds and is the largest of a quarter of the gap to its aim, 5% of the target and
+100k. The aim is what already bounds a raise: 3000k, a failed rate's 80% cap, N65's room. From the floor 3000k comes at
+41 s, from the start rate at 33 s. Every other rule stands: the 1.5M start, the 500k floor, F-P5-7's tested gate (now
+over 4 s), the 30 s wait after a cut, the caps' holds, the new-network restart, N65.
+
+Conflicts, ours wins (the controller's rulings, inside the owner's "ours wins"): C2-1, the least step stays 100k
+(RootEncoder's 5% is 25k at the floor). C2-2, no ceiling that a cut may halve only once in a row: a failed rate's cap
+names the rate the link failed. C2-3, the 30 s wait after a cut stays (RootEncoder raises 4 s after one). C2-5, found
+while building: aimed at 3000k once a low cap's 60 s hold ended, the first probe leapt to about 1.35M, failed there with
+a cap over two floors, and N53's repeat count reset, so the 60 s probes ran every minute again (N53's oscillation test).
+A low cap now stays the gap's aim for its hold plus 5 min, N53's repeat window: a probe past it is the least step, and
+a repeat stays a low cap.
+
+**Device-only:** the climb on a real link, and that a 4 s interval is long enough for F-P5-7's gate on a VBR encoder.
+Up to 2.5 times as many `bitrate` lines while climbing.
+
+### N70 — The camera going quiet left a gap in the video; the last frame is now drawn again
+
+**Status:** built (RootEncoder copy, item 3; the owner, 2026-12-02), on `fix/regulator-overshoot` (`a77c742d`). Device
+round pending.
+**Where:** core `FrameRepeats` · `FrameTally` · `OverlayProcessor` (`onRepeatTick`, `drawRepeat`) ·
+`OverlayProcessorFactory` · `StreamerAdapter`
+
+**Seen:** N66: at a focus edge the GL thread waited for CPU and the camera's frames stopped for 100 to 433 ms, which
+reached the encoder as video holes. RootEncoder's `ForceRenderer` draws the last frame again when none came in a frame's
+time.
+
+**So:** when no camera frame has reached the processor for 100 ms, the last frame is drawn into the encoder again every
+33 ms, for at most 3 s (`StallWatchdog.STALL_MS`), on the processor's own GL thread's handler, never the codecs'
+looper. Each repeat is stamped one 33 ms past the last stamp drawn, and a camera frame stamped at or behind a repeat is
+not drawn into the encoder, so its timestamps only move forward. A repeat passes the N64 gate, carries the score when
+the targets name the encoder, and is never drawn on the viewfinder (the operator sees the camera's real state) nor
+counted as sponsor airtime. The repeats forget at a source swap (the slate), a new encoder, a gate with no streaming
+encoder and release. They run on the GL thread, so they fill a hole only where the camera went quiet and the GL thread
+did not: N66's holes from the GL thread itself waiting for CPU are not theirs to fill.
+
+What the stall watch measures: `FrameTally`'s video count is now the encoded frames that reached the endpoint less the
+repeats drawn, held to its high-water mark: fresh camera frames out of the encoder. So a stopped camera still reads
+flat, and the no-video stall, the 10 fps floor, CD33's gap line and N65's `measurable` judge it as before. No record
+kind: repeats show only as the encoder's count above the tally's, which the record does not carry.
+
+**Device-only:** whether a hiccup reaches Cloudflare as a held picture rather than a hole (the tap), whether repeats on a
+starved codec make the GL thread wait longer at a lock, and that the re-drawn texture, which both camera inputs latch
+into, shows the camera's last picture.

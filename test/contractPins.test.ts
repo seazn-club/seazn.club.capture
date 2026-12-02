@@ -15,7 +15,11 @@ import { listFiles, OURS } from '../scripts/vendor-contracts.mjs';
  * values and the commit are copied below BY HAND from apps/web/src/server/api-v1/__tests__/capture-contract.test.ts:57-91,
  * so a re-vendor cannot quietly move both sides at once. WEB_COMMIT is the commit actually vendored (plan D1, D-10).
  *
- * The commit is 037b219270, web main's merge of PR #1339 (feat/sponsor-airtime-web). Its docs/contracts tree is
+ * The commit is d18ef21ab2, web main's merge of PR #1345 (a court code's scoring link is its match in play first, else
+ * its next called: the order, not the shape, so no contract text moved). Its thirteen capture schemas and their
+ * fixtures are byte-identical to 037b219270's; only relay-job.v1, which is not the phone's, moved in between, and the
+ * web's own pins are the same thirteen values. Before it, 037b219270, web main's merge of PR #1339
+ * (feat/sponsor-airtime-web). Its docs/contracts tree is
  * byte-identical to the branch commit vendored first, e85a504bca (tree 6fe12e5921, the controller's ruling of
  * 2026-11-30 to build against the branch): it adds capture-overlay-title.v1 (the score page's whole title channel:
  * Stage A's four words, card-on and card-off, the moment id, the 128 cap and the queue rule; 30 fixtures) and
@@ -46,7 +50,7 @@ import { listFiles, OURS } from '../scripts/vendor-contracts.mjs';
  *
  * relay-job.v1 sits beside them and is not the phone's: the script takes only the capture contracts.
  */
-const WEB_COMMIT = '037b21927088a2816b51b718c705eaa91645001a';
+const WEB_COMMIT = 'd18ef21ab2d765cb06dbddb35dda182435595d9f';
 const WEB_PINS: Readonly<Record<string, string>> = {
   'capture-qr.v2.json': '0943072e30489dad04822cf266cc62d4e004e3a2ef46fe20e712a274ae272fbe',
   'capture-descriptor.v1.json': '222ef3744e27d5a60117a54b74a5fb6abec6b4cbf87daf25b5b0289e616351a9',

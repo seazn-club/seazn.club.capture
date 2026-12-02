@@ -686,8 +686,9 @@ D2 §4.1, which stands for the reason it was made: no second render path).
 - **The page is a credential.** `overlayUrl` and the playback URL are never in
   a record line, a log line, an error or a snapshot field (`ScoreOverlay`'s
   `toString` masks the URL; the record names what happened, never the page),
-  except that `playbackUrl` stays in the snapshot for the hidden What viewers
-  see (§6). The page loads only over https from the Seazn host of the build's
+  except that `playbackUrl` stays in the snapshot: the viewers-confirmed rule
+  reads it (`selectConfirmSource`, §6) and the logger masks it
+  (`protectLink`). The page loads only over https from the Seazn host of the build's
   environment (`Hosts.onSeazn`), cannot navigate away, shows no dialogs and has
   no bridge to the app beyond its title; a URL off that host, or an empty
   one, is refused and nothing loads.

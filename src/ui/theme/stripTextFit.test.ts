@@ -12,13 +12,16 @@ import { loadFont } from '../../../test/fontMetrics';
 // caption when one is up and the status line otherwise, and a line that is wider than the strip's text is cut with an
 // ellipsis (`numberOfLines` 1), never wrapped. So the copy is MEASURED, in every language, at the strip's text width on
 // the screens the strip is tightest on, and the strings that do not fit are written down here, as a ratchet: a new
-// long string reds this file, and a shortened one reds it too, so the list the owner was shown is the list that ships.
+// long string reds this file, and a shortened one reds it too, so the list below is the list that ships. It was last
+// measured at 640 × 360 as laid out (229 dp, NARROW_AS_LAID_OUT) on 2026-12-02: 199 of the 256 lines are cut there, the
+// owner has been told, and the copy is unchanged by ruling. A string on the list is a string that is cut, not a defect.
 //
 // The widths come from the font files the app ships (test/fontMetrics.ts) at the size each type role declares, never
 // from the strings being judged. The sum of advances ignores kerning, which only tightens a proportional line, so a
-// width here is an UPPER bound: the Chromium measure of the same strings on 2026-10-08 found 48 of the 57 below really
-// wider than 298 (8 en, 13 es, 14 fr, 13 nl), and the other 9 within a few dp of it (298 was this file's narrow width
-// then; see NARROW_AS_LAID_OUT). The list is what MAY be cut.
+// width here is an UPPER bound. The Chromium measure of 2026-10-08 was of the 57 strings that were on the list at 298 dp
+// (this file's narrow width then; see NARROW_AS_LAID_OUT): 48 of them really wider than 298 (8 en, 13 es, 14 fr, 13 nl),
+// the other 9 within a few dp of it. No such cross-check exists for the strings that came on at 229, so a few of those,
+// 0.5 to 3 dp over, may draw on one line. The list is what MAY be cut.
 //
 // The strip's text is the camera half less the strip's padding either side. The camera half is the window less the
 // controls half (`layout.controlsHalf`).

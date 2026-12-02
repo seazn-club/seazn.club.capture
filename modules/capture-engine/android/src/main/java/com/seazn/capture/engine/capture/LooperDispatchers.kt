@@ -2,9 +2,9 @@ package com.seazn.capture.engine.capture
 
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import io.github.thibaultbee.streampack.core.pipelines.DispatcherProvider
 import io.github.thibaultbee.streampack.core.pipelines.IDispatcherProvider
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Runnable
@@ -18,19 +18,23 @@ import kotlinx.coroutines.android.asCoroutineDispatcher
  * `MediaCodecUtils.createCodec` -> `MediaCodec.createByCodecName`) and sets their callback with no handler
  * (`MediaCodecEncoder.configureUnsafe`), so Android delivers the events on the making thread's looper, and a
  * `Dispatchers.Default` worker has none: the main looper, which a lock, an unlock or Home blocks for up to a second
- * (R-RE1N). So [default] is a looper thread of this streamer's own, at the video priority: the codecs are made there and
- * their events come there. It also carries the rest of StreamPack's default work, which is not control work only
+ * (R-RE1N). So [default] is a looper thread of ours, `media-default`, at the video priority: the codecs are made there
+ * and their events come there. It also carries the rest of StreamPack's default work, which is not control work only
  * (review I2): the control calls (pipeline start, stop and release, codec flush and stop, the endpoint's open, a
  * snapshot, a source change), and one per-frame launch, the audio processor's consumer effects, so our level meter
- * (`AudioLevelEffect`) runs once per audio frame here. Nothing of ours blocks it: the processor's snapshot suspends and
- * its input surface waits at most 500 ms (review I1), and the RTMP endpoint's scope is not it (`RtmpDispatcherProvider`).
- * The encoders' own dispatchers (`processDispatcher`), the outputs', the audio
- * read's and the GL thread are StreamPack's own [DispatcherProvider]'s, at the priorities stall fix A pinned; the
- * encoders' are watched ([watched]): every codec callback dispatches onto them at once, so the dispatching thread is the
- * thread the events came on, and [encoderDispatch] hears it.
+ * (`AudioLevelEffect`) runs once per audio frame here. Nothing of ours blocks it but the microphone's bounded waits
+ * (N71, AGENTS §8): the processor's snapshot suspends and its input surface waits at most 500 ms (review I1), and the
+ * RTMP endpoint's scope is not it (`RtmpDispatcherProvider`). The encoders' own dispatchers (`processDispatcher`), the
+ * outputs', the audio read's and the GL thread are StreamPack's own [DispatcherProvider]'s, at the priorities stall fix
+ * A pinned; the encoders' are watched ([watched]): every codec callback dispatches onto them at once, so the
+ * dispatching thread is the thread the events came on, and [encoderDispatch] hears it.
  *
- * [close] quits the looper once, after the streamer's release; a dispatch after it is cancelled
- * (kotlinx-coroutines-android 1.10.2 `HandlerContext.cancelOnRejection`), never left waiting.
+ * N72 (R-528Z, build 1580): the looper is ONE for the process and is never quit. Every StreamPack object made with this
+ * provider captures [default] (`CameraSourceFactory.create` hands it to `CameraSource` and its `CameraController`) and
+ * may dispatch onto it after its streamer is released: the preview view still held the released streamer's camera,
+ * whose `stopPreview` at the viewfinder's rebuild met a quit looper, so kotlinx cancelled the view's job, the new camera
+ * was never previewed, and the next Go live sent black. A released `CameraController` has no outputs, so such a late
+ * call does nothing (`removeTarget` returns at `outputs[name] ?: return`, 3.2.1). Streamers share it one after another.
  */
 class LooperDispatchers(
   audioPriority: Int,
@@ -39,12 +43,10 @@ class LooperDispatchers(
   private val encoderDispatch: (video: Boolean, thread: String) -> Unit,
 ) : IDispatcherProvider {
   private val base = DispatcherProvider(audioThreadPriority = audioPriority, videoThreadPriority = videoPriority)
-  private val events = HandlerThread(DEFAULT_THREAD, videoPriority).apply { start() }
-  private val closed = AtomicBoolean(false)
 
   override val audioThreadPriority: Int get() = base.audioThreadPriority
   override val videoThreadPriority: Int get() = base.videoThreadPriority
-  override val default: CoroutineDispatcher = Handler(events.looper).asCoroutineDispatcher(DEFAULT_THREAD)
+  override val default: CoroutineDispatcher = Handler(mediaLooper(videoPriority)).asCoroutineDispatcher(DEFAULT_THREAD)
   override val io: CoroutineDispatcher get() = base.io
 
   override fun createAudioDispatcher(numOfThread: Int, componentName: String): CoroutineDispatcher =
@@ -56,11 +58,6 @@ class LooperDispatchers(
   override fun createVideoExecutor(numOfThread: Int, componentName: String) = base.createVideoExecutor(numOfThread, componentName)
 
   override fun createVideoHandlerExecutor(componentName: String) = base.createVideoHandlerExecutor(componentName)
-
-  /** Quits the looper, once. Call after the streamer's release, or when its build failed. */
-  fun close() {
-    if (closed.compareAndSet(false, true)) events.quitSafely()
-  }
 
   private fun watched(delegate: CoroutineDispatcher, video: Boolean): CoroutineDispatcher = Watched(delegate, video)
 
@@ -82,5 +79,12 @@ class LooperDispatchers(
 
     /** StreamPack 3.2.1's encoders' dispatcher name (`DispatcherProvider.THREAD_NAME_ENCODER_PREFIX`, internal). */
     const val ENCODER = "encoder-"
+
+    /** N72: the process's one media looper thread, made by the first streamer and never quit. */
+    private var shared: HandlerThread? = null
+
+    @Synchronized
+    fun mediaLooper(priority: Int): Looper =
+      (shared ?: HandlerThread(DEFAULT_THREAD, priority).apply { start() }.also { shared = it }).looper
   }
 }

@@ -1275,27 +1275,49 @@ class GlueRulesTest {
   /**
    * N66: StreamPack 3.2.1 makes both codecs inside `withContext(dispatcherProvider.default)` (EncodingPipelineOutput's
    * `withContextMutex`) and sets their callback with no handler, so the events go to the making thread's looper, else
-   * main. Our provider's `default` is a looper thread of the streamer's own, at video priority, quit once when the
-   * streamer is released (and when a build fails); every other dispatcher is StreamPack's, and the encoders' own are
-   * only watched, to say once a broadcast which thread their events came on. The callbacks' thread is device-only.
+   * main. Our provider's `default` is a looper thread at video priority; every other dispatcher is StreamPack's, and the
+   * encoders' own are only watched, to say once a broadcast which thread their events came on.
+   *
+   * N72 (R-528Z, build 1580): that looper lives for the process and is never quit. Quit after a Stop's release, the old
+   * streamer's CameraSource, still the preview view's source, dispatched its stopPreview onto a dead looper at the
+   * viewfinder's rebuild; kotlinx cancelled the job, the new camera was never previewed, and the next Go live sent black.
+   * Every StreamPack object made with the provider (CameraSource and its controller, both codecs, the pipeline) captures
+   * `default` and may dispatch onto it after its streamer is released. The callbacks' thread is device-only.
    */
   @Test
-  fun `N66 the codecs are made on a looper of the streamer's own, never main, and it is quit with the streamer`() {
+  fun `N72 the codecs are made on one media looper that lives for the process, never main, never quit`() {
     val looper = code(glue("LooperDispatchers.kt"))
-    assertTrue("private val events = HandlerThread(DEFAULT_THREAD, videoPriority).apply { start() }" in looper, "a looper thread at video priority")
-    assertTrue("override val default: CoroutineDispatcher = Handler(events.looper).asCoroutineDispatcher(DEFAULT_THREAD)" in looper, "StreamPack's default runs on it")
-    assertTrue("if (closed.compareAndSet(false, true)) events.quitSafely()" in looper, "quit once")
+    assertTrue("HandlerThread(DEFAULT_THREAD, priority).apply { start() }" in looper, "a looper thread at video priority")
+    assertTrue("override val default: CoroutineDispatcher = Handler(mediaLooper(videoPriority)).asCoroutineDispatcher(DEFAULT_THREAD)" in looper, "StreamPack's default runs on the one looper")
+    assertEquals(1, looper.split("HandlerThread(").size - 1, "made in one place")
+    assertTrue(Regex("""@Synchronized\s+fun mediaLooper\(priority: Int\): Looper\s+=\s+\(shared \?: HandlerThread""").containsMatchIn(looper), "made at most once, for the process, under the companion's lock")
+    assertTrue("private var shared: HandlerThread? = null" in looper, "held by the companion, never by a streamer")
+    for (quit in listOf(".quit()", ".quitSafely()", "fun close(")) assertFalse(quit in looper, "never quit: $quit")
     assertTrue("const val ENCODER = \"encoder-\"" in looper, "StreamPack's encoder dispatchers' name (DispatcherProvider.THREAD_NAME_ENCODER_PREFIX)")
     assertTrue("if (componentName == ENCODER) watched(it, video = false)" in looper, "the audio encoder's dispatcher is watched")
     assertTrue("if (componentName == ENCODER) watched(it, video = true)" in looper, "the video encoder's dispatcher is watched")
     assertTrue("encoderDispatch(video, Thread.currentThread().name)\n      delegate.dispatch(context, block)" in looper, "the dispatching thread, then StreamPack's own")
     val adapter = code(glue("StreamerAdapter.kt"))
-    val build = body(adapter, "override suspend fun build(")
-    assertTrue("if (!kept) dispatchers.close()" in build, "a failed build quits its looper")
-    val release = body(adapter, "override suspend fun release()")
-    assertTrue(release.indexOf("held.release()") < release.indexOf("mediaDispatchers?.close()"), "the looper outlives the streamer's own release")
+    assertFalse("mediaDispatchers" in adapter, "nothing holds a streamer's dispatchers to quit them")
+    assertFalse(".close()" in body(adapter, "override suspend fun build("), "a failed build quits nothing")
     assertTrue("threads.arm()" in body(adapter, "override suspend fun afterBroadcast()"), "each broadcast says its threads")
     assertTrue("private fun encoderDispatch(video: Boolean, thread: String) = threads.seen(video, thread)?.let(calls.line)" in adapter)
+  }
+
+  /**
+   * N72: no dispatcher or thread we hand to StreamPack is quit while a StreamPack object may still hold it. The RTMP and
+   * SRT IO pools are the adapter's, made once with it and never shut down; the GL thread is the processor's own, made by
+   * the provider and quit by the processor's own release, StreamPack's DefaultSurfaceProcessor's rule (3.2.1).
+   */
+  @Test
+  fun `N72 no dispatcher handed to StreamPack is shut down under it`() {
+    for (name in listOf("StreamerAdapter.kt", "LooperDispatchers.kt", "RtmpDispatcher.kt", "RtmpDispatcherProvider.kt", "CaptureEndpointFactory.kt", "MediaThreads.kt")) {
+      val src = code(glue(name))
+      for (stop in listOf(".shutdown()", ".shutdownNow()", ".quit()", ".quitSafely()")) assertFalse(stop in src, "$name: $stop")
+    }
+    val adapter = code(glue("StreamerAdapter.kt"))
+    assertTrue("private val endpoints = CaptureEndpointFactory(tally, sink, RtmpDispatcher.create(), clock, SERVICE, encoder)" in adapter, "RTMP's pool made once, with the adapter")
+    assertEquals(1, adapter.split("MediaThreads.pool(").size - 1, "and the SRT sink's")
   }
 
   /**

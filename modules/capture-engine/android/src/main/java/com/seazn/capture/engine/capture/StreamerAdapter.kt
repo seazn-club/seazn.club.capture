@@ -163,9 +163,6 @@ class StreamerAdapter(
    */
   @Volatile private var lastMode: BitrateMode = BitrateMode.VBR
 
-  /** N66: the held streamer's dispatchers, whose looper its codecs' events come on; quit after its release. */
-  @Volatile private var mediaDispatchers: LooperDispatchers? = null
-
   /** N66: the thread each encoder's events came on, said once a broadcast. */
   private val threads = EncoderThreads()
   private var readinessJob: Job? = null
@@ -297,17 +294,13 @@ class StreamerAdapter(
     override suspend fun build(rotation: Int, tuning: Tuning): Built {
       val id = context.cameraManager.backCameras.firstOrNull() ?: context.defaultCameraId
       cameras.selfChange(SystemClock.elapsedRealtime()) // our own open's availability events are ours
-      // Stall fix A's priorities; N66: the codecs are made, and their events come, on a looper of this streamer's own.
+      // Stall fix A's priorities; N66: the codecs are made, and their events come, on the media looper, which N72 keeps for
+      // the process: a released streamer's camera may still dispatch onto it.
       val dispatchers = LooperDispatchers(Process.THREAD_PRIORITY_AUDIO, Process.THREAD_PRIORITY_VIDEO, ::encoderDispatch)
-      var kept = false
-      try {
-        return buildOn(dispatchers, id, rotation, tuning).also { kept = it is Built.Ready }
-      } finally {
-        if (!kept) dispatchers.close()
-      }
+      return buildOn(dispatchers, id, rotation, tuning)
     }
 
-    /** [build] on [dispatchers], which the caller quits unless the streamer is held. */
+    /** [build] on [dispatchers]. */
     private suspend fun buildOn(dispatchers: LooperDispatchers, id: String, rotation: Int, tuning: Tuning): Built {
       val made =
         try {
@@ -330,7 +323,6 @@ class StreamerAdapter(
       lastMode = BitrateMode.of(tuning.constantBitrate, supported = null)
       configured(made, tuning)?.let { return Built.Failed(id, accessReason(it), encoder = true, error = it) }
       cameraId = id
-      mediaDispatchers = dispatchers
       current.value = made
       threads.arm()
       sound.start()
@@ -344,8 +336,8 @@ class StreamerAdapter(
 
     /**
      * The codecs and the level effect; the streamer is released when they fail, and the failure returned. A cancelled
-     * build releases it too, before [build] quits its looper, so no codec of a streamer nobody holds posts to a dead
-     * looper (review M8).
+     * build releases it too, so no codec of a streamer nobody holds keeps running (review M8; N72: the looper is never
+     * quit).
      */
     private suspend fun configured(made: SingleStreamer, tuning: Tuning): Exception? =
       try {
@@ -376,8 +368,6 @@ class StreamerAdapter(
         quietly("close") { held.close() }
         quietly("release") { held.release() }
       }
-      mediaDispatchers?.close() // N66: after the streamer's own release, which runs on its looper
-      mediaDispatchers = null
       cameras.held(null) // C6: another app's take of our old camera is heard again
       cameras.sessionEnded()
       tally.begin(-1)

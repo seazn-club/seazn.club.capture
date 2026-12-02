@@ -58,13 +58,14 @@ class BitrateRegulatorRecoveryTest {
   fun `N53 episode 1 - the first raise is 30 s after the cut, and the cap holds 60 s, not 5 min`() {
     // Clean every 2 s from 4_001 (the record's cadence). The cut's wait ends at 32_001 (20:03:44.8, as recorded): 500_000
     // + 100_000, capped at 563_040. The cap held to 302_001 (20:08:15.1, as recorded); it now lapses at 62_001 (60 s after
-    // the cut, 20:04:14.8), the next reading, which raises 20%: 563_040 + 112_608 = 675_648.
+    // the cut, 20:04:14.8), the next reading, which raises by the least step, since the gap is still measured to the
+    // remembered 563_040 (RootEncoder copy, C2-5): 563_040 + 100_000 = 663_040.
     val (_, moves) = run(episode1(), 4_001, 120_001, stepMs = 2_000)
     val raises = moves.filter { it.second.move == BitrateMove.RAISE }.map { it.first to it.second.state.targetBps }
     assertEquals(32_001L to 563_040, raises[0])
-    assertEquals(62_001L to 675_648, raises[1])
-    // From there it climbs every 10 s, uncapped: 810_777 at 72_001, 972_932 at 82_001.
-    assertEquals(listOf(72_001L to 810_777, 82_001L to 972_932), raises.subList(2, 4))
+    assertEquals(62_001L to 663_040, raises[1])
+    // From there it climbs every 4 s, uncapped, by the least step past the rate that failed: 763_040, 863_040.
+    assertEquals(listOf(66_001L to 763_040, 70_001L to 863_040), raises.subList(2, 4))
   }
 
   @Test
@@ -170,9 +171,10 @@ class BitrateRegulatorRecoveryTest {
     assertEquals(emptyList(), reset.cleanEgressBps)
     assertNull(reset.cleanSinceMs)
     assertEquals(1_500_000, reset.healthyTargetBps, "a clean far-end drop restarts here, not at the old link's 608_000")
-    // Clean from 10 s on the new network's 11.4 Mbps: the first raise is 10 s of clean interval later, 20 s.
-    val (_, moves) = run(reset, 10_000, 20_000) { _, _ -> reading(estimate = 11_400_000) }
-    assertEquals(listOf(20_000L to 1_800_000), moves.map { it.first to it.second.state.targetBps })
+    // Clean from 10 s on the new network's 11.4 Mbps: the first raise is 4 s of clean interval later, 14 s, a quarter of
+    // the gap to 3000k, with nothing failed to measure it to.
+    val (_, moves) = run(reset, 10_000, 14_000) { _, _ -> reading(estimate = 11_400_000) }
+    assertEquals(listOf(14_000L to 1_875_000), moves.map { it.first to it.second.state.targetBps })
   }
 
   @Test

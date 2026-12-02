@@ -243,16 +243,16 @@ class BitrateRegulatorOvershootTest {
   @Test
   fun `N65 a raise acts on the desired output, and the encoder is asked it over the ratio`() {
     // Clean from 1 s with 1_500_000 of media at 1_000_000 asked (a sample of 1_500, the ratio's own) and 1_600_000 of
-    // egress, over 1500k's gate of 1_310_540. The raise at 11 s: 1_800_000, asked 1_800_000_000 / 1_500 = 1_200_000.
+    // egress, over 1500k's gate of 1_310_540. The raise at 5 s: 1_875_000, asked 1_875_000_000 / 1_500 = 1_250_000.
     var state = Regulation(1_500_000, askedBps = 1_000_000, ratioPermille = 1_500, settleFromMs = 0)
     var last: Regulated? = null
-    for (t in 1_000L..11_000L step 1_000) {
+    for (t in 1_000L..5_000L step 1_000) {
       last = regulated(state, reading(media = 1_500_000, egress = 1_600_000), t)
       state = last.state
     }
     assertEquals(BitrateMove.RAISE, last?.move)
-    assertEquals(1_800_000, state.targetBps)
-    assertEquals(1_200_000, state.askedBps)
+    assertEquals(1_875_000, state.targetBps)
+    assertEquals(1_250_000, state.askedBps)
     assertEquals(1_500, state.ratioPermille)
   }
 

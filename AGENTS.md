@@ -761,7 +761,11 @@ D2 §4.1, which stands for the reason it was made: no second render path).
   failed for 5 minutes, or for 60 s, doubling to 300 s on repeats, when that
   cap is under 1M; a new network, or validation on another network after a
   link made unvalidated, restarts it from 1.5M with no cap, and the same
-  network keeps the failed rate (N53).
+  network keeps the failed rate (N53). A raise comes after 4 clean seconds
+  and closes a quarter of the gap to what bounds it (3000k, a failed rate's
+  cap, N65's room), never less than 5% or 100k, and a cut still waits 30 s
+  (RootEncoder's adapter, owner, 2026-12-02; N69): the floor reaches 3000k
+  in 40 s, not 100.
 - The encoders' MediaCodec events never run on main: StreamPack makes the
   codecs on our provider's `default`, a looper of the streamer's own
   (`LooperDispatchers`), which nothing of ours may block and the RTMP

@@ -119,8 +119,8 @@ class SessionMachineOvershootTest {
     rig.advance(25_000)
     val lines = rig.records("bitrate")
     val raise = lines.first { it.field("reason") == BitrateMove.RAISE }
-    assertEquals(1_800_000, raise.field("to"))
-    assertTrue((raise.field("target") as Int) < 1_800_000, "asked under the raised output: ${raise.fields}")
+    assertEquals(1_875_000, raise.field("to"))
+    assertTrue((raise.field("target") as Int) < 1_875_000, "asked under the raised output: ${raise.fields}")
     // Each line comes right after its SetBitrate and SetMaxBw.
     for ((i, command) in rig.commands.withIndex()) {
       val entry = (command as? Command.Record)?.entry?.takeIf { it.kind == "bitrate" } ?: continue

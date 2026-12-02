@@ -45,13 +45,14 @@ class BitrateLinesVectorsTest {
   /**
    * Settled at a ratio of 1.5, the encoder asked 1_000_000 for 1_500_000: 1_500_000 b/s of media is a sample of 1_500,
    * which leaves the ratio there. Clean from the first reading, 1.6 Mb/s of egress passes 1500k's gate (1_310_540), so
-   * the eleventh, 10 s on, raises 20% to 1_800_000, asked 1_800_000_000 / 1_500 = 1_200_000.
+   * the fifth, 4 s on, raises a quarter of the gap to 3000k (RootEncoder copy, item 2) to 1_875_000, asked
+   * 1_875_000_000 / 1_500 = 1_250_000.
    */
   private fun raise(): RecordEntry {
     val rig = fresh()
     rig.with(Regulation(1_500_000, askedBps = 1_000_000, ratioPermille = 1_500, settleFromMs = rig.mono - 10_000))
     rig.reading(1_600_000, 1_500_000, first = true)
-    repeat(9) { rig.reading(1_600_000, 1_500_000) }
+    repeat(3) { rig.reading(1_600_000, 1_500_000) }
     return rig.reading(1_600_000, 1_500_000).bitrate()
   }
 

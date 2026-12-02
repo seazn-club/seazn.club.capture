@@ -39,12 +39,13 @@ class BitrateRegulatorTest {
   }
 
   @Test
-  fun `F-P5-7 a tested clean interval raises 20 percent per 10 s`() {
-    // The controller's step (R-990P, 2026-10-26): 1_500_000 × 20 / 100 = 300_000, then 1_800_000 × 20 / 100 = 360_000.
+  fun `F-P5-7 a tested clean interval raises a quarter of the gap per 4 s`() {
+    // RootEncoder copy, item 2: (3_000_000 − 1_500_000) × 25 / 100 = 375_000, then (3_000_000 − 1_875_000) × 25 / 100 =
+    // 281_250, each 4 clean seconds after the last.
     val start = BitrateRegulator.sessionStarted()
-    assertEquals(1_500_000, run(start, 1_000, 10_000).targetBps)
-    assertEquals(1_800_000, run(start, 1_000, 11_000).targetBps)
-    assertEquals(2_160_000, run(start, 1_000, 21_000).targetBps)
+    assertEquals(1_500_000, run(start, 1_000, 4_000).targetBps)
+    assertEquals(1_875_000, run(start, 1_000, 5_000).targetBps)
+    assertEquals(2_156_250, run(start, 1_000, 9_000).targetBps)
   }
 
   @Test
@@ -57,20 +58,20 @@ class BitrateRegulatorTest {
   @Test
   fun `F-P5-7 the raise gate is 70 percent of (target + 128k) x 1_15`() {
     // (1_500_000 + 128_000) × 1.15 = 1_872_200; 70% of that is 1_310_540.
-    val atGate = run(Regulation(1_500_000), 1_000, 11_000) { reading(egress = 1_310_540) }
-    val underGate = run(Regulation(1_500_000), 1_000, 11_000) { reading(egress = 1_310_539) }
-    assertEquals(1_800_000, atGate.targetBps)
+    val atGate = run(Regulation(1_500_000), 1_000, 5_000) { reading(egress = 1_310_540) }
+    val underGate = run(Regulation(1_500_000), 1_000, 5_000) { reading(egress = 1_310_539) }
+    assertEquals(1_875_000, atGate.targetBps)
     assertEquals(1_500_000, underGate.targetBps)
   }
 
   @Test
-  fun `a busy picture on a link that carries it climbs from the floor to 3000k in 10 raises, 100 s, and stays`() {
+  fun `a busy picture on a link that carries it climbs from the floor to 3000k in 10 raises, 40 s, and stays`() {
     // Owner, 2026-10-27: "make sure that do we reach that always 3000k". 4 Mbps of egress passes every gate on the way
-    // (the highest, at 2_579_889: (2_579_889 + 128_000) × 1.15 × 0.7 = 2_179_850). Each raise is 20% of the target,
-    // whole b/s, and never under 100k; the first falls due 10 s after the first clean reading, each next 10 s after it:
-    // 500_000 → 600_000 (100k, the minimum) → 720_000 → 864_000 → 1_036_800 → 1_244_160 → 1_492_992 → 1_791_590
-    // → 2_149_908 → 2_579_889 → 3_000_000 (3_095_866, held to the ceiling), at 11 s, 21 s, … 101 s.
-    val steps = listOf(600_000, 720_000, 864_000, 1_036_800, 1_244_160, 1_492_992, 1_791_590, 2_149_908, 2_579_889, 3_000_000)
+    // (the highest, at 2_957_792: (2_957_792 + 128_000) × 1.15 × 0.7 = 2_484_063). Each raise is a quarter of the gap to
+    // 3000k, or 5% of the target when that is more (RootEncoder copy, item 2), whole b/s; the first falls due 4 s after
+    // the first clean reading, each next 4 s after it: 500_000 → 1_125_000 → 1_593_750 → 1_945_312 → 2_208_984
+    // → 2_406_738 → 2_555_053 → 2_682_805 → 2_816_945 → 2_957_792 → 3_000_000, at 5 s, 9 s, … 41 s.
+    val steps = listOf(1_125_000, 1_593_750, 1_945_312, 2_208_984, 2_406_738, 2_555_053, 2_682_805, 2_816_945, 2_957_792, 3_000_000)
     var state = Regulation(Encode.FLOOR_BPS)
     val seen = mutableListOf<Pair<Long, Int>>()
     for (t in 1_000L..200_000L step 1_000) {
@@ -78,7 +79,7 @@ class BitrateRegulatorTest {
       state = BitrateRegulator.next(state, reading(), t, Transport.SRT, latency)
       if (state.targetBps != before) seen += t to state.targetBps
     }
-    assertEquals((0 until 10).map { 11_000L + it * 10_000L }.zip(steps), seen)
+    assertEquals((0 until 10).map { 5_000L + it * 4_000L }.zip(steps), seen)
     assertEquals(3_000_000, state.targetBps, "and it stays at the ceiling, to 200 s")
   }
 
@@ -134,15 +135,16 @@ class BitrateRegulatorTest {
     }
     val start = Regulation(1_300_000, lastCutAtMs = 0, failed = FailedRate(1_752_000, 0))
     assertEquals(1_401_600, run(start, 1_000, 299_000).targetBps)
-    // At 300 s the cap has lapsed: 1_401_600 × 20 / 100 = 280_320, so 1_681_920.
-    assertEquals(1_681_920, run(start, 1_000, 300_000).targetBps)
+    // At 300 s the cap has lapsed: (3_000_000 − 1_401_600) × 25 / 100 = 399_600, so 1_801_200.
+    assertEquals(1_801_200, run(start, 1_000, 300_000).targetBps)
   }
 
   @Test
   fun `no raise within 30 s of a cut`() {
     val start = Regulation(1_000_000, lastCutAtMs = 0)
     assertEquals(1_000_000, run(start, 1_000, 29_000).targetBps)
-    assertEquals(1_200_000, run(start, 1_000, 30_000).targetBps)
+    // A quarter of the gap to 3000k: 500_000.
+    assertEquals(1_500_000, run(start, 1_000, 30_000).targetBps)
   }
 
   @Test
@@ -162,12 +164,12 @@ class BitrateRegulatorTest {
 
   @Test
   fun `a missing send buffer is no reading on SRT, which always reports one, and empty on RTMPS, which has none`() {
-    // Clean readings from 1 s make a raise due at 11 s; 4000k of egress passes the gate (908_040 at 1000k).
+    // Clean readings from 1 s make a raise due at 5 s; 4000k of egress passes the gate (908_040 at 1000k).
     val srt = run(Regulation(1_000_000), 1_000, 11_000) { reading(buffer = null) }
     assertEquals(1_000_000, srt.targetBps)
     assertNull(srt.cleanSinceMs)
-    val rtmps = run(Regulation(1_000_000), 1_000, 11_000, Transport.RTMPS) { reading(buffer = null) }
-    assertEquals(1_200_000, rtmps.targetBps)
+    val rtmps = run(Regulation(1_000_000), 1_000, 5_000, Transport.RTMPS) { reading(buffer = null) }
+    assertEquals(1_500_000, rtmps.targetBps)
   }
 
   /**
@@ -200,22 +202,22 @@ class BitrateRegulatorTest {
 
   @Test
   fun `a send buffer of 0 ms is drained, not missing`() {
-    assertEquals(1_200_000, run(Regulation(1_000_000), 1_000, 11_000) { reading(buffer = 0) }.targetBps)
+    assertEquals(1_500_000, run(Regulation(1_000_000), 1_000, 5_000) { reading(buffer = 0) }.targetBps)
     // B7 m4: a drained buffer is still a reading, so SRT sender drops on it cut by half: 3_000_000 → 1_500_000.
     assertEquals(1_500_000, run(Regulation(3_000_000), 1_000, 1_000) { reading(buffer = 0, dropped = 10) }.targetBps)
   }
 
   @Test
   fun `a cut restarts the clean interval, so egress from before it never passes a raise gate`() {
-    // Clean at 4000k egress from 1 s to 9 s, then drops at 10 s cut 2000k to 1000k: the halving is
+    // Clean at 4000k egress from 1 s to 4 s, then drops at 5 s cut 2000k to 1000k: the halving is
     // under the egress sizing, 4_000_000 * 80 / 115 - 128_000 = 2_654_608. Then 500k of egress every
-    // 4 s. The raise is first due at 42 s, 32 s after the cut, and the interval since the cut is 8 readings
+    // 4 s from 9 s. The raise is first due at 37 s, 32 s after the cut, and the interval since the cut is 8 readings
     // of 500k, under the gate of 908_040. Egress from before the cut would make the last 10 readings
     // 2 of 4000k and 8 of 500k, a mean of 1200k, and raise a link that just failed.
-    val clean = run(Regulation(2_000_000), 1_000, 9_000) { reading(egress = 4_000_000) }
-    var state = run(clean, 10_000, 10_000) { reading(dropped = 5) }
+    val clean = run(Regulation(2_000_000), 1_000, 4_000) { reading(egress = 4_000_000) }
+    var state = run(clean, 5_000, 5_000) { reading(dropped = 5) }
     assertEquals(1_000_000, state.targetBps)
-    for (t in 14_000L..46_000L step 4_000) {
+    for (t in 9_000L..41_000L step 4_000) {
       state = BitrateRegulator.next(state, reading(egress = 500_000), t, Transport.SRT, latency)
     }
     assertEquals(1_000_000, state.targetBps)
@@ -225,7 +227,7 @@ class BitrateRegulatorTest {
   fun `regulator restart - a clean far-end drop restarts at the last healthy target`() {
     // P5 final soak: Cloudflare stopped acknowledging on a clean link (no loss), the buffer filled,
     // the sender dropped late packets, and the old build restarted at 1500k → 516k → 500k.
-    val healthy = run(BitrateRegulator.sessionStarted(), 1_000, 5_000) { reading(egress = 1_900_000) }
+    val healthy = run(BitrateRegulator.sessionStarted(), 1_000, 4_000) { reading(egress = 1_900_000) }
     val filling = run(healthy, 6_000, 6_000) { reading(buffer = 1_200) }
     val dropping = run(filling, 9_000, 9_000) { reading(buffer = 2_000, dropped = 300) }
     assertEquals(1_125_000, filling.targetBps)
@@ -305,44 +307,44 @@ class BitrateRegulatorTest {
 
   @Test
   fun `regulator restart - the healthy target follows raises`() {
-    // Raised at 11 s to 1_800_000, clean at 12 s, a backlog at 13 s cuts by a quarter to 1_350_000.
-    val raised = run(Regulation(1_500_000), 1_000, 12_000)
-    val cut = run(raised, 13_000, 13_000) { reading(buffer = 1_000) }
-    assertEquals(1_350_000, cut.targetBps)
-    val restarted = BitrateRegulator.afterDrop(cut, nowMs = 14_000)
-    assertEquals(1_800_000, restarted.targetBps)
-    assertEquals(1_800_000, BitrateRegulator.afterDrop(restarted, nowMs = 15_000).targetBps)
+    // Raised at 5 s to 1_875_000, clean at 6 s, a backlog at 7 s cuts by a quarter to 1_406_250.
+    val raised = run(Regulation(1_500_000), 1_000, 6_000)
+    val cut = run(raised, 7_000, 7_000) { reading(buffer = 1_000) }
+    assertEquals(1_406_250, cut.targetBps)
+    val restarted = BitrateRegulator.afterDrop(cut, nowMs = 8_000)
+    assertEquals(1_875_000, restarted.targetBps)
+    assertEquals(1_875_000, BitrateRegulator.afterDrop(restarted, nowMs = 9_000).targetBps)
   }
 
   @Test
   fun `with a negative send buffer, drops still cut and loss still restarts the clean wait`() {
-    // Clean from 1 s at 4000k of egress. Drops at 10 s halve 1000k to the 500k floor.
-    val clean = run(Regulation(1_000_000), 1_000, 9_000)
-    assertEquals(500_000, run(clean, 10_000, 10_000) { reading(buffer = -336, dropped = 1) }.targetBps)
-    // A raise was due at 11 s; loss at 10 s moves that to 20 s.
-    val lossy = run(clean, 10_000, 10_000) { reading(buffer = -336, lost = 1) }
-    assertEquals(1_000_000, run(lossy, 11_000, 19_000).targetBps)
-    assertEquals(1_200_000, run(lossy, 11_000, 20_000).targetBps)
+    // Clean from 1 s at 4000k of egress. Drops at 5 s halve 1000k to the 500k floor.
+    val clean = run(Regulation(1_000_000), 1_000, 4_000)
+    assertEquals(500_000, run(clean, 5_000, 5_000) { reading(buffer = -336, dropped = 1) }.targetBps)
+    // A raise was due at 5 s; loss at 5 s moves that to 9 s.
+    val lossy = run(clean, 5_000, 5_000) { reading(buffer = -336, lost = 1) }
+    assertEquals(1_000_000, run(lossy, 6_000, 8_000).targetBps)
+    assertEquals(1_500_000, run(lossy, 6_000, 9_000).targetBps)
   }
 
   @Test
   fun `no reading at all holds the target and the clean wait`() {
-    // Clean from 1 s, nothing read at 6 s, clean again to 11 s: the raise is still due at 11 s.
-    val before = run(Regulation(1_000_000), 1_000, 5_000)
-    val gap = BitrateRegulator.next(before, null, 6_000, Transport.SRT, latency)
+    // Clean from 1 s, nothing read at 3 s, clean again to 5 s: the raise is still due at 5 s.
+    val before = run(Regulation(1_000_000), 1_000, 2_000)
+    val gap = BitrateRegulator.next(before, null, 3_000, Transport.SRT, latency)
     assertEquals(before, gap)
-    assertEquals(1_200_000, run(gap, 7_000, 11_000).targetBps)
+    assertEquals(1_500_000, run(gap, 4_000, 5_000).targetBps)
   }
 
   @Test
   fun `loss, or a send buffer over a tenth of the latency, restarts the clean wait`() {
     // 300 ms is over 2_000 / 10 and under the 1_000 ms backlog: not clean, and no cut.
     for (unclean in listOf(reading(lost = 1), reading(buffer = 300))) {
-      // Clean from 1 s, so due at 11 s; the unclean reading at 11 s moves that to 21 s.
-      val restarted = run(run(Regulation(1_000_000), 1_000, 10_000), 11_000, 11_000) { unclean }
+      // Clean from 1 s, so due at 5 s; the unclean reading at 5 s moves that to 9 s.
+      val restarted = run(run(Regulation(1_000_000), 1_000, 4_000), 5_000, 5_000) { unclean }
       assertEquals(1_000_000, restarted.targetBps, "$unclean")
-      assertEquals(1_000_000, run(restarted, 12_000, 20_000).targetBps, "$unclean")
-      assertEquals(1_200_000, run(restarted, 12_000, 21_000).targetBps, "$unclean")
+      assertEquals(1_000_000, run(restarted, 6_000, 8_000).targetBps, "$unclean")
+      assertEquals(1_500_000, run(restarted, 6_000, 9_000).targetBps, "$unclean")
     }
   }
 
@@ -381,34 +383,34 @@ class BitrateRegulatorTest {
   }
 
   @Test
-  fun `F-P5-7 an untested interval starts a new one, so a busy picture proves itself for 10 s`() {
-    // 500_000 is under 1500k's 1_310_540 gate: no raise at 11 s, and a new interval from 11 s.
-    val quiet = run(Regulation(1_500_000), 1_000, 11_000) { reading(egress = 500_000) }
-    assertEquals(1_500_000, run(quiet, 12_000, 20_000) { reading(egress = 4_000_000) }.targetBps)
-    assertEquals(1_800_000, run(quiet, 12_000, 21_000) { reading(egress = 4_000_000) }.targetBps)
+  fun `F-P5-7 an untested interval starts a new one, so a busy picture proves itself for 4 s`() {
+    // 500_000 is under 1500k's 1_310_540 gate: no raise at 5 s, and a new interval from 5 s.
+    val quiet = run(Regulation(1_500_000), 1_000, 5_000) { reading(egress = 500_000) }
+    assertEquals(1_500_000, run(quiet, 6_000, 8_000) { reading(egress = 4_000_000) }.targetBps)
+    assertEquals(1_875_000, run(quiet, 6_000, 9_000) { reading(egress = 4_000_000) }.targetBps)
   }
 
   @Test
   fun `F-P5-7 only the current interval's egress tests a raise`() {
-    // Readings 2 s apart. 3_000_000 from 2 s tests the raise at 12 s to 1_800_000. Then 500_000 from
-    // 14 s: the interval due at 22 s holds five quiet readings, under 1800k's gate of
-    // (1_800_000 + 128_000) × 1.15 × 70% = 1_552_040. The last ten readings, five of them busy,
-    // would average (5 × 3_000_000 + 5 × 500_000) / 10 = 1_750_000 and pass it.
+    // Readings 2 s apart. 3_000_000 from 2 s tests the raise at 6 s to 1_875_000. Then 500_000 from
+    // 8 s: the interval due at 10 s holds two quiet readings, under 1875k's gate of
+    // (1_875_000 + 128_000) × 1.15 × 70% = 1_612_415 (rounded up). The last ten readings, three of them busy,
+    // would average (3 × 3_000_000 + 2 × 500_000) / 5 = 2_000_000 and pass it.
     var state = Regulation(1_500_000)
     for (t in 2_000L..22_000L step 2_000) {
-      state = BitrateRegulator.next(state, reading(egress = if (t <= 12_000) 3_000_000 else 500_000), t, Transport.SRT, latency)
-      if (t == 12_000L) assertEquals(1_800_000, state.targetBps)
+      state = BitrateRegulator.next(state, reading(egress = if (t <= 6_000) 3_000_000 else 500_000), t, Transport.SRT, latency)
+      if (t == 6_000L) assertEquals(1_875_000, state.targetBps)
     }
-    assertEquals(1_800_000, state.targetBps)
+    assertEquals(1_875_000, state.targetBps)
   }
 
   @Test
-  fun `F-P5-7 raises come at most one step per 10 s`() {
+  fun `F-P5-7 raises come at most one step per 4 s`() {
     // Only a hand-built state reaches this: through next(), every raise also restarts the clean wait.
-    // Clean since 1 s makes 11 s due; the raise at 5 s holds it to 15 s.
+    // Clean since 1 s makes 5 s due; the raise at 5 s holds it to 9 s.
     val start = Regulation(1_000_000, lastRaiseAtMs = 5_000, cleanSinceMs = 1_000)
-    assertEquals(1_000_000, run(start, 1_000, 14_000).targetBps)
-    assertEquals(1_200_000, run(start, 1_000, 15_000).targetBps)
+    assertEquals(1_000_000, run(start, 1_000, 8_000).targetBps)
+    assertEquals(1_500_000, run(start, 1_000, 9_000).targetBps)
   }
 
   @Test
@@ -424,46 +426,44 @@ class BitrateRegulatorTest {
     assertEquals(500_000, run(Regulation(100_000), 1_000, 1_000).targetBps)
   }
 
-  // R-990P (2026-10-26): a raise is 20% of the target, never under 100k. The 20% is the controller's call.
+  // RootEncoder copy, item 2 (owner, 2026-12-02), superseding R-990P's 20%: a raise closes a quarter of the gap to its
+  // aim, never under 5% of the target or 100k. BitrateRegulatorGapTest has the climbs.
 
   @Test
-  fun `a raise step is 20 percent of the target, never under 100k`() {
-    // 400_000 × 20 / 100 = 80_000, under the minimum. Only a hand-built call reaches it: next() brings
-    // any target up to the 500k floor first, where 20% is exactly the minimum.
-    assertEquals(100_000, BitrateRegulator.raiseStepBps(400_000))
-    assertEquals(100_000, BitrateRegulator.raiseStepBps(500_000))
-    assertEquals(120_000, BitrateRegulator.raiseStepBps(600_000))
-    // 2_579_889 × 20 / 100 = 515_977.8, rounded down.
-    assertEquals(515_977, BitrateRegulator.raiseStepBps(2_579_889))
+  fun `a raise step rounds each share down`() {
+    // (3_000_000 − 2_579_889) × 25 / 100 = 105_027.75 → 105_027; 2_579_889 × 5 / 100 = 128_994.45 → 128_994, the larger.
+    assertEquals(128_994, BitrateRegulator.raiseStepBps(2_579_889, Encode.CEILING_BPS))
+    // (3_000_000 − 1_000_001) × 25 / 100 = 499_999.75 → 499_999.
+    assertEquals(499_999, BitrateRegulator.raiseStepBps(1_000_001, Encode.CEILING_BPS))
   }
 
   @Test
-  fun `at the floor a raise is 100k, and then 20 percent`() {
-    // 500_000 × 20 / 100 = 100_000; 600_000 × 20 / 100 = 120_000.
-    assertEquals(600_000, run(Regulation(500_000), 1_000, 11_000).targetBps)
-    assertEquals(720_000, run(Regulation(600_000), 1_000, 11_000).targetBps)
+  fun `at the floor a raise closes a quarter of the gap to 3000k`() {
+    // 500_000 + 2_500_000 × 25 / 100 = 1_125_000; 600_000 + 2_400_000 × 25 / 100 = 1_200_000.
+    assertEquals(1_125_000, run(Regulation(500_000), 1_000, 5_000).targetBps)
+    assertEquals(1_200_000, run(Regulation(600_000), 1_000, 5_000).targetBps)
   }
 
   @Test
-  fun `a busy clean link climbs from the floor to the ceiling in 100 s`() {
-    // Clean from 1 s at 4000k of egress, which passes every gate on the way (2_276_540 at 2700k). Each raise
-    // restarts the 10 s wait, so raises land at 11 s, 21 s, … 101 s. Each step is 20% rounded down:
-    // 500_000 + 100_000 = 600_000; + 120_000 = 720_000; + 144_000 = 864_000; + 172_800 = 1_036_800;
-    // + 207_360 = 1_244_160; + 248_832 = 1_492_992; + 298_598 = 1_791_590; + 358_318 = 2_149_908;
-    // + 429_981 = 2_579_889; + 515_977 = 3_095_866, capped at 3_000_000. Ten raises in 100 s, where
-    // 100k a step took 25 raises, 250 s. Nothing moves after.
+  fun `a busy clean link climbs from the floor to the ceiling in 40 s`() {
+    // Clean from 1 s at 4000k of egress, which passes every gate on the way. Each raise restarts the 4 s wait, so raises
+    // land at 5 s, 9 s, … 41 s. Each step is a quarter of the gap to 3000k, or 5% of the target, rounded down:
+    // 500_000 + 625_000 = 1_125_000; + 468_750 = 1_593_750; + 351_562 = 1_945_312; + 263_672 = 2_208_984;
+    // + 197_754 = 2_406_738; + 148_315 = 2_555_053; + 127_752 (5%) = 2_682_805; + 134_140 = 2_816_945;
+    // + 140_847 = 2_957_792; + 147_889 = 3_105_681, capped at 3_000_000. Ten raises in 40 s, where 20% a step took
+    // 100 s. Nothing moves after.
     val expected =
       listOf(
-        11_000L to 600_000,
-        21_000L to 720_000,
-        31_000L to 864_000,
-        41_000L to 1_036_800,
-        51_000L to 1_244_160,
-        61_000L to 1_492_992,
-        71_000L to 1_791_590,
-        81_000L to 2_149_908,
-        91_000L to 2_579_889,
-        101_000L to 3_000_000,
+        5_000L to 1_125_000,
+        9_000L to 1_593_750,
+        13_000L to 1_945_312,
+        17_000L to 2_208_984,
+        21_000L to 2_406_738,
+        25_000L to 2_555_053,
+        29_000L to 2_682_805,
+        33_000L to 2_816_945,
+        37_000L to 2_957_792,
+        41_000L to 3_000_000,
       )
     val raises = mutableListOf<Pair<Long, Int>>()
     var state = Regulation(Encode.FLOOR_BPS)
@@ -476,16 +476,18 @@ class BitrateRegulatorTest {
   }
 
   @Test
-  fun `a 20 percent step is capped by the ceiling`() {
-    // 2_700_000 × 20 / 100 = 540_000 would make 3_240_000.
-    assertEquals(3_000_000, run(Regulation(2_700_000), 1_000, 11_000).targetBps)
+  fun `a step is capped by the ceiling`() {
+    // 2_900_000 × 5 / 100 = 145_000 would make 3_045_000.
+    assertEquals(3_000_000, run(Regulation(2_900_000), 1_000, 5_000).targetBps)
   }
 
   @Test
-  fun `a 20 percent step is capped at 80 percent of a rate that failed`() {
-    // 1_000_000 × 20 / 100 = 200_000 would make 1_200_000; 80% of 1_400_000 is 1_120_000.
+  fun `a step is capped at 80 percent of a rate that failed`() {
+    // 80% of 1_400_000 is 1_120_000: the gap to it is 120_000, whose quarter is under the 100k step, which would make
+    // 1_100_000; the next makes 1_200_000, held to 1_120_000.
     val start = Regulation(1_000_000, failed = FailedRate(1_400_000, 0))
-    assertEquals(1_120_000, run(start, 1_000, 11_000).targetBps)
+    assertEquals(1_100_000, run(start, 1_000, 5_000).targetBps)
+    assertEquals(1_120_000, run(start, 1_000, 9_000).targetBps)
   }
 
   // R-990P (2026-10-26): the record says why the regulator moved, and when F-P5-7's gate held a due raise.
@@ -528,8 +530,8 @@ class BitrateRegulatorTest {
     assertEquals(BitrateMove.CLAMP, regulated(Regulation(100_000), reading()).move)
     // Brought inside, then cut by a quarter, 3_000_000 → 2_250_000: the cut's word.
     assertEquals(BitrateMove.BACKLOG, regulated(Regulation(4_000_000), reading(buffer = 1_000)).move)
-    val due = run(Regulation(1_000_000), 1_000, 10_000)
-    assertEquals(BitrateMove.RAISE, regulated(due, reading(), nowMs = 11_000).move)
+    val due = run(Regulation(1_000_000), 1_000, 4_000)
+    assertEquals(BitrateMove.RAISE, regulated(due, reading(), nowMs = 5_000).move)
   }
 
   @Test
@@ -546,29 +548,29 @@ class BitrateRegulatorTest {
   @Test
   fun `F-P5-7 a quiet picture at the floor says the gate held, once a minute, with how many raises it held`() {
     // R-990P: 500k of egress at the 500k floor. The gate there: (500_000 + 128_000) × 115 / 100 = 722_200, × 70 / 100
-    // = 505_540. A raise falls due at 11 s, 21 s, 31 s, …, each untested, each restarting the wait. The first line
-    // goes at once; the next 60 s later, at 71 s, counting those due at 21 s to 71 s: 6. Then 131 s: 81 s to 131 s, 6.
-    val (state, lines) = heldLines(Regulation(500_000), 1_000, 131_000, quiet)
+    // = 505_540. A raise falls due at 5 s, 9 s, 13 s, …, each untested, each restarting the wait. The first line
+    // goes at once; the next 60 s later, at 65 s, counting those due at 9 s to 65 s: 15. Then 125 s: 69 s to 125 s, 15.
+    val (state, lines) = heldLines(Regulation(500_000), 1_000, 125_000, quiet)
     val held = { count: Int -> HeldRaise(500_000, 500_000, 505_540, count) }
-    assertEquals(listOf(11_000L to held(1), 71_000L to held(6), 131_000L to held(6)), lines)
+    assertEquals(listOf(5_000L to held(1), 65_000L to held(15), 125_000L to held(15)), lines)
     assertEquals(500_000, state.targetBps)
   }
 
   @Test
-  fun `R-990P 18 minutes held at the floor read as 18 lines, not 108`() {
-    // Raises fall due every 10 s from 11 s to 1_081 s: (1_081 − 11) / 10 + 1 = 108. Lines at 11 s, 71 s, … 1_031 s:
-    // 18. Their counts: 1, then 6 each, 1 + 17 × 6 = 103; the 5 due at 1_041 s to 1_081 s wait for the next line.
+  fun `R-990P 18 minutes held at the floor read as 18 lines, not 270`() {
+    // Raises fall due every 4 s from 5 s to 1_081 s: (1_081 − 5) / 4 + 1 = 270. Lines at 5 s, 65 s, … 1_025 s: 18.
+    // Their counts: 1, then 15 each, 1 + 17 × 15 = 256; the 14 due at 1_029 s to 1_081 s wait for the next line.
     val (state, lines) = heldLines(Regulation(500_000), 1_000, 1_081_000, quiet)
-    assertEquals((0 until 18).map { 11_000L + it * 60_000L }, lines.map { it.first })
-    assertEquals(103, lines.sumOf { it.second.count })
-    assertEquals(5, state.untestedRaises)
+    assertEquals((0 until 18).map { 5_000L + it * 60_000L }, lines.map { it.first })
+    assertEquals(256, lines.sumOf { it.second.count })
+    assertEquals(14, state.untestedRaises)
   }
 
   @Test
   fun `the held line's gate is F-P5-7's raise gate`() {
     // At 1500k the gate is 1_310_540 (the gate test above): 1_310_539 is held, and the line says by how little.
-    val (_, lines) = heldLines(Regulation(1_500_000), 1_000, 11_000) { reading(egress = 1_310_539) }
-    assertEquals(listOf(11_000L to HeldRaise(1_500_000, 1_310_539, 1_310_540, 1)), lines)
+    val (_, lines) = heldLines(Regulation(1_500_000), 1_000, 5_000) { reading(egress = 1_310_539) }
+    assertEquals(listOf(5_000L to HeldRaise(1_500_000, 1_310_539, 1_310_540, 1)), lines)
   }
 
   @Test
@@ -581,9 +583,9 @@ class BitrateRegulatorTest {
 
   @Test
   fun `a held line waits for a raise to fall due`() {
-    // Clean from 1 s: nothing is due before 11 s. Cut at 0 s: nothing is due before 30 s. N65: 900k, not 1000k, since
+    // Clean from 1 s: nothing is due before 5 s. Cut at 0 s: nothing is due before 30 s. N65: 900k, not 1000k, since
     // within a minute of a cut the room holds a raise to two floors on this quiet link, so at 1000k none is left to hold.
-    assertEquals(emptyList(), heldLines(Regulation(500_000), 1_000, 10_000, quiet).second)
+    assertEquals(emptyList(), heldLines(Regulation(500_000), 1_000, 4_000, quiet).second)
     val cut = Regulation(900_000, lastCutAtMs = 0)
     assertEquals(listOf(30_000L), heldLines(cut, 1_000, 30_000, quiet).second.map { it.first })
   }
@@ -596,44 +598,44 @@ class BitrateRegulatorTest {
   @Test
   fun `readings with no egress hold a due raise, and the line says there was none to judge`() {
     // The gate at 1000k: (1_000_000 + 128_000) × 115 / 100 = 1_297_200, × 70 / 100 = 908_040.
-    val (_, lines) = heldLines(Regulation(1_000_000), 1_000, 11_000) { reading(egress = null) }
-    assertEquals(listOf(11_000L to HeldRaise(1_000_000, null, 908_040, 1)), lines)
+    val (_, lines) = heldLines(Regulation(1_000_000), 1_000, 5_000) { reading(egress = null) }
+    assertEquals(listOf(5_000L to HeldRaise(1_000_000, null, 908_040, 1)), lines)
   }
 
   @Test
   fun `a drop and a new attempt keep the minute and the count`() {
-    // Held at 11 s, and said. Raises fall due again at 21 s and 31 s, inside the minute: counted, not said. A
-    // far-end drop at 32 s restarts at the healthy 500k, and the next attempt's first clean reading is at 33 s, so
-    // raises fall due at 43 s, 53 s, 63 s and 73 s. The minute from 11 s runs through the drop: the next line is at
-    // 73 s, and counts 2 + 4 = 6. A count reset by the drop would say 4; a minute that restarted would write at 43 s.
-    val (held, before) = heldLines(Regulation(500_000), 1_000, 31_000, quiet)
-    assertEquals(listOf(11_000L), before.map { it.first })
+    // Held at 5 s, and said. Raises fall due again at 9 s and 13 s, inside the minute: counted, not said. A far-end
+    // drop at 14 s restarts at the healthy 500k, and the next attempt's first clean reading is at 15 s, so raises fall
+    // due at 19 s, 23 s, … 63 s and 67 s. The minute from 5 s runs through the drop: the next line is at 67 s, and counts
+    // 2 + 13 = 15. A count reset by the drop would say 13; a minute that restarted would write at 19 s.
+    val (held, before) = heldLines(Regulation(500_000), 1_000, 13_000, quiet)
+    assertEquals(listOf(5_000L), before.map { it.first })
     assertEquals(2, held.untestedRaises)
-    val reconnected = BitrateRegulator.attemptStarted(BitrateRegulator.afterDrop(held, nowMs = 32_000))
-    val (_, after) = heldLines(reconnected, 33_000, 80_000, quiet)
-    assertEquals(listOf(73_000L to HeldRaise(500_000, 500_000, 505_540, 6)), after)
+    val reconnected = BitrateRegulator.attemptStarted(BitrateRegulator.afterDrop(held, nowMs = 14_000))
+    val (_, after) = heldLines(reconnected, 15_000, 70_000, quiet)
+    assertEquals(listOf(67_000L to HeldRaise(500_000, 500_000, 505_540, 15)), after)
   }
 
   @Test
   fun `a raise names the interval's mean egress it passed the gate on, not the reading it fell due on`() {
-    // Review of #23. Clean from 1 s at 1000k; the interval keeps its last 10 readings, 2 s to 11 s: nine of 2_000_000
-    // and the 11 s reading of 4_000_000, a mean of (9 × 2_000_000 + 4_000_000) / 10 = 2_200_000. Nothing held before it.
-    val due = run(Regulation(1_000_000), 1_000, 10_000) { reading(egress = 2_000_000) }
-    val raise = regulated(due, reading(egress = 4_000_000), nowMs = 11_000)
+    // Review of #23. Clean from 1 s at 1000k; the interval's readings are 1 s to 5 s: four of 2_000_000 and the 5 s
+    // reading of 4_000_000, a mean of (4 × 2_000_000 + 4_000_000) / 5 = 2_400_000. Nothing held before it.
+    val due = run(Regulation(1_000_000), 1_000, 4_000) { reading(egress = 2_000_000) }
+    val raise = regulated(due, reading(egress = 4_000_000), nowMs = 5_000)
     assertEquals(BitrateMove.RAISE, raise.move)
-    assertEquals(Tested(2_200_000, heldBefore = 0), raise.tested)
+    assertEquals(Tested(2_400_000, heldBefore = 0), raise.tested)
   }
 
   @Test
   fun `a raise says the due raises held since the last held line, and the count starts again`() {
-    // Review of #23: held at 11 s and said; held again at 21 s and 31 s, counted, unsaid (the drop test above). The
-    // picture gets busy from 32 s: the wait restarted at 31 s, so the raise falls due at 41 s on the readings of 32 s to
-    // 41 s, 4_000_000 each, and 500k rises by its 100k minimum step. It carries the 2 no held line said.
-    val (held, _) = heldLines(Regulation(500_000), 1_000, 31_000, quiet)
-    val due = run(held, 32_000, 40_000)
-    val raise = regulated(due, reading(), nowMs = 41_000)
+    // Review of #23: held at 5 s and said; held again at 9 s and 13 s, counted, unsaid (the drop test above). The
+    // picture gets busy from 14 s: the wait restarted at 13 s, so the raise falls due at 17 s on the readings of 14 s to
+    // 17 s, 4_000_000 each, and 500k rises by a quarter of the gap to 3000k, 625_000. It carries the 2 no held line said.
+    val (held, _) = heldLines(Regulation(500_000), 1_000, 13_000, quiet)
+    val due = run(held, 14_000, 16_000)
+    val raise = regulated(due, reading(), nowMs = 17_000)
     assertEquals(BitrateMove.RAISE, raise.move)
-    assertEquals(600_000, raise.state.targetBps)
+    assertEquals(1_125_000, raise.state.targetBps)
     assertEquals(Tested(4_000_000, heldBefore = 2), raise.tested)
     assertEquals(0, raise.state.untestedRaises)
   }
@@ -646,7 +648,7 @@ class BitrateRegulatorTest {
     val clamp = regulated(Regulation(4_000_000), reading())
     assertEquals(BitrateMove.CLAMP, clamp.move)
     assertNull(clamp.tested)
-    val held = heldLines(Regulation(500_000), 1_000, 10_000, quiet).first.let { regulated(it, quiet(11_000), nowMs = 11_000) }
+    val held = heldLines(Regulation(500_000), 1_000, 4_000, quiet).first.let { regulated(it, quiet(5_000), nowMs = 5_000) }
     assertEquals(HeldRaise(500_000, 500_000, 505_540, 1), held.held)
     assertNull(held.tested)
   }
@@ -656,10 +658,10 @@ class BitrateRegulatorTest {
     // Review of #23, at R-C5WC's 918_251: (918_251 + 128_000) × 115 / 100 = 1_203_188 (whole b/s), × 70 / 100 =
     // 842_231.6. A mean of 842_231 is held, and the line names 842_232, which raises; rounded down it named 842_231,
     // the mean that was held.
-    val (_, lines) = heldLines(Regulation(918_251), 1_000, 11_000) { reading(egress = 842_231) }
-    assertEquals(listOf(11_000L to HeldRaise(918_251, 842_231, 842_232, 1)), lines)
-    val passing = run(Regulation(918_251), 1_000, 10_000) { reading(egress = 842_232) }
-    assertEquals(BitrateMove.RAISE, regulated(passing, reading(egress = 842_232), nowMs = 11_000).move)
+    val (_, lines) = heldLines(Regulation(918_251), 1_000, 5_000) { reading(egress = 842_231) }
+    assertEquals(listOf(5_000L to HeldRaise(918_251, 842_231, 842_232, 1)), lines)
+    val passing = run(Regulation(918_251), 1_000, 4_000) { reading(egress = 842_232) }
+    assertEquals(BitrateMove.RAISE, regulated(passing, reading(egress = 842_232), nowMs = 5_000).move)
     assertEquals(842_232L, BitrateRegulator.gateBps(918_251))
   }
 

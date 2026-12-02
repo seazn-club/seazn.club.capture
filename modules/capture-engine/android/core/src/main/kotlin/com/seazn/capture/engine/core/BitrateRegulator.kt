@@ -140,15 +140,24 @@ data class FloorCut(val reason: BitrateMove, val count: Int)
  * the link carried 2149 kbps with no new drops, and the raise-gate run on a fat link read 10–320 Mbps.
  */
 object BitrateRegulator {
-  /** The smallest raise. Above the 500k floor 20% is never less, so it binds at the floor only, where they are equal. */
+  /**
+   * The smallest raise (conflict C2-1 of the RootEncoder copy: RootEncoder's 5% is 25k at the 500k floor; ours stays).
+   * It binds under 2M when the aim is within 400k.
+   */
   const val RAISE_STEP_BPS = 100_000
 
   /**
-   * A raise is this share of the target (R-990P, 2026-10-26: the controller's call, the owner having asked for a faster
-   * tested climb). At 100k a step the floor needs 13 raises, 130 s or more, to reach 1.8M; at 20% it passes it in 8.
+   * RootEncoder copy, item 2 (owner, 2026-12-02; RootEncoder 2.8.2 `QueueAwareBitrateAdapter.GAP_CLOSE`): a raise closes
+   * this share of the gap between the target and its aim ([raiseStepBps], [raiseAim]), so recovery from a deep cut takes
+   * seconds, not minutes. It replaces R-990P's 20% of the target: from the floor 3000k is 10 raises, 40 s, where 20% took 100 s.
    */
-  const val RAISE_STEP_PERCENT = 20L
-  const val RAISE_INTERVAL_MS = 10_000L
+  const val RAISE_GAP_PERCENT = 25L
+
+  /** RootEncoder's `PROBE`: a raise is never under this share of the target, so the last of the gap is not crept up on. */
+  const val RAISE_MIN_PERCENT = 5L
+
+  /** RootEncoder's `HOLD_SECONDS`: a raise falls due after this long clean, and this long after the last raise (was 10 s). */
+  const val RAISE_INTERVAL_MS = 4_000L
 
   /** A cut means the link just failed the old rate. Probing straight back would recreate the overload. */
   const val RAISE_AFTER_CUT_MS = 30_000L
@@ -425,8 +434,36 @@ object BitrateRegulator {
     }
   }
 
-  /** [RAISE_STEP_PERCENT] of [targetBps], rounded down, and never under [RAISE_STEP_BPS]. */
-  fun raiseStepBps(targetBps: Int): Int = maxOf((targetBps * RAISE_STEP_PERCENT / 100).toInt(), RAISE_STEP_BPS)
+  /**
+   * RootEncoder copy, item 2: a raise from [targetBps] towards [aimBps] ([raiseAim]) is the largest of [RAISE_GAP_PERCENT]
+   * of the gap, [RAISE_MIN_PERCENT] of the target and [RAISE_STEP_BPS], each rounded down. An aim at or under the target
+   * makes the gap's share nothing or less, so the others win. The raise is then held to every cap ([raiseIfDue]). RootEncoder's ceiling, which a cut may
+   * only halve once in a row, is not taken (conflict C2-2): a failed rate's cap names the rate a link failed, and stays
+   * under it.
+   */
+  fun raiseStepBps(targetBps: Int, aimBps: Int): Int {
+    val gap = (aimBps.toLong() - targetBps) * RAISE_GAP_PERCENT / 100
+    val least = targetBps.toLong() * RAISE_MIN_PERCENT / 100
+    return maxOf(gap, least, RAISE_STEP_BPS.toLong()).toInt()
+  }
+
+  /**
+   * RootEncoder copy, item 2 (conflict C2-5, ours wins): what a raise's gap is measured to: the ceiling, N65's room, and
+   * 80% of a failed rate while it is remembered ([remembersMs]), even once a low cap's short hold ([lowCapHoldMs]) has run
+   * out, as RootEncoder's ceiling outlives a failure. So after N53's low hold a link that failed near a rate is probed
+   * past it by the least step, as before, and N53's oscillation guard sees the next failure as a repeat; a gap to the
+   * ceiling would leap far past it and fail at a rate whose cap is no low cap, resetting the guard.
+   */
+  fun raiseAim(state: Regulation, nowMs: Long): Int {
+    val remembered = state.failed?.takeIf { nowMs - it.atMs < remembersMs(it) }?.let(::capOf) ?: Encode.CEILING_BPS
+    return minOf(Encode.CEILING_BPS, remembered, roomCap(state, nowMs))
+  }
+
+  /**
+   * How long [failed] aims a raise's gap ([raiseAim]): a low cap for its hold and [FAILED_RATE_MEMORY_MS] after, the
+   * window in which N53 counts a new failure as a repeat ([repeatsAfter]); any other for its 5-min hold.
+   */
+  fun remembersMs(failed: FailedRate): Long = if (capOf(failed) < LOW_CAP_BPS) holdMs(failed) + FAILED_RATE_MEMORY_MS else FAILED_RATE_MEMORY_MS
 
   /** 80% of a rate that failed less than its hold ago ([holdMs]); otherwise the ceiling. */
   fun raiseCap(state: Regulation, nowMs: Long): Int =
@@ -545,7 +582,7 @@ object BitrateRegulator {
       since(state.cleanSinceMs, nowMs) >= RAISE_INTERVAL_MS &&
         since(state.lastRaiseAtMs, nowMs) >= RAISE_INTERVAL_MS &&
         since(state.lastCutAtMs, nowMs) >= RAISE_AFTER_CUT_MS
-    val step = state.targetBps + raiseStepBps(state.targetBps)
+    val step = state.targetBps + raiseStepBps(state.targetBps, raiseAim(state, nowMs))
     val raised = minOf(step, Encode.CEILING_BPS, raiseCap(state, nowMs), roomCap(state, nowMs))
     val mean = intervalEgressBps(state)
     return when {

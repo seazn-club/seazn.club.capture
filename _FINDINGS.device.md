@@ -2010,7 +2010,10 @@ frames and starves I-frames (not re-measured here). The switch stays, off by def
    (`RATIO_RISE_PERCENT`, `RATIO_FALL_PERCENT`; fix round 1, review item 1, the controller's ruling: fast to protect the
    link, slow to relax). A quiet picture turning busy, 1.15 to a steady 1.5, is asked its corrected target within two
    settled samples, the output 1.30, 1.13, then 1.06 times the desired output, where a tenth took 20 s to close 80% of
-   the gap; a busy picture turning quiet relaxes a tenth at a time, a slightly softer picture meanwhile. A reading
+   the gap; a busy picture turning quiet relaxes a tenth at a time, so after one busy burst the ratio stays high about
+   15 s, a slightly softer picture meanwhile. As designed on a steady picture (the re-review's model): the output sits 4
+   to 8% under the desired output, the ratio re-asking the encoder 1 to 8 times a minute in a sawtooth that stays under
+   it, with at most 180 `overshoot` lines in 3 h. A reading
    measures only while our camera's frames flow (a frame in the last second, `FRAMES_FLOWING_MS`; never the slate, a
    reopen or a switch), outside N64's 10 s after a lock, a wake or a focus change (`Transitions.TRANSITION_QUIET_MS`;
    fix round 1, review item 7: those seconds' starved frames, R-0ZXK's 8.3 fps, are not the picture's), and 2 s after
@@ -2084,6 +2087,7 @@ sink's count matches the tap's bytes; how far a busy picture's seconds run over 
 **Device check owed:** a round on R-SRRA's Wi-Fi with a busy picture: the `bitrate` lines' `headroom` reads about 1.4 to
 1.6 and `target` under `to`; the egress stays under what the link carries, with no choke (no drops, no 2 s send buffer)
 and no floor through the round, locks included; and the picture's rate holds near 3.0M where the link carries it.
-Item 10 (review): the `overshoot` lines, at most one a minute, do not switch direction again and again (a `target`
-above the last, then below it, then above); if they do, the encoder applies its target late, and the settle goes to 3 s.
+Item 10 (review, as the re-review put it): on a steady busy picture `headroom` stays near the tap's 1.4 to 1.6 and does
+not ratchet up toward 2.0; a ratchet is the encoder applying its target late, and the settle then goes to 3 s. The
+`overshoot` lines' sawtooth is designed, not a sign of it.
 A quiet picture turning busy (a camera panned from the sky to play) chokes nothing while the ratio climbs.

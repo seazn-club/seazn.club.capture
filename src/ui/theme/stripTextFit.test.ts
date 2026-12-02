@@ -17,12 +17,20 @@ import { loadFont } from '../../../test/fontMetrics';
 // The widths come from the font files the app ships (test/fontMetrics.ts) at the size each type role declares, never
 // from the strings being judged. The sum of advances ignores kerning, which only tightens a proportional line, so a
 // width here is an UPPER bound: the Chromium measure of the same strings on 2026-10-08 found 48 of the 57 below really
-// wider than 298 (8 en, 13 es, 14 fr, 13 nl), and the other 9 within a few dp of it. The list is what MAY be cut.
+// wider than 298 (8 en, 13 es, 14 fr, 13 nl), and the other 9 within a few dp of it (298 was this file's narrow width
+// then; see NARROW_AS_LAID_OUT). The list is what MAY be cut.
 //
 // The strip's text is the camera half less the strip's padding either side. The camera half is the window less the
 // controls half (`layout.controlsHalf`).
 const textWidth = (window: number) => window - layout.controlsHalf - 2 * layout.stripPadH;
-const NARROW = textWidth(640); // spec §1's smallest, 640 × 360
+// Spec §1's smallest, 640 × 360, AS IT IS LAID OUT. Until 2026-12-02 this was `textWidth(640)`, 298 dp, which assumed no
+// insets and so over-stated the line by 69 dp. Device evidence (NE2211, OxygenOS, 3-button navigation, `wm size
+// 1080x1920` at density 480 = 640 × 360 dp): ShellFrame's inset takes about 25 dp on the left and the navigation bar
+// 44 dp on the right, so the app is laid out about 571 dp wide. The screenshot at 3 px/dp: left inset 76 px, camera half
+// 76 → 858 px (260.7 dp), controls half 858 → 1788 px, navigation 1788 → 1920 px; the strip's text 228.7 dp, and
+// "Auto off — start and stop by hand" (235.6) showed cut. AGENTS.md §6 models the owner's phone the same way (804 → 728
+// laid out, N35).
+const NARROW_AS_LAID_OUT = textWidth(571);
 const AT_804 = textWidth(804); // 804 × 332 and 804 × 360, the geometry of the owner's ruling of 2026-10-08
 const PHONE = textWidth(728); // the owner's phone as laid out, 728 × 328 (N35: ShellFrame's insets)
 
@@ -94,84 +102,218 @@ const ROWS: readonly Row[] = LANGUAGES.flatMap(([lang, dictionary]) =>
 const REALISTIC = ROWS.filter((row) => row.destination === '-' || row.destination === 'fixture');
 const name = (row: Row) => `${row.lang} ${row.key}`;
 
-// What may be cut at 298 dp (640 × 360), by language: the ratchet.
+// What may be cut at 229 dp (640 × 360 as laid out, NARROW_AS_LAID_OUT), by language: the ratchet. Each list is the
+// strings wider than the text, sorted. 71 of the 202 were already on it at the 298 dp this file assumed until
+// 2026-12-02; the other 131 came on with the laid-out width (most of the copy is longer than 229 dp, so on a
+// 640 × 360 phone the strip's line is the exception that fits, not the rule).
 const OVER_NARROW: Readonly<Record<string, readonly string[]>> = {
   en: [
     'stream.advisory.keepOpen',
+    'stream.leaveOnAir',
+    'stream.status.cameraReopening',
     'stream.status.cameraTaken',
+    'stream.status.courtAutomaticOff',
+    'stream.status.courtDestinationBusy',
+    'stream.status.courtFrozen',
+    'stream.status.courtMatchStopped',
+    'stream.status.courtNext',
     'stream.status.courtNextAt',
+    'stream.status.courtRefusedDestination',
+    'stream.status.courtWaitingForMatch',
+    'stream.status.endedFatal',
+    'stream.status.engineSilent',
+    'stream.status.fellBack',
+    'stream.status.goingLiveMatch',
+    'stream.status.goingLiveOrganiser',
+    'stream.status.holding',
     'stream.status.holdingNotDelivered',
+    'stream.status.holdingStalled',
+    'stream.status.live',
+    'stream.status.notDelivered',
+    'stream.status.notReadyCamera',
     'stream.status.notReadyHeld',
+    'stream.status.notReadySound',
+    'stream.status.refusedCredit',
+    'stream.status.refusedDestination',
+    'stream.status.refusedEntitlement',
+    'stream.status.refusedNoMatch',
+    'stream.status.rejoinRetrying',
     'stream.status.scoreStale',
+    'stream.status.scoreUnavailable',
+    'stream.status.startDraining',
+    'stream.status.startFailed',
+    'stream.status.startRetrying',
+    'stream.status.stopped',
     'stream.status.stoppedBySeazn',
     'stream.status.stoppedHoldWindow',
+    'stream.status.stoppedMatch',
     'stream.status.stoppedNoSignal',
+    'stream.status.stoppedOrganiser',
+    'stream.status.stoppedPhoneLost',
+    'stream.status.stoppedRefused',
+    'stream.status.viewersPending',
+    'stream.status.viewersUnconfirmed',
     'stream.status.waitingDestination',
     'stream.status.waitingGoLive',
   ],
   es: [
     'stream.advisory.keepOpen',
+    'stream.advisory.notCharging',
+    'stream.advisory.shed',
     'stream.leaveOnAir',
+    'stream.status.cameraReopening',
     'stream.status.cameraTaken',
+    'stream.status.courtAutomaticOff',
+    'stream.status.courtDestinationBusy',
+    'stream.status.courtFrozen',
+    'stream.status.courtMatchStopped',
+    'stream.status.courtNext',
     'stream.status.courtNextAt',
+    'stream.status.courtRefusedDestination',
+    'stream.status.courtStartRetrying',
+    'stream.status.courtWaitingForMatch',
+    'stream.status.endedFatal',
+    'stream.status.engineSilent',
+    'stream.status.fellBack',
+    'stream.status.goingLiveMatch',
+    'stream.status.goingLiveOrganiser',
+    'stream.status.holding',
     'stream.status.holdingNotDelivered',
     'stream.status.holdingStalled',
+    'stream.status.live',
     'stream.status.notReadyCamera',
     'stream.status.notReadyHeld',
     'stream.status.notReadySound',
+    'stream.status.refusedCredit',
+    'stream.status.refusedDestination',
+    'stream.status.refusedEntitlement',
     'stream.status.refusedNoMatch',
     'stream.status.refusedUnknown',
+    'stream.status.rejoinRetrying',
     'stream.status.scoreStale',
+    'stream.status.scoreUnavailable',
+    'stream.status.startFailed',
     'stream.status.startRetrying',
+    'stream.status.stopped',
     'stream.status.stoppedBySeazn',
     'stream.status.stoppedHoldWindow',
+    'stream.status.stoppedMatch',
+    'stream.status.stoppedMaxDuration',
     'stream.status.stoppedNoSignal',
     'stream.status.stoppedOrganiser',
+    'stream.status.stoppedPhoneLost',
+    'stream.status.viewersDelayed',
+    'stream.status.viewersPending',
+    'stream.status.viewersUnconfirmed',
     'stream.status.waitingDestination',
     'stream.status.waitingGoLive',
   ],
   fr: [
     'stream.advisory.keepOpen',
+    'stream.advisory.notCharging',
+    'stream.advisory.shed',
     'stream.leaveOnAir',
+    'stream.status.cameraInUse',
     'stream.status.cameraReopening',
     'stream.status.cameraTaken',
+    'stream.status.courtAutomaticOff',
+    'stream.status.courtDestinationBusy',
+    'stream.status.courtFrozen',
+    'stream.status.courtMatchStopped',
+    'stream.status.courtNext',
     'stream.status.courtNextAt',
+    'stream.status.courtNone',
     'stream.status.courtRefusedDestination',
+    'stream.status.courtStartRetrying',
+    'stream.status.courtWaitingForMatch',
+    'stream.status.endedFatal',
     'stream.status.engineSilent',
+    'stream.status.fellBack',
+    'stream.status.goingLiveMatch',
     'stream.status.goingLiveOrganiser',
+    'stream.status.holding',
     'stream.status.holdingNotDelivered',
+    'stream.status.holdingStalled',
+    'stream.status.notReadyCamera',
     'stream.status.notReadyHeld',
+    'stream.status.notReadyNetwork',
+    'stream.status.notReadySound',
+    'stream.status.refusedCredit',
+    'stream.status.refusedDestination',
+    'stream.status.refusedEntitlement',
     'stream.status.refusedNoMatch',
     'stream.status.refusedUnknown',
+    'stream.status.rejoinRetrying',
     'stream.status.scoreStale',
+    'stream.status.scoreUnavailable',
+    'stream.status.startDraining',
+    'stream.status.startFailed',
     'stream.status.startRetrying',
+    'stream.status.stopped',
     'stream.status.stoppedBySeazn',
     'stream.status.stoppedHoldWindow',
+    'stream.status.stoppedMaxDuration',
     'stream.status.stoppedNoSignal',
     'stream.status.stoppedOrganiser',
     'stream.status.stoppedPhoneLost',
+    'stream.status.viewersPending',
+    'stream.status.viewersUnconfirmed',
+    'stream.status.waitingDestination',
     'stream.status.waitingGoLive',
   ],
   nl: [
     'stream.advisory.keepOpen',
     'stream.advisory.notCharging',
+    'stream.advisory.shed',
     'stream.leaveOnAir',
+    'stream.status.cameraInUse',
+    'stream.status.cameraReopening',
     'stream.status.cameraTaken',
+    'stream.status.courtAutomaticOff',
     'stream.status.courtDestinationBusy',
     'stream.status.courtFrozen',
+    'stream.status.courtMatchStopped',
+    'stream.status.courtNext',
     'stream.status.courtNextAt',
+    'stream.status.courtNone',
     'stream.status.courtRefusedDestination',
+    'stream.status.courtStartRetrying',
+    'stream.status.courtWaitingForMatch',
+    'stream.status.endedFatal',
     'stream.status.engineSilent',
     'stream.status.fellBack',
+    'stream.status.goingLiveMatch',
+    'stream.status.goingLiveOrganiser',
+    'stream.status.holding',
     'stream.status.holdingNotDelivered',
+    'stream.status.holdingStalled',
+    'stream.status.live',
+    'stream.status.micSilenced',
+    'stream.status.notReadyCamera',
+    'stream.status.notReadyHeld',
+    'stream.status.notReadySound',
+    'stream.status.refusedCredit',
     'stream.status.refusedDestination',
     'stream.status.refusedEntitlement',
     'stream.status.refusedNoMatch',
+    'stream.status.refusedUnknown',
+    'stream.status.rejoinRetrying',
     'stream.status.scoreStale',
+    'stream.status.scoreUnavailable',
+    'stream.status.startDraining',
     'stream.status.startFailed',
     'stream.status.startRetrying',
+    'stream.status.stopped',
     'stream.status.stoppedBySeazn',
+    'stream.status.stoppedHoldWindow',
+    'stream.status.stoppedMatch',
+    'stream.status.stoppedMaxDuration',
+    'stream.status.stoppedNoSignal',
+    'stream.status.stoppedOrganiser',
     'stream.status.stoppedPhoneLost',
+    'stream.status.stoppedRefused',
+    'stream.status.viewersPending',
+    'stream.status.viewersUnconfirmed',
     'stream.status.waitingDestination',
     'stream.status.waitingGoLive',
   ],
@@ -187,12 +329,25 @@ describe('the strip’s one message line, measured in every language (owner, 202
     expect(typeScale.metricUnit.fontSize).toBe(12);
   });
 
-  it('has a text width of 298 dp at 640 × 360, 386 at 728 wide and 462 at 804 wide: the half less 2 × 16', () => {
+  it('has a text width of 229 dp at 640 × 360 as laid out (571 wide), 386 at 728 wide and 462 at 804 wide: the half less 2 × 16', () => {
     expect(layout.controlsHalf).toBe(310);
     expect(layout.stripPadH).toBe(16);
-    expect(NARROW).toBe(298);
+    expect(NARROW_AS_LAID_OUT).toBe(229);
     expect(PHONE).toBe(386);
     expect(AT_804).toBe(462);
+  });
+
+  // The laid-out 571 is the device's measure, not a number this file derived: the NE2211 at 640 × 360 (2026-12-02) laid
+  // the camera half out 260.7 dp wide (76 → 858 px at 3 px/dp), so the window the app got is that and the controls
+  // half, and the strip's text is the half less its padding, 228.7. The old 298 assumed the whole 640.
+  it('takes its narrow width from the device’s measured camera half, not from the unlaid 640', () => {
+    const measuredCameraHalf = 260.7;
+    expect(Math.round(measuredCameraHalf + layout.controlsHalf)).toBe(571);
+    expect(measuredCameraHalf - 2 * layout.stripPadH).toBeCloseTo(228.7, 1);
+    expect(Math.abs(NARROW_AS_LAID_OUT - (measuredCameraHalf - 2 * layout.stripPadH))).toBeLessThan(
+      0.5,
+    );
+    expect(NARROW_AS_LAID_OUT).toBeLessThan(textWidth(640));
   });
 
   it('measures 60 status strings and 5 captions in each of the four languages, and every glyph is in the font', () => {
@@ -256,32 +411,54 @@ describe('the strip’s one message line, measured in every language (owner, 202
     ]);
   });
 
-  it('does not fit one line at 298 dp (640 × 360) for exactly the strings pinned, which are cut with an ellipsis', () => {
-    const over = REALISTIC.filter((row) => row.width > NARROW);
+  it('does not fit one line at 229 dp (640 × 360 as laid out) for exactly the strings pinned, which are cut with an ellipsis', () => {
+    const over = REALISTIC.filter((row) => row.width > NARROW_AS_LAID_OUT);
     const byLanguage: Record<string, string[]> = { en: [], es: [], fr: [], nl: [] };
     for (const row of over) byLanguage[row.lang]?.push(row.key);
     for (const keys of Object.values(byLanguage)) keys.sort();
     expect(byLanguage).toEqual(OVER_NARROW);
-    // 71 strings: 11 en, 19 es, 20 fr, 21 nl (Stage A's stale score line, cut in all four; its unavailable line fits
-    // in all four since final review M5's "camera only"; court stream added the Next line with its time, one per language, and the
+    // 202 strings: 47 en, 50 es, 51 fr, 54 nl. At the 298 dp this file assumed until 2026-12-02 it was 71 (11 en,
+    // 19 es, 20 fr, 21 nl: Stage A's stale score line, cut in all four; its unavailable line fits in all four since
+    // final review M5's "camera only"; court stream added the Next line with its time, one per language, and the
     // start's no_match refusal, cut in es, fr and nl; E2 the court's refused automatic start, three lines cut in nl and
-    // the destination one in fr).
-    expect(over).toHaveLength(71);
-    expect(Object.values(OVER_NARROW).map((keys) => keys.length)).toEqual([11, 19, 20, 21]);
+    // the destination one in fr), and every one of them is wider than 229 too.
+    expect(over).toHaveLength(202);
+    expect(Object.values(OVER_NARROW).map((keys) => keys.length)).toEqual([47, 50, 51, 54]);
   });
 
-  it('has strings on BOTH sides of 298 dp, so the line above can neither be everything nor nothing (anti-vacuity)', () => {
-    const fits = REALISTIC.filter((row) => row.width <= NARROW);
+  // The ratchet's edge, as measured: the six strings within 4 dp of 229 on either side, so a font or size change that
+  // moves the line by a few dp moves these first, and by name. (The sum of advances is an upper bound, no kerning: a
+  // string cut by under 3 dp here may draw on one line on a phone; the list is what MAY be cut.)
+  it('pins the strings nearest 229 dp: two fit by under 2 dp, four are cut by under 3', () => {
+    const near = REALISTIC.filter((row) => Math.abs(row.width - NARROW_AS_LAID_OUT) <= 4);
+    expect(
+      near
+        .map((row) => [name(row), Math.round(row.width * 10) / 10])
+        .sort(([a], [b]) => (a as string).localeCompare(b as string)),
+    ).toEqual([
+      ['en stream.status.fellBack', 231.2],
+      ['en stream.status.refusedUnknown', 227.5],
+      ['es stream.status.courtDestinationBusy', 230.5],
+      ['es stream.status.micSilenced', 228.2],
+      ['es stream.status.scoreUnavailable', 231.2],
+      ['fr stream.status.scoreUnavailable', 231.7],
+    ]);
+  });
+
+  it('has strings on BOTH sides of 229 dp, so the line above can neither be everything nor nothing (anti-vacuity)', () => {
+    const fits = REALISTIC.filter((row) => row.width <= NARROW_AS_LAID_OUT);
     expect(fits.length).toBeGreaterThan(0);
     expect(REALISTIC.length - fits.length).toBeGreaterThan(0);
-    // The captions: the widest is the Dutch keep-the-app-open, past 298 and well inside 462.
+    // 58 fit (18 en, 15 es, 14 fr, 11 nl) and 202 do not.
+    expect(fits).toHaveLength(58);
+    // The captions: the widest is the Dutch keep-the-app-open, past 229 and well inside 462.
     const widest = (kind: Row['kind']) =>
       REALISTIC.filter((row) => row.kind === kind).reduce((a, b) => (b.width > a.width ? b : a));
     expect(name(widest('caption'))).toBe('nl stream.advisory.keepOpen');
     expect(name(widest('status'))).toBe('nl stream.status.courtNextAt');
-    expect(widest('caption').width).toBeGreaterThan(NARROW);
+    expect(widest('caption').width).toBeGreaterThan(NARROW_AS_LAID_OUT);
     expect(widest('caption').width).toBeLessThan(AT_804);
-    expect(widest('status').width).toBeGreaterThan(NARROW);
+    expect(widest('status').width).toBeGreaterThan(NARROW_AS_LAID_OUT);
     expect(widest('status').width).toBeLessThan(AT_804);
     // N35: both are inside the owner's phone's 386 too.
     expect(widest('caption').width).toBeLessThan(PHONE);
@@ -310,15 +487,20 @@ describe('the strip’s one message line, measured in every language (owner, 202
   });
 
   // N46 (court device check, 2026-11-19): the stopped match's line is the one thing a court phone can say that asks for
-  // the hold, so it is ONE line even at 298 dp (640 × 360), in all four languages, and never on the ratchet above. As
-  // measured: en 283.9, es 284.7, fr 290.4, nl 294.1.
-  it('fits the stopped match’s line on ONE line at 298 dp (640 × 360) in all four languages', () => {
+  // the hold, and it was pinned ONE line "even at 298 dp (640 × 360)". 298 assumed no insets (NARROW_AS_LAID_OUT): as
+  // laid out, 640 × 360 gives the strip 229 dp, and the line, as measured en 283.9, es 284.7, fr 290.4, nl 294.1, is
+  // cut there in all four languages (so it is on the ratchet above). It is still ONE line at the owner's phone's 386.
+  // Copy is not changed: one line and an ellipsis is the house rule (AGENTS.md §6).
+  it('fits the stopped match’s line on ONE line at 386 dp, and is cut at 229 dp (640 × 360 as laid out), in all four languages', () => {
     const rows = REALISTIC.filter((row) => row.key === 'stream.status.courtMatchStopped');
     expect(rows.map((row) => row.lang)).toEqual(['en', 'es', 'fr', 'nl']);
     expect(rows.map((row) => Math.round(row.width * 10) / 10)).toEqual([
       283.9, 284.7, 290.4, 294.1,
     ]);
-    for (const row of rows) expect(row.width, row.lang).toBeLessThanOrEqual(NARROW);
+    for (const row of rows) expect(row.width, row.lang).toBeLessThanOrEqual(PHONE);
+    for (const row of rows) expect(row.width, row.lang).toBeGreaterThan(NARROW_AS_LAID_OUT);
+    for (const [lang, keys] of Object.entries(OVER_NARROW))
+      expect(keys, lang).toContain('stream.status.courtMatchStopped');
   });
 
   // Court stream (capture-start.v1's 409 no_match): the start's refusal refusal is ONE line at the owner's phone's 386 dp in all four languages, named
@@ -333,9 +515,12 @@ describe('the strip’s one message line, measured in every language (owner, 202
   });
 
   // Owner, 2026-12-01 (R-VQTS): a court's no_match refusal is the calm waiting line, and Automatic off now says the match
-  // is started and stopped by hand. Both are ONE line even at 298 dp (640 × 360) in all four languages, so neither is on
-  // the ratchet above. As measured: waiting en 274.5, es 257.0, fr 265.9, nl 283.7; Auto off en 235.6, es 280.3, fr 290.1, nl 256.1.
-  it('fits the court’s waiting-for-the-match and Auto off lines on ONE line at 298 dp in all four languages', () => {
+  // is started and stopped by hand. This was pinned ONE line "even at 298 dp (640 × 360)"; 298 assumed no insets
+  // (NARROW_AS_LAID_OUT). Device evidence, 2026-12-02: at 640 × 360 as laid out the strip's text is 228.7 dp and "Auto off
+  // — start and stop by ha…" showed cut. So both lines fit at the owner's phone's 386 dp and are CUT at 229 dp, in all
+  // four languages, on the ratchet above. Copy is not changed: one line and an ellipsis is the house rule (AGENTS.md §6).
+  // As measured: waiting en 274.5, es 257.0, fr 265.9, nl 283.7; Auto off en 235.6, es 280.3, fr 290.1, nl 256.1.
+  it('fits the court’s waiting-for-the-match and Auto off lines on ONE line at 386 dp, and cuts them at 229 dp (640 × 360 as laid out), in all four languages', () => {
     for (const [key, widths] of [
       ['stream.status.courtWaitingForMatch', [274.5, 257.0, 265.9, 283.7]],
       ['stream.status.courtAutomaticOff', [235.6, 280.3, 290.1, 256.1]],
@@ -343,7 +528,9 @@ describe('the strip’s one message line, measured in every language (owner, 202
       const rows = REALISTIC.filter((row) => row.key === key);
       expect(rows.map((row) => row.lang)).toEqual(['en', 'es', 'fr', 'nl']);
       expect(rows.map((row) => Math.round(row.width * 10) / 10)).toEqual(widths);
-      for (const row of rows) expect(row.width, name(row)).toBeLessThanOrEqual(NARROW);
+      for (const row of rows) expect(row.width, name(row)).toBeLessThanOrEqual(PHONE);
+      for (const row of rows) expect(row.width, name(row)).toBeGreaterThan(NARROW_AS_LAID_OUT);
+      for (const [lang, keys] of Object.entries(OVER_NARROW)) expect(keys, lang).toContain(key);
     }
   });
 
@@ -450,10 +637,10 @@ describe('the strip’s one message line, measured in every language (owner, 202
     });
   });
 
-  // The heat caption with What viewers see hidden (the owner's ruling, 2026-10-09): both wordings are ONE line at 298 dp
-  // in every language, with room to spare, so neither is ever cut. fr keeps "toujours" here: the spec's caption, which
+  // The heat caption with What viewers see hidden (the owner's ruling, 2026-10-09): both wordings are ONE line at 229 dp
+  // (640 × 360 as laid out) in every language, with room to spare (the widest is fr's at 206.9), so neither is ever cut. fr keeps "toujours" here: the spec's caption, which
   // names the view, has no room for it (docs/i18n-glossary.md, "still live").
-  it('fits the hidden view’s heat captions, "Phone hot · still live" and "Phone hot", at 298 dp in all four languages', () => {
+  it('fits the hidden view’s heat captions, "Phone hot · still live" and "Phone hot", at 229 dp in all four languages', () => {
     const widths = (key: string) =>
       LANGUAGES.map(
         ([, dictionary]) =>
@@ -464,7 +651,7 @@ describe('the strip’s one message line, measured in every language (owner, 202
     const before = widths('stream.advisory.hot');
     expect(live).toEqual([110.6, 179.4, 206.9, 194.6]);
     expect(before).toEqual([58.0, 79.7, 97.3, 99.9]);
-    for (const width of [...live, ...before]) expect(width).toBeLessThan(NARROW);
+    for (const width of [...live, ...before]) expect(width).toBeLessThan(NARROW_AS_LAID_OUT);
   });
 
   // The ellipsis case: the line is a body line of ONE row. A string wider than the text must not become a second row,

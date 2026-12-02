@@ -451,7 +451,8 @@ Three rules travel with these tokens:
   label). Under the label the strip has exactly one line, "one single line all
   the time" (owner, 2026-10-08), never two, cut with an ellipsis if it is wider than the strip's
   text (`layout.messageLines`; `stripTextFit.test.ts` measures every string in
-  four languages and pins the ones that are cut at 640 × 360). What the line
+  four languages and pins the ones that are cut at 640 × 360 as laid out, 229 dp
+  of text, not the unlaid 298: N35; device-measured 2026-12-02). What the line
   says is decided in two tiers (`LINE_TIER` in `statusKey.ts`, a table over
   every status key, owner 2026-10-08): a status line that needs action or
   reports a failure (a refusal, a start that cannot go ahead, trouble and its

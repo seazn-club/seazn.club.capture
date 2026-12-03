@@ -2524,13 +2524,35 @@ own priority. When it is not video priority it is set again, and a `vendor-log` 
 - The TsMuxer lock, shared by audio and video writes, cost 0.1–0.4 s in the worst seconds. Changing it is a StreamPack
   change.
 
+**Fix round 1 (the review of N74, 2026-12-03):**
+
+- I1: on the device each read is stamped from its own `getTimestamp`, so under load the stamps jitter, and a 2 ms join
+  would refuse most of them. AudioClock now continues from the previous end any read whose own stamp is within 4 ms of
+  it, either side (`AudioClock.FOLLOW_ON_US`, the builder's). The stamps can then drift from the mic's clock by at most
+  4 ms, because each one is measured against the end it continued. A gap past 4 ms keeps its own stamp and breaks the
+  join, and is never smeared. This replaces N66's "a stamp inside the previous buffer stands" for misses up to 4 ms.
+- I2: the takes are counted, and the device round has three `vendor-log` lines to read (counts and names only):
+  - `StreamerAdapter: Audio encoder: <name>` at each start, the AAC encoder StreamPack picked.
+  - `ClockedMicSource: Audio input buffer: <capacity> bytes, asked 32768` at the first take after each start.
+  - `ClockedMicSource: Audio takes: <n> takes, <n> reads, mean <x>, most <n>; refused near <n>, gap <n>, worst miss
+<us> us`, at most once a minute and once at a stop (`MicQueue.joinReport`). "Near" is a chunk within 10 ms of its
+    place (`MicQueue.NEAR_MISS_US`), which is jitter past AudioClock's 4 ms; "gap" is further.
+- M4: the priority is checked again once each stream has started, so no `media-default was at priority` line means it
+  held after the codecs were made.
+- M1 to M3 are N75's (below).
+
 **Device-only:**
 
 - At a lock and at Home on air, the TS audio lag stays under about 0.3 s, with no holes in Cloudflare's recording.
-- A logcat or record line shows the AAC input buffer's capacity, 32 768. On a phone whose AAC encoder ignores the size,
-  the take still fills what it is given.
-- No `media-default was at priority` line, or one per build (which says something resets it).
-- Calm periods sound the same: no join across a real gap.
+- Reading the lines:
+  - The codec ignored the size: `Audio input buffer` says 4096, and `Audio takes` says `most 1`.
+  - Jitter refused the joins: `Audio input buffer` says 32768, but `Audio takes` shows `most` near 1 at a lock and
+    many `refused near`.
+  - It worked: `most` reaches 8 at a lock and Home, and `mean` rises above 1 there.
+  - On an encoder other than `c2.android.aac.encoder` (the one whose stamps were read: review M5), compare the TS audio
+    PTS steps for repeats.
+- No `media-default was at priority` line, or one per build or start (which says something resets it).
+- Calm periods sound the same: no join across a real gap (`refused gap` counts them).
 
 ### N75 — Every broadcast lost about 4 s at its end: the Stop closed the SRT socket at once
 
@@ -2556,7 +2578,12 @@ does not, because its link failed and the next socket must not meet the old one 
 - The socket is handed to a drain on the sink's own IO threads (`srt-io`, never main or `media-default`). The drain
   polls libsrt's `byteSndBuf` every 20 ms until it is 0, at most 2 s, then closes the socket.
 - When the drain closes the old socket, possibly after the next broadcast has connected, its end is ignored
-  (`letGone`), so it never ends or drops the new attempt.
+  (`letGone`), so it never ends or drops the new attempt. Every drained attempt is kept, so a second Stop within the
+  first's drain is safe too (review M1).
+- The decision is `SrtConnection.release`'s, tested by behaviour (review M3): a socket whose end already came, or none,
+  closes at once. The flag is set only when there is a streamer to close and is cleared at every close (review M2).
+- A broadcast on the backup link (RTMPS) still closes at once: TCP's own close is expected to deliver its tail. The
+  device round includes one fell-back Stop to check it.
 - A buffer left at the bound is said as a `vendor-log` line.
 
 **Not known: how much of the 4 s this recovers.** The send buffer at a clean Stop usually holds about a round trip.

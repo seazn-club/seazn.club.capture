@@ -773,11 +773,10 @@ D2 §4.1, which stands for the reason it was made: no second render path).
 - The encoders' MediaCodec events never run on main: StreamPack makes the
   codecs on our provider's `default`, one looper for the process
   (`LooperDispatchers`, `media-default`, at video priority, set again on
-  it at each build since a trace found it at nice 0: N74), never quit,
-  since a released
-  streamer's camera still dispatches onto it (N72; the preview skips every
-  call on a released camera, `ReleasedCameras`), which the RTMP endpoint
-  does not share. Nothing of ours blocks it but the processor's input
+  it at each build and each start since a trace found it at nice 0: N74),
+  never quit, since a released streamer's camera still dispatches onto it
+  (N72; the preview skips every call on a released camera,
+  `ReleasedCameras`), which the RTMP endpoint does not share. Nothing of ours blocks it but the processor's input
   surface, 500 ms at most (`OverlayProcessor.GL_WAIT_MS`), and the mic's bounded waits: a
   start after a stop whose reader outlived its wait, 1 s at most
   (`MicPlan.START_JOIN_MS`), and a stop's or a release's wait for the reader,
@@ -793,7 +792,10 @@ D2 §4.1, which stands for the reason it was made: no second render path).
   (`MicReaders`; N71). The audio codec's input buffer is asked for 8 reads
   (`max-input-size`, `MicPlan.INPUT_READS`), and a take with a backlog fills
   it with every queued read that follows on in time, stamped with the
-  first's, so a starved encoder catches up in a few round trips (N74).
+  first's, so a starved encoder catches up in a few round trips; a read
+  whose own stamp is within 4 ms of the previous end continues from it
+  (`AudioClock.FOLLOW_ON_US`), so timestamp jitter never splits a join
+  (N74).
 - A broadcast's Stop or End drains its SRT socket before closing it: the
   send buffer is waited out, at most 2 s, on the sink's own IO threads, while
   the machine and the operator's Stop move on at once; a reconnect closes at

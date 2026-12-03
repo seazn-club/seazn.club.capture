@@ -62,6 +62,7 @@ import io.github.thibaultbee.streampack.core.elements.endpoints.composites.muxer
 import io.github.thibaultbee.streampack.core.elements.sources.video.IVideoSourceInternal
 import io.github.thibaultbee.streampack.core.elements.sources.video.camera.CameraException
 import io.github.thibaultbee.streampack.core.elements.sources.video.camera.CameraSourceFactory
+import com.seazn.capture.engine.ReleasedCameras
 import io.github.thibaultbee.streampack.core.elements.sources.video.camera.ICameraSource
 import io.github.thibaultbee.streampack.core.elements.sources.video.camera.extensions.backCameras
 import io.github.thibaultbee.streampack.core.elements.sources.video.camera.extensions.cameraManager
@@ -365,6 +366,8 @@ class StreamerAdapter(
       sizedCamera = null
       speechEffects.release() // spec 2026-11-24-capture-tuning §3.1: before the recording goes
       if (held != null) {
+        // N72, review 2 I1: the view may still call the old camera; its released controller would reopen it (same id).
+        (held.videoInput.sourceFlow.value as? ICameraSource)?.let(ReleasedCameras.gate::retire)
         gateEncoder(held) // N64 (b): the streamer goes either way, so the answer changes nothing here
         quietly("stop") { held.stopStream() }
         quietly("close") { held.close() }

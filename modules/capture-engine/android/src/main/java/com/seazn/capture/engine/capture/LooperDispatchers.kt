@@ -3,6 +3,7 @@ package com.seazn.capture.engine.capture
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.os.Process
 import io.github.thibaultbee.streampack.core.pipelines.DispatcherProvider
 import io.github.thibaultbee.streampack.core.pipelines.IDispatcherProvider
 import kotlin.coroutines.CoroutineContext
@@ -33,8 +34,11 @@ import kotlinx.coroutines.android.asCoroutineDispatcher
  * provider captures [default] (`CameraSourceFactory.create` hands it to `CameraSource` and its `CameraController`) and
  * may dispatch onto it after its streamer is released: the preview view still held the released streamer's camera,
  * whose `stopPreview` at the viewfinder's rebuild met a quit looper, so kotlinx cancelled the view's job, the new camera
- * was never previewed, and the next Go live sent black. A released `CameraController` has no outputs, so such a late
- * call does nothing (`removeTarget` returns at `outputs[name] ?: return`, 3.2.1). Streamers share it one after another.
+ * was never previewed, and the next Go live sent black. A late call is safe for two other reasons, not because a
+ * released `CameraController` is empty (review 2 I1: it keeps its outputs, and its `removeTarget` would reopen the
+ * camera): the capture retires the camera before its release, so the preview wrapper skips every call on it
+ * (`ReleasedCameras`), and StreamPack's own `stopPreview` returns while its previewing flag is false, which the closed
+ * session's collectors set here. Streamers share the looper one after another.
  */
 class LooperDispatchers(
   audioPriority: Int,
@@ -46,7 +50,7 @@ class LooperDispatchers(
 
   override val audioThreadPriority: Int get() = base.audioThreadPriority
   override val videoThreadPriority: Int get() = base.videoThreadPriority
-  override val default: CoroutineDispatcher = Handler(mediaLooper(videoPriority)).asCoroutineDispatcher(DEFAULT_THREAD)
+  override val default: CoroutineDispatcher = Handler(mediaLooper()).asCoroutineDispatcher(DEFAULT_THREAD)
   override val io: CoroutineDispatcher get() = base.io
 
   override fun createAudioDispatcher(numOfThread: Int, componentName: String): CoroutineDispatcher =
@@ -80,11 +84,11 @@ class LooperDispatchers(
     /** StreamPack 3.2.1's encoders' dispatcher name (`DispatcherProvider.THREAD_NAME_ENCODER_PREFIX`, internal). */
     const val ENCODER = "encoder-"
 
-    /** N72: the process's one media looper thread, made by the first streamer and never quit. */
+    /** N72: the process's one media looper thread, made by the first streamer and never quit; at video priority always (review 2 m6). */
     private var shared: HandlerThread? = null
 
     @Synchronized
-    fun mediaLooper(priority: Int): Looper =
-      (shared ?: HandlerThread(DEFAULT_THREAD, priority).apply { start() }.also { shared = it }).looper
+    fun mediaLooper(): Looper =
+      (shared ?: HandlerThread(DEFAULT_THREAD, Process.THREAD_PRIORITY_VIDEO).apply { start() }.also { shared = it }).looper
   }
 }

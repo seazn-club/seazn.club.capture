@@ -14,6 +14,7 @@ import com.seazn.capture.engine.core.ViewfinderSurfaces
 import com.seazn.capture.engine.overlay.ViewfinderOutput
 import com.seazn.capture.engine.preview.OneFor
 import com.seazn.capture.engine.preview.PreviewSizes
+import com.seazn.capture.engine.preview.Retired
 import com.seazn.capture.engine.preview.ScopedOneFor
 import io.github.thibaultbee.streampack.core.elements.sources.video.IVideoSource
 import io.github.thibaultbee.streampack.core.elements.sources.video.camera.ICameraSource
@@ -112,7 +113,7 @@ class SixteenNineCamera(
   override suspend fun stopPreview() =
     turn.withLock {
       try {
-        if (kept.stop(keeps())) real.stopPreview()
+        if (kept.stop(keeps())) onCamera("stopPreview") { real.stopPreview() }
       } finally {
         started = false
         withContext(NonCancellable) { shift(viewfinder(), surfaces.stop()) }
@@ -134,7 +135,7 @@ class SixteenNineCamera(
       val routes = viewfinder()?.let(::routes) ?: false
       for (step in ViewfinderRestart.steps(given = surface != null, started = started, routed = routedNow, routes = routes, onAir = air)) {
         when (step) {
-          ViewfinderRestart.Step.STOP -> real.stopPreview()
+          ViewfinderRestart.Step.STOP -> onCamera("stopPreview") { real.stopPreview() }
           ViewfinderRestart.Step.SET -> set(checkNotNull(surface))
           ViewfinderRestart.Step.START -> start()
         }
@@ -149,8 +150,8 @@ class SixteenNineCamera(
   private suspend fun settle(air: Boolean) {
     if (!kept.settle(held = air)) return
     try {
-      real.stopPreview()
-      real.resetPreview()
+      onCamera("stopPreview") { real.stopPreview() }
+      onCamera("resetPreview") { real.resetPreview() }
     } catch (t: Throwable) {
       kept.failed() // a refused recreate may leave the output: still owed, paid by the next hand-over or reset
       throw t
@@ -185,7 +186,7 @@ class SixteenNineCamera(
       showRouted(checkNotNull(out), surface, checkNotNull(fallback))
       return
     }
-    real.setPreview(surface)
+    onCamera("setPreview") { real.setPreview(surface) }
     kept.shown()
     routedNow = false
   }
@@ -194,26 +195,35 @@ class SixteenNineCamera(
   // added and returns with no restart (3.2.1 CameraController.kt:113-115): the session is not recreated.
   private suspend fun showRouted(out: ViewfinderOutput, surface: Surface, input: Surface) {
     shift(out, surfaces.set(surface))
-    real.setPreview(input)
+    onCamera("setPreview") { real.setPreview(input) }
     kept.shown()
     routedNow = true
   }
 
   private suspend fun start() {
     shift(viewfinder(), surfaces.start())
-    real.startPreview()
+    onCamera("startPreview") { real.startPreview() }
     kept.shown()
     started = true
   }
 
   private suspend fun reset() {
     try {
-      if (kept.reset(keeps())) real.resetPreview()
+      if (kept.reset(keeps())) onCamera("resetPreview") { real.resetPreview() }
     } finally {
       started = false
       view = null
       withContext(NonCancellable) { shift(viewfinder(), surfaces.reset()) }
     }
+  }
+
+  /**
+   * N72, review 2 I1: every call this wrapper makes on its real camera, unless the capture retired it at its streamer's
+   * release ([ReleasedCameras]); then it is skipped and said. The viewfinder's own hide and show still run, so a late stop
+   * still lets the processor's viewfinder go.
+   */
+  private inline fun onCamera(call: String, block: () -> Unit) {
+    if (ReleasedCameras.gate.passes(real, call)) block()
   }
 
   /** The processor's route; a throw is the direct viewfinder. */
@@ -253,6 +263,14 @@ class SixteenNineCamera(
   private companion object {
     const val TAG = "SixteenNineCamera"
   }
+}
+
+/**
+ * N72, review 2 I1: the process's retired cameras. `StreamerAdapter`'s release retires its streamer's camera before any
+ * StreamPack call; the preview wrapper then skips every call on it, and says so as a `vendor-log` line.
+ */
+object ReleasedCameras {
+  val gate = Retired<ICameraSource> { call -> Logger.w("SixteenNineCamera", "A released camera's $call was skipped") }
 }
 
 /**

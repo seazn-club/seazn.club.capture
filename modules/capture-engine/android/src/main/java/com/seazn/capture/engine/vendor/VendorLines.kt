@@ -30,17 +30,14 @@ class VendorLines(
 
   /**
    * Re-review m2: a stop or a release says every run's held lines now, as one line with the `count` they stand for (none
-   * for one), so a run's count is its broadcast's, never a later one's. The window runs on from here.
+   * for one), so a run's count is its broadcast's, never a later one's. Review 2 m3: then every run is forgotten, so the
+   * next broadcast's first line of each is written at once.
    */
   fun flush() {
     val said = synchronized(this) {
-      val now = nowMs()
-      runs.values.filter { it.held > 0 }.map { run ->
-        val count = run.held
-        run.held = 0
-        run.writtenAtMs = now
-        run.level to if (count > 1) run.fields + ("count" to count) else run.fields
-      }
+      val held = runs.values.filter { it.held > 0 }.map { run -> run.level to if (run.held > 1) run.fields + ("count" to run.held) else run.fields }
+      runs.clear() // review 2 m3: the next broadcast's first line is written at its time
+      held
     }
     said.forEach { (level, fields) -> line(level, fields) }
   }

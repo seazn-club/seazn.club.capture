@@ -156,15 +156,24 @@ class MicReadersTest {
 
   @Test
   fun `re-review m8 a stop racing the encoder's restart leaves one reader at most, and it stopped`() {
-    repeat(200) {
-      val readers = MicReaders()
-      ended(readers, Throwing())
-      val again = reading(Blocking().also { it.woken.countDown() })
-      val restarting = thread { readers.restart { again } }
-      readers.stop()
-      restarting.join()
-      assertNull(readers.current, "a restart before the stop was stopped by it; one after found none to replace")
-    }
+    // Review 2 m1: deterministic. The restart is parked inside its make; a stop from another thread must wait for it and
+    // then stop the new reader. Unsynchronized, the stop would finish the old ended reader, and the restart would then
+    // set a live reader nobody stops.
+    val readers = MicReaders()
+    ended(readers, Throwing())
+    val again = reading(Blocking().also { it.woken.countDown() })
+    val making = CountDownLatch(1)
+    val release = CountDownLatch(1)
+    val restarting = thread { readers.restart { making.countDown(); release.await(5, TimeUnit.SECONDS); again } }
+    assertTrue(making.await(2, TimeUnit.SECONDS))
+    var stopped: MicReading? = null
+    val stopping = thread { stopped = readers.stop() }
+    Thread.sleep(100) // the stop is at the monitor, or (unsynchronized) done
+    release.countDown()
+    restarting.join()
+    stopping.join()
+    assertSame(again, stopped, "the stop waited for the restart and stopped its reader")
+    assertNull(readers.current, "no live reader left unstopped")
   }
 
   @Test

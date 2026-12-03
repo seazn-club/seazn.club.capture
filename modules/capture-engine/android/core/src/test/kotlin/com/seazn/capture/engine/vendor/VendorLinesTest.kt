@@ -147,12 +147,13 @@ class VendorLinesTest {
     assertEquals(mapOf("tag" to "Third", "message" to "twice", "error" to null), flushed["warn"], "1 held: one line, no count")
     vendor.flush()
     assertEquals(5, written.size, "a second flush says nothing new")
-    now = 10_500
+    // Review 2 m3: a flush forgets the runs, so the next broadcast's first line is written at its time, alone.
+    now = 1_200
     vendor.e("AudioEncoder(1)", "dry", null)
-    assertEquals(5, written.size, "the window runs on from the flush (1 000 ms), not from the run's first line (0)")
-    now = 11_000
+    assertEquals(6, written.size, "the next broadcast's first line, at once")
+    assertEquals(null, written.last().second["count"], "standing for itself")
     vendor.e("AudioEncoder(1)", "dry", null)
-    assertEquals(2, written.last().second["count"], "after the window: the one held since the flush, and itself")
+    assertEquals(6, written.size, "its repeats are held again")
   }
 
   @Test

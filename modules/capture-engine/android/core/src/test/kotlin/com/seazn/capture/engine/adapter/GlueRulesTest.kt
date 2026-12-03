@@ -1282,15 +1282,17 @@ class GlueRulesTest {
    * streamer's CameraSource, still the preview view's source, dispatched its stopPreview onto a dead looper at the
    * viewfinder's rebuild; kotlinx cancelled the job, the new camera was never previewed, and the next Go live sent black.
    * Every StreamPack object made with the provider (CameraSource and its controller, both codecs, the pipeline) captures
-   * `default` and may dispatch onto it after its streamer is released. The callbacks' thread is device-only.
+   * `default` and may dispatch onto it after its streamer is released. Such a late call runs now, and is safe only because
+   * the release retires its camera first (review 2 I1, the next rules but one): a released `CameraController` keeps its
+   * outputs and would reopen the camera. The callbacks' thread is device-only.
    */
   @Test
   fun `N72 the codecs are made on one media looper that lives for the process, never main, never quit`() {
     val looper = code(glue("LooperDispatchers.kt"))
-    assertTrue("HandlerThread(DEFAULT_THREAD, priority).apply { start() }" in looper, "a looper thread at video priority")
-    assertTrue("override val default: CoroutineDispatcher = Handler(mediaLooper(videoPriority)).asCoroutineDispatcher(DEFAULT_THREAD)" in looper, "StreamPack's default runs on the one looper")
+    assertTrue("HandlerThread(DEFAULT_THREAD, Process.THREAD_PRIORITY_VIDEO).apply { start() }" in looper, "a looper thread at video priority, whoever makes it (review 2 m6)")
+    assertTrue("override val default: CoroutineDispatcher = Handler(mediaLooper()).asCoroutineDispatcher(DEFAULT_THREAD)" in looper, "StreamPack's default runs on the one looper")
     assertEquals(1, looper.split("HandlerThread(").size - 1, "made in one place")
-    assertTrue(Regex("""@Synchronized\s+fun mediaLooper\(priority: Int\): Looper\s+=\s+\(shared \?: HandlerThread""").containsMatchIn(looper), "made at most once, for the process, under the companion's lock")
+    assertTrue(Regex("""@Synchronized\s+fun mediaLooper\(\): Looper\s+=\s+\(shared \?: HandlerThread""").containsMatchIn(looper), "made at most once, for the process, under the companion's lock")
     assertTrue("private var shared: HandlerThread? = null" in looper, "held by the companion, never by a streamer")
     assertTrue(".apply { start() }.also { shared = it }).looper" in looper, "kept once made, so the next streamer finds it")
     for (quit in listOf(".quit()", ".quitSafely()", "fun close(")) assertFalse(quit in looper, "never quit: $quit")
@@ -1319,6 +1321,29 @@ class GlueRulesTest {
     val adapter = code(glue("StreamerAdapter.kt"))
     assertTrue("private val endpoints = CaptureEndpointFactory(tally, sink, RtmpDispatcher.create(), clock, SERVICE, encoder)" in adapter, "RTMP's pool made once, with the adapter")
     assertEquals(1, adapter.split("MediaThreads.pool(").size - 1, "and the SRT sink's")
+  }
+
+  /**
+   * N72, review 2 I1: a released StreamPack 3.2.1 `CameraController` keeps its outputs (javap), so the preview view's late
+   * stop or reset on the released streamer's camera would rebuild its device controller and open the camera again, the
+   * new streamer's id. The release retires the camera before any StreamPack call on the streamer, and every call the
+   * preview wrapper makes on its real camera asks the gate first (core `Retired`, RetiredTest).
+   */
+  @Test
+  fun `N72 no preview call reaches a released streamer's camera`() {
+    val preview = code(glue("SixteenNinePreview.kt"))
+    val wrapper = preview.substringAfter("class SixteenNineCamera(").substringBefore("class SixteenNineProvider(")
+    val calls = Regex("""real\.(setPreview|startPreview|stopPreview|resetPreview)\(""").findAll(wrapper).toList()
+    assertTrue(calls.size >= 6, "the wrapper's camera calls: ${calls.size}")
+    for (call in calls) {
+      val line = wrapper.substring(wrapper.lastIndexOf('\n', call.range.first) + 1, call.range.first)
+      assertTrue(line.endsWith("onCamera(\"${call.groupValues[1]}\") { "), "every real call asks the gate: ...$line${call.value}")
+    }
+    assertTrue(Regex("""private inline fun onCamera\(call: String, block: \(\) -> Unit\) \{\s+if \(ReleasedCameras\.gate\.passes\(real, call\)\) block\(\)""").containsMatchIn(wrapper), "the gate, by this camera")
+    val release = body(code(glue("StreamerAdapter.kt")), "override suspend fun release()")
+    val retire = release.indexOf("(held.videoInput.sourceFlow.value as? ICameraSource)?.let(ReleasedCameras.gate::retire)")
+    assertTrue(retire in 0 until release.indexOf("held.stopStream()"), "retired before any StreamPack call on the streamer")
+    assertTrue(release.indexOf("current.value = null") < retire, "after the view's streamer is gone")
   }
 
   /**
@@ -1769,12 +1794,12 @@ class GlueRulesTest {
     assertEquals(2, Regex("""real\.resetPreview\(\)""").findAll(camera).count(), "the reset and the broadcast's end, nowhere else: $camera")
     assertEquals(3, Regex("""real\.stopPreview\(\)""").findAll(camera).count(), "the stop, the broadcast's end and the reroute's STOP (never on air): $camera")
     val stop = body(camera, "override suspend fun stopPreview()")
-    assertTrue("if (kept.stop(keeps())) real.stopPreview()" in stop, "the stop reaches the camera only when the rule lets it: $stop")
+    assertTrue("if (kept.stop(keeps())) onCamera(\"stopPreview\") { real.stopPreview() }" in stop, "the stop reaches the camera only when the rule lets it: $stop")
     val reset = body(camera, "private suspend fun reset()")
-    assertTrue("if (kept.reset(keeps())) real.resetPreview()" in reset, "the reset reaches the camera only when the rule lets it: $reset")
+    assertTrue("if (kept.reset(keeps())) onCamera(\"resetPreview\") { real.resetPreview() }" in reset, "the reset reaches the camera only when the rule lets it: $reset")
     assertTrue("private fun keeps(): Boolean = HiddenViewfinder.keepsCamera(routed = routedNow, held = held(), current = current())" in camera, "the tested rule decides: $camera")
     val settle = body(camera, "private suspend fun settle(")
-    assertTrue(Regex("""if \(!kept\.settle\(held = air\)\) return\s+try \{\s+real\.stopPreview\(\)\s+real\.resetPreview\(\)\s+\} catch \(t: Throwable\) \{\s+kept\.failed\(\)\s+throw t\s+\}""").containsMatchIn(settle), "a kept pair is paid once, stop then reset, off air, and stays owed when it throws: $settle")
+    assertTrue(Regex("""if \(!kept\.settle\(held = air\)\) return\s+try \{\s+onCamera\("stopPreview"\) \{ real\.stopPreview\(\) \}\s+onCamera\("resetPreview"\) \{ real\.resetPreview\(\) \}\s+\} catch \(t: Throwable\) \{\s+kept\.failed\(\)\s+throw t\s+\}""").containsMatchIn(settle), "a kept pair is paid once, stop then reset, off air, and stays owed when it throws: $settle")
     val reroute = body(camera, "suspend fun reroute(onAir: () -> Boolean)")
     assertTrue(Regex("""val air = onAir\(\)\s+settle\(air\)""").containsMatchIn(reroute), "the broadcast's end hand-over pays it first: $reroute")
     for (shown in listOf("private suspend fun showRouted(", "private suspend fun direct(", "private suspend fun start()")) {

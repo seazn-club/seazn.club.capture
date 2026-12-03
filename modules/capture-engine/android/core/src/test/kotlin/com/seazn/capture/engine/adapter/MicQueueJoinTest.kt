@@ -158,6 +158,21 @@ class MicQueueJoinTest {
     assertEquals(MicQueue.JoinReport(takes = 4, reads = 4, most = 1, refusedNear = 2, refusedGap = 1, worstMissUs = 10_001), queue.joinFlush())
   }
 
+  /** Re-review m-A: the line reads the same on a phone set to French: the mean with a dot, never "2,5". */
+  @Test
+  fun `the takes line has a dot in its mean whatever the phone's locale`() {
+    val before = java.util.Locale.getDefault()
+    try {
+      java.util.Locale.setDefault(java.util.Locale.FRANCE)
+      assertEquals(
+        "Audio takes: 2 takes, 5 reads, mean 2.5, most 4; refused near 1, gap 0, worst miss 5000 us",
+        MicQueue.JoinReport(takes = 2, reads = 5, most = 4, refusedNear = 1, refusedGap = 0, worstMissUs = 5_000).line(),
+      )
+    } finally {
+      java.util.Locale.setDefault(before)
+    }
+  }
+
   /** Review N74 I2: a stop says what the minute holds at once; the next minute starts at the next report's call. */
   @Test
   fun `a flush says what is held at once, and the next minute starts at the next call`() {

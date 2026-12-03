@@ -2530,7 +2530,8 @@ own priority. When it is not video priority it is set again, and a `vendor-log` 
   would refuse most of them. AudioClock now continues from the previous end any read whose own stamp is within 4 ms of
   it, either side (`AudioClock.FOLLOW_ON_US`, the builder's). The stamps can then drift from the mic's clock by at most
   4 ms, because each one is measured against the end it continued. A gap past 4 ms keeps its own stamp and breaks the
-  join, and is never smeared. This replaces N66's "a stamp inside the previous buffer stands" for misses up to 4 ms.
+  join. A loss of 4 ms or less is absorbed, not seen: the stamps after it run up to 4 ms early until the next
+  re-anchor. This replaces N66's "a stamp inside the previous buffer stands" for misses up to 4 ms.
 - I2: the takes are counted, and the device round has three `vendor-log` lines to read (counts and names only):
   - `StreamerAdapter: Audio encoder: <name>` at each start, the AAC encoder StreamPack picked.
   - `ClockedMicSource: Audio input buffer: <capacity> bytes, asked 32768` at the first take after each start.

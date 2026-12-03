@@ -156,7 +156,12 @@ class MicQueue(
    * that did not follow on: within [NEAR_MISS_US] of their place ([refusedNear], a stamp's jitter past AudioClock's
    * follow-on) or further ([refusedGap], a gap); [worstMissUs] the furthest.
    */
-  data class JoinReport(val takes: Int, val reads: Int, val most: Int, val refusedNear: Int, val refusedGap: Int, val worstMissUs: Long)
+  data class JoinReport(val takes: Int, val reads: Int, val most: Int, val refusedNear: Int, val refusedGap: Int, val worstMissUs: Long) {
+    /** The `vendor-log` line's words, read the same on every phone: the mean with a dot, whatever the locale (re-review m-A). */
+    fun line(): String =
+      "Audio takes: $takes takes, $reads reads, mean ${String.format(java.util.Locale.ROOT, "%.1f", reads.toDouble() / takes)}, most $most; " +
+        "refused near $refusedNear, gap $refusedGap, worst miss $worstMissUs us"
+  }
 
   private var takes = 0
   private var reads = 0

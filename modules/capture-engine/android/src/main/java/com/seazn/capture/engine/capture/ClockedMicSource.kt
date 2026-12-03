@@ -184,12 +184,7 @@ class ClockedMicSource private constructor(private val line: (RecordEntry) -> Un
   }
 
   /** Review N74 I2: counts only, a line a minute at most and one at a stop. */
-  private fun reportJoins(report: MicQueue.JoinReport) =
-    Logger.w(
-      TAG,
-      "Audio takes: ${report.takes} takes, ${report.reads} reads, mean ${"%.1f".format(report.reads.toDouble() / report.takes)}, " +
-        "most ${report.most}; refused near ${report.refusedNear}, gap ${report.refusedGap}, worst miss ${report.worstMissUs} us",
-    )
+  private fun reportJoins(report: MicQueue.JoinReport) = Logger.w(TAG, report.line())
 
   private fun reportGaps(report: AudioClock.GapReport) =
     line(RecordEntry("audio-gap", listOf("ms" to report.filledMs, "count" to report.count, "lost" to report.lost, "dropped" to report.dropped)))

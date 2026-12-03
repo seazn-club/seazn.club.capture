@@ -1369,7 +1369,7 @@ class GlueRulesTest {
     assertTrue("capacityToSay = false" in fill && "queue.joinReport(SystemClock.elapsedRealtime())?.let(::reportJoins)" in fill, fill)
     assertTrue("capacityToSay = true" in body(mic, "override suspend fun startStream()"), "once a start")
     assertTrue("queue?.joinFlush()?.let(::reportJoins)" in body(mic, "private fun flushGaps()"), "a stop says what it holds")
-    assertTrue(Regex("""private fun reportJoins\(report: MicQueue\.JoinReport\) =\s+Logger\.w\(""").containsMatchIn(mic), "a vendor-log line")
+    assertTrue("private fun reportJoins(report: MicQueue.JoinReport) = Logger.w(TAG, report.line())" in mic, "a vendor-log line, MicQueueJoinTest's words")
   }
 
   /**

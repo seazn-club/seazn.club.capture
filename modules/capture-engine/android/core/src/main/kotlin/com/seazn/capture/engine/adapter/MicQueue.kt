@@ -13,12 +13,21 @@ import kotlin.concurrent.withLock
  * [AudioClock] said of a read: a gap's silence first, then the read, each at its own stamp (N66 review M7, which was
  * `SilenceQueue`'s). A full ring drops its OLDEST chunk (the newest audio is the live picture's), and each run of drops
  * until the next take is one gap left unfilled ([takeOverflows]). [take] waits at most its wait for a chunk (the first
- * take after a [clear], its start wait: review 1 I3) and gives out one, cut to the room at a whole frame, the rest
- * stamped later by the frames given out; a room under one frame is a wrong buffer, never "no audio" (review 1 M4), and
- * throws. [clear] (a start, a stop) empties the ring and moves the [epoch], so a put from a reader it replaced is
+ * take after a [clear], its start wait: review 1 I3) and gives out the oldest, cut to the room at a whole frame, the
+ * rest stamped later by the frames given out; a room under one frame is a wrong buffer, never "no audio" (review 1 M4),
+ * and throws. N74 (R-ZEE5): with a backlog, a take goes on into the room with every chunk that follows on in time from
+ * the first (its stamp where the chunks before it end, within [joinToleranceUs]) and answers the first's stamp, so a
+ * starved encoder's round trip carries several reads; a chunk that does not follow on (a gap, a drop) starts the next. [clear] (a start, a stop) empties the ring and moves the [epoch], so a put from a reader it replaced is
  * refused, and wakes a take still waiting, which gives nothing (re-review m4). Pure: `ByteBuffer` is the JVM's.
  */
-class MicQueue(private val slotBytes: Int, slots: Int, private val bytesPerFrame: Int, private val sampleRate: Int) {
+class MicQueue(
+  private val slotBytes: Int,
+  slots: Int,
+  private val bytesPerFrame: Int,
+  private val sampleRate: Int,
+  /** N74: how far a chunk's stamp may sit from where the chunks before it in a take end, and still follow on. */
+  private val joinToleranceUs: Long = JOIN_TOLERANCE_US,
+) {
   private class Slot(val bytes: ByteArray) {
     var offset = 0
     var length = 0
@@ -70,25 +79,40 @@ class MicQueue(private val slotBytes: Int, slots: Int, private val bytesPerFrame
         if (left <= 0 || epoch != began) return null // re-review m4: a clear ends a take begun before it
         left = filled.awaitNanos(left)
       }
-      val slot = ring[head]
       val room = into.remaining() - into.remaining() % bytesPerFrame
-      val given = minOf(slot.length, room)
       val start = into.position()
-      into.put(slot.bytes, slot.offset, given)
+      val ptsUs = ring[head].ptsUs
+      var given = 0
+      while (size > 0 && given < room && (given == 0 || followsOn(ring[head].ptsUs, ptsUs, given))) {
+        given += giveHead(into, room - given)
+      }
       into.limit(start + given)
       into.position(start)
-      val ptsUs = slot.ptsUs
-      if (given == slot.length) {
-        head = (head + 1) % ring.size
-        size -= 1
-      } else {
-        slot.offset += given
-        slot.length -= given
-        slot.ptsUs += (given / bytesPerFrame).toLong() * 1_000_000L / sampleRate
-      }
       dropping = false
       ptsUs
     }
+
+  /** N74: whether a chunk stamped [ptsUs] starts where [given] bytes from [firstUs] end, within [joinToleranceUs]. */
+  private fun followsOn(ptsUs: Long, firstUs: Long, given: Int): Boolean =
+    kotlin.math.abs(ptsUs - (firstUs + usOf(given))) <= joinToleranceUs
+
+  /** The head chunk into [into], up to [room] bytes: a whole chunk leaves the ring, a part is cut and stamped later. */
+  private fun giveHead(into: ByteBuffer, room: Int): Int {
+    val slot = ring[head]
+    val given = minOf(slot.length, room)
+    into.put(slot.bytes, slot.offset, given)
+    if (given == slot.length) {
+      head = (head + 1) % ring.size
+      size -= 1
+    } else {
+      slot.offset += given
+      slot.length -= given
+      slot.ptsUs += usOf(given)
+    }
+    return given
+  }
+
+  private fun usOf(bytes: Int): Long = (bytes / bytesPerFrame).toLong() * 1_000_000L / sampleRate
 
   /** The runs of drops since the last call: each a gap left unfilled. */
   fun takeOverflows(): Int = lock.withLock { overflows.also { overflows = 0 } }
@@ -120,5 +144,14 @@ class MicQueue(private val slotBytes: Int, slots: Int, private val bytesPerFrame
     slot.length = kept
     slot.ptsUs = ptsUs
     size += 1
+  }
+
+  companion object {
+    /**
+     * N74: 2 ms, the builder's (the controller's ruling left it open). A chunk that follows on is restamped by the
+     * encoder from the take's first stamp, so its audio moves by at most this; AudioClock's own reads follow on exactly
+     * (one anchor, whole frames), and a gap it leaves unfilled is 30 ms or less, well past it.
+     */
+    const val JOIN_TOLERANCE_US = 2_000L
   }
 }

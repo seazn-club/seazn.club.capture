@@ -53,6 +53,12 @@ class MicPlanTest {
   fun `the first take after a start waits up to 500 ms`() = assertEquals(500_000_000L, MicPlan(48_000, 4, 3_840).startWaitNanos)
 
   @Test
+  fun `N74 the codec's input buffer is asked for 8 reads`() {
+    assertEquals(32_768, MicPlan.inputBytes(bytesPerFrame = 4), "8 x 1 024 frames x 4 bytes: 170.7 ms at 48 kHz stereo")
+    assertEquals(16_384, MicPlan.inputBytes(bytesPerFrame = 2), "mono")
+  }
+
+  @Test
   fun `a pause after an empty or failed read is one read`() {
     assertEquals(21L, MicPlan(48_000, 4, 3_840).pauseMs, "1 024 frames at 48 kHz: 21.3 ms")
     assertEquals(23L, MicPlan(44_100, 2, 3_528).pauseMs)

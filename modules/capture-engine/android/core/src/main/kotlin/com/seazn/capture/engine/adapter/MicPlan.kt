@@ -40,6 +40,18 @@ class MicPlan(private val sampleRate: Int, bytesPerFrame: Int, minBufferBytes: I
 
   companion object {
     const val READ_FRAMES = 1_024
+
+    /**
+     * N74 (R-ZEE5): the audio codec's input buffer asked for, in reads. StreamPack 3.2.1 asks for none (`max-input-size`
+     * 0), so Codec2's AAC encoder gives its own, one AAC frame (`C2SoftAacEnc`: 1 024 × 2 bytes × channels), and a
+     * starved device admitted one read per round trip, 0–18 a second against 47. CCodec takes an audio client's larger
+     * size; the encoder splits a buffer into frames itself. With 8 a round trip can carry 170.7 ms at 48 kHz, so 6 round
+     * trips a second keep up; with no backlog a take still gives one read ([MicQueue.take]).
+     */
+    const val INPUT_READS = 8
+
+    /** The `max-input-size` asked of the audio codec for frames of [bytesPerFrame] (N74). */
+    fun inputBytes(bytesPerFrame: Int): Int = READ_FRAMES * bytesPerFrame * INPUT_READS
     const val RECORD_BUFFER_MS = 500L
     const val QUEUE_MS = 4_000L
     const val START_WAIT_MS = 500L

@@ -1325,6 +1325,20 @@ class GlueRulesTest {
   }
 
   /**
+   * N74 (R-ZEE5): the audio codec is asked for an input buffer of [MicPlan.INPUT_READS] reads, after StreamPack 3.2.1's
+   * own `max-input-size` 0 (javap: the key is set, then `customize` runs), so a take from the mic's queue can hand a
+   * starved encoder its backlog in one round trip; the take is the queue's (MicQueueJoinTest).
+   */
+  @Test
+  fun `N74 the audio codec takes a backlog's reads in one buffer`() {
+    val adapter = code(glue("StreamerAdapter.kt"))
+    assertTrue("customize = { setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, MicPlan.inputBytes(AUDIO_BYTES_PER_FRAME)) }" in adapter, "asked of the codec")
+    assertTrue("private const val AUDIO_BYTES_PER_FRAME = 4" in adapter && "channelConfig = AudioFormat.CHANNEL_IN_STEREO" in adapter && "byteFormat = AudioFormat.ENCODING_PCM_16BIT" in adapter, "4 bytes: stereo 16-bit")
+    val fill = body(code(glue("ClockedMicSource.kt")), "override fun fillAudioFrame(")
+    assertTrue("queue.take(buffer, plan.waitNanos, plan.startWaitNanos)" in fill, "the codec's whole buffer goes to the take: $fill")
+  }
+
+  /**
    * N72, review 2 I1 and its re-review: the preview view's late `setPreview` then `startPreview` on a released StreamPack
    * 3.2.1 camera (its size change or return to visible before the rebind) adds the output again, and `addTarget` rebuilds
    * the device controller and opens the camera, the new streamer's id. The release retires the camera before any StreamPack call on the streamer, and every call the

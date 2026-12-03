@@ -20,7 +20,8 @@ import kotlin.test.assertTrue
  * everything and refuses any later put from the reader it replaced.
  */
 class MicQueueTest {
-  private fun queue(slots: Int = 4) = MicQueue(slotBytes = 4, slots = slots, bytesPerFrame = 2, sampleRate = 1_000)
+  // N74: these stamps are on a 1 kHz toy scale, so no join tolerance: MicQueueJoinTest sweeps the join at 48 kHz.
+  private fun queue(slots: Int = 4) = MicQueue(slotBytes = 4, slots = slots, bytesPerFrame = 2, sampleRate = 1_000, joinToleranceUs = 0)
 
   private fun pcm(vararg bytes: Int): ByteBuffer = ByteBuffer.allocateDirect(4).apply { bytes.forEachIndexed { i, b -> put(i, b.toByte()) } }
 

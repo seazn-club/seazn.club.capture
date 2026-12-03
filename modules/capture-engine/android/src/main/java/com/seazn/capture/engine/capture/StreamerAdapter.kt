@@ -18,6 +18,7 @@ import com.seazn.capture.engine.adapter.EncoderFormatLine
 import com.seazn.capture.engine.adapter.EncoderKeys
 import com.seazn.capture.engine.adapter.EncoderThreads
 import com.seazn.capture.engine.adapter.FrameTally
+import com.seazn.capture.engine.adapter.MicPlan
 import com.seazn.capture.engine.adapter.MicSilenceWatch
 import com.seazn.capture.engine.adapter.PeakMeter
 import com.seazn.capture.engine.adapter.RtmpsLink
@@ -673,6 +674,11 @@ class StreamerAdapter(
         sampleRate = 48_000,
         channelConfig = AudioFormat.CHANNEL_IN_STEREO,
         byteFormat = AudioFormat.ENCODING_PCM_16BIT,
+        // N74: after StreamPack's `max-input-size` 0, so the codec's input buffer holds a backlog's reads (MicQueue.take).
+        customize = { setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, MicPlan.inputBytes(AUDIO_BYTES_PER_FRAME)) },
       )
+
+    /** Stereo 16-bit: the frame [AUDIO] asks for, so the codec's input buffer is sized in its frames (N74). */
+    private const val AUDIO_BYTES_PER_FRAME = 4
   }
 }

@@ -366,7 +366,7 @@ class StreamerAdapter(
       sizedCamera = null
       speechEffects.release() // spec 2026-11-24-capture-tuning §3.1: before the recording goes
       if (held != null) {
-        // N72, review 2 I1: the view may still call the old camera; its released controller would reopen it (same id).
+        // N72, review 2 I1: the view may still set and start the old camera's preview, which would reopen it (same id).
         (held.videoInput.sourceFlow.value as? ICameraSource)?.let(ReleasedCameras.gate::retire)
         gateEncoder(held) // N64 (b): the streamer goes either way, so the answer changes nothing here
         quietly("stop") { held.stopStream() }

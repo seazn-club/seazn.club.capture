@@ -2413,13 +2413,14 @@ view's switch to the new streamer stopped the old camera's preview first (`Previ
 next Go live broadcast black for 5 minutes.
 
 **So:** the looper is one `HandlerThread` for the process, made by the first streamer and never quit; streamers share
-it one after another. The late calls now run, so they must be safe on their own (review 2 I1). A released
-`CameraController` keeps its outputs (javap: `release` is `closeControllers`, which nulls the session, the device and
-the request builder; only `removeOutput` clears an entry), so a late `removeTarget("preview")` rebuilds the device
-controller and opens the camera again, the same back camera id the new streamer holds; Camera2 lets the later opener
-evict the earlier one. StreamPack's own guard, `stopPreview` returning while `isPreviewingFlow` is false, holds only
-once the closed session's collectors have run on this looper, which races the view's call (`onClosed` comes on the
-camera's executor). So the release retires its streamer's camera before any StreamPack call on it
+it one after another. The late calls now run, so they must be safe on their own (review 2 I1, corrected by its
+re-review). A late stop or reset is: StreamPack 3.2.1's `CameraController.release` clears its outputs after closing
+the session and the device (`outputs.clear()` after its `withContext`, CameraController.kt:466-475; cc.txt bytecode
+131-135), on this same looper, so `removeTarget` finds nothing. A late set and start are not: `setPreview` adds the
+output again, and the `startPreview` after it calls `addTarget`, which rebuilds the device controller and opens the
+camera, the same back camera id the new streamer holds; Camera2 lets the later opener evict the earlier one.
+PreviewView makes those calls on its old provider when `onSizeChanged` or `onWindowVisibilityChanged(VISIBLE)` runs
+before the rebind. So the release retires its streamer's camera before any StreamPack call on it
 (`ReleasedCameras`, core `Retired`), and the preview wrapper (`SixteenNineCamera`) skips every set, start, stop and
 reset on a retired camera, saying it as a `vendor-log` line (`A released camera's <call> was skipped`, folded by
 `VendorLines`); its viewfinder hide still runs, so the token is let go. RetiredTest and GlueRulesTest (every

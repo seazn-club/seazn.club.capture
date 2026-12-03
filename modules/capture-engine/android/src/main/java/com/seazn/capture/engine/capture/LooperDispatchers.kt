@@ -34,11 +34,10 @@ import kotlinx.coroutines.android.asCoroutineDispatcher
  * provider captures [default] (`CameraSourceFactory.create` hands it to `CameraSource` and its `CameraController`) and
  * may dispatch onto it after its streamer is released: the preview view still held the released streamer's camera,
  * whose `stopPreview` at the viewfinder's rebuild met a quit looper, so kotlinx cancelled the view's job, the new camera
- * was never previewed, and the next Go live sent black. A late call is safe for two other reasons, not because a
- * released `CameraController` is empty (review 2 I1: it keeps its outputs, and its `removeTarget` would reopen the
- * camera): the capture retires the camera before its release, so the preview wrapper skips every call on it
- * (`ReleasedCameras`), and StreamPack's own `stopPreview` returns while its previewing flag is false, which the closed
- * session's collectors set here. Streamers share the looper one after another.
+ * was never previewed, and the next Go live sent black. A late stop or reset is safe: a released `CameraController`
+ * clears its outputs on this looper. A late set then start is not, since it adds the output again and `addTarget`
+ * reopens the camera (review 2 I1, re-review), so the capture retires the camera before its release and the preview
+ * wrapper skips every call on it (`ReleasedCameras`). Streamers share the looper one after another.
  */
 class LooperDispatchers(
   audioPriority: Int,

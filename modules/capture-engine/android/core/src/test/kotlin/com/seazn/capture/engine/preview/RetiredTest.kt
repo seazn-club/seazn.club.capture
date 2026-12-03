@@ -6,9 +6,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * N72, review 2 I1: StreamPack 3.2.1's released `CameraController` keeps its outputs (javap: `release` only closes the
- * session and the device), so a late `removeTarget("preview")` from the preview view rebuilds the device controller and
- * opens the camera again, the same id the new streamer holds. The capture retires the streamer's camera before its
+ * N72, review 2 I1 and its re-review: a late `setPreview` then `startPreview` from the preview view on a released
+ * StreamPack 3.2.1 camera adds its output again and `addTarget` rebuilds the device controller, opening the camera the
+ * new streamer holds (a late stop or reset finds the released controller's outputs cleared). The capture retires the streamer's camera before its
  * release; from then on the preview wrapper's calls on it are skipped and said. The wrapper (`SixteenNineCamera`, glue,
  * Android build only) asks [Retired.passes] before each call; GlueRulesTest pins that every call asks.
  */

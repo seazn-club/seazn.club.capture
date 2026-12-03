@@ -4,15 +4,16 @@ import java.util.Collections
 import java.util.WeakHashMap
 
 /**
- * N72, review 2 I1: sources a release has retired, held weakly. StreamPack 3.2.1's `CameraSource.release` closes its
- * controller's session and device but keeps its outputs (javap: `CameraController.release` -> `closeControllers`; only
- * `removeOutput` clears an entry), so a late `stopPreview` from the preview view, still holding the released streamer's
- * camera, can reach `removeTarget("preview")`, rebuild the device controller and open the camera again: the same id the
- * new streamer holds, which Camera2 then evicts. StreamPack's own guard (`stopPreview` returns while `isPreviewingFlow`
- * is false) holds only once the closed session's collectors have run on the media looper, which races the view's call.
- * The capture retires a streamer's camera before any StreamPack call of its release, and the preview wrapper asks
+ * N72, review 2 I1 and its re-review: sources a release has retired, held weakly. StreamPack 3.2.1's
+ * `CameraController.release` clears its outputs, so a late stop or reset finds nothing; but a late `setPreview` from
+ * the preview view, still holding the released streamer's camera (its `onSizeChanged` or
+ * `onWindowVisibilityChanged(VISIBLE)` before the rebind), adds the output again, and the `startPreview` after it calls
+ * `addTarget`, rebuilds the device controller and opens the camera: the same id the new streamer holds, which Camera2
+ * then evicts. The capture retires a streamer's camera before any StreamPack call of its release, and the preview wrapper asks
  * [passes] before every call it makes on its real camera. A skipped call is [said] (a `vendor-log` line in the glue,
- * which VendorLines folds when it repeats). Imports nothing Android, so core's tests run it.
+ * which VendorLines folds when it repeats). A call that passed the gate just before the retire lands on the media looper
+ * before the release's own calls, so it meets a camera not yet released: harmless. Imports nothing Android, so core's
+ * tests run it.
  */
 class Retired<T : Any>(private val said: (call: String) -> Unit) {
   private val gone: MutableSet<T> = Collections.newSetFromMap(WeakHashMap())

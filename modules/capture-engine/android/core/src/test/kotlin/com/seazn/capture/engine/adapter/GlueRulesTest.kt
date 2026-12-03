@@ -1282,9 +1282,10 @@ class GlueRulesTest {
    * streamer's CameraSource, still the preview view's source, dispatched its stopPreview onto a dead looper at the
    * viewfinder's rebuild; kotlinx cancelled the job, the new camera was never previewed, and the next Go live sent black.
    * Every StreamPack object made with the provider (CameraSource and its controller, both codecs, the pipeline) captures
-   * `default` and may dispatch onto it after its streamer is released. Such a late call runs now, and is safe only because
-   * the release retires its camera first (review 2 I1, the next rules but one): a released `CameraController` keeps its
-   * outputs and would reopen the camera. The callbacks' thread is device-only.
+   * `default` and may dispatch onto it after its streamer is released. Such a late call runs now: a stop or reset finds the
+   * released controller's outputs cleared, but a set then start would add the output again and reopen the camera, so the
+   * release retires its camera first (review 2 I1 and its re-review, the next rules but one). The callbacks' thread is
+   * device-only.
    */
   @Test
   fun `N72 the codecs are made on one media looper that lives for the process, never main, never quit`() {
@@ -1324,9 +1325,9 @@ class GlueRulesTest {
   }
 
   /**
-   * N72, review 2 I1: a released StreamPack 3.2.1 `CameraController` keeps its outputs (javap), so the preview view's late
-   * stop or reset on the released streamer's camera would rebuild its device controller and open the camera again, the
-   * new streamer's id. The release retires the camera before any StreamPack call on the streamer, and every call the
+   * N72, review 2 I1 and its re-review: the preview view's late `setPreview` then `startPreview` on a released StreamPack
+   * 3.2.1 camera (its size change or return to visible before the rebind) adds the output again, and `addTarget` rebuilds
+   * the device controller and opens the camera, the new streamer's id. The release retires the camera before any StreamPack call on the streamer, and every call the
    * preview wrapper makes on its real camera asks the gate first (core `Retired`, RetiredTest).
    */
   @Test
@@ -1334,7 +1335,7 @@ class GlueRulesTest {
     val preview = code(glue("SixteenNinePreview.kt"))
     val wrapper = preview.substringAfter("class SixteenNineCamera(").substringBefore("class SixteenNineProvider(")
     val calls = Regex("""real\.(setPreview|startPreview|stopPreview|resetPreview)\(""").findAll(wrapper).toList()
-    assertTrue(calls.size >= 6, "the wrapper's camera calls: ${calls.size}")
+    assertEquals(8, calls.size, "the wrapper's camera calls, each gated: a new one is counted here")
     for (call in calls) {
       val line = wrapper.substring(wrapper.lastIndexOf('\n', call.range.first) + 1, call.range.first)
       assertTrue(line.endsWith("onCamera(\"${call.groupValues[1]}\") { "), "every real call asks the gate: ...$line${call.value}")

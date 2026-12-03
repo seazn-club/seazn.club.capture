@@ -2473,3 +2473,106 @@ start met "Unsupported set of inputs/outputs"); the processor drew an empty text
 the encoded picture, which the sponsor proof's reader already does for the score layer alone (`OverlayProofReader`), a
 new GL readback on the camera's pixels, which is a decision (§7 keeps the proof's reader off them); (c) the brief's fresh-frame rule anyway, for a camera that stops, knowing it
 would not have caught R-528Z and duplicates the stall watchdog on air.
+
+### N74 — Audio left the phone late at a lock and at Home: the AAC encoder took one read per round trip
+
+**Status:** built on `fix/regulator-overshoot` (A and B). Device round pending.
+**Where:** `MicQueue.take` · `MicPlan.INPUT_READS` · `StreamerAdapter.AUDIO` (`max-input-size`) · `KeptPriority` ·
+`LooperDispatchers.keepPriority` · MicQueueJoinTest, KeptPriorityTest, GlueRulesTest (N74)
+
+**Seen:** R-ZEE5 (build 1596) and its trace (`trace-1596/result.md`). N71 held: `seazn-mic` read 46–47 times a
+second through the lock and Home, with no hole over 30 ms. But the audio encoder queued only 0–18 input buffers a
+second at the edges, against the 47 the mic produced. Each buffer was one 1 024-frame read, a round trip through the
+encoder thread, the codec's looper and `media.swcodec`'s AAC thread, all starved for CPU (every core 86–99 %, ~1 s
+GCs). The queue's backlog was the audio's lag on the wire: 3.54 s and 3.65 s at the lock, 1.66 s at Home. Cloudflare
+dropped the late audio (about 6 s lost at the lock; holes of 0.7 s and 1.2 s).
+
+**Why one read per buffer (read from the sources):**
+
+- StreamPack 3.2.1 passes no limit on the buffer. `CallbackAudioPort` hands `fillAudioFrame` the codec's input buffer
+  whole. `queueInputBuffer` then sends what we filled (`position`, `limit`; javap of `MediaCodecEncoder$EncoderCallback`)
+  with our stamp. The meter's copy and `MuteEffect` both size by `remaining()`.
+- But StreamPack sets `max-input-size` to 0 (`AudioCodecConfig.getFormat`), so Codec2 gives the component's own size.
+  `C2SoftAacEnc` calculates that as 1 024 × 2 bytes × channels: 4 096 at 48 kHz stereo, exactly one read.
+- CCodec takes a larger client size for audio ("only used to ask for bigger buffers than component suggested size",
+  `CCodec::configure`).
+- The encoder loops over every sample in a buffer, and stamps each output frame from the input stamp plus the samples
+  before it (`C2SoftAacEnc::process`).
+- `AudioCodecConfig`'s `customize` runs after StreamPack sets the key (javap), so ours wins.
+
+**So (A):** the codec is asked for 8 reads, 32 768 bytes (`MicPlan.inputBytes`, set in `AUDIO`'s `customize`).
+
+- A take with a backlog fills the buffer with every queued chunk that fits and follows on in time from the first.
+  "Follows on" means its stamp is where the chunks before it end, within 2 ms (`MicQueue.JOIN_TOLERANCE_US`, the
+  builder's choice). The take answers the first chunk's stamp.
+- A chunk that does not follow on starts the next take. That covers an unfilled gap, a run of drops, or a gap's
+  silence that does not end where the read starts. A clear empties the queue, so nothing joins across one. AudioClock's
+  silence fill is unchanged.
+- With no backlog, a take is one read, as before. A starved encoder's 6 round trips a second now carry 47 reads.
+- Hand-worked in MicQueueJoinTest: a backlog of 7 into a buffer of 4 goes as 4, then 3. The stamps are
+  1 000 000 and 1 085 333.
+
+**Seen (B):** `media-default` ran at nice 0 for the whole trace. `LooperDispatchers` makes it as a `HandlerThread` at
+video priority, whose `run` sets it. What moved it is not known. At each streamer's build the thread now reads its
+own priority. When it is not video priority it is set again, and a `vendor-log` line says what was found
+(`KeptPriority`). The trace showed the looper was not the bottleneck, so this is a correction, not the fix.
+
+**Not done (from the trace, for the controller):**
+
+- The TS tap's lock blocked the audio output once for 226 ms (`SrtTsTap.write`). It should hand off a copy, or be
+  built into diagnostic builds only.
+- The TsMuxer lock, shared by audio and video writes, cost 0.1–0.4 s in the worst seconds. Changing it is a StreamPack
+  change.
+
+**Device-only:**
+
+- At a lock and at Home on air, the TS audio lag stays under about 0.3 s, with no holes in Cloudflare's recording.
+- A logcat or record line shows the AAC input buffer's capacity, 32 768. On a phone whose AAC encoder ignores the size,
+  the take still fills what it is given.
+- No `media-default was at priority` line, or one per build (which says something resets it).
+- Calm periods sound the same: no join across a real gap.
+
+### N75 — Every broadcast lost about 4 s at its end: the Stop closed the SRT socket at once
+
+**Status:** built on `fix/regulator-overshoot` (the bounded drain). Open: the receiver's share, below.
+**Where:** `SeaznSrtSink.close` · `SrtDrain` · `SrtConnection.letGo` · `CaptureParts.stop(drain)` · `CaptureRun.stopBroadcast`
+· SrtDrainTest, SrtConnectionTest, CaptureRunAttemptTest, GlueRulesTest (N75)
+
+**Seen:** R-AGD6: the phone was live 31.2 s, and Cloudflare's recording held 27.0 s. R-ZEE5's second broadcast was
+similar. This happened with no lock and no Home.
+
+**How Stop ended it:**
+
+1. StreamPack's `stopStream` stopped the encoders.
+2. `close` reached our sink, which called `socket.close()` at once.
+3. libsrt in live mode does not linger on a close (SRTO_LINGER is off in the live preset), so whatever the send
+   buffer held was dropped. That is packets sent but not yet acknowledged, and packets not yet sent under MAXBW's pacing.
+
+**So:** a broadcast's Stop or End drains the socket its close closes. A reconnect, a Rebuild or a replaced attempt
+does not, because its link failed and the next socket must not meet the old one at the ingest.
+
+- The connection is closed at once. The requested drop is said at the Stop, as before, and the machine and the
+  operator's Stop move on at once.
+- The socket is handed to a drain on the sink's own IO threads (`srt-io`, never main or `media-default`). The drain
+  polls libsrt's `byteSndBuf` every 20 ms until it is 0, at most 2 s, then closes the socket.
+- When the drain closes the old socket, possibly after the next broadcast has connected, its end is ignored
+  (`letGone`), so it never ends or drops the new attempt.
+- A buffer left at the bound is said as a `vendor-log` line.
+
+**Not known: how much of the 4 s this recovers.** The send buffer at a clean Stop usually holds about a round trip.
+
+- The larger share may be the receiver's own buffer: up to the SRT latency of packets waiting for their play time,
+  which a receiver may drop when the sender closes. Whether Cloudflare's ingest does is not known; libsrt's docs do
+  not say.
+- Cloudflare may also discard an incomplete last GOP (keyframes every 3 s).
+
+**Options if the device round shows a loss left:**
+
+- (a) Hold the socket open for the SRT latency after the buffer drains, still off the caller. This stays inside a
+  bound if the controller widens it.
+- (b) Ask for a keyframe just before the encoders stop, so the last GOP is complete.
+- (c) Both.
+
+**Device-only:** Stop after 30 s on air, three times. Compare the phone's live time with Cloudflare's recording; look
+for no `SRT send buffer not drained` line on a clean link. Then a court's next match, and a quick Stop then Go live:
+the new connect is not refused, and the old socket is gone within 2 s.

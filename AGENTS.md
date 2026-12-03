@@ -772,7 +772,9 @@ D2 §4.1, which stands for the reason it was made: no second render path).
   after, N53's repeat window, so a probe past it is the least step (C2-5).
 - The encoders' MediaCodec events never run on main: StreamPack makes the
   codecs on our provider's `default`, one looper for the process
-  (`LooperDispatchers`, `media-default`), never quit, since a released
+  (`LooperDispatchers`, `media-default`, at video priority, set again on
+  it at each build since a trace found it at nice 0: N74), never quit,
+  since a released
   streamer's camera still dispatches onto it (N72; the preview skips every
   call on a released camera, `ReleasedCameras`), which the RTMP endpoint
   does not share. Nothing of ours blocks it but the processor's input
@@ -788,7 +790,14 @@ D2 §4.1, which stands for the reason it was made: no second render path).
   start, up to 500 ms), so a stalled encoder or muxer never leaves the mic
   unread. Never two readers on one recording, a reader still in its read
   frees the recording itself, and one that throws is restarted once a start
-  (`MicReaders`; N71).
+  (`MicReaders`; N71). The audio codec's input buffer is asked for 8 reads
+  (`max-input-size`, `MicPlan.INPUT_READS`), and a take with a backlog fills
+  it with every queued read that follows on in time, stamped with the
+  first's, so a starved encoder catches up in a few round trips (N74).
+- A broadcast's Stop or End drains its SRT socket before closing it: the
+  send buffer is waited out, at most 2 s, on the sink's own IO threads, while
+  the machine and the operator's Stop move on at once; a reconnect closes at
+  once (`SrtDrain`; N75).
 
 **Degradation ladder — in this order, never reordered (D2 §4.2):**
 

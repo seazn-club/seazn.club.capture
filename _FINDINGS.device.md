@@ -2413,8 +2413,17 @@ view's switch to the new streamer stopped the old camera's preview first (`Previ
 next Go live broadcast black for 5 minutes.
 
 **So:** the looper is one `HandlerThread` for the process, made by the first streamer and never quit; streamers share
-it one after another. A released `CameraController` has no outputs, so the late call does nothing
-(`removeTarget` returns at `outputs[name] ?: return`, 3.2.1). The other dispatchers we hand StreamPack were already
+it one after another. The late calls now run, so they must be safe on their own (review 2 I1). A released
+`CameraController` keeps its outputs (javap: `release` is `closeControllers`, which nulls the session, the device and
+the request builder; only `removeOutput` clears an entry), so a late `removeTarget("preview")` rebuilds the device
+controller and opens the camera again, the same back camera id the new streamer holds; Camera2 lets the later opener
+evict the earlier one. StreamPack's own guard, `stopPreview` returning while `isPreviewingFlow` is false, holds only
+once the closed session's collectors have run on this looper, which races the view's call (`onClosed` comes on the
+camera's executor). So the release retires its streamer's camera before any StreamPack call on it
+(`ReleasedCameras`, core `Retired`), and the preview wrapper (`SixteenNineCamera`) skips every set, start, stop and
+reset on a retired camera, saying it as a `vendor-log` line (`A released camera's <call> was skipped`, folded by
+`VendorLines`); its viewfinder hide still runs, so the token is let go. RetiredTest and GlueRulesTest (every
+`real.*Preview(` behind the gate; the retire after the view's unbind and before `stopStream`) pin it. The other dispatchers we hand StreamPack were already
 safe: the RTMP and SRT IO pools are made once with the adapter and never shut down, and the GL thread is the
 processor's own, made by the provider and quit by the processor's own release (StreamPack's rule). GlueRulesTest pins
 all of it: one `HandlerThread(` in `LooperDispatchers`, kept in its companion, no quit, close or shutdown in the files
@@ -2425,7 +2434,15 @@ cannot run; the rule that guards it is the glue rule above. The regression scena
 
 **Device-only:** start, stop, the viewfinder's rebuild (Back, then Live Stream again), start again: the preview shows
 the camera and the broadcast is the picture; stop, a camera switch, start; no "dead thread" line in logcat for the
-app; `media-default` one thread across both streamers (a trace).
+app; `media-default` one thread across both streamers (a trace). Review 2 I1: a stop with the viewfinder shown, then at
+once Live Stream again and a start: no `CameraDevice` open of the old source after its release, no camera-loss line, no
+exception or `capture-call-failed` after a release; a court's next match the same.
+
+**Open (review 2 m5, older than N72):** StreamPack 3.2.1's `CameraSourceFactory` builds a `CameraDispatcherProvider`
+per `CameraSource` with lazy camera executors (`createVideoExecutor`, `createVideoHandlerExecutor`), and neither
+`CameraSource.release` nor `CameraController.release` shuts them down: probably one camera thread per streamer for the
+process, one per match on a court day. Count the threads per broadcast in N72's trace before deciding; no code now
+(StreamPack's, not reachable without a fork). N72's never-quit rule does not cover them.
 
 ### N73 — R-528Z's black broadcast had camera frames reaching the encoder, so a fresh-frame rule would not have seen it
 
@@ -2437,7 +2454,10 @@ the evidence. The controller decides.
 was 13 commits before this branch's head and had no N70 repeats: every encoded frame was drawn by the processor's
 `onFrameAvailable`, which only a camera input's frame calls. The device's own encoder counter agrees: the camera opened
 for the start at 23:24:28, and the AVC encoder's input ran at 29 fps from 23:24:29 (`OplusFeedbackInfo ... inputFps=29`,
-then 23 and 19 by 23:26). So frames from the camera reached the encoder through the black broadcast, and both rules the
+then 23 and 19 by 23:26). In 1580 the encoder was drawn only in the stream input's `onFrameAvailable` (the overlay
+layer's listener only sets a flag, and `onPreviewFrame` draws the viewfinder alone; review 2 m4, read at 7710568c), so
+each encoder frame needed a producer frame on that input, which is the camera unless a slate source was swapped in;
+R-528Z's record shows no slate over the black window. So frames from the camera reached the encoder through the black broadcast, and both rules the
 brief offers (`FrameTally`'s fresh count, encoded less repeats; or the camera's own frame callback) would have counted
 them and found nothing wrong. With N70, a camera that truly stops is already caught on air: its repeats are not fresh,
 so the stall watchdog's zero test rebuilds after 3 s (`StallWatchdog.STALL_MS`), or 5 s for a first frame.

@@ -773,8 +773,10 @@ D2 §4.1, which stands for the reason it was made: no second render path).
 - The encoders' MediaCodec events never run on main: StreamPack makes the
   codecs on our provider's `default`, one looper for the process
   (`LooperDispatchers`, `media-default`), never quit, since a released
-  streamer's camera still dispatches onto it (N72), which the RTMP endpoint
-  does not share. Nothing of ours blocks it but the mic's bounded waits: a
+  streamer's camera still dispatches onto it (N72; the preview skips every
+  call on a released camera, `ReleasedCameras`), which the RTMP endpoint
+  does not share. Nothing of ours blocks it but the processor's input
+  surface, 500 ms at most (`OverlayProcessor.GL_WAIT_MS`), and the mic's bounded waits: a
   start after a stop whose reader outlived its wait, 1 s at most
   (`MicPlan.START_JOIN_MS`), and a stop's or a release's wait for the reader,
   200 ms (`JOIN_MS`). The mic is ours (`ClockedMicSource`), stamping each

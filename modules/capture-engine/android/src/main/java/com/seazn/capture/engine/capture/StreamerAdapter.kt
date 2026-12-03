@@ -71,6 +71,7 @@ import io.github.thibaultbee.streampack.core.elements.sources.video.camera.exten
 import io.github.thibaultbee.streampack.core.elements.sources.video.camera.extensions.frontCameras
 import io.github.thibaultbee.streampack.core.elements.sources.video.camera.extensions.isBackCamera
 import io.github.thibaultbee.streampack.core.interfaces.startStream
+import io.github.thibaultbee.streampack.core.logger.Logger
 import io.github.thibaultbee.streampack.core.streamers.single.SingleStreamer
 import io.github.thibaultbee.streampack.core.streamers.single.cameraSingleStreamer
 import io.github.thibaultbee.streampack.ext.srt.configuration.mediadescriptor.SrtMediaDescriptor
@@ -406,14 +407,17 @@ class StreamerAdapter(
           held.startStream(target.url.trimEnd('/') + "/" + URLEncoder.encode(target.streamKey, "UTF-8"))
         }
       }
+      LooperDispatchers.keepMediaPriority() // review N74 M4: once the codecs are made and started on it
+      // Review N74 I2/M5: which AAC encoder the device round's joins went to (a name, never a credential).
+      Logger.w("StreamerAdapter", "Audio encoder: ${runCatching { held.audioEncoder?.info?.name }.getOrNull() ?: "unknown"}")
       return true
     }
 
     override suspend fun stop(drain: Boolean): StopGate {
-      sink.drainNextClose(drain) // N75: a broadcast's Stop or End drains the SRT socket its close closes
       rtmps.end()
       dump?.stopped()
       val held = current.value ?: return StopGate.UNGATED
+      sink.drainNextClose(drain) // N75: a broadcast's Stop or End drains the SRT socket its close closes (review N74 M2: held)
       val gate = gateEncoder(held)
       quietly("stop") { held.stopStream() }
       quietly("close") { held.close() }

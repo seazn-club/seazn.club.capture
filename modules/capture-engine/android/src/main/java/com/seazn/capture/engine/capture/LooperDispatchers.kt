@@ -78,12 +78,12 @@ class LooperDispatchers(
     override fun toString(): String = delegate.toString()
   }
 
-  private companion object {
+  companion object {
     /** The looper thread's name, which the record's `encoder-thread` line and a trace show. */
-    const val DEFAULT_THREAD = "media-default"
+    private const val DEFAULT_THREAD = "media-default"
 
     /** StreamPack 3.2.1's encoders' dispatcher name (`DispatcherProvider.THREAD_NAME_ENCODER_PREFIX`, internal). */
-    const val ENCODER = "encoder-"
+    private const val ENCODER = "encoder-"
 
     /** N72: the process's one media looper thread, made by the first streamer and never quit; at video priority always (review 2 m6). */
     private var shared: HandlerThread? = null
@@ -96,6 +96,12 @@ class LooperDispatchers(
      * N74 B: R-ZEE5's trace found the thread at nice 0 throughout, not video. Each streamer's build, on the thread itself:
      * read, set again when moved, and said as a `vendor-log` line (KeptPriority), which the next device round reads.
      */
+    /** Review N74 M4: the same check once a stream has started, its codecs made on the looper: no line, it held. */
+    @Synchronized
+    fun keepMediaPriority() {
+      shared?.looper?.let(::keepPriority)
+    }
+
     private fun keepPriority(looper: Looper) {
       Handler(looper).post {
         KeptPriority.keep(Process.THREAD_PRIORITY_VIDEO, { Process.getThreadPriority(Process.myTid()) }, Process::setThreadPriority) { found ->

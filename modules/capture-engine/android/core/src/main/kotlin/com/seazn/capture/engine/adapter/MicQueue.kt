@@ -17,7 +17,9 @@ import kotlin.concurrent.withLock
  * rest stamped later by the frames given out; a room under one frame is a wrong buffer, never "no audio" (review 1 M4),
  * and throws. N74 (R-ZEE5): with a backlog, a take goes on into the room with every chunk that follows on in time from
  * the first (its stamp where the chunks before it end, within [joinToleranceUs]) and answers the first's stamp, so a
- * starved encoder's round trip carries several reads; a chunk that does not follow on (a gap, a drop) starts the next. [clear] (a start, a stop) empties the ring and moves the [epoch], so a put from a reader it replaced is
+ * starved encoder's round trip carries several reads; a chunk that does not follow on (a gap, a drop) starts the next.
+ * The takes are counted for a `vendor-log` line a minute ([joinReport]). [clear] (a start, a stop) empties the ring and
+ * moves the [epoch], so a put from a reader it replaced is
  * refused, and wakes a take still waiting, which gives nothing (re-review m4). Pure: `ByteBuffer` is the JVM's.
  */
 class MicQueue(
@@ -83,9 +85,12 @@ class MicQueue(
       val start = into.position()
       val ptsUs = ring[head].ptsUs
       var given = 0
+      var reads = 0
       while (size > 0 && given < room && (given == 0 || followsOn(ring[head].ptsUs, ptsUs, given))) {
         given += giveHead(into, room - given)
+        reads += 1
       }
+      count(reads, if (size > 0 && given < room) kotlin.math.abs(ring[head].ptsUs - (ptsUs + usOf(given))) else null)
       into.limit(start + given)
       into.position(start)
       dropping = false
@@ -146,12 +151,68 @@ class MicQueue(
     size += 1
   }
 
+  /**
+   * N74 (review I2): since the last report, the [takes], the [reads] they carried and the [most] in one, and the chunks
+   * that did not follow on: within [NEAR_MISS_US] of their place ([refusedNear], a stamp's jitter past AudioClock's
+   * follow-on) or further ([refusedGap], a gap); [worstMissUs] the furthest.
+   */
+  data class JoinReport(val takes: Int, val reads: Int, val most: Int, val refusedNear: Int, val refusedGap: Int, val worstMissUs: Long)
+
+  private var takes = 0
+  private var reads = 0
+  private var most = 0
+  private var refusedNear = 0
+  private var refusedGap = 0
+  private var worstMissUs = 0L
+  private var minuteFromMs: Long? = null
+
+  /** One take of [given] reads; [missUs], how far the chunk it stopped at sat from its place, or null. */
+  private fun count(given: Int, missUs: Long?) {
+    takes += 1
+    reads += given
+    most = maxOf(most, given)
+    if (missUs == null) return
+    if (missUs <= NEAR_MISS_US) refusedNear += 1 else refusedGap += 1
+    worstMissUs = maxOf(worstMissUs, missUs)
+  }
+
+  /** At most one report a minute, the first call starting it; none for a minute with no take. */
+  fun joinReport(nowMs: Long): JoinReport? =
+    lock.withLock {
+      val from = minuteFromMs ?: run { minuteFromMs = nowMs; return null }
+      if (nowMs - from < REPORT_EVERY_MS) return null
+      minuteFromMs = nowMs
+      held()
+    }
+
+  /** What is counted, at once: a stop says it. The next report's minute starts at its first call. */
+  fun joinFlush(): JoinReport? = lock.withLock { held().also { minuteFromMs = null } }
+
+  private fun held(): JoinReport? {
+    if (takes == 0) return null
+    val report = JoinReport(takes, reads, most, refusedNear, refusedGap, worstMissUs)
+    takes = 0
+    reads = 0
+    most = 0
+    refusedNear = 0
+    refusedGap = 0
+    worstMissUs = 0
+    return report
+  }
+
   companion object {
     /**
-     * N74: 2 ms, the builder's (the controller's ruling left it open). A chunk that follows on is restamped by the
-     * encoder from the take's first stamp, so its audio moves by at most this; AudioClock's own reads follow on exactly
-     * (one anchor, whole frames), and a gap it leaves unfilled is 30 ms or less, well past it.
+     * N74: 2 ms, the builder's (the controller's ruling left it open). A chunk that follows on is restamped by
+     * the encoder from the take's first stamp, so its audio moves by at most this. AudioClock continues every read
+     * whose own stamp is within its [AudioClock.FOLLOW_ON_US] of the previous end (review I1), so what reaches here
+     * follows on to a microsecond's rounding (a gap's silence, a cut chunk); a chunk further off is a gap, or a
+     * stamp that jittered past AudioClock's bound, and starts the next take.
      */
     const val JOIN_TOLERANCE_US = 2_000L
+
+    /** N74 (review I2): a miss up to this is counted as jitter, past it as a gap (AudioClock fills from 30 ms). */
+    const val NEAR_MISS_US = 10_000L
+
+    private const val REPORT_EVERY_MS = 60_000L
   }
 }

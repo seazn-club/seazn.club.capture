@@ -105,12 +105,7 @@ class SrtConnectionTest {
 
     override suspend fun stop(drain: Boolean): StopGate {
       val held = socket
-      if (drain && held != null) {
-        connection.letGo()
-        draining += held
-      } else {
-        connection.closed { socket?.close() }
-      }
+      if (connection.release(drain, held != null) { held?.close() }) draining += checkNotNull(held)
       socket = null
       return fake.stop(drain)
     }
@@ -433,6 +428,64 @@ class SrtConnectionTest {
       assertTrue(s.connection.isOpen.value, "attempt 2 still open")
       assertNull(s.connection.ended)
       assertEquals(payload, sendNow(s.connection) { payload }, "and sends")
+    }
+
+  /**
+   * Review N74 M1: a second broadcast stopped within the first one's drain. Both sockets end after the third attempt has
+   * connected: neither end is the third's, which stays open and sends.
+   */
+  @Test
+  fun `N75 two drains at once - neither late end touches the attempt after them`() =
+    runTest {
+      val first = FakeSocket()
+      val second = FakeSocket()
+      val s = scene(first, second, FakeSocket())
+      does(s, connect(1), Command.StopBroadcast, connect(2), Command.StopBroadcast, connect(3))
+      second.farEndCloses(SocketException(broken))
+      first.farEndCloses(SocketException(broken))
+      advanceUntilIdle()
+      assertEquals(listOf("Connected 1", "Dropped 1 REQUESTED", "Connected 2", "Dropped 2 REQUESTED", "Connected 3"), s.told.reports.map(::named))
+      assertTrue(s.connection.isOpen.value, "attempt 3 still open")
+      assertNull(s.connection.ended)
+      assertEquals(payload, sendNow(s.connection) { payload }, "and sends")
+    }
+
+  /**
+   * Review N74 M3: the drain decision, by behaviour. A live socket asked to drain is let go and not closed; one whose end
+   * already came, or no socket, or no drain asked, is closed at once.
+   */
+  @Test
+  fun `N75 release drains only a live socket that was asked to`() =
+    runTest {
+      val address = InetSocketAddress.createUnresolved("ingest.example", 7000)
+      fun connection() = SrtConnection(AttemptSignals(), {}, {}) { 0L }
+
+      val live = FakeSocket()
+      val one = connection().apply { connect(live, 1, address) {} }
+      assertTrue(one.release(drain = true, socketHeld = true) { live.close() }, "live and asked: drained")
+      assertEquals(0, live.closes)
+      assertFalse(one.isOpen.value)
+
+      val ended = FakeSocket()
+      val two = connection().apply { connect(ended, 2, address) {} }
+      ended.farEndCloses(SocketException(broken))
+      assertFalse(two.release(drain = true, socketHeld = true) { ended.close() }, "already ended: closed at once")
+      assertEquals(1, ended.closes)
+
+      val three = connection()
+      var closed = 0
+      assertFalse(three.release(drain = true, socketHeld = false) { closed += 1 }, "no socket: nothing to drain")
+      assertEquals(1, closed)
+
+      val asked = FakeSocket()
+      val four = connection().apply { connect(asked, 4, address) {} }
+      assertFalse(four.release(drain = false, socketHeld = true) { asked.close() }, "not asked: closed at once")
+      assertEquals(1, asked.closes)
+
+      val reports = mutableListOf<Input>()
+      val five = SrtConnection(AttemptSignals(), { reports += it }, {}) { 0L }
+      assertTrue(five.release(drain = true, socketHeld = true) {}, "a socket held before its attempt was named: let go, no drop said")
+      assertEquals(emptyList(), reports)
     }
 
   private fun named(input: Input): String =

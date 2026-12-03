@@ -1106,7 +1106,7 @@ class GlueRulesTest {
     assertEquals(emptyList(), Regex("""\.send\(""").findAll(sink).map { it.value }.toList(), "srtdroid's suspend send blocks the encoder (#302)")
     assertTrue("stats.pktSndDropTotal.toLong() + connection.sendDropped" in sink, "the full-buffer drops reach the link's sender drops")
     assertTrue("SrtConnection(signals, report, line, SystemClock::elapsedRealtime)" in sink, "the connection's lines and monotonic clock")
-    assertTrue("connection.closed { held?.close() }" in sink, "the sink's close is marked, so a send failing on it is no cut")
+    assertTrue("connection.release(drainNext, held != null) { held?.close() }" in sink, "the sink's close is marked, so a send failing on it is no cut")
     assertTrue(
       "signals, calls.report, calls.line)" in glue("StreamerAdapter.kt").substringAfter("SeaznSrtSink("),
       "the adapter hands the sink the record's line",
@@ -1347,6 +1347,29 @@ class GlueRulesTest {
     assertTrue("Handler(looper).post {" in keep, "on the looper's own thread: $keep")
     assertTrue("KeptPriority.keep(Process.THREAD_PRIORITY_VIDEO, { Process.getThreadPriority(Process.myTid()) }, Process::setThreadPriority)" in keep, keep)
     assertTrue("Logger.w(" in keep, "what was found is said")
+    assertTrue("shared?.looper?.let(::keepPriority)" in body(looper, "fun keepMediaPriority()"), looper)
+    val start = body(code(glue("StreamerAdapter.kt")), "override suspend fun start(connect: Command.Connect): Boolean")
+    val started = start.lastIndexOf("held.startStream(")
+    assertTrue(started >= 0 && start.indexOf("LooperDispatchers.keepMediaPriority()") > started, "review N74 M4: after the codecs start: $start")
+  }
+
+  /**
+   * Review N74 I2: the device round can tell the codec ignoring the size, jitter refusing joins and the join working
+   * apart: the AAC encoder's name at each start, the input buffer granted at the first take after one, and the takes'
+   * counts a minute (MicQueueJoinTest), as `vendor-log` lines with counts and names only.
+   */
+  @Test
+  fun `N74 the device round's lines - the encoder, the buffer granted, the takes`() {
+    val start = body(code(glue("StreamerAdapter.kt")), "override suspend fun start(connect: Command.Connect): Boolean")
+    assertTrue("Logger.w(\"StreamerAdapter\", \"Audio encoder: \${runCatching { held.audioEncoder?.info?.name }.getOrNull() ?: \"unknown\"}\")" in start, start)
+    val mic = code(glue("ClockedMicSource.kt"))
+    val fill = body(mic, "override fun fillAudioFrame(buffer: ByteBuffer): Long")
+    val said = fill.indexOf("Audio input buffer: \${buffer.capacity()} bytes, asked \${plan.readBytes * MicPlan.INPUT_READS}")
+    assertTrue(said in 0 until fill.indexOf("queue.take("), "before the take fills it: $fill")
+    assertTrue("capacityToSay = false" in fill && "queue.joinReport(SystemClock.elapsedRealtime())?.let(::reportJoins)" in fill, fill)
+    assertTrue("capacityToSay = true" in body(mic, "override suspend fun startStream()"), "once a start")
+    assertTrue("queue?.joinFlush()?.let(::reportJoins)" in body(mic, "private fun flushGaps()"), "a stop says what it holds")
+    assertTrue(Regex("""private fun reportJoins\(report: MicQueue\.JoinReport\) =\s+Logger\.w\(""").containsMatchIn(mic), "a vendor-log line")
   }
 
   /**
@@ -1357,17 +1380,20 @@ class GlueRulesTest {
   @Test
   fun `N75 only a broadcast's end drains the SRT socket, off the caller`() {
     val stop = body(code(glue("StreamerAdapter.kt")), "override suspend fun stop(drain: Boolean)")
+    val held = stop.indexOf("val held = current.value ?: return StopGate.UNGATED")
     val set = stop.indexOf("sink.drainNextClose(drain)")
     val close = stop.indexOf("quietly(\"close\") { held.close() }")
     val reset = stop.indexOf("sink.drainNextClose(false)")
-    assertTrue(set in 0 until close && close < reset, "set before the close, cleared after it: $stop")
+    assertTrue(held in 0 until set && set < close && close < reset, "set only with a streamer to close (review N74 M2), cleared after: $stop")
     val sink = code(glue("SeaznSrtSink.kt"))
     val closing = body(sink, "override suspend fun close()")
-    assertTrue("val draining = drainNext && held != null && connection.ended == null" in closing, "a live socket only: $closing")
-    assertTrue("drainNext = false" in closing && "if (draining) connection.letGo() else connection.closed { held?.close() }" in closing, closing)
+    // The decision is SrtConnection.release's (SrtConnectionTest, review N74 M3): a live socket asked to drain.
+    val release = closing.indexOf("val draining = connection.release(drainNext, held != null) { held?.close() }")
+    assertTrue(release >= 0 && closing.indexOf("drainNext = false") > release, "the flag cleared at every close: $closing")
     assertTrue("if (draining) drains.launch { drainThenClose(checkNotNull(held)) }" in closing, "not awaited")
     assertTrue("private val drains = CoroutineScope(dispatcher + SupervisorJob())" in sink, "the sink's IO pool (srt-io)")
-    assertTrue("held.close()" in body(sink, "private suspend fun drainThenClose("), "closed once drained or at the bound")
+    val drained = body(sink, "private suspend fun drainThenClose(")
+    assertTrue(Regex("""try \{\s+held\.close\(\)\s+\} catch \(e: Exception\)""").containsMatchIn(drained), "closed once drained or at the bound, never thrown on srt-io: $drained")
   }
 
   /**

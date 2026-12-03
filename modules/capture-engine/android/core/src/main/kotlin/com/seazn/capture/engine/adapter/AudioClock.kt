@@ -20,7 +20,10 @@ package com.seazn.capture.engine.adapter
  * previous one moves to the previous end; a buffer with no usable timestamp continues from the previous end, counted in
  * frames from the last real stamp so a buffer of 2 048 frames (42 666.67 µs) never drifts (review M5); the first one,
  * with nothing before it, ends at the monotonic now. "Buffer" below is the normal read, the largest one seen (review M2:
- * a read cut short by a stop is not the size of the silence). A gap over max(1.5 × buffer, 30 ms) and up to 2 s is
+ * a read cut short by a stop is not the size of the silence). N74 (review I1): a real stamp within [FOLLOW_ON_US] of the
+ * previous end, either side, is that end, so reads under a starved phone's timestamp jitter follow on exactly and
+ * [MicQueue] joins them; each such step moves the audio by at most that from its own timestamp, and never further,
+ * since the next stamp is measured against the end it continued. A gap over max(1.5 × buffer, 30 ms) and up to 2 s is
  * filled with silent buffers of that size, stamped from the previous end, at most [MAX_SILENT] of them; a longer one is
  * not filled (the session's own rules apply) and is counted ([gapReport], [flush]). Pure: no Android. Synchronized: the
  * mic's own reader stamps (N71), the audio encoder's thread reports, the start restarts, the stop flushes.
@@ -91,6 +94,7 @@ class AudioClock(
       when {
         before == null -> Next.Real(firstUs ?: (nowNanos() / 1_000 - usOf(frames)))
         firstUs == null || firstUs <= before -> Next.Real(previousEndUs())
+        kotlin.math.abs(firstUs - previousEndUs()) <= FOLLOW_ON_US -> Next.Real(previousEndUs()) // N74: jitter
         else -> afterGap(firstUs)
       }
     framesRead += frames
@@ -169,12 +173,19 @@ class AudioClock(
     return Next.SilenceFirst(silent, (normalFrames * bytesPerFrame).toInt(), firstUs)
   }
 
-  private companion object {
-    const val MIN_GAP_US = 30_000L
-    const val MAX_FILL_US = 2_000_000L
+  companion object {
+    /**
+     * N74 (review I1), the builder's: 4 ms, the most a read's own stamp may miss the previous end and still
+     * continue from it. Under the smallest gap the mic loses (a period of the platform's capture, 5 ms and more),
+     * and a fifth of a read of 1 024 frames, so a continued stamp is never a video frame off. A miss past it keeps
+     * its own stamp.
+     */
+    const val FOLLOW_ON_US = 4_000L
+    private const val MIN_GAP_US = 30_000L
+    private const val MAX_FILL_US = 2_000_000L
 
     /** Silent buffers for one gap at most: each costs the encoder an input request (review M2). */
-    const val MAX_SILENT = 256L
-    const val REPORT_EVERY_MS = 60_000L
+    private const val MAX_SILENT = 256L
+    private const val REPORT_EVERY_MS = 60_000L
   }
 }

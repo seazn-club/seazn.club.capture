@@ -99,6 +99,95 @@ class MicQueueJoinTest {
     assertEquals(chunk / 2, rest.limit())
   }
 
+  /**
+   * Review N74 I1: on the device each read is stamped from its own `getTimestamp`, so under load the stamps jitter. Six
+   * reads of 1 024 frames, each with a timestamp whose newest frame is the read's last, so `t_first = nanoTime - 21 333 333
+   * ns`: 1 000 000, then 1.5 ms late, 1.5 ms early, 4 ms late (each against the previous end), then 4.5 ms late and
+   * 4.5 ms early. AudioClock lands the first four on the previous end ([AudioClock.FOLLOW_ON_US]), so one take carries
+   * them; the fifth and sixth keep their own stamps and start takes of their own.
+   */
+  @Test
+  fun `reads stamped from their own timestamps, jittered within 4 ms, still go in one take`() {
+    val clock = AudioClock(48_000, 4, bufferBytes = 24_000 * 4) { error("every read has a timestamp") }
+    val queue = queue()
+    val nanos = listOf(1_021_333_333L, 1_044_166_333L, 1_062_499_333L, 1_089_333_333L, 1_111_166_333L, 1_127_999_333L)
+    nanos.forEachIndexed { k, nanoTime ->
+      val pcm = ByteBuffer.allocateDirect(chunk).apply { put(0, k.toByte()) }
+      queue.put(queue.epoch(), clock.next(chunk, AudioClock.Stamp(nanoTime, framePosition = (k + 1) * 1_024L)), pcm, chunk)
+    }
+    assertEquals(listOf(0, 1, 2, 3) to 1_000_000L, take(queue, room = 8 * chunk))
+    assertEquals(listOf(4) to 1_089_833L, take(queue, room = 8 * chunk), "4.5 ms late: its own stamp")
+    assertEquals(listOf(5) to 1_106_666L, take(queue, room = 8 * chunk), "4.5 ms early: its own stamp")
+  }
+
+  /**
+   * Review N74 I2: what the device round reads. Chunks 1 000 000 and 1 021 333 follow on; 1 047 666 misses its place
+   * (1 042 666) by 5 000 us, near; 1 069 000 follows 1 047 666 (1 us off); 1 150 000 misses 1 090 332 by 59 668 us, a
+   * gap. Three takes, five reads, at most two in a take, one near refusal and one gap refusal, the worst 59 668 us; said
+   * at most once a minute, the first call starting the minute.
+   */
+  @Test
+  fun `the takes are counted for a report a minute - reads, the most in one take, and the refusals near and far`() {
+    val queue = queue()
+    listOf(1_000_000L, 1_021_333L, 1_047_666L, 1_069_000L, 1_150_000L).forEachIndexed { i, pts -> put(queue, i, pts) }
+    assertNull(queue.joinReport(nowMs = 0), "the minute starts")
+    assertEquals(listOf(0, 1) to 1_000_000L, take(queue, room = 8 * chunk))
+    assertEquals(listOf(2, 3) to 1_047_666L, take(queue, room = 8 * chunk))
+    assertEquals(listOf(4) to 1_150_000L, take(queue, room = 8 * chunk))
+    assertNull(queue.joinReport(nowMs = 59_999))
+    assertEquals(MicQueue.JoinReport(takes = 3, reads = 5, most = 2, refusedNear = 1, refusedGap = 1, worstMissUs = 59_668), queue.joinReport(nowMs = 60_000))
+    assertNull(queue.joinReport(nowMs = 60_001), "the next minute")
+    put(queue, 9, 2_000_000)
+    assertEquals(listOf(9) to 2_000_000L, take(queue, room = 8 * chunk))
+    assertNull(queue.joinReport(nowMs = 119_999))
+    assertEquals(MicQueue.JoinReport(takes = 1, reads = 1, most = 1, refusedNear = 0, refusedGap = 0, worstMissUs = 0), queue.joinReport(nowMs = 120_000))
+    assertNull(queue.joinReport(nowMs = 180_000), "no take in the minute: nothing to say")
+  }
+
+  /**
+   * Review N74 I2 (mutation A-11): a miss of up to 10 000 us is near, past it a gap. Each take starts at its own chunk
+   * and expects the next 21 333 us on: 1 031 333 misses 1 021 333 by 10 000 (near), 1 057 666 misses 1 052 666 by
+   * 5 000 (near), 1 089 000 misses 1 078 999 by 10 001 (a gap).
+   */
+  @Test
+  fun `a miss up to 10 ms is counted near, and past it a gap`() {
+    val queue = queue()
+    listOf(1_000_000L, 1_031_333L, 1_057_666L, 1_089_000L).forEachIndexed { i, pts -> put(queue, i, pts) }
+    assertNull(queue.joinFlush())
+    repeat(4) { i -> assertEquals(listOf(i), take(queue, room = 8 * chunk)?.first) }
+    assertEquals(MicQueue.JoinReport(takes = 4, reads = 4, most = 1, refusedNear = 2, refusedGap = 1, worstMissUs = 10_001), queue.joinFlush())
+  }
+
+  /** Review N74 I2: a stop says what the minute holds at once; the next minute starts at the next report's call. */
+  @Test
+  fun `a flush says what is held at once, and the next minute starts at the next call`() {
+    val queue = queue()
+    put(queue, 0, 1_000_000)
+    assertNull(queue.joinReport(nowMs = 0))
+    assertEquals(listOf(0) to 1_000_000L, take(queue, room = 8 * chunk))
+    assertEquals(MicQueue.JoinReport(takes = 1, reads = 1, most = 1, refusedNear = 0, refusedGap = 0, worstMissUs = 0), queue.joinFlush())
+    assertNull(queue.joinFlush(), "nothing held")
+    assertNull(queue.joinReport(nowMs = 10), "the minute starts again")
+    put(queue, 1, 2_000_000)
+    assertEquals(listOf(1) to 2_000_000L, take(queue, room = 8 * chunk))
+    assertNull(queue.joinReport(nowMs = 60_009))
+    assertEquals(MicQueue.JoinReport(takes = 1, reads = 1, most = 1, refusedNear = 0, refusedGap = 0, worstMissUs = 0), queue.joinReport(nowMs = 60_010))
+  }
+
+  /**
+   * Review N74 M6: a clear leaves the old chunks' bytes in their slots. A take that empties the ring stops there, though
+   * the slot after the last chunk holds one whose stamp would follow on.
+   */
+  @Test
+  fun `a take stops when the ring is empty, never at a cleared chunk that would follow on`() {
+    val queue = queue()
+    put(queue, 0, 1_000_000)
+    put(queue, 1, 1_021_333)
+    queue.clear()
+    put(queue, 5, 1_000_000)
+    assertEquals(listOf(5) to 1_000_000L, take(queue, room = 8 * chunk))
+  }
+
   @Test
   fun `an empty take after a joined one waits as before, and a clear ends the backlog`() {
     val queue = queue()

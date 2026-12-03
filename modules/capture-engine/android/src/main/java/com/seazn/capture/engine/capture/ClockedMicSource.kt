@@ -60,6 +60,9 @@ class ClockedMicSource private constructor(private val line: (RecordEntry) -> Un
   @Volatile private var queue: MicQueue? = null
   private val readers = MicReaders()
 
+  /** The first take after a start says the codec's input buffer (review N74 I2); the encoder's thread clears it. */
+  @Volatile private var capacityToSay = false
+
   /** The recording's session while one is configured, else null: MicWatch's, N8's and speech processing's. */
   @Volatile var sessionId: Int? = null
     private set
@@ -98,6 +101,7 @@ class ClockedMicSource private constructor(private val line: (RecordEntry) -> Un
     val queue = checkNotNull(queue) { "Audio source is not initialized" }
     if (!readers.mayStart(MicPlan.START_JOIN_MS)) throw IllegalStateException("The previous microphone reader is still reading")
     val epoch = queue.clear()
+    capacityToSay = true
     clock.restart() // AudioRecord.start counts its frames from zero again (AOSP AudioRecord.cpp, start())
     held.startRecording()
     val reading = MicReading(Recording(held), plan, clock, queue, epoch)
@@ -139,6 +143,11 @@ class ClockedMicSource private constructor(private val line: (RecordEntry) -> Un
     val clock = checkNotNull(clock) { "Audio source is not initialized" }
     clock.countLost(queue.takeOverflows())
     clock.gapReport(SystemClock.elapsedRealtime())?.let(::reportGaps)
+    queue.joinReport(SystemClock.elapsedRealtime())?.let(::reportJoins)
+    if (capacityToSay) {
+      capacityToSay = false // review N74 I2: once a start, what the codec granted against what was asked
+      Logger.w(TAG, "Audio input buffer: ${buffer.capacity()} bytes, asked ${plan.readBytes * MicPlan.INPUT_READS}")
+    }
     queue.take(buffer, plan.waitNanos, plan.startWaitNanos)?.let { return it }
     reading.thrown?.let {
       restartOnce(it)
@@ -171,7 +180,16 @@ class ClockedMicSource private constructor(private val line: (RecordEntry) -> Un
     val clock = clock ?: return
     queue?.let { clock.countLost(it.takeOverflows()) }
     clock.flush(SystemClock.elapsedRealtime())?.let(::reportGaps)
+    queue?.joinFlush()?.let(::reportJoins)
   }
+
+  /** Review N74 I2: counts only, a line a minute at most and one at a stop. */
+  private fun reportJoins(report: MicQueue.JoinReport) =
+    Logger.w(
+      TAG,
+      "Audio takes: ${report.takes} takes, ${report.reads} reads, mean ${"%.1f".format(report.reads.toDouble() / report.takes)}, " +
+        "most ${report.most}; refused near ${report.refusedNear}, gap ${report.refusedGap}, worst miss ${report.worstMissUs} us",
+    )
 
   private fun reportGaps(report: AudioClock.GapReport) =
     line(RecordEntry("audio-gap", listOf("ms" to report.filledMs, "count" to report.count, "lost" to report.lost, "dropped" to report.dropped)))

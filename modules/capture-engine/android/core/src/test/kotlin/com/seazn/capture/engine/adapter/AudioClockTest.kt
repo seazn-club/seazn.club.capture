@@ -72,12 +72,19 @@ class AudioClockTest {
     assertEquals(1_020_000L, real(clock.next(ms20, Stamp(900_000_000, 2_880))), "before it")
   }
 
+  /**
+   * A stamp inside the previous buffer, after the previous stamp, stands, so a fast mic clock never pushes audio ahead;
+   * since N74 (review I1) only past [AudioClock.FOLLOW_ON_US]: 1 ms short continues from the previous end, which is
+   * jitter, and 5 ms short stands.
+   */
   @Test
-  fun `a stamp inside the previous buffer is kept, so a fast mic clock never pushes audio ahead`() {
+  fun `a stamp inside the previous buffer is kept past 4 ms, so a fast mic clock never pushes audio ahead further`() {
     val clock = clock()
     assertEquals(980_000L, real(clock.next(ms20, Stamp(1_000_000_000, 960))))
-    // 1 ms short of the previous end: after the previous stamp, so it stands.
-    assertEquals(999_000L, real(clock.next(ms20, Stamp(1_019_000_000, 1_920))))
+    assertEquals(1_000_000L, real(clock.next(ms20, Stamp(1_019_000_000, 1_920))), "999 000: 1 ms short, continues")
+    val other = clock()
+    assertEquals(980_000L, real(other.next(ms20, Stamp(1_000_000_000, 960))))
+    assertEquals(995_000L, real(other.next(ms20, Stamp(1_015_000_000, 1_920))), "5 ms short of 1 000 000: stands")
   }
 
   @Test
@@ -270,6 +277,39 @@ class AudioClockTest {
     assertEquals(GapReport(filledMs = 0, count = 0, lost = 1), clock.flush(20_000))
     clock.countLost(0)
     assertNull(clock.flush(30_000), "none is nothing to say")
+  }
+
+  /**
+   * Review N74 I1: a read stamped from its own timestamp within [AudioClock.FOLLOW_ON_US] (4 ms) of the previous end,
+   * either side, continues from it, so the encoder sees audio that follows on; past it, the read keeps its own stamp.
+   * 1 024-frame reads, each timestamp's newest frame the read's last: `t_first = nanoTime - 21 333 333 ns`; the ends
+   * from one anchor are 21 333 us apart (1 021 333, 1 042 666, 1 064 000, 1 085 333).
+   */
+  @Test
+  fun `N74 a stamp within 4 ms of the previous end continues from it, and one past 4 ms keeps its own`() {
+    val clock = clock(bufferBytes = 24_000 * 4)
+    fun at(nanoTime: Long, k: Int) = real(clock.next(4_096, Stamp(nanoTime, framePosition = (k + 1) * 1_024L)))
+    assertEquals(1_000_000L, at(1_021_333_333, 0))
+    assertEquals(1_021_333L, at(1_044_166_333, 1), "1 022 833: 1.5 ms late")
+    assertEquals(1_042_666L, at(1_062_499_333, 2), "1 041 166: 1.5 ms early, still after the previous stamp")
+    assertEquals(1_064_000L, at(1_089_333_333, 3), "1 068 000: 4 ms late, the bound")
+    assertEquals(1_089_833L, at(1_111_166_333, 4), "1 089 833: 4.5 ms past 1 085 333, its own")
+    assertEquals(1_106_666L, at(1_127_999_333, 5), "1 106 666: 4.5 ms before 1 111 166, its own")
+  }
+
+  /**
+   * Review N74 I1: continuing never lets the stamps drift from the mic's clock by more than the bound. The real reads
+   * come 22 833 us apart, 1.5 ms more than their length: the second is 1.5 ms late and continues, the third is then 3 ms
+   * late and continues, the fourth 4.499 ms late and keeps its own, 1 068 499.
+   */
+  @Test
+  fun `N74 a steady drift is followed back to the real stamp once it passes 4 ms`() {
+    val clock = clock(bufferBytes = 24_000 * 4)
+    fun at(nanoTime: Long, k: Int) = real(clock.next(4_096, Stamp(nanoTime, framePosition = (k + 1) * 1_024L)))
+    assertEquals(1_000_000L, at(1_021_333_333, 0))
+    assertEquals(1_021_333L, at(1_044_166_333, 1), "real 1 022 833")
+    assertEquals(1_042_666L, at(1_066_999_333, 2), "real 1 045 666")
+    assertEquals(1_068_499L, at(1_089_832_333, 3), "real 1 068 499, 4 499 us past 1 064 000")
   }
 
   private companion object {

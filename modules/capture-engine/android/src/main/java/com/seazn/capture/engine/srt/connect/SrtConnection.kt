@@ -37,8 +37,12 @@ class SrtConnection(
   /** The attempt whose socket connected, while it is held: a send names it. */
   @Volatile private var attempt: Int? = null
 
-  /** N75: the attempt whose socket a drain holds: its end, when it comes, is not this connection's. */
-  @Volatile private var letGone: Int? = null
+  /**
+   * N75: the attempts whose sockets a drain held: their ends, when they come, are not this connection's. Every one, since
+   * a second Stop may come within the first's drain (review N74 M1); an id is never used again in a sink's life
+   * (`Ids` carries across pairings), and one is kept a broadcast.
+   */
+  private val letGone: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
   /** The sink is closing the socket it held: a send failing from here on is that close's, never a cut. */
   @Volatile private var closing = false
@@ -123,18 +127,25 @@ class SrtConnection(
   }
 
   /**
-   * N75: a broadcast's Stop hands the socket held to a drain ([SrtDrain]), which closes it later: the connection is
-   * closed now as [closed] closes it, the requested drop said at once as the socket's own end would say it, and that
-   * socket's real end, when the drain closes it, is no longer this connection's (it may hold the next attempt by then).
+   * N75: the sink lets go of the socket it held. Asked to [drain] (a broadcast's Stop or End), with a socket held whose
+   * end has not come, it answers true and the caller drains it ([SrtDrain]) and closes it later: the connection is closed
+   * now as [closed] closes it, the requested drop said at once as the socket's own end would say it, and that socket's
+   * real end, when the drain closes it, is no longer this connection's (it may hold the next attempt by then). Otherwise
+   * [close] closes it at once, and false.
    */
-  fun letGo() {
+  fun release(drain: Boolean, socketHeld: Boolean, close: () -> Unit): Boolean {
+    if (!drain || !socketHeld || ended != null) {
+      closed(close)
+      return false
+    }
     val id = attempt
     closed { if (id != null) end(id, null) }
-    letGone = id
+    if (id != null) letGone += id
+    return true
   }
 
   private fun end(attemptId: Int, cause: Throwable?) {
-    if (attemptId == letGone) return // N75: a drained socket's late end
+    if (attemptId in letGone) return // N75: a drained socket's late end
     if (ended == null) ended = cause
     open.value = false
     writeHeldDrops()

@@ -154,9 +154,8 @@ class SeaznSrtSink(
     padTally.closed()
     pcr.closed()
     val held = socket
-    val draining = drainNext && held != null && connection.ended == null
+    val draining = connection.release(drainNext, held != null) { held?.close() }
     drainNext = false
-    if (draining) connection.letGo() else connection.closed { held?.close() }
     socket = null
     attemptId = null
     if (draining) drains.launch { drainThenClose(checkNotNull(held)) }

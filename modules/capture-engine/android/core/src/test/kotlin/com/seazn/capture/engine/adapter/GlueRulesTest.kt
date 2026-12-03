@@ -1338,6 +1338,17 @@ class GlueRulesTest {
     assertTrue("queue.take(buffer, plan.waitNanos, plan.startWaitNanos)" in fill, "the codec's whole buffer goes to the take: $fill")
   }
 
+  /** N74 B: the media looper's priority is read and set again on the looper itself at every streamer's build (KeptPriorityTest). */
+  @Test
+  fun `N74 B media-default is kept at video priority at each build`() {
+    val looper = code(glue("LooperDispatchers.kt"))
+    assertTrue(".apply { start() }.also { shared = it }).looper.also(::keepPriority)" in looper, "each mediaLooper() call, so each build")
+    val keep = body(looper, "private fun keepPriority(")
+    assertTrue("Handler(looper).post {" in keep, "on the looper's own thread: $keep")
+    assertTrue("KeptPriority.keep(Process.THREAD_PRIORITY_VIDEO, { Process.getThreadPriority(Process.myTid()) }, Process::setThreadPriority)" in keep, keep)
+    assertTrue("Logger.w(" in keep, "what was found is said")
+  }
+
   /**
    * N72, review 2 I1 and its re-review: the preview view's late `setPreview` then `startPreview` on a released StreamPack
    * 3.2.1 camera (its size change or return to visible before the rebind) adds the output again, and `addTarget` rebuilds

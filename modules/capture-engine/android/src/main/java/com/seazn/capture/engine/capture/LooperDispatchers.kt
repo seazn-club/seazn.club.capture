@@ -4,6 +4,8 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.os.Process
+import com.seazn.capture.engine.adapter.KeptPriority
+import io.github.thibaultbee.streampack.core.logger.Logger
 import io.github.thibaultbee.streampack.core.pipelines.DispatcherProvider
 import io.github.thibaultbee.streampack.core.pipelines.IDispatcherProvider
 import kotlin.coroutines.CoroutineContext
@@ -88,6 +90,18 @@ class LooperDispatchers(
 
     @Synchronized
     fun mediaLooper(): Looper =
-      (shared ?: HandlerThread(DEFAULT_THREAD, Process.THREAD_PRIORITY_VIDEO).apply { start() }.also { shared = it }).looper
+      (shared ?: HandlerThread(DEFAULT_THREAD, Process.THREAD_PRIORITY_VIDEO).apply { start() }.also { shared = it }).looper.also(::keepPriority)
+
+    /**
+     * N74 B: R-ZEE5's trace found the thread at nice 0 throughout, not video. Each streamer's build, on the thread itself:
+     * read, set again when moved, and said as a `vendor-log` line (KeptPriority), which the next device round reads.
+     */
+    private fun keepPriority(looper: Looper) {
+      Handler(looper).post {
+        KeptPriority.keep(Process.THREAD_PRIORITY_VIDEO, { Process.getThreadPriority(Process.myTid()) }, Process::setThreadPriority) { found ->
+          Logger.w(DEFAULT_THREAD, "media-default was at priority $found, not ${Process.THREAD_PRIORITY_VIDEO}; set again")
+        }
+      }
+    }
   }
 }

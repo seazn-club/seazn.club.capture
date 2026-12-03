@@ -141,7 +141,11 @@ class FakeParts : CaptureParts {
   /** Review minor 5: how long a confirmed gate took, in ms; null as a stop with nothing gated. */
   var gateMs: Long? = null
 
-  override suspend fun stop(): StopGate {
+  /** N75: each stop's drain, in order. */
+  val drains = mutableListOf<Boolean>()
+
+  override suspend fun stop(drain: Boolean): StopGate {
+    drains += drain
     log += "stop ${publishing ?: "-"}"
     delay(STEP_MS)
     close()

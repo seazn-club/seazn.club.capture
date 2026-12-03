@@ -409,13 +409,15 @@ class StreamerAdapter(
       return true
     }
 
-    override suspend fun stop(): StopGate {
+    override suspend fun stop(drain: Boolean): StopGate {
+      sink.drainNextClose(drain) // N75: a broadcast's Stop or End drains the SRT socket its close closes
       rtmps.end()
       dump?.stopped()
       val held = current.value ?: return StopGate.UNGATED
       val gate = gateEncoder(held)
       quietly("stop") { held.stopStream() }
       quietly("close") { held.close() }
+      sink.drainNextClose(false) // an RTMPS close never reached the sink: the flag is never left for a later close
       vendorFlush() // re-review m2: the broadcast's held vendor lines, counted as its own
       // Review minor 2: read after the stop and the close, not at the confirm's bound: a GL thread that was slow has run
       // the no-op by now, and only a stuck one has not.

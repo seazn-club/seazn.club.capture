@@ -35,8 +35,12 @@ interface CaptureParts {
   /** Opens the endpoint and starts the stream. False when the target does not plan; a throw is the connect's failure. */
   suspend fun start(connect: Command.Connect): Boolean
 
-  /** Stops the stream and closes the endpoint. A call's failure is recorded, never thrown. N64 (b): its encoder gate. */
-  suspend fun stop(): StopGate
+  /**
+   * Stops the stream and closes the endpoint. A call's failure is recorded, never thrown. N64 (b): its encoder gate.
+   * N75: [drain] for a broadcast's Stop or End: the SRT socket is closed once its send buffer empties, at most 2 s
+   * later, off the caller; a reconnect's or a replaced attempt's close is at once.
+   */
+  suspend fun stop(drain: Boolean): StopGate
 
   /** Returns once the held endpoint has closed. */
   suspend fun endpointClosed()

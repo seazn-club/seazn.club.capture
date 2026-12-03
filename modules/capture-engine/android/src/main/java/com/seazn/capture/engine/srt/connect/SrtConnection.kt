@@ -37,6 +37,9 @@ class SrtConnection(
   /** The attempt whose socket connected, while it is held: a send names it. */
   @Volatile private var attempt: Int? = null
 
+  /** N75: the attempt whose socket a drain holds: its end, when it comes, is not this connection's. */
+  @Volatile private var letGone: Int? = null
+
   /** The sink is closing the socket it held: a send failing from here on is that close's, never a cut. */
   @Volatile private var closing = false
 
@@ -119,7 +122,19 @@ class SrtConnection(
     }
   }
 
+  /**
+   * N75: a broadcast's Stop hands the socket held to a drain ([SrtDrain]), which closes it later: the connection is
+   * closed now as [closed] closes it, the requested drop said at once as the socket's own end would say it, and that
+   * socket's real end, when the drain closes it, is no longer this connection's (it may hold the next attempt by then).
+   */
+  fun letGo() {
+    val id = attempt
+    closed { if (id != null) end(id, null) }
+    letGone = id
+  }
+
   private fun end(attemptId: Int, cause: Throwable?) {
+    if (attemptId == letGone) return // N75: a drained socket's late end
     if (ended == null) ended = cause
     open.value = false
     writeHeldDrops()

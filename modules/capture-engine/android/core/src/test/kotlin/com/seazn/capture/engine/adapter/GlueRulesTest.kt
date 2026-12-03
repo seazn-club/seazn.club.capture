@@ -1084,7 +1084,7 @@ class GlueRulesTest {
     assertTrue(start.indexOf("rtmps.end()") in srt until rtmp, "an SRT start ends any RTMPS reading: $start")
     val begun = start.indexOf("rtmps.begin(connect.attemptId)")
     assertTrue(begun > rtmp && begun < start.indexOf("held.startStream(target.url"), "begun before the RTMPS start: $start")
-    for (signature in listOf("override suspend fun stop()", "override suspend fun release()")) {
+    for (signature in listOf("override suspend fun stop(drain: Boolean)", "override suspend fun release()")) {
       assertTrue("rtmps.end()" in body(adapter, signature), "$signature ends it")
     }
     val factory = glue("CaptureEndpointFactory.kt")
@@ -1106,7 +1106,7 @@ class GlueRulesTest {
     assertEquals(emptyList(), Regex("""\.send\(""").findAll(sink).map { it.value }.toList(), "srtdroid's suspend send blocks the encoder (#302)")
     assertTrue("stats.pktSndDropTotal.toLong() + connection.sendDropped" in sink, "the full-buffer drops reach the link's sender drops")
     assertTrue("SrtConnection(signals, report, line, SystemClock::elapsedRealtime)" in sink, "the connection's lines and monotonic clock")
-    assertTrue("connection.closed { socket?.close() }" in sink, "the sink's close is marked, so a send failing on it is no cut")
+    assertTrue("connection.closed { held?.close() }" in sink, "the sink's close is marked, so a send failing on it is no cut")
     assertTrue(
       "signals, calls.report, calls.line)" in glue("StreamerAdapter.kt").substringAfter("SeaznSrtSink("),
       "the adapter hands the sink the record's line",
@@ -1350,6 +1350,27 @@ class GlueRulesTest {
   }
 
   /**
+   * N75: a broadcast's Stop or End (CaptureRun's `stopBroadcast`, CaptureRunAttemptTest) drains the SRT socket its close
+   * closes, on the sink's own IO threads, never main or the media looper; every other close is at once, and the flag
+   * never outlives the stop that set it (an RTMPS close never reaches the sink).
+   */
+  @Test
+  fun `N75 only a broadcast's end drains the SRT socket, off the caller`() {
+    val stop = body(code(glue("StreamerAdapter.kt")), "override suspend fun stop(drain: Boolean)")
+    val set = stop.indexOf("sink.drainNextClose(drain)")
+    val close = stop.indexOf("quietly(\"close\") { held.close() }")
+    val reset = stop.indexOf("sink.drainNextClose(false)")
+    assertTrue(set in 0 until close && close < reset, "set before the close, cleared after it: $stop")
+    val sink = code(glue("SeaznSrtSink.kt"))
+    val closing = body(sink, "override suspend fun close()")
+    assertTrue("val draining = drainNext && held != null && connection.ended == null" in closing, "a live socket only: $closing")
+    assertTrue("drainNext = false" in closing && "if (draining) connection.letGo() else connection.closed { held?.close() }" in closing, closing)
+    assertTrue("if (draining) drains.launch { drainThenClose(checkNotNull(held)) }" in closing, "not awaited")
+    assertTrue("private val drains = CoroutineScope(dispatcher + SupervisorJob())" in sink, "the sink's IO pool (srt-io)")
+    assertTrue("held.close()" in body(sink, "private suspend fun drainThenClose("), "closed once drained or at the bound")
+  }
+
+  /**
    * N72, review 2 I1 and its re-review: the preview view's late `setPreview` then `startPreview` on a released StreamPack
    * 3.2.1 camera (its size change or return to visible before the rebind) adds the output again, and `addTarget` rebuilds
    * the device controller and opens the camera, the new streamer's id. The release retires the camera before any StreamPack call on the streamer, and every call the
@@ -1465,7 +1486,7 @@ class GlueRulesTest {
     assertTrue("val again = readers.restart { MicReading(Recording(held), plan, clock, queue, queue.epoch()) } ?: return" in restart, "the core's once-a-start rule decides")
     assertTrue(restart.indexOf("Thread({ readAtAudioPriority(again) }, THREAD_NAME).start()") < restart.indexOf("Logger.w(TAG,"), "run as the first is, then said")
     val adapter = code(glue("StreamerAdapter.kt"))
-    assertTrue(body(adapter, "override suspend fun stop()").let { it.indexOf("held.close()") < it.indexOf("vendorFlush()") }, "re-review m2: a stop says the broadcast's held vendor lines")
+    assertTrue(body(adapter, "override suspend fun stop(drain: Boolean)").let { it.indexOf("held.close()") < it.indexOf("vendorFlush()") }, "re-review m2: a stop says the broadcast's held vendor lines")
     assertTrue(body(adapter, "override suspend fun release()").let { it.indexOf("held.release()") < it.indexOf("vendorFlush()") }, "and a release")
     assertTrue("busyOpens, overlay, vendor::flush)" in code(glue("EngineHost.kt")), "the one VendorLines' flush")
     assertFalse("SilenceQueue" in mic, "the order moved into MicQueue")

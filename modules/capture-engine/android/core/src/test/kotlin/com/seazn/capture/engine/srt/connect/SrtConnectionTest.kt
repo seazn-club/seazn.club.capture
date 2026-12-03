@@ -100,10 +100,19 @@ class SrtConnectionTest {
       return true
     }
 
-    override suspend fun stop(): StopGate {
-      connection.closed { socket?.close() }
+    /** N75: the sockets a Stop's drain holds, closed when the test says. */
+    val draining = mutableListOf<FakeSocket>()
+
+    override suspend fun stop(drain: Boolean): StopGate {
+      val held = socket
+      if (drain && held != null) {
+        connection.letGo()
+        draining += held
+      } else {
+        connection.closed { socket?.close() }
+      }
       socket = null
-      return fake.stop()
+      return fake.stop(drain)
     }
 
     override suspend fun endpointClosed() {
@@ -401,6 +410,29 @@ class SrtConnectionTest {
       does(s, Command.Disconnect(1), connect(2))
       assertFailsWith<IllegalStateException> { sendNow(s.connection) { payload } }
       assertEquals(listOf("Connected 1", "Dropped 1 REQUESTED", "ConnectFailed 2 REFUSED"), s.told.reports.map(::named), "a refused connect holds no attempt to send on")
+    }
+
+  /**
+   * N75: a Stop hands its socket to a drain, which closes it up to 2 s later. The requested drop is said at the Stop, as
+   * the close said it; the socket's real end, after the next broadcast has connected, touches nothing of the new one.
+   */
+  @Test
+  fun `N75 a drained socket's late end is not the next attempt's`() =
+    runTest {
+      val first = FakeSocket()
+      val second = FakeSocket()
+      val s = scene(first, second)
+      does(s, connect(1), Command.StopBroadcast)
+      assertEquals(listOf("Connected 1", "Dropped 1 REQUESTED"), s.told.reports.map(::named), "said at the Stop")
+      assertEquals(0, first.closes, "the drain holds it")
+      assertFalse(s.connection.isOpen.value)
+      does(s, connect(2))
+      first.farEndCloses(SocketException(broken)) // the drain's close, or the far end, after the next connect
+      advanceUntilIdle()
+      assertEquals(listOf("Connected 1", "Dropped 1 REQUESTED", "Connected 2"), s.told.reports.map(::named), "no second drop, none for 2")
+      assertTrue(s.connection.isOpen.value, "attempt 2 still open")
+      assertNull(s.connection.ended)
+      assertEquals(payload, sendNow(s.connection) { payload }, "and sends")
     }
 
   private fun named(input: Input): String =

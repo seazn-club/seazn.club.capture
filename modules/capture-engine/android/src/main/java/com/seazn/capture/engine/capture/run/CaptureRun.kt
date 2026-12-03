@@ -878,9 +878,9 @@ class CaptureRun(
   }
 
   /** The stop's encoder gate ([CaptureParts.stop]): unconfirmed when the GL thread is stuck. */
-  private suspend fun stopHeld(id: Int, rebuildStuck: Boolean = true): StopGate {
+  private suspend fun stopHeld(id: Int, rebuildStuck: Boolean = true, drain: Boolean = false): StopGate {
     letGo(id)
-    return stopParts(rebuildStuck)
+    return stopParts(rebuildStuck, drain)
   }
 
   /**
@@ -890,8 +890,8 @@ class CaptureRun(
    * with nothing on air, and the next broadcast (a court's next match) or attempt gets a new GL thread. A reconnect
    * passes [rebuildStuck] false and rebuilds by its own rule; an End too, since its release follows.
    */
-  private suspend fun stopParts(rebuildStuck: Boolean = true): StopGate {
-    val gate = parts.stop()
+  private suspend fun stopParts(rebuildStuck: Boolean = true, drain: Boolean = false): StopGate {
+    val gate = parts.stop(drain)
     if (rebuildStuck && !gate.confirmed) rebuild("gate-timeout")
     return gate
   }
@@ -945,7 +945,7 @@ class CaptureRun(
    * release follows, so a stuck stop rebuilds nothing ([stopParts]).
    */
   private suspend fun stopBroadcast(ending: Boolean = false) {
-    attempt?.let { stopHeld(it, rebuildStuck = !ending) }
+    attempt?.let { stopHeld(it, rebuildStuck = !ending, drain = true) } // N75: the broadcast's last packets leave
     framing.grounded()
     cameras.offAir()
     parts.afterBroadcast()

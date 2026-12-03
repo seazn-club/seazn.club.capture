@@ -28,6 +28,7 @@ import com.seazn.capture.engine.net.HostLookup
 import com.seazn.capture.engine.srt.connect.MediaTally
 import com.seazn.capture.engine.srt.connect.SrtBind
 import com.seazn.capture.engine.srt.connect.SrtConnection
+import com.seazn.capture.engine.srt.connect.SrtDrain
 import com.seazn.capture.engine.srt.connect.SrtSocketPort
 import com.seazn.capture.engine.srt.connect.SrtStartGate
 import com.seazn.capture.engine.srt.connect.TsPadTally
@@ -45,9 +46,14 @@ import io.github.thibaultbee.streampack.core.elements.endpoints.composites.data.
 import io.github.thibaultbee.streampack.core.elements.endpoints.composites.data.SrtPacket
 import io.github.thibaultbee.streampack.core.elements.endpoints.composites.sinks.AbstractSink
 import io.github.thibaultbee.streampack.core.elements.endpoints.composites.sinks.SinkConfiguration
+import io.github.thibaultbee.streampack.core.logger.Logger
 import android.os.SystemClock
 import java.net.InetSocketAddress
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -81,6 +87,10 @@ class SeaznSrtSink(
   private val pcr = TsPcrRewriter(line) // N63: each PCR its frame's DTS less 700 ms; one ts-pcr line per connection
   private val media = MediaTally() // N65: the muxer's bytes per connection, before the gate and SRT
   override val isOpenFlow = connection.isOpen
+  private val drain = SrtDrain(SystemClock::elapsedRealtime) { ms -> delay(ms) } // N75
+  private val drains = CoroutineScope(dispatcher + SupervisorJob())
+
+  @Volatile private var drainNext = false
 
   @Volatile private var socket: CoroutineSrtSocket? = null
 
@@ -143,9 +153,29 @@ class SeaznSrtSink(
     startGate.closed()
     padTally.closed()
     pcr.closed()
-    connection.closed { socket?.close() }
+    val held = socket
+    val draining = drainNext && held != null && connection.ended == null
+    drainNext = false
+    if (draining) connection.letGo() else connection.closed { held?.close() }
     socket = null
     attemptId = null
+    if (draining) drains.launch { drainThenClose(checkNotNull(held)) }
+  }
+
+  /** N75: whether the next close is a broadcast's Stop or End, whose socket is drained before it closes ([SrtDrain]). */
+  fun drainNextClose(on: Boolean) {
+    drainNext = on
+  }
+
+  /** N75: off the caller, on the sink's own IO threads; a buffer left at the bound is said as a `vendor-log` line. */
+  private suspend fun drainThenClose(held: CoroutineSrtSocket) {
+    val outcome = drain.drain { held.bistats(clear = false, instantaneous = true).byteSndBuf.toLong().takeIf { it >= 0 } }
+    try {
+      held.close()
+    } catch (e: Exception) {
+      Logger.w(TAG, "A drained socket's close failed: ${e.javaClass.simpleName}")
+    }
+    if (!outcome.drained) Logger.w(TAG, "SRT send buffer not drained after ${outcome.ms} ms: ${outcome.leftBytes ?: "unknown"} bytes")
   }
 
   /** N57: [PaddedTsEndpoint][com.seazn.capture.engine.endpoints.PaddedTsEndpoint] padded a frame of this connection. */
@@ -229,6 +259,7 @@ class SeaznSrtSink(
   }
 
   companion object {
+    private const val TAG = "SeaznSrtSink"
     private const val PAYLOAD_SIZE = 1316
   }
 }

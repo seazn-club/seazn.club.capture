@@ -3,6 +3,10 @@ package com.seazn.capture.engine.capture.run
 import com.seazn.capture.engine.adapter.AttemptSignals
 import com.seazn.capture.engine.adapter.CameraAvailability
 import com.seazn.capture.engine.adapter.EncoderKeys
+import com.seazn.capture.engine.adapter.KeyFrameCause
+import com.seazn.capture.engine.adapter.KeyFrameSpacing
+import com.seazn.capture.engine.adapter.KeyFrameState
+import com.seazn.capture.engine.adapter.KeyFrames
 import com.seazn.capture.engine.adapter.PermanentPlatformFailure
 import com.seazn.capture.engine.adapter.StartEnd
 import com.seazn.capture.engine.core.Antibanding
@@ -19,6 +23,7 @@ import com.seazn.capture.engine.core.SpeechProcessing
 import com.seazn.capture.engine.core.SpeechState
 import com.seazn.capture.engine.core.Stabilisation
 import com.seazn.capture.engine.core.Stabiliser
+import com.seazn.capture.engine.core.Transition
 import com.seazn.capture.engine.core.Tuning
 import java.io.IOException
 import java.util.concurrent.TimeoutException
@@ -151,6 +156,9 @@ class CaptureRun(
   private val pinches = PinchBuffer()
   private val drags = DragBuffer()
 
+  /** N76: the edge keyframes' spacing, on the queue. */
+  private val edgeSpacing = KeyFrameSpacing()
+
   fun open(asked: PairRequest) = serial.submit { opened(asked) }
 
   /** Re-review 2 (R2-M2 ruling): the unpair never waits behind a probe ([abandonProbe]). */
@@ -178,6 +186,24 @@ class CaptureRun(
   fun foreground() {
     serial.submit { rearm() }
     returns.trySend(Unit)
+  }
+
+  /**
+   * N76: a lock, a wake or a focus change (the core's [Transition], heard by the glue as it tells the machine), any thread.
+   * On air, a keyframe is asked: at once for a lost focus or a screen going off, [KeyFrames.RESUME_AFTER_MS] later for a
+   * return, when the attempt is still held then ([edgeKeyFrame]).
+   */
+  fun transitioned(transition: Transition) {
+    for ((cause, afterMs) in KeyFrames.asks(transition)) {
+      if (afterMs == 0L) {
+        serial.submit { edgeKeyFrame(cause) }
+        continue
+      }
+      scope.launch {
+        delay(afterMs)
+        serial.submit { edgeKeyFrame(cause) }
+      }
+    }
   }
 
   /**
@@ -878,9 +904,9 @@ class CaptureRun(
   }
 
   /** The stop's encoder gate ([CaptureParts.stop]): unconfirmed when the GL thread is stuck. */
-  private suspend fun stopHeld(id: Int, rebuildStuck: Boolean = true): StopGate {
+  private suspend fun stopHeld(id: Int, rebuildStuck: Boolean = true, drain: Boolean = false, end: (RecordEntry) -> Unit = calls.endWriter()): StopGate {
     letGo(id)
-    return stopParts(rebuildStuck)
+    return stopParts(rebuildStuck, drain, end)
   }
 
   /**
@@ -890,8 +916,8 @@ class CaptureRun(
    * with nothing on air, and the next broadcast (a court's next match) or attempt gets a new GL thread. A reconnect
    * passes [rebuildStuck] false and rebuilds by its own rule; an End too, since its release follows.
    */
-  private suspend fun stopParts(rebuildStuck: Boolean = true): StopGate {
-    val gate = parts.stop()
+  private suspend fun stopParts(rebuildStuck: Boolean = true, drain: Boolean = false, end: (RecordEntry) -> Unit = calls.endWriter()): StopGate {
+    val gate = parts.stop(drain, end)
     if (rebuildStuck && !gate.confirmed) rebuild("gate-timeout")
     return gate
   }
@@ -945,10 +971,45 @@ class CaptureRun(
    * release follows, so a stuck stop rebuilds nothing ([stopParts]).
    */
   private suspend fun stopBroadcast(ending: Boolean = false) {
-    attempt?.let { stopHeld(it, rebuildStuck = !ending) }
+    attempt?.let {
+      val end = calls.endWriter() // N76 review M2: every line of this stop names the broadcast held as it began
+      asked(it) // N76: its close during the keyframe's wait is asked for, no drop
+      stopKeyFrame(end)
+      stopHeld(it, rebuildStuck = !ending, drain = true, end = end) // N75: the broadcast's last packets leave
+    }
     framing.grounded()
     cameras.offAir()
     parts.afterBroadcast()
+  }
+
+  /**
+   * N76: before a broadcast's stop, a keyframe asked and waited for, at most [KeyFrames.STOP_WAIT_MS], so the broadcast's
+   * last GOP is whole at Cloudflare. Only the capture's queue waits: the machine's Stop has already moved on. Its line comes
+   * after the machine's `ended`, so it is a line about the broadcast ([CoreCalls.endLine]).
+   */
+  private suspend fun stopKeyFrame(end: (RecordEntry) -> Unit) {
+    val fromMs = monoMs()
+    val state = awaitKeyFrame(parts.askKeyFrame(), KeyFrames.STOP_WAIT_MS)
+    end(KeyFrames.entry(KeyFrameCause.STOP, state, monoMs() - fromMs))
+  }
+
+  /**
+   * N76: an edge's keyframe, on the queue, while an attempt is held and the last edge ask is [KeyFrames.MIN_GAP_MS] back.
+   * The ask is made here; it is watched for its line off the queue, which never waits for it.
+   */
+  private fun edgeKeyFrame(cause: KeyFrameCause) {
+    if (attempt == null) return
+    val fromMs = monoMs()
+    if (!edgeSpacing.admits(fromMs)) return
+    val end = calls.endWriter() // review M2: the broadcast on air at the ask, whenever its line comes
+    val mark = parts.askKeyFrame()
+    scope.launch { end(KeyFrames.entry(cause, awaitKeyFrame(mark, KeyFrames.EDGE_WAIT_MS), monoMs() - fromMs)) }
+  }
+
+  /** N76: what came of an ask whose [mark] the parts answered, watched at most [boundMs]. */
+  private suspend fun awaitKeyFrame(mark: Long?, boundMs: Long): KeyFrameState {
+    if (mark == null) return KeyFrameState.REFUSED
+    return if (withTimeoutOrNull(boundMs) { parts.keyFrameWritten(mark) } != null) KeyFrameState.WRITTEN else KeyFrameState.UNSEEN
   }
 
   companion object {

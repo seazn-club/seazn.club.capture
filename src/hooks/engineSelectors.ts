@@ -105,10 +105,6 @@ export const selectConfirmLate = (snapshot: EngineSnapshot): boolean => {
 export const selectBitrateKbps = (snapshot: EngineSnapshot) => snapshot.telemetry.bitrateKbps;
 export const selectAudioLevel = (snapshot: EngineSnapshot) => snapshot.telemetry.audioLevel;
 export const selectShed = (snapshot: EngineSnapshot) => snapshot.telemetry.shed;
-/** Native's word on whether the viewers' manifest has a window yet (`ok`, `stalled`, `unknown`): the viewer layer waits on it. */
-export const selectDelivery = (snapshot: EngineSnapshot) => snapshot.telemetry.delivery;
-export const selectPlaybackUrl = (snapshot: EngineSnapshot) =>
-  snapshot.broadcast?.playbackUrl ?? null;
 /** Pairing's label is empty until the claim is answered: read as none. */
 export const selectLabel = (snapshot: EngineSnapshot) =>
   snapshot.broadcast?.label || snapshot.pairing?.label || null;

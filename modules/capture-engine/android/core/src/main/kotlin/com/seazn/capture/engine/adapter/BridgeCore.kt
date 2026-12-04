@@ -26,6 +26,7 @@ import com.seazn.capture.engine.core.shown
 import com.seazn.capture.engine.core.UnpairReason
 import com.seazn.capture.engine.core.Unpaired
 import com.seazn.capture.engine.core.attemptInHand
+import com.seazn.capture.engine.core.heldSid
 import com.seazn.capture.engine.core.holdsBroadcast
 import com.seazn.capture.engine.core.holdsService
 import com.seazn.capture.engine.core.now
@@ -142,6 +143,12 @@ class BridgeCore(
 
   /** Spec 2026-11-25-zoom-and-metering §3: the last published phase held a broadcast ([broadcastHeld]). */
   @Volatile private var held = false
+
+  /** N76: the sid of the broadcast the last published phase held, kept once none is held, until the next ([endLine]). */
+  @Volatile private var lastSid: String? = null
+
+  /** N76 review M2: the pairing [lastSid] belongs to, by its request's identity; a new pair's is another. Publish only. */
+  private var sidPairing: PairRequest? = null
 
   /** Review Focus 2: an answer before the first tick, so a restarted JS never reads nothing; R6: a Forget's marker included. */
   @Volatile private var current: Map<String, Any?> = wire(Projection.snapshot(engine.phase, clock.now()), PlatformFacts())
@@ -367,6 +374,26 @@ class BridgeCore(
     engine.log(RecordEntry(kind, fields.map { (key, value) -> key to whole(value) }, kept))
   }
 
+  /**
+   * N76: a line about the broadcast held, or the last one held, from any thread: the capture's lines at a broadcast's end
+   * (its Stop's keyframe, the mic's last takes, the SRT drain), which come after the machine's `ended`, since its Stop is
+   * immediate. Capture-record's rule A2 files a line with no sid only inside a pairing window, which runs through `ended`,
+   * so Send record and the server dropped them all (R-60ES); written with the broadcast's sid, rule A1 files it by that sid
+   * whenever it comes. Before any broadcast it is a plain line. Review N76 M2: [sid] is taken at the event the line is
+   * about ([endSid], read by the capture when its Stop or edge began), never at the write, so a broadcast armed during an
+   * old one's tail (a Go live within its drain's 2 s) never lends its sid to the old one's lines.
+   */
+  fun endLine(entry: RecordEntry, sid: String? = lastSid) {
+    if (sid == null) return log(entry.level, entry.kind, entry.fields.toMap())
+    log(entry.level, entry.kind, entry.fields.toMap() + ("sid" to sid))
+  }
+
+  /**
+   * N76 review M2: the sid of the broadcast held, or of the last one held since this pairing began, for [endLine]; null
+   * before the pairing's first broadcast. A new pair clears it, so another code's broadcast is never named.
+   */
+  fun endSid(): String? = lastSid
+
   fun current(): Map<String, Any?> = current
 
   /**
@@ -590,8 +617,14 @@ class BridgeCore(
     // Device finding on PR #81: read before the overlay hands the route over, so the glue's reroute at a broadcast's
     // end reads it over and pays a hidden viewfinder's kept stop and reset (core KeptPreview).
     held = engine.phase.holdsBroadcast
+    val pairing = engine.phase.pairing?.request
+    if (pairing != null && pairing !== sidPairing) { // review N76 M2: a new pair names none of the last pairing's broadcasts
+      lastSid = null
+      sidPairing = pairing
+    }
+    engine.phase.heldSid?.let { lastSid = it } // N76
     // Stage A, Task 7: every publish feeds the overlay policy (a tick is one, twice a second), and its word goes up.
-    overlaid("publish") { overlay.publish(engine.phase, clock.monotonicMs()) }
+    overlaid("publish") { overlay.publish(engine.phase, clock.monotonicMs(), viewShown = viewfinder) }
     // Sponsor airtime: every publish, in every phase, ticks the proof policy and its queue (each tick is one, twice a
     // second), so a card's 60 s, a capture's 500 ms, a retry's wait and a proof's 30 min are each read within a tick.
     proofed("publish") { proofs.publish(engine.phase, machine.state, clock.monotonicMs(), clock.wallMs()) }

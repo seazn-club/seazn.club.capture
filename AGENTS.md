@@ -209,7 +209,7 @@ page in the main repo, not here. Do not grow the app to accommodate them.
   `scoringLink` answers a scoring credential: its URL is never in a snapshot,
   the record, a beat or a store, it goes to the one caller that asked, and its
   secret is masked in both records before the caller has it. On a court code
-  the answer may carry the match's label (the court's next called match, O10),
+  the answer may carry the match's label (the court's match in play, else its next called match, O10),
   shown on the panel and never written to the record; `no_match` is the
   seventh word. The third is `readRecord` (N53; owner, 2026-11-26): one call
   that resolves native's record file, both rotations, oldest line first, as
@@ -451,7 +451,8 @@ Three rules travel with these tokens:
   label). Under the label the strip has exactly one line, "one single line all
   the time" (owner, 2026-10-08), never two, cut with an ellipsis if it is wider than the strip's
   text (`layout.messageLines`; `stripTextFit.test.ts` measures every string in
-  four languages and pins the ones that are cut at 640 × 360). What the line
+  four languages and pins the ones that are cut at 640 × 360 as laid out, 229 dp
+  of text, not the unlaid 298: N35; device-measured 2026-12-02). What the line
   says is decided in two tiers (`LINE_TIER` in `statusKey.ts`, a table over
   every status key, owner 2026-10-08): a status line that needs action or
   reports a failure (a refusal, a start that cannot go ahead, trouble and its
@@ -484,9 +485,7 @@ Three rules travel with these tokens:
   728 × 328 in every state and language, the worst before-air state with 8 dp
   to spare at 332 and 4 at 328 (N35). Nothing is drawn over the
   camera box but the web's score page (§7), which native draws into the
-  preview itself, and, on the operator's tap, the Remote scoring panel and,
-  when it is built in, the _What viewers see_ video, one at a time (D2 §4.3; the view
-  is built and hidden, below). The panel (design follow-up
+  preview itself, and, on the operator's tap, the Remote scoring panel. The panel (design follow-up
   §10) is over the camera half, for at most 10 s, and it hides itself when the
   session enters trouble. Advisory text rides the status strip's one message line, over a
   routine status line only (an urgent one keeps the line). The
@@ -502,11 +501,9 @@ Three rules travel with these tokens:
   on air is Settings, Take photo, Remote scoring, and no cell flexes: the three
   buttons pack from the start, as the four do before air, and as the five do
   before air on a court code (Settings, Home, Take photo, Remote scoring and ⋯,
-  272 dp, inside the 278 the controls half gives). _What viewers see_ is
-  hidden (the owner's ruling, 2026-10-09, below); built in, it is a fourth cell
-  that ends the row and takes its remaining width, so Remote scoring is third
-  of four, and the controls half is still sized to hold it. The match label is
-  C2 (owner, 2026-10-08; D2 §4.4): one row a side, each with a 3 dp bar at its
+  272 dp, inside the 278 the controls half gives). The row once held a fourth
+  cell, _What viewers see_, which the owner removed (2026-12-02, below). The
+  match label is C2 (owner, 2026-10-08; D2 §4.4): one row a side, each with a 3 dp bar at its
   left edge, lime for the first side and lilac (`ink3`) for the second, then
   the side's names at one size (`label`, 22 dp a line), partners joined by
   " / ". Each side wraps to at most 2 lines (`layout.labelSideLines`) and ends
@@ -597,48 +594,13 @@ Three rules travel with these tokens:
   A tap on the preview sets focus and exposure there, on air too, since it never
   moves the frame (owner, 2026-11-24;
   `docs/specs/2026-11-25-zoom-and-metering.md`).
-- **What viewers see is built, and hidden** (the owner's ruling, 2026-10-09:
-  "keep all code and just hide button then when later stage like when org
-  reqeust we can implemnt"). One compile-time switch, `FEATURES.viewerCheck`
-  in `src/ui/features.ts`, is false, so the on-air row has no cell for it and
-  nothing of it mounts: no cell, cover, player or timers, and the record has
-  no `viewer.*` or `peek.*` lines. One switch changed in a commit, with no env
-  var, remote config, setting or runtime toggle, is the controller's ruling
-  implementing the owner's; how it is turned on for an organiser who asks is
-  the owner's call then. Its tests render it with the switch passed on, so everything
-  below stays tested. Built in, **it is a tap.** Its protection against a
-  billed preview left running is that it closes by itself 20 s after its first frame, or 3 s after
-  telling the operator there is no picture; a tap never extends it. It covers
-  the camera box only, and opening it takes the Remote scoring panel down (and
-  the reverse): one cover at a time. It closes and is disabled while the ladder
-  sheds (§8). While it shows it says "no scoreboard yet", which was true when
-  there was no compositor (D2 §4.3). With the phone hosting the score page
-  (§7) the delivered picture carries the score when the server says `phone`,
-  so the line is stale; it is rewritten when the view is turned on, and
-  nothing about it is decided now.
-  As built: a tap shows a 5 s countdown while the player loads; the first
-  frame starts the 20 s; no frame in the 5 s shows "Viewers don't have a
-  picture yet — try again shortly" for 3 s, then it closes (owner, 2026-10-08
-  and 2026-10-09, R2 and R10). So a tap costs at most 25 s of player time with
-  a picture, or 8 s without one. A tap on the box or its _Hide_ closes it at
-  once, and so does the broadcast leaving live or losing its playback URL
-  (D2 §4.3); so does a second tap on the cell (D2 §4.3's _rec_, R11). The
-  player gets one quiet retry at 2 s while it loads (D2 §4.3's _rec_, R11),
-  and one again after a picture: a retry while showing stays silent, the frame
-  holds and the 20 s countdown runs on (the controller's ruling, 2026-10-09,
-  B3). A delivery that stalls while showing drops the player and reads "No
-  viewer picture", and the 20 s still closes the view. It also closes while
-  the turn card covers the stage and when the app leaves the foreground
-  (plan A rulings 7 N4 and 7 M5, `docs/specs/2026-09-30-s1-plan-a-results.md`,
-  which closed the old peek the same way), and it never reopens by itself. Closing unmounts the player, so the download stops.
-  While loading and showing the box carries one line, "What viewers see · no
-  scoreboard yet"; that line goes when the view is turned on (§7). The rule is a
-  pure reducer (`src/domain/session/viewerCheck.ts`); `useViewerCheck` owns
-  the timers, `ViewerCover` draws it, and the record gets
-  `viewer.check {state}` and `viewer.firstFrame {ms}` (plan decision PD6, the
-  controller's). The cell is a plain `Pressable`, not `Button`, whose 200 dp
-  minimum does not fit the 110 dp cell (plan decision PD1, the controller's).
-  Go live and Stop are the only holds on Live Stream. A third is football's End
+- **What viewers see was removed** (the owner, 2026-12-02: "remove ths code"),
+  superseding the ruling of 2026-10-09 that kept it built and hidden behind
+  `FEATURES.viewerCheck`. The tap-to-see cell, its cover, player, timers and
+  record lines (`viewer.*`, `peek.*`), the viewers' video surface and the heat
+  caption that named it are gone. The ladder's first rung is still reported
+  (§8), and the heat caption is the whole of what it shows.
+- Go live and Stop are the only holds on Live Stream. A third is football's End
   of period in Remote Scoring (Half-time, Full time and the end of each
   extra-time period; owner ruling 160, 2026-11-11: "half time and full time, we
   need to hold for 3 seconds to confirm otherwise it just ending
@@ -724,8 +686,9 @@ D2 §4.1, which stands for the reason it was made: no second render path).
 - **The page is a credential.** `overlayUrl` and the playback URL are never in
   a record line, a log line, an error or a snapshot field (`ScoreOverlay`'s
   `toString` masks the URL; the record names what happened, never the page),
-  except that `playbackUrl` stays in the snapshot for the hidden What viewers
-  see (§6). The page loads only over https from the Seazn host of the build's
+  except that `playbackUrl` stays in the snapshot: the viewers-confirmed rule
+  reads it (`selectConfirmSource`, §6) and the logger masks it
+  (`protectLink`). The page loads only over https from the Seazn host of the build's
   environment (`Hosts.onSeazn`), cannot navigate away, shows no dialogs and has
   no bridge to the app beyond its title; a URL off that host, or an empty
   one, is refused and nothing loads.
@@ -747,10 +710,13 @@ D2 §4.1, which stands for the reason it was made: no second render path).
   score never opens a gap in the outgoing video: the page lives for the whole
   pairing, and a rebuild of the screen, a background before air or a reconnect
   does not reload it (spec §6.2.3; the background case is device-unproven until
-  the Stage A device check, since the spike did not meet it). The accepted
-  cost: a page first held mid-broadcast reaches the operator's preview only
-  after the broadcast ends (the controller's ruling, not the owner's). The
-  slate carries no score.
+  the Stage A device check, since the spike did not meet it). The viewfinder
+  goes through native's processor from the start, page or none (N68, owner,
+  2026-12-02), so a page first held mid-broadcast reaches the operator's
+  preview as soon as it says ready. A preview that fell back to the window's
+  own surface (the processor's input not made in time) is tried through the
+  processor again once per pairing, 2 s after the preview view is shown off
+  air, and at each broadcast's end; never on air. The slate carries no score.
 - **The score is never shed for heat** (spec §6.2.6); the ladder (§8) is
   unchanged and heat is recorded. The owner's part is animation only: never cut
   animation to save heat (owner, 2026-11-28).
@@ -767,10 +733,6 @@ D2 §4.1, which stands for the reason it was made: no second render path).
   WebView over the camera, `react-native-webview`, the Settings "Score
   preview" switch and its stored field, the score-ahead and preview-failed
   captions. The score page is native's now and none of it came back.
-- What viewers see, when built in (§6), shows the delivered picture. It is
-  hidden (`FEATURES.viewerCheck` false), so what it would show is untested on a
-  device: with `phone` the picture carries the score, with any other source it
-  does not.
 
 ## 8. Performance
 
@@ -802,25 +764,59 @@ D2 §4.1, which stands for the reason it was made: no second render path).
   failed for 5 minutes, or for 60 s, doubling to 300 s on repeats, when that
   cap is under 1M; a new network, or validation on another network after a
   link made unvalidated, restarts it from 1.5M with no cap, and the same
-  network keeps the failed rate (N53).
+  network keeps the failed rate (N53). A raise comes after 4 clean seconds
+  and closes a quarter of the gap to what bounds it (3000k, a failed rate's
+  cap, N65's room), never less than 5% or 100k, and a cut still waits 30 s
+  (RootEncoder's adapter, owner, 2026-12-02; N69): the floor reaches 3000k
+  at 41 s, not 101. A low cap stays a raise's aim for its hold and 5 min
+  after, N53's repeat window, so a probe past it is the least step (C2-5).
+- The encoders' MediaCodec events never run on main: StreamPack makes the
+  codecs on our provider's `default`, one looper for the process
+  (`LooperDispatchers`, `media-default`, at video priority, set again on
+  it at each build and each start since a trace found it at nice 0: N74),
+  never quit, since a released streamer's camera still dispatches onto it
+  (N72; the preview skips every call on a released camera,
+  `ReleasedCameras`), which the RTMP endpoint does not share. Nothing of ours blocks it but the processor's input
+  surface, 500 ms at most (`OverlayProcessor.GL_WAIT_MS`), and the mic's bounded waits: a
+  start after a stop whose reader outlived its wait, 1 s at most
+  (`MicPlan.START_JOIN_MS`), and a stop's or a release's wait for the reader,
+  200 ms (`JOIN_MS`). The mic is ours (`ClockedMicSource`), stamping each
+  buffer's first sample and filling a lost gap with silence (N66). It is read
+  on a thread of its own (`seazn-mic`, urgent-audio priority) into a 4 s
+  queue (`MicQueue`) from a 500 ms recording, never on the audio encoder's
+  input path, which only takes, waiting on the encoder's thread two reads
+  (or the platform's minimum buffer, 100 ms at most; the first take after a
+  start, up to 500 ms), so a stalled encoder or muxer never leaves the mic
+  unread. Never two readers on one recording, a reader still in its read
+  frees the recording itself, and one that throws is restarted once a start
+  (`MicReaders`; N71). The audio codec's input buffer is asked for 8 reads
+  (`max-input-size`, `MicPlan.INPUT_READS`), and a take with a backlog fills
+  it with every queued read that follows on in time, stamped with the
+  first's, so a starved encoder catches up in a few round trips; a read
+  whose own stamp is within 4 ms of the previous end continues from it
+  (`AudioClock.FOLLOW_ON_US`), so timestamp jitter never splits a join
+  (N74).
+- A broadcast's Stop or End drains its SRT socket before closing it: the
+  send buffer is waited out, at most 2 s, on the sink's own IO threads, while
+  the machine and the operator's Stop move on at once; a reconnect closes at
+  once (`SrtDrain`; N75).
 
 **Degradation ladder — in this order, never reordered (D2 §4.2):**
 
-| Step | Wire word           | Thermal status | What happens                                                            |
-| ---- | ------------------- | -------------- | ----------------------------------------------------------------------- |
-| 1    | `viewer-feed`       | 2              | What viewers see closes if open and is disabled, with a one-line reason |
-| 2    | `preview-framerate` | 3              | Reported only. No native code lowers the frame rate yet (N26)           |
-| 3    | `encode`            | 4, 5, 6        | Reported only. The encode is last, and ideally never                    |
+| Step | Wire word           | Thermal status | What happens                                                  |
+| ---- | ------------------- | -------------- | ------------------------------------------------------------- |
+| 1    | `viewer-feed`       | 2              | Reported; the heat caption shows                              |
+| 2    | `preview-framerate` | 3              | Reported only. No native code lowers the frame rate yet (N26) |
+| 3    | `encode`            | 4, 5, 6        | Reported only. The encode is last, and ideally never          |
 
 The ladder only goes down: a shed of step 2 or 3 means step 1 too. The rung is
 TypeScript's: `selectShedding` (`shed !== null`) puts the heat caption in the
-strip. With What viewers see hidden, as shipped (§6, the owner's ruling,
-2026-10-09), step 1 sheds `viewer-feed` with nothing to close, and the caption
-names no view: "Phone hot · still live" beside the LIVE plate, and "Phone hot"
-before air, since native sends `shed` from Armed on (the controller's ruling,
-2026-10-09). Built in, it closes What viewers see, disables its cell with
-"Phone hot", and the caption reads "Phone hot — viewer check off, still
-live". Native names the step from the thermal status
+strip: "Phone hot · still live" beside the LIVE plate, and "Phone hot" before
+air, since native sends `shed` from Armed on (the controller's ruling,
+2026-10-09). `viewer-feed` is the first rung's historical wire word, from the
+What viewers see view the owner removed on 2026-12-02 (§6): it now means "level
+2 reached", and renaming it is a web and phone contract change. Native names
+the step from the thermal status
 (`DeviceReadings.shed`); steps 2 and 3 are in the snapshot and the record, and
 nothing acts on them (`_FINDINGS.md` N26, owner 2026-10-09, R9).
 

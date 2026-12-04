@@ -10,20 +10,10 @@ import { useStreamLeave } from '@/hooks/useStreamLeave';
 import { useStreamLinks } from '@/hooks/useStreamLinks';
 import { useScoringLink } from '@/hooks/useScoringLink';
 import { useStreamSettings } from '@/hooks/useStreamSettings';
-import { useViewerCheck, type ViewerCheckView } from '@/hooks/useViewerCheck';
 import { useViewfinder, type Viewfinder } from '@/hooks/useViewfinder';
 import { LeaveCourtSheet } from '@/ui/components/LeaveCourtSheet';
 import { StreamColumn } from '@/ui/components/StreamColumn';
 import { StreamStage } from '@/ui/components/StreamStage';
-import { FEATURES } from '@/ui/features';
-
-type ScreenProps = {
-  /**
-   * What viewers see is built in (D2 §4.3). Left out, as the route leaves it, it is the shipped switch,
-   * `FEATURES.viewerCheck`: off, by the owner's ruling of 2026-10-09. The tests of the hidden feature pass true.
-   */
-  readonly viewerCheck?: boolean;
-};
 
 /**
  * Live Stream's viewfinder (spec §1, §4): Arm and on air are one screen, a
@@ -34,9 +24,8 @@ type ScreenProps = {
  * (owner, 2026-10-08): the controls half is the fixed width its widest row needs
  * (`layout.controlsHalf`, set where the half is drawn, in `StreamColumn`) and the
  * camera half (`flex: 1`, in `StreamStage`) is everything else, on either side.
- * With What viewers see hidden the halves get no viewer, and nothing of the view mounts.
  */
-export function StreamScreen({ viewerCheck = FEATURES.viewerCheck }: ScreenProps) {
+export function StreamScreen() {
   const leave = useStreamLeave();
   const view = useViewfinder();
   const { settings } = useStreamSettings();
@@ -47,17 +36,18 @@ export function StreamScreen({ viewerCheck = FEATURES.viewerCheck }: ScreenProps
   const exit = useCourtExit(view.court, view.kind);
   // Back while a Leave is under way is swallowed (I2): it would end the unpair as `left` and forget the code.
   useBackCloses(exit.open || exit.leaving, exit.stay);
-  const halves: HalvesProps = {
-    view,
-    line,
-    scoring,
-    mirrored: settings.side === 'left',
-    canLeave: leave.canLeave,
-    onHome: leave.leave,
-    onSettings: links.settings,
-    exit,
-  };
-  return viewerCheck ? <HalvesWithViewer {...halves} /> : <Halves {...halves} viewer={null} />;
+  return (
+    <Halves
+      view={view}
+      line={line}
+      scoring={scoring}
+      mirrored={settings.side === 'left'}
+      canLeave={leave.canLeave}
+      onHome={leave.leave}
+      onSettings={links.settings}
+      exit={exit}
+    />
+  );
 }
 
 type HalvesProps = {
@@ -73,22 +63,8 @@ type HalvesProps = {
   readonly exit: CourtExit;
 };
 
-/**
- * What viewers see built in (D2 §4.3), so its hook runs here and only here: with the switch off this component is
- * never drawn. One cover at a time: opening the view takes the panel down; the panel opening closes the view.
- */
-function HalvesWithViewer(props: HalvesProps) {
-  const viewer = useViewerCheck({
-    available: props.view.peekable,
-    shed: props.view.shed,
-    scoringOpen: props.scoring.view.kind !== 'hidden',
-    hideScoring: props.scoring.hide,
-  });
-  return <Halves {...props} viewer={viewer} />;
-}
-
-/** The camera half and the controls half. `viewer` is null with What viewers see hidden (`FEATURES.viewerCheck`). */
-function Halves(props: HalvesProps & { readonly viewer: ViewerCheckView | null }) {
+/** The camera half and the controls half. */
+function Halves(props: HalvesProps) {
   const { view, exit } = props;
   return (
     <View testID="viewfinder-screen" style={styles.screen}>
@@ -109,22 +85,20 @@ function Halves(props: HalvesProps & { readonly viewer: ViewerCheckView | null }
 }
 
 /** The camera half, then the controls half: the two children of the viewfinder's row. */
-function TwoHalves(props: HalvesProps & { readonly viewer: ViewerCheckView | null }) {
-  const { view, line, scoring, viewer, exit } = props;
+function TwoHalves(props: HalvesProps) {
+  const { view, line, scoring, exit } = props;
   return (
     <>
       <StreamStage
         line={line.text}
         lineTier={line.tier}
         lineCaution={line.caution}
-        viewer={viewer}
         scoring={scoring.view}
         scoringSecondsLeft={scoring.secondsLeft}
         onHideScoring={scoring.hide}
       />
       <StreamColumn
         view={view}
-        viewer={viewer}
         canLeave={props.canLeave}
         onHome={props.onHome}
         onSettings={props.onSettings}

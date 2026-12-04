@@ -1,13 +1,6 @@
-# Final review M6. Read by an app that minifies (R8): the release build does, since 2026-11-24 (app.json's
-# expo-build-properties `enableMinifyInReleaseBuilds`; docs/release.md).
-#
-# AudioSessionIds reads StreamPack's private `audioRecord` field by its name, by reflection, walking up
-# from MicrophoneSource to the class that declares it (3.2.1, javap). Renamed or removed by R8, MicWatch
-# would hear nothing and each opening would write `watch-failed {action: "mic-session"}`. GlueRulesTest
-# holds the field's name here to the name AudioSessionIds reads.
--keepclassmembers class io.github.thibaultbee.streampack.core.elements.sources.audio.audiorecord.AudioRecordSource {
-    private android.media.AudioRecord audioRecord;
-}
+# Read by an app that minifies (R8): the release build does, since 2026-11-24 (app.json's expo-build-properties
+# `enableMinifyInReleaseBuilds`; docs/release.md). Final review M6's rule for StreamPack's private `audioRecord` went
+# with N66: the microphone is our own source, whose session id is read without reflection.
 
 # N49: SeaznSrtSink reads srtdroid 1.10.1's SRT socket id by reflection (CoroutineSrtSocket's private `socket`, then
 # SrtSocket's private `srtsocket`; srtdroid's own rules keep its core package, not ktx), and our JNI shim's native

@@ -8,8 +8,8 @@ import type { SessionRecord } from '@/services/sessionRecord';
 import type { UploadCredentialStore } from '@/services/uploadCredentialStore';
 
 /**
- * The button's request, not the session: idle, sending, sent with the server's reference, or failed. Like What viewers
- * see's states (`useViewerCheck`), it is a UI request state, never a projection of native's (AGENTS §2).
+ * The button's request, not the session: idle, sending, sent with the server's reference, or failed. It is a UI
+ * request state, never a projection of native's (AGENTS §2).
  */
 export type SendState =
   | { readonly kind: 'idle' }

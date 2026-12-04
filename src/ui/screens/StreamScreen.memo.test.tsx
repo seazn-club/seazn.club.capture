@@ -6,7 +6,7 @@ import { layOut } from '../../../test/layOut';
 import { renderViewfinder } from '../../../test/renderViewfinder';
 
 /** Renders of the memoised HUD parts, counted where each one draws its child. */
-const renders = vi.hoisted(() => ({ stage: 0, peek: 0, action: 0, column: 0 }));
+const renders = vi.hoisted(() => ({ stage: 0, action: 0, column: 0 }));
 
 vi.mock('@/ui/components/StatusLine', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/ui/components/StatusLine')>();
@@ -31,17 +31,6 @@ vi.mock('@/ui/components/PreviewBoundary', async (importOriginal) => {
     },
   };
 });
-vi.mock('@/ui/components/ViewerPeek', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/ui/components/ViewerPeek')>();
-  const { createElement } = await import('react');
-  return {
-    ...actual,
-    ViewerPeek: (props: ComponentProps<typeof actual.ViewerPeek>) => {
-      renders.peek += 1;
-      return createElement(actual.ViewerPeek, props);
-    },
-  };
-});
 vi.mock('@/ui/components/HoldAction', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/ui/components/HoldAction')>();
   const { createElement } = await import('react');
@@ -56,28 +45,23 @@ vi.mock('@/ui/components/HoldAction', async (importOriginal) => {
 
 const resetRenders = () => {
   renders.stage = 0;
-  renders.peek = 0;
   renders.action = 0;
   renders.column = 0;
 };
 
 /**
  * M7 (AGENTS §8): React.memo on the HUD is load-bearing, so it has to skip.
- * A change the stage, the peek and the action do not show re-renders the
+ * A change the stage and the action do not show re-renders the
  * status line (in the camera half's strip, under the box) and nothing of theirs:
  * `stage` counts the preview's boundary, drawn on every render of the camera
- * box, which the line never reaches. Both ways the screen can be built: as shipped,
- * with What viewers see hidden (the owner's ruling, 2026-10-09), and with it built in.
+ * box, which the line never reaches.
  */
-describe.each([
-  ['as shipped, What viewers see hidden', undefined],
-  ['with What viewers see built in', true],
-] as const)('the viewfinder re-renders only what changed, %s', (_name, viewerCheck) => {
+describe('the viewfinder re-renders only what changed', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it('ticks the hold’s countdown without re-rendering the stage, the peek or Stop', async () => {
-    const view = await renderViewfinder({}, { viewerCheck });
+  it('ticks the hold’s countdown without re-rendering the stage or Stop', async () => {
+    const view = await renderViewfinder();
     act(() => view.engine.scene('holding'));
     const held = view.engine.getSnapshot().state;
     if (held.kind !== 'reconnecting') throw new Error('the holding scene is not a hold');
@@ -87,7 +71,7 @@ describe.each([
     expect(
       screen.getByText(`Uplink lost — holding, ${next} s of ${held.holdWindowSeconds}`),
     ).toBeTruthy();
-    expect(renders).toMatchObject({ stage: 0, peek: 0, action: 0 });
+    expect(renders).toMatchObject({ stage: 0, action: 0 });
   });
 
   // The picture's size is a memo over the half and the label's height. Until both have been laid out it is null, and a
@@ -95,7 +79,7 @@ describe.each([
   // and the label are laid out the memo holds a size, a recompute on every tick is a new object, and the preview in the
   // box re-renders once a second: so the tick is proved here, with the picture sized, and not only before it.
   it('ticks the hold’s countdown without re-rendering the stage once the picture is sized', async () => {
-    const view = await renderViewfinder({}, { viewerCheck });
+    const view = await renderViewfinder();
     act(() => view.engine.scene('holding'));
     layOut(screen.getByTestId('camera-half'), { width: 494, height: 332 });
     layOut(screen.getByTestId('match-label'), { width: 494 - 2 * layout.stripPadH, height: 44 });
@@ -114,14 +98,13 @@ describe.each([
       expect(
         screen.getByText(`Uplink lost — holding, ${next} s of ${held.holdWindowSeconds}`),
       ).toBeTruthy();
-      expect(renders, `tick ${tick}`).toMatchObject({ stage: 0, peek: 0, action: 0 });
+      expect(renders, `tick ${tick}`).toMatchObject({ stage: 0, action: 0 });
     }
   });
 
-  // The box shows its size (and, built in, the view's state; the viewers' feed is the view's own layer, so a change of
-  // the broadcast alone no longer redraws the preview): a new size is a change the stage shows.
+  // The box shows its size: a new size is a change the stage shows.
   it('counts at all with the picture sized: a change the stage shows re-renders it', async () => {
-    await renderViewfinder({}, { viewerCheck });
+    await renderViewfinder();
     layOut(screen.getByTestId('camera-half'), { width: 494, height: 360 });
     layOut(screen.getByTestId('match-label'), { width: 494 - 2 * layout.stripPadH, height: 44 });
     resetRenders();
@@ -129,33 +112,31 @@ describe.each([
     expect(renders.stage).toBeGreaterThan(0);
   });
 
-  it('says Back’s line on air without re-rendering the stage, the peek or Stop', async () => {
-    const view = await renderViewfinder({}, { viewerCheck });
+  it('says Back’s line on air without re-rendering the stage or Stop', async () => {
+    const view = await renderViewfinder();
     act(() => view.engine.scene('live'));
     resetRenders();
     act(() => void view.back.press());
     expect(screen.getByText('Stop the broadcast first — hold Stop.')).toBeTruthy();
-    expect(renders).toMatchObject({ stage: 0, peek: 0, action: 0 });
+    expect(renders).toMatchObject({ stage: 0, action: 0 });
   });
 
   // Nothing the viewfinder projects changed, so the column gets the same view
   // object and skips whole: the projection's memo, not only its parts'.
   it('moves the column to the other side without re-rendering it or the stage', async () => {
-    const view = await renderViewfinder({}, { viewerCheck });
+    const view = await renderViewfinder();
     act(() => view.engine.scene('holding'));
     resetRenders();
     await act(() => view.ports.streamSettings.set({ side: 'left' }));
-    expect(renders).toEqual({ stage: 0, peek: 0, action: 0, column: 0 });
+    expect(renders).toEqual({ stage: 0, action: 0, column: 0 });
   });
 
   it('counts at all: a change they show re-renders them', async () => {
     // A quiet phone: an uncharged one says Not charging in the strip's one line, and the status line (counted here as
     // `column`) is then not drawn at all.
-    const view = await renderViewfinder({}, { quiet: true, viewerCheck });
+    const view = await renderViewfinder({}, { quiet: true });
     resetRenders();
     act(() => view.engine.scene('live'));
-    // The peek is drawn on air only when the view is built in; hidden, it is never drawn at all.
-    expect(renders.peek > 0).toBe(viewerCheck === true);
     expect(renders.action).toBeGreaterThan(0);
     expect(renders.column).toBeGreaterThan(0);
     layOut(screen.getByTestId('camera-half'), { width: 494, height: 332 });

@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionState } from '@/domain/session/SessionState';
 import type { FakeScene } from '@/engine/FakeCaptureEngine';
@@ -7,7 +7,6 @@ import en from '@/i18n/en.json';
 import es from '@/i18n/es.json';
 import fr from '@/i18n/fr.json';
 import nl from '@/i18n/nl.json';
-import type { FakePorts } from '../../../test/fakePorts';
 import { savedCourtCode } from '../../../test/fixtures/savedStream';
 import { pressIn, pressOut } from '../../../test/press';
 import { renderViewfinder } from '../../../test/renderViewfinder';
@@ -17,14 +16,13 @@ const stop = () => screen.getByRole('button', { name: 'Hold to stop and unpair' 
 /** Stop before the first frame ends the broadcast, not the pairing (owner decision 1, 2026-10-05). */
 const stopNeverLive = () => screen.getByRole('button', { name: 'Hold to stop' });
 const goLive = () => screen.getByRole('button', { name: 'Go live. Press and hold for 3 seconds.' });
-const peek = () => screen.getByRole('button', { name: 'What viewers see' });
 const fill = () => screen.getByTestId('hold-fill').dataset.holding;
 const sent = (view: Awaited<ReturnType<typeof renderViewfinder>>, kind: 'start' | 'stop') =>
   view.engine.intents.filter((intent) => intent.kind === kind);
 
 /** Copy from en.json: the tests read the dictionary, not the code under test. */
 const LIVE_LINE = 'Live. Sound and picture going out.';
-/** The heat caption on air with What viewers see hidden, as shipped (owner's ruling, 2026-10-09). */
+/** The heat caption on air (the controller's ruling, 2026-10-09). */
 const HOT_LIVE = 'Phone hot · still live';
 const NOT_CHARGING = 'Not charging — plug in for a long match';
 const REOPENING = 'Camera reopening — picture back shortly';
@@ -302,73 +300,6 @@ describe('the hold under a moving state', () => {
     act(() => vi.advanceTimersByTime(HOLD_MS - 1000));
     pressOut(stop());
     expect(sent(view, 'stop')).toHaveLength(1);
-  });
-});
-
-/**
- * What viewers see built in: it is hidden as shipped (the owner's ruling, 2026-10-09; StreamScreen.viewerHidden.test.tsx),
- * and these keep the hidden code tested.
- */
-describe('what viewers see (spec §4, carry 13), built in', () => {
-  beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
-
-  const BUILT_IN = { viewerCheck: true } as const;
-
-  it('plays what viewers see on a tap, at the capped rendition', async () => {
-    await onAir('live', {}, BUILT_IN);
-    fireEvent.click(peek());
-    const video = screen.getByTestId('viewer-video');
-    expect(video.dataset.playing).toBe('true');
-    expect(video.dataset.url).toBe(
-      'https://video.example/fake/manifest/video.m3u8?clientBandwidthHint=1.0',
-    );
-  });
-
-  it('offers no peek before the broadcast starts', async () => {
-    await renderViewfinder({}, BUILT_IN);
-    expect(screen.queryByRole('button', { name: 'What viewers see' })).toBeNull();
-  });
-
-  /**
-   * A broadcast always carries a playback URL (BroadcastInfo.playbackUrl is
-   * required), so no picture means no broadcast in the snapshot: native on air
-   * with none reported, forced here on an engine that holds no pairing.
-   */
-  const liveWithNoBroadcast = {
-    ...BUILT_IN,
-    engine: 'idle',
-    prepare: (fakes: FakePorts) =>
-      fakes.engine.forceState({ kind: 'publishing', transport: 'srt', sinceEpochMs: 1 }),
-  } as const;
-
-  it('is off, and says why, on air with no viewer picture: a press lights nothing', async () => {
-    await renderViewfinder({}, liveWithNoBroadcast);
-    expect(plate()).toBe('Live');
-    expect(peek().getAttribute('aria-disabled')).toBe('true');
-    expect(screen.getByText('No viewer picture')).toBeTruthy();
-    fireEvent.click(peek());
-    expect(screen.queryByTestId('viewer-video')).toBeNull();
-    expect(screen.queryByTestId('viewer-cover')).toBeNull();
-  });
-
-  it('gives no reason while the picture is there', async () => {
-    await onAir('live', {}, BUILT_IN);
-    expect(peek().getAttribute('aria-disabled')).toBeNull();
-    expect(screen.queryByText('No viewer picture')).toBeNull();
-  });
-
-  it('says why in French', async () => {
-    await renderViewfinder({ deviceLanguages: ['fr'] }, liveWithNoBroadcast);
-    expect(screen.getByText('Image indisponible')).toBeTruthy();
-  });
-
-  it('lets go of the picture when the broadcast ends mid-view', async () => {
-    const view = await onAir('live', {}, BUILT_IN);
-    fireEvent.click(peek());
-    expect(screen.queryByTestId('viewer-video')).not.toBeNull();
-    act(() => view.engine.scene('stopped'));
-    expect(screen.queryByTestId('viewer-video')).toBeNull();
   });
 });
 

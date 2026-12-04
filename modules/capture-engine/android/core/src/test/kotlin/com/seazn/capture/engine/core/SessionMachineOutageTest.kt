@@ -281,61 +281,61 @@ class SessionMachineOutageTest {
     val rig = MachineRig()
     rig.link = cleanLink()
     rig.live()
-    rig.advance(12_000)
-    // A raise is 20% of 1_500_000: 300_000.
-    assertEquals(listOf(Command.SetBitrate(1, 1_800_000)), rig.sent<Command.SetBitrate>())
-    // (1_800_000 + 128_000) × 115% × 2 / 8 = 554_300.
-    assertEquals(listOf(Command.SetMaxBw(1, 554_300)), rig.sent<Command.SetMaxBw>())
+    rig.advance(6_000)
+    // A raise at 5 s is a quarter of the gap to 3000k: 375_000.
+    assertEquals(listOf(Command.SetBitrate(1, 1_875_000)), rig.sent<Command.SetBitrate>())
+    // (1_875_000 + 128_000) × 115% × 2 / 8 = 575_862.
+    assertEquals(listOf(Command.SetMaxBw(1, 575_862)), rig.sent<Command.SetMaxBw>())
   }
 
   @Test
   fun `regulator restart - a clean far-end drop reconnects at the last healthy target`() {
     val rig = MachineRig()
-    rig.link = cleanLink(troubleAtMs = 15_000) { it.copy(sendBufferMs = 1_200) }
+    rig.link = cleanLink(troubleAtMs = 7_000) { it.copy(sendBufferMs = 1_200) }
     rig.live()
-    rig.advance(14_000)
-    // Raised to 1_800_000 at 11 s; the fill at 15 s cuts it by a quarter, 1_800_000 × 75 / 100 = 1_350_000.
-    assertEquals(1_350_000, rig.sent<Command.SetBitrate>().last().bps, "the fill cut 1800k by a quarter")
+    rig.advance(6_000)
+    // Raised to 1_875_000 at 5 s; the fill at 7 s cuts it by a quarter, 1_875_000 × 75 / 100 = 1_406_250.
+    assertEquals(1_406_250, rig.sent<Command.SetBitrate>().last().bps, "the fill cut 1875k by a quarter")
     rig.send(Input.Dropped(1, DropReason.ENDPOINT_CLOSED, null))
     rig.advance(2_000)
-    assertEquals(1_800_000, rig.connects().last().startBitrateBps)
+    assertEquals(1_875_000, rig.connects().last().startBitrateBps)
   }
 
   @Test
   fun `regulator restart - a link that was losing packets halves`() {
     val rig = MachineRig()
-    rig.link = cleanLink(troubleAtMs = 14_000) { it.copy(packetsLost = 5) }
+    rig.link = cleanLink(troubleAtMs = 6_000) { it.copy(packetsLost = 5) }
     rig.live()
-    rig.advance(13_000)
+    rig.advance(5_000)
     rig.send(Input.Dropped(1, DropReason.ENDPOINT_CLOSED, null))
     rig.advance(2_000)
-    // Raised to 1_800_000 at 11 s, then halved: 900_000.
-    assertEquals(900_000, rig.connects().last().startBitrateBps)
+    // Raised to 1_875_000 at 5 s, then halved: 937_500.
+    assertEquals(937_500, rig.connects().last().startBitrateBps)
   }
 
   @Test
   fun `regulator restart - a clean far-end restart does not show poor uplink`() {
     // Carry 16: the restart undid the cut, so the cut no longer describes the link.
     val rig = MachineRig()
-    rig.link = cleanLink(troubleAtMs = 15_000) { it.copy(sendBufferMs = 1_200) }
+    rig.link = cleanLink(troubleAtMs = 7_000) { it.copy(sendBufferMs = 1_200) }
     rig.live()
-    rig.advance(14_000)
-    assertEquals(listOf(DegradeReason.POOR_UPLINK), assertIs<SnapshotState.Degraded>(rig.state).reasons, "the cut at 15 s shows")
+    rig.advance(6_000)
+    assertEquals(listOf(DegradeReason.POOR_UPLINK), assertIs<SnapshotState.Degraded>(rig.state).reasons, "the cut at 7 s shows")
     rig.send(Input.Dropped(1, DropReason.ENDPOINT_CLOSED, null))
     rig.link = cleanLink()
     rig.advance(2_000)
     rig.send(Input.Connected(2))
     rig.advance(1_000)
-    // 18 s: 3 s after the cut, well inside POOR_UPLINK_MS, and publishing at the healthy 1800k.
+    // 10 s: 3 s after the cut, well inside POOR_UPLINK_MS, and publishing at the healthy 1875k.
     assertEquals(SnapshotState.Publishing(Transport.SRT, 1_790_000_001_000), rig.state)
   }
 
   @Test
   fun `regulator restart - a halving restart still shows poor uplink`() {
     val rig = MachineRig()
-    rig.link = cleanLink(troubleAtMs = 14_000) { it.copy(packetsLost = 5) }
+    rig.link = cleanLink(troubleAtMs = 6_000) { it.copy(packetsLost = 5) }
     rig.live()
-    rig.advance(13_000)
+    rig.advance(5_000)
     rig.send(Input.Dropped(1, DropReason.ENDPOINT_CLOSED, null))
     rig.link = cleanLink()
     rig.advance(2_000)
@@ -348,19 +348,19 @@ class SessionMachineOutageTest {
   fun `a regulator cut shows poor uplink for 30 s`() {
     val rig = MachineRig()
     var bytes = 0L
-    // One backlogged reading at 15 s (1 200 ms of send buffer, over half of SRT's 2 000 ms latency); clean otherwise.
+    // One backlogged reading at 7 s (1 200 ms of send buffer, over half of SRT's 2 000 ms latency); clean otherwise.
     rig.link = { t ->
       bytes += 500_000
-      LinkCounters(bytes, t, 0, 0, 0, 20, if (t == 15_000L) 1_200 else 50, null)
+      LinkCounters(bytes, t, 0, 0, 0, 20, if (t == 7_000L) 1_200 else 50, null)
     }
     rig.live()
-    rig.advance(14_000)
-    // Raised to 1_800_000 at 11 s; 1_800_000 × 75 / 100 = 1_350_000.
-    assertEquals(1_350_000, rig.sent<Command.SetBitrate>().last().bps, "cut at 15 s")
+    rig.advance(6_000)
+    // Raised to 1_875_000 at 5 s; 1_875_000 × 75 / 100 = 1_406_250.
+    assertEquals(1_406_250, rig.sent<Command.SetBitrate>().last().bps, "cut at 7 s")
     rig.advance(29_500)
-    assertEquals(listOf(DegradeReason.POOR_UPLINK), assertIs<SnapshotState.Degraded>(rig.state).reasons, "44.5 s: 29.5 s after the cut")
+    assertEquals(listOf(DegradeReason.POOR_UPLINK), assertIs<SnapshotState.Degraded>(rig.state).reasons, "36.5 s: 29.5 s after the cut")
     rig.advance(500)
-    assertIs<SnapshotState.Publishing>(rig.state, "45 s: 30 s after the cut")
+    assertIs<SnapshotState.Publishing>(rig.state, "37 s: 30 s after the cut")
   }
 
   @Test
@@ -626,8 +626,8 @@ class SessionMachineOutageTest {
       LinkCounters(bytes, t, 0, 0, 0, null, null, null)
     }
     rig.live()
-    rig.advance(12_000)
-    assertEquals(listOf(Command.SetBitrate(1, 1_800_000)), rig.sent<Command.SetBitrate>())
+    rig.advance(6_000)
+    assertEquals(listOf(Command.SetBitrate(1, 1_875_000)), rig.sent<Command.SetBitrate>())
     assertTrue(rig.sent<Command.SetMaxBw>().isEmpty())
   }
 
@@ -751,14 +751,14 @@ class SessionMachineOutageTest {
     val rig = MachineRig()
     rig.link = cleanLink()
     rig.live()
-    rig.advance(5_000)
     rig.advance(3_000, videoPerStep = 0)
-    assertEquals(1, rig.sent<Command.Rebuild>().size, "no video for 3 s at 9 s")
+    assertEquals(1, rig.sent<Command.Rebuild>().size, "no video for 3 s at 4 s")
     rig.send(Input.Connected(2))
-    // Attempt 2's first clean reading is at 10 s: its raise is due 10 s later, at 20 s.
-    rig.advance(10_500)
+    // Attempt 1's raise would have fallen due at 5 s. Attempt 2's first clean reading is at 5 s: its raise is due 4 s
+    // later, at 9 s.
+    rig.advance(4_500)
     assertTrue(rig.sent<Command.SetBitrate>().isEmpty(), "${rig.sent<Command.SetBitrate>()}")
     rig.advance(500)
-    assertEquals(listOf(Command.SetBitrate(2, 1_800_000)), rig.sent<Command.SetBitrate>())
+    assertEquals(listOf(Command.SetBitrate(2, 1_875_000)), rig.sent<Command.SetBitrate>())
   }
 }

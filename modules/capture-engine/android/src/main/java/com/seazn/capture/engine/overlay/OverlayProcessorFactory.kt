@@ -17,7 +17,7 @@
 // Changed by Seazn: draws one overlay quad into the outputs `targets()` names. Adapted from StreamPack 3.2.1's
 // DefaultSurfaceProcessorFactory (in DefaultSurfaceProcessor.kt): it makes an OverlayProcessor with the overlay's
 // source and targets, and names StreamPack's internal GL thread name itself. Sponsor airtime: each processor also
-// gets the score frames and the proof reader's answer.
+// gets the score frames and the proof reader's answer, and (N70) where its repeats are counted.
 package com.seazn.capture.engine.overlay
 
 import android.content.Context
@@ -54,7 +54,8 @@ interface OverlaySurfaceSource {
  * the outputs [targets] names, read once a camera frame on the GL thread (it must not block). A source that never
  * draws, or [OverlayTargets.NONE], is the camera alone. Sponsor airtime: every processor writes its camera frames'
  * facts to [frames] and captures the score layer alone when they ask, its reader answering through [proofAnswer]
- * (spec §6.4.3).
+ * (spec §6.4.3). RootEncoder copy, item 3 (N70): each repeat of the last frame a processor draws into a streaming encoder
+ * is told to [repeated], so the stall watch counts camera frames alone.
  */
 @OptIn(InternalStreamPackApi::class)
 class OverlayProcessorFactory(
@@ -63,6 +64,7 @@ class OverlayProcessorFactory(
   private val routed: () -> Boolean,
   private val frames: ScoreFrames,
   private val proofAnswer: (ticket: Long, picture: ScoreLayerPicture?, inVideo: Boolean, glMs: Long?) -> Unit,
+  private val repeated: () -> Unit,
 ) :
   ISurfaceProcessor.Factory {
   override fun create(
@@ -78,13 +80,14 @@ class OverlayProcessorFactory(
       ::routesViewfinder,
       frames,
       proofAnswer,
+      repeated,
     )
 
   /**
-   * Whether the camera previews through the processor, asked at each preview set: the session's route ([routed];
-   * core `ViewfinderRoute`, Task 7 fix round 1): while a page is held for the pairing, and never moved while a
-   * broadcast is held. Otherwise the viewfinder is the camera's straight into the view, as before Stage A. A routed
-   * viewfinder the targets leave out is drawn with the camera alone.
+   * Whether the camera previews through the processor, asked at each preview set: the session's route ([routed]; core
+   * `VIEWFINDER_ROUTED`): always, page or none, since the RootEncoder copy's item 1 (owner, 2026-12-02), so on air Home
+   * or a lock never recreates the camera session (N59). A routed viewfinder the targets leave out is drawn with the
+   * camera alone.
    */
   fun routesViewfinder(): Boolean = routed()
 

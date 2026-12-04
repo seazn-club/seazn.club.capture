@@ -29,10 +29,10 @@ Start and stopped after its result, with the phone untouched all day.
 | O4 | A court code lasts the venue's day only | "just last day" |
 | O5 | Stop and leaving behave like Match Day: the 3 s Stop hold ends this match's video only; **Exit** (behind ⋯, asks first) unlinks the phone from the court | "like matchday" |
 | O6 | No waiting on the old video: once a match is decided, the next streamed match on the court may go live, and starting it ends the old video | "we don't need to wait? if match is decided then we can allow to stream new one" |
-| O7 | The court phone offers the next called match's scoring QR so its scorer scans it from the stream phone | "if call C v D then we should show that in screen so that scorer can scan the Remote score from the Streaming Option" |
+| O7 | The court phone offers the court's scoring QR (its match in play, else its next called match; O10) so its scorer scans it from the stream phone | "if call C v D then we should show that in screen so that scorer can scan the Remote score from the Streaming Option" |
 | O8 | That QR shows only on a tap, never by itself | "someone tap" |
 | O9 | A court link's destination must be a connected YouTube account (a broadcast per session); a plain stream key is not offered for courts, since YouTube may join back-to-back matches into one video | "all 3 Ok" (to the controller's rec) |
-| O10 | A tap always shows the court's **next** called match's scoring QR, streamed or not | "all 3 Ok" |
+| O10 | A tap always shows the scoring QR of the court's match **in play** first, else its **next** called match, streamed or not; no such match, no QR. Amended 2026-12-01 (web #1345): it was the next called match only, so a panel read "No match called to this court yet" while the court's own match was playing | "all 3 Ok"; amended: "in play first, else next called, else no_match" |
 | O12 | The notification's one-tap Forget is hidden on court pairings; Exit (which asks first) is the only way off a court. **Superseded for the notification only by O17** | "yes" (2026-11-15, to the controller's rec) |
 | O13 | The server refuses a court code from an app build without court support, with a refusal old builds already show ("Not valid for streaming"). Revised 2026-11-19 (N46, web #1265): a claim beat from a build below `COURT_MIN_APP_VERSION` is answered 426 `app_outdated`; the phone unpairs with `app-outdated` and Home says "Update the app" (§6.2) | "yes" (2026-11-15, to the controller's rec) |
 | O11 | O2 supersedes the web Match Day design §8's court-idle card; that web spec is amended to match | "all 3 Ok" |
@@ -71,7 +71,7 @@ Start and stopped after its result, with the phone untouched all day.
    Organiser switches on the ones to stream.
 4. **Court, waiting.** Phone shows Court 2's next streamed match ("Next: A v B · 14:00") and
    *Tap to score*. Not-streamed matches on the court are ignored.
-5. **Scorer.** Taps the phone → the next called match's scoring QR (O10), here A v B's, for 10 s → scans it with their own phone →
+5. **Scorer.** Taps the phone → the scoring QR of the match in play, else the next called one (O10), here A v B's, for 10 s → scans it with their own phone →
    Remote Scoring → taps Start. The court phone goes live (pre-flight A11 still applies).
 6. **Result.** Scorer finishes. Video runs on for the handshake tail, then stops (§6.3). Phone back
    to waiting for the next streamed match.
@@ -162,10 +162,14 @@ planning).
 
 ### 5.6 Scoring link (O7, O10)
 `POST {codeUrl}/scoring-link` (`contracts/capture-scoring-link.v1.json`) on a court code answers
-the link of the court's **next called match, streamed or not** (O10): the first match in the
-court's queue not yet started, so during A v B's video the tap shows C v D's QR. Its answer
-carries that match's label (additive field). No match queued on the court → a new refusal word
-`no_match`. (The streaming resolver's **next** in §5.3 still counts streamed matches only.)
+the link of the court's **match in play first, else its next called match, streamed or not** (O10;
+amended 2026-12-01, web #1345): of several in play, the oldest kick-off (none recorded is last),
+then the lower match id; else the first match in the court's queue not yet started. So while A v B
+is in play the tap shows A v B's QR, and once it is decided, C v D's. Only a match that is still on
+the court counts. Its answer carries that match's label (additive field). No such match on the
+court → a new refusal word `no_match`. (The streaming resolver's **next** in §5.3 still counts
+streamed matches only. #1345 left the contract alone: its `label` text still says "next called
+match not yet started", and the answer's shape is as vendored.)
 
 ## 6. Phone side
 

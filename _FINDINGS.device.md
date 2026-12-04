@@ -1553,7 +1553,8 @@ core tests that drive `Command.SwitchCamera`.
 ### N59 — On air without a score page, Home or a lock still recreates the camera session
 
 **Status:** fixed for the routed path (a page held, Stage A's default) on `feat/stage-a-phone-overlay` (`4ea9baf8`,
-`11f8c8a9`) and seen on builds 1470 and 1487. The direct path is open, a follow-up after #81 (the controller's ruling,
+`11f8c8a9`) and seen on builds 1470 and 1487. The direct path is closed by N68 (2026-12-02, built, device round
+pending): the viewfinder is now always routed. Before that it was open, a follow-up after #81 (the controller's ruling,
 2026-11-30: it is the behaviour before Stage A, N28; cost if wrong: an organiser with a refused page gets the old ~3 s
 cut).
 **Where:** `SixteenNinePreview` (`stopPreview`, `resetPreview`, `settle`) · core `HiddenViewfinder.keepsCamera`,
@@ -1962,3 +1963,792 @@ both locks and the Home press.
   `waitForFreeSlotThenRelock TIMED_OUT` on the GL thread. Not exercised: no restart happened.
 - If `capture-rebuilt {no-first-frame}` or `{gate-timeout}` appears: video returns after it, the broadcast stays held,
   and the score page stays on the preview and in the video. Not exercised: none appeared.
+
+### N65 — VBR sent 1.4 to 1.6 times its target, so the regulator raised into a choke and fell to the floor
+
+**Status:** built (the owner's "Ok", 2026-12-01, to correcting the encoder's target for its measured overshoot and
+raising only into room the link has shown; VBR stays), on `fix/regulator-overshoot`, and its fix round 1 (the Opus
+review of 2026-12-02 and the controller's rulings on it, below). The numbers are the controller's within the brief, and
+the controller ruled on the three proposed (below). Device round of 2026-12-02 (build 1561, record R-650Z): met for
+no cut, no floor, the `overshoot` lines rate-limited and `headroom` with no ratchet; the egress, the drops and the
+wire rate were not read, below.
+**Where:** capture app · `BitrateRegulator` · `SessionMachine` (`Transports.link`, `connectCommand`) · `LinkMeter` ·
+`SeaznSrtSink` · `MediaTally`
+
+**Seen:** R-SRRA (build 1549, NE2211, a stream code, 2026-12-01; the ledger's, and the development-only TS tap's
+per-second sizes, marked "tap"): on air 21:15:11.5 to 21:20:02.1. The regulator climbed 1.5M, 1.8M, 2.16M, 2.592M and
+raised to 3.0M at 21:15:51.5 on an interval's egress of 3,246,774 b/s. At 2.592M the tap read 391 to 455 kB a second
+(3.1 to 3.6 Mb/s), and at 3.0M 413 to 512 kB (3.3 to 4.1 Mb/s), with seconds of 681 kB at 21:16:14 and 809 kB at
+21:16:22 (tap). The link choked at 21:16:24 to 26 (93 lost, 54 dropped). At 21:17:48 to 58, in lock 2, with the target
+1.8M, the egress read 2.7 to 3.1 Mb/s, the send buffer reached 2 s, with 44 to 274 drops and 17 to 195 losses a
+second, and the regulator went from 1.8M to the 500k floor. The tap read the encoder at about 1.84 Mb/s for 1.35M, 2.6
+to 3.0 for 1.8M and about 0.8 for 0.5M: 1.4 to 1.6 times its target. The owner's "why blurry": the rate sat at the floor
+after lock 2's choke (from 21:17:54) and again after the camera came back at 21:19:25.
+
+**Why:** the regulator's target was the encoder's, and VBR on a busy picture sends well over it. A raise was tested on
+the egress its target produced (F-P5-7), so 2.592M passed with 3.25 Mb/s out and the next step asked for 3.0M, which
+sent 3.3 to 4.1 Mb/s into a link that had carried 3.25; a cut halved a target whose output was already 1.5 times it.
+libsrt's `byteSentTotal`, the regulator's only measure, counts retransmits and SRT's headers, and stops growing when the
+link backs up, so it cannot tell the encoder's output from the link's state.
+
+**Not CBR:** constant bitrate would hold the encoder to its target, and the owner's A/B ruled it out for broadcast: on
+the relay it cost 15 points of CPU (65% to 80%), 27 fps for 30 and 567 dropped frames, the ladder stepping down
+([capture tuning §8](docs/specs/2026-11-24-capture-tuning.md), record R-NBM8;
+[encoder diagnostics](docs/specs/2026-11-25-encoder-diagnostics.md)); the brief adds that c2.qti's CBR skips about 6% of
+frames and starves I-frames (not re-measured here). The switch stays, off by default.
+
+**So:**
+
+1. The SRT sink counts every packet the muxer hands it, before the start gate and the send (`MediaTally`): the
+   encoder's own output, video and audio as TS, whatever the link does. `LinkMeter` makes it a rate beside egress
+   (`LinkSample.mediaBps`). RTMPS has none: there the ratio holds what SRT measured, or 1.0. Its `bytesWritten` is
+   no substitute (fix round 1, review item 9): it is RTMPS's egress already (`RtmpsLink`'s `bytesSent`), counted after
+   komuxer's write drops and stalled by TCP's backpressure, so on a choke it would read the link, lower the ratio and
+   ask the encoder for more into it, the reason the brief put the count at the sink. A count ahead of StreamPack's RTMPS
+   endpoint is more than a one-file change, so a fallen-back session keeps SRT's ratio: on a picture turned quiet it
+   under-asks, a softer picture, never a choke.
+2. The regulator's target is the desired output, 500k to 3000k as before. The encoder is asked the desired output over
+   the measured ratio of its output to its target (`askedFor`). Each reading's sample, media over the target asked,
+   held to 1.0 to 2.0, moves the ratio half the way to it when it is over the ratio and a tenth when under
+   (`RATIO_RISE_PERCENT`, `RATIO_FALL_PERCENT`; fix round 1, review item 1, the controller's ruling: fast to protect the
+   link, slow to relax). A quiet picture turning busy, 1.15 to a steady 1.5, is asked its corrected target within two
+   settled samples, the output 1.30, 1.13, then 1.06 times the desired output, where a tenth took 20 s to close 80% of
+   the gap; a busy picture turning quiet relaxes a tenth at a time, so after one busy burst the ratio stays high about
+   15 s, a slightly softer picture meanwhile. As designed on a steady picture (the re-review's model): the output sits 4
+   to 8% under the desired output, the ratio re-asking the encoder 1 to 8 times a minute in a sawtooth that stays under
+   it, with at most 180 `overshoot` lines in 3 h. A reading
+   measures only while our camera's frames flow (a frame in the last second, `FRAMES_FLOWING_MS`; never the slate, a
+   reopen or a switch), outside N64's 10 s after a lock, a wake or a focus change (`Transitions.TRANSITION_QUIET_MS`;
+   fix round 1, review item 7: those seconds' starved frames, R-0ZXK's 8.3 fps, are not the picture's), and 2 s after
+   the encoder's target or the frames last changed (`RATIO_SETTLE_MS`); a reading with frames and no bytes at the sink
+   starts the 2 s again, as a frames gap does (review item 8), so the muxer's catch-up after it is no sample. A move of
+   the desired output asks exactly, and one that leaves the target asked where it was keeps the settle (review item
+   3); the ratio alone re-asks at 5% off (`ASK_STEP_PERCENT`); a connect asks exactly. Every re-ask reaches the encoder,
+   and the first in a minute (`OVERSHOOT_LINE_MS`) is a `bitrate` line with reason `overshoot` and `count`, the re-asks
+   since the last such line, this one included, as `bitrate-held` counts (review item 2, the controller's ruling: the
+   review's model wrote 450 to 1,200 lines in 3 h against Send's 1,000-line cap; the cost is a coarser trace of the
+   ratio). Cuts, the gate, N53's caps and `afterDrop` act on the desired output, unchanged. `SetBitrate`, `SRTO_MAXBW`
+   and the connect carry the target asked.
+3. Within a minute of a cut (`ROOM_WINDOW_MS`), a raise takes the output to no more than 90% (`ROOM_PERCENT`) of the most
+   egress the link carried cleanly in that minute; a reading with drops, loss or a backlog is carried by no one. Outside
+   the minute a raise probes, as F-P5-7 tests it. The room never caps under two floors, so recovery from the floor is
+   N53's alone. A new network forgets what the old link carried. Its reach is narrow, kept as belt and braces (the
+   controller's ruling on the review's item 4): see the rulings below.
+4. The `bitrate` line names the encoder's target (`target`) when it is not `to`, and the ratio (`headroom`, in tenths,
+   as every decimal the record writes) when it is not 1.0. Both are the record contract's keys already, as numbers, so
+   no contract change: `scrub/bitrate-lines.json` holds the lines, pinned to `SessionRecord` in Kotlin and validated
+   against the vendored contract in TypeScript. `to` and `target` give the ratio exactly where the tenths do not. Both
+   keys are scoped by kind (review item 5): `target` on `bitrate` is the encoder's target, and on `bitrate-held` and
+   `link-stuck` the regulator's target, which is the desired output since N65; `headroom` is the ratio on `bitrate` and
+   the platform's thermal headroom on `thermal`. The allow-list says so; the web reads neither.
+5. The snapshot's `targetBitrateKbps` (`Projection`) is the regulator's target, so the desired output now (review item
+   6): Diagnostics' Target row and the notification's figure (`LIVE · 3000k`) show what should go out, not the
+   encoder's own target in its `MediaFormat`, which the `bitrate` lines' `target` names. No JavaScript change.
+
+**Replay (by hand, a closed loop, `BitrateRegulatorReplayTest`):** a reading a second from 21:15:11.5, an encoder that
+sends 1.5 times what it is asked, and a link that carries cleanly up to 3,246,774 b/s and chokes past it. The encoder is
+never asked 3.0M: the desired output reaches 3.0M at about 21:15:52, with the encoder asked about 2.00M and its output
+about 3.00 Mb/s, 8% under the carry, through 21:17:36, with no cut (fix round 1's fast rise; a tenth a sample asked
+about 2.03M and sent 3.04). The regulator before N65, in the same model, asks the encoder 2.592M, sends 3.9 Mb/s and
+cuts. So the brief's "no raise to 3.0M at 21:15:51" holds for the encoder, not for the output: the link had then
+carried 3.25 Mb/s and failed nothing, so the room does not bind and a raise probes. The model leaves out VBR's single
+seconds over its mean (the tap's 681 and 809 kB at 3.0M asked would be about 3.6 and 4.3 Mb/s at 2.00M), so it does
+not show 21:16:24's choke gone. Under N65 that choke has two parts left: VBR's busy seconds over its mean, and the
+ratio's lag behind a picture turning busy. Fix round 1's fast rise answers the second; whether a 3.0M output holds on
+that link through the first is the device check's.
+
+**Rulings (proposed by the implementer, ruled by the controller on the review, 2026-12-02):**
+
+- Agreed: the 500k floor is the encoder's: it is never asked under it, so the picture at the floor is no worse than
+  before, and its output is the ratio's over it (about 0.8 Mb/s at 1.6). The desired output's floor stays 500k, so
+  R-RTRF's floor cuts, N53's low cap and the link-stuck watch read as before. The other choice, a floor on the output,
+  would ask the encoder about 310k at the floor on a busy picture. A consequence: at a ratio of 1.5 a desired output of
+  500k to 750k asks 500k, so N53's first raises from the floor move no encoder.
+- Agreed, the room kept as belt and braces: it binds only within a minute of a cut, and never under two floors. The
+  brief's rule as written, a raise only when the step's output fits under a share of the best clean carry, never raises
+  at all once the output tracks the desired output: clean egress is bounded by what is offered, so a 20% step never fits
+  under 90% of it (R-SRRA's seconds ran 6 to 20% over their mean, tap). Its reach is narrow (review item 4): N65 makes
+  F-P5-7's failed-rate cap an output cap (`failed.bps` is the desired output), 80% of what the link failed, and that cap
+  carries most of "raise only into room". The room binds alone in two cases: by about 3% on a 20% raise that choked
+  before any clean reading (0.9 × 1.034 r against 0.8 × 1.2 r), and after a clean link's drop that forgot the failed rate
+  (`afterDrop`'s `failedInEpisode`), where it holds raises above the restored target until 60 s after the cut. Within 30
+  to 60 s of a cut on a quiet link, a due raise the room caps at the target writes no `bitrate-held` line.
+- Agreed: N53's floor recovery is unchanged (owner direction 3): the ledger's floor periods (21:17:54 to the Camera app
+  at 21:19:01, and after 21:19:25) fit its 60 s low-cap hold and the slate, and the regulator's per-reading lines are
+  not in the ledger, so no defect is shown.
+
+**Limits:** audio is in the measured output, so the ratio moves a few per cent with the target; the cut's sizing by
+egress and the gate keep their 115% and audio terms on the desired output, a little conservative now; `SRTO_MAXBW`
+follows the encoder's target, as it did (F-P5-11), so against the output it is unchanged; re-asks the minute kept
+quiet are not said at a session's end, as held raises are not.
+
+**Device-only:** that the encoder's output follows the target asked within a second or two (`SetBitrate` is
+`MediaCodec`'s `PARAMETER_KEY_VIDEO_BITRATE`, which c2.qti may apply late; review item 10: if it lags past a second,
+the first settled sample divides the old output by the new target and the ratio ratchets on downward re-asks); that the
+sink's count matches the tap's bytes; how far a busy picture's seconds run over the desired output.
+
+**Device check owed (met in part on 2026-12-02, below; the egress, the drops and the wire rate were not read):** a round on R-SRRA's Wi-Fi with a busy picture: the `bitrate` lines' `headroom` reads about 1.4 to
+1.6 and `target` under `to`; the egress stays under what the link carries, with no choke (no drops, no 2 s send buffer)
+and no floor through the round, locks included; and the picture's rate holds near 3.0M where the link carries it.
+Item 10 (review, as the re-review put it): on a steady busy picture `headroom` stays near the tap's 1.4 to 1.6 and does
+not ratchet up toward 2.0; a ratchet is the encoder applying its target late, and the settle then goes to 3 s. The
+`overshoot` lines' sawtooth is designed, not a sign of it.
+A quiet picture turning busy (a camera panned from the sky to play) chokes nothing while the ratio climbs.
+
+**Device check (the round it owed; record R-650Z, build 1561, staging, Tennis Court 2, 2026-12-02, the controller's):**
+met for no cut, no floor, the `overshoot` lines rate-limited and `headroom` with no ratchet. The record held 27
+`bitrate` lines, none a cut and none at the floor.
+
+- Item 10, a ratchet toward 2.0 on a steady busy picture: not seen. `headroom` read 1.1 to 1.8, and over a 10-minute
+  broadcast 1.6, 1.5, 1.2, 1.5, 1.3, 1.4, 1.2, 1.4, 1.1, in order, so there is no sign of the encoder applying its
+  target late.
+- The `overshoot` lines: at most one a minute, each with its `count`.
+- The asked target read 1.6M to 2.6M at a desired output of 3M, and the desired output reached 3M within about 40 s of
+  each start.
+- Not claimed here: the egress against what the link carried, drops and the send buffer, and the picture's rate on the
+  wire; this summary of the round does not give them.
+
+**Also seen in that round, not the regulator's:**
+
+- Cloudflare's recordings: a 106 s broadcast with no focus change lost 0.8 s; the picture was lost on every focus loss
+  (a lock, about 12 to 15 s counted from the focus loss, 4 s before the screen went off; Home, the whole 21 s; the
+  notification shade, about 5 s). It is not the regulator's, and is investigated separately.
+- The strip's text at 640 × 360: the app is laid out about 571 dp wide there (the camera half 260.7 dp, the strip's
+  text 228.7), not the 640 and 298 dp `stripTextFit.test.ts` assumed; "Auto off — start and stop by hand" (235.6) showed
+  cut. The test measures the laid-out width now and the ratchet grew from 71 strings to 202 (AGENTS.md §6; N35's
+  convention for the owner's phone). Copy is unchanged: one line and an ellipsis is the house rule.
+
+### N66 — At a lock, an unlock or Home the encoders' events waited on the main thread, and audio was stamped by its newest frame
+
+**Status:** built (the owner's "double check before starting and do", 2026-12-02, to the
+[focus-edge A/V design](docs/superpowers/specs/2026-12-02-focus-edge-av-design.md)), on `fix/regulator-overshoot`.
+Device round pending: its result is added here after it.
+**Where:** capture app · `LooperDispatchers` · `ClockedMicSource` · `AudioClock` · `EncoderThreads` · `StreamerAdapter`
+
+**Seen:** R-RE1N (build 1571; Perfetto and the development-only TS tap): Cloudflare dropped 7.6 s at the lock and 7.3 s
+at the unlock (`SEGMENT_DROPPED_AV_DESYNC` at 15:41:48Z); in R-650Z (N65's round) 13.6 s at the lock and 21.6 s at
+Home. The phone kept publishing; Cloudflare threw the segments away. At each focus edge the whole phone was saturated
+for 1 to 2 s (8 cores at 100%: system_server, systemui, the camera service, kswapd), and the GL thread waited for CPU:
+video holes of 100 to 433 ms, not ours to fix. Both encoders delivered their `MediaCodec.Callback` events on the main
+looper, which blocked 460 to 1,052 ms at each edge; the audio input thread then waited up to 1,014 ms for input
+buffers, the mic overran, and the stream had audio holes of 360 to 981 ms, one for one with logcat's lost-mic-data
+lines. After the first edge, audio ran 145 ± 15 ms ahead of video until the next reconnect. GOPs stayed 2.998 to 4.098
+s, inside Cloudflare's 2 to 10 s. `INPUT_GOP_OUT_OF_RANGE` after the reconnect (15:46:41) is not explained, and is
+watched in the round.
+
+**Why:** StreamPack 3.2.1's `MediaCodecEncoder` sets its callback with no handler (javap:
+`MediaCodec.setCallback:(Callback)V`), so Android uses the looper of the thread that made the codec, else main's, and
+StreamPack makes both codecs inside `withContext(dispatcherProvider.default)` (`EncodingPipelineOutput.withContextMutex`
+-> `buildAudioEncoder` / `buildVideoEncoder` -> `MediaCodecEncoder.<init>` -> `MediaCodecUtils.createCodec` ->
+`MediaCodec.createByCodecName`), a `Dispatchers.Default` worker with no looper: main. Its `AudioRecordSource` stamps
+each buffer with `AudioTimestamp.nanoTime`, the time of the newest frame the mic holds, ignoring `framePosition`, so a
+backlog of unread audio moves every later stamp.
+
+**So:**
+
+1. The streamer's dispatcher provider is ours (`LooperDispatchers`). Its `default`, where StreamPack makes the codecs,
+   is a looper thread of the streamer's own (`media-default`, at the video priority), so the codecs' events come there,
+   never on main. It carries the rest of StreamPack's default work too, which is not control work only (review 1, I2):
+   the control calls (pipeline start, stop and release, codec flush and stop, the endpoint's open, a snapshot, a source
+   change) and one per-frame launch, the audio processor's consumer effects, so our level meter (`AudioLevelEffect`)
+   runs once per audio frame there. The other media paths keep StreamPack's own dispatchers at stall fix A's
+   priorities, and the RTMP endpoint's scope, where its FLV-tag loop runs, has a `default` of its own
+   (`RtmpDispatcherProvider`, `Dispatchers.Default`, as before N66). Nothing of ours blocks the looper (I1): the overlay
+   processor's snapshot suspends until the GL thread answers, never `get()`, and its input surface, made on every
+   build, waits at most 5 s, a backstop past any GL wait the trace saw (433 ms at a lock), never the preview's 500 ms
+   fail-fast, which would fail a rebuild at a lock (re-review N1, fix round 2); when it fires it is a `vendor-log`
+   line. A cancelled build releases its streamer before its looper is quit (M8). It is
+   quit once, after the streamer's release, or when a
+   build fails. The design named the encoders' own dispatchers for the looper; they are not where the codecs are made,
+   so they stay StreamPack's and are only watched: every codec callback dispatches onto them at once, so the
+   dispatching thread is the events' thread, and the first of each encoder in a broadcast is one
+   `encoder-thread {source, word}` line.
+2. The microphone is ours (`ClockedMicSource`): StreamPack's source in all but the stamp (CAMCORDER, the minimum buffer,
+   no effects, the same failures on the same calls). Each buffer is stamped with its first sample's time on the
+   monotonic clock, `t_first = nanoTime − (framePosition − framesReadBefore) × 1e9 / rate`, counted from each
+   recording's start (AOSP's `AudioRecord::start` zeroes the frames read and rebases the server position on them; the
+   position counts only frames released to the client, so frames lost to an overrun land as a gap). A stamp at or
+   before the previous one moves to the previous end; a buffer with no timestamp continues from the previous end (the
+   first, with nothing before it, ends at the monotonic now); a gap over max(1.5 × buffer, 30 ms) and up to 2 s is
+   filled with silent buffers stamped from the previous end, before the real one; a longer one is left (`AudioClock`).
+   Review 1 sharpened it: the silence is the normal read's size, the largest read seen, never a short read's, and at
+   most 256 buffers a gap, else the gap is left (M2); a backlog over max(the recording's buffer and the read, 2 s of
+   frames) is no stamp, the guard on the AOSP reading above (M4), since a read delayed at a lock holds up to about 1 s
+   of real backlog (the controller's ruling on re-review N2, fix round 2), and each is counted as `dropped` in the
+   `audio-gap` line; with no timestamp the end is counted in frames from the last real
+   stamp, so 2,048-frame buffers do not drift (M5); the order the silence and the held-back read go out in is
+   `SilenceQueue`'s (M7; `MicQueue`'s since N71). At most one `audio-gap {ms, count, lost}` line a minute, and a stop or a release says what is
+   held (M3).
+3. The broadcast's session id, which MicWatch, N8's check and speech processing read, is our source's, typed, so the
+   reflection into StreamPack's private `audioRecord` (`AudioSessionIds`) and its keep rule are gone.
+
+**The controller's ruling on the looper (review 1, I3, 2026-12-02), not the owner's:** keep StreamPack's `default` on
+the streamer's own looper. The codecs are made under `withContext(default)` (the chain under **Why**), so it is the
+only seam that moves their callbacks without a fork or reflection. Rejected: the encoders' own dispatchers alone, which
+do not move the callbacks (they are not where the codecs are made); forking StreamPack, for the maintenance of a
+private copy of the library; reflection into it, which AGENTS bans. Its cost is that every StreamPack control path runs
+on one serial thread per streamer, not a pool, and a blocking wait there freezes both encoders' events; the
+conditions, met in this branch: nothing of ours blocks it (I1) and the RTMP endpoint is off it (I2), and the round adds
+the cases that exercise it.
+
+**Device-only:** that the codecs' events leave main (the round's trace, and the `encoder-thread` lines), that the mic
+holes close and that A/V holds within ±20 ms (the tap), that Cloudflare loses nothing at a lock, an unlock or Home,
+and that the snapshot's and the input surface's waits never hold the looper (no JVM test reaches them: GL). The round:
+live; lock 20 s; wait 30 s; Home 20 s; wait 30 s; two shade pulls; Take photo on air twice; a camera switch on air;
+Stop; a second broadcast in one pairing (the stamps after a restart, M4), with the tap reading audio holes throughout,
+the trace showing the meter's per-frame work on `media-default`, `audio-gap`'s `dropped` read at each edge, and the
+`capture-rebuilt` lines read for a rebuild at a lock.
+
+**Open:** the overlay processor's constructor still waits for `renderer.init` with no bound (`future.get()`), on
+`default` through StreamPack's `buildSurfaceProcessor`. Harmless at a build, before any codec exists; it would hold the
+looper only if StreamPack rebuilt the processor while a codec runs, which 3.2.1 does not today (re-review, out of
+scope; left for a later change).
+
+### N68 — The viewfinder always goes through our processor, so Home or a lock on air never recreates the camera session
+
+**Status:** built (RootEncoder copy, item 1; the owner, 2026-12-02: "items 1–3 OK", "do it now"), on
+`fix/regulator-overshoot` (`7710568c`). Device round pending. Closes N59's open half.
+**Where:** core `VIEWFINDER_ROUTED` (`Viewfinder.kt`) · `OverlayDriver.aim` · `PairingOverlay` (`routes = true`)
+
+**Seen:** N59: with no page held (a refused page or display, a phone that cannot draw), the viewfinder was the window's
+own surface, so Home or a lock on air recreated the camera session twice.
+
+**So:** RootEncoder draws every preview through its own GL pipeline (its `GlStreamInterface`), so the camera only ever
+feeds its inputs. Ours now does the same: the route no longer follows the page. The camera's preview output is the
+processor's own input whatever the page, so N59's keep (`HiddenViewfinder.keepsCamera`, `KeptPreview`) applies with or
+without one. The driver hands the route over only at a broadcast's end (for the owed stop and reset, and a fallback
+preview set direct). Take photo, the slate, the 16:9 preview, zoom, pan, metering, the proof reader and §7's rules are the
+targets' and unchanged: a routed viewfinder the targets leave out is the camera alone.
+
+Review 1, m4: the page-keyed route used to reroute a first preview that fell back direct (its input not made within the
+processor's 500 ms wait) when a page loaded before air. A hand-over reaches a preview only once a view surface is set
+(`ViewfinderRestart.steps`), and the view attaches after the Hold, so the driver hands the route over once per Hold at
+the first publish off air after the glue's preview view has been shown for 2 s (CD37's `viewfinder`;
+`OverlayDriver.VIEW_SETTLE_MS`), and at each broadcast's end; a Hold on air waits for the end. A view shown under 2 s
+before Go live gets the end's alone (fix round 2, the controller's ruling).
+
+**Device-only:** that a broadcast with no page held keeps one camera session across Home and a lock (the round: no
+page, live, Home 20 s, lock 20 s, Stop; one `capture-built` until the stop), and that the routed viewfinder before air on
+a phone with no page looks as the direct one did.
+
+### N69 — Raises came every 10 s at 20%, so the floor took 100 s to reach 3000k
+
+**Status:** built (RootEncoder copy, item 2; the owner, 2026-12-02), on `fix/regulator-overshoot` (`47c61602`). Device
+round pending.
+**Where:** core `BitrateRegulator` (`raiseStepBps`, `raiseAim`, `remembersMs`, `RAISE_INTERVAL_MS`) · shared
+`src/scrub/bitrate-lines.json` · AGENTS §8
+
+**Seen:** R-990P's 20% per 10 s (2026-10-26) took a clean link from the 500k floor to 3000k in 10 raises over 101 s, and
+from the 1.5M start in 41 s. RootEncoder's `QueueAwareBitrateAdapter` raises after 4 clean seconds, by 25% of the gap
+to its ceiling and never less than 5%.
+
+**So:** a raise comes after 4 clean seconds and is the largest of a quarter of the gap to its aim, 5% of the target and
+100k. The aim is what already bounds a raise: 3000k, a failed rate's 80% cap, N65's room. From the floor 3000k comes at
+41 s, from the start rate at 33 s. Every other rule stands: the 1.5M start, the 500k floor, F-P5-7's tested gate (now
+over 4 s), the 30 s wait after a cut, the caps' holds, the new-network restart, N65.
+
+Conflicts, ours wins (the implementer's rulings under the owner's "ours wins", ratified by the controller on
+2026-12-02): C2-1, the least step stays 100k (RootEncoder's 5% is 25k at the floor). C2-2, RootEncoder's ceiling that a
+cut may halve only once in a row is not adopted: our rule is the failed rate's 80% cap and its holds (5 min, or N53's
+60 s doubling for a low cap). A cascade of cuts does halve twice in a row (2400k → 1200k → 600k, each a 50% drop
+cut) and that is accepted: each cut names a rate the link just failed, and N53's low cap at the bottom is deliberate.
+C2-3, the 30 s wait after a cut stays (RootEncoder raises 4 s after one). C2-5, found
+while building: aimed at 3000k once a low cap's 60 s hold ended, the first probe leapt to about 1.35M, failed there with
+a cap over two floors, and N53's repeat count reset, so the 60 s probes ran every minute again (N53's oscillation test).
+A low cap now stays the gap's aim for its hold plus 5 min, N53's repeat window: a probe past it is the least step, and
+a repeat stays a low cap. C2-6 (review 1, m7): a cut is still sized from the last 10 clean readings, 10 s at one a
+second, the same span as before; at the 4 s cadence it may hold three targets of a climb, not two, so a cut right after a
+fast climb can be deeper (1_346_899 against a quarter off's 1_617_187 after 1.5M → 1.875M → 2.156M; pinned in
+`BitrateRegulatorGapTest`). Accepted: it sizes the cut to what the link carried cleanly in the last 10 s, as the egress
+sizing always did, and the gap step climbs back 4 s apart once the 30 s wait is over.
+
+**Device-only:** the climb on a real link, and that a 4 s interval is long enough for F-P5-7's gate on a VBR encoder.
+Up to 2.5 times as many `bitrate` lines while climbing.
+
+### N70 — The camera going quiet left a gap in the video; the last frame is now drawn again
+
+**Status:** built (RootEncoder copy, item 3; the owner, 2026-12-02), on `fix/regulator-overshoot` (`a77c742d`). Device
+round pending.
+**Where:** core `FrameRepeats` · `FrameTally` · `OverlayProcessor` (`onRepeatTick`, `drawRepeat`) ·
+`OverlayProcessorFactory` · `StreamerAdapter`
+
+**Seen:** N66: at a focus edge the GL thread waited for CPU and the camera's frames stopped for 100 to 433 ms, which
+reached the encoder as video holes. RootEncoder's `ForceRenderer` draws the last frame again when none came in a frame's
+time.
+
+**So:** when no camera frame has reached the processor for 100 ms, the last frame is drawn into the encoder again every
+33 ms, for at most 3 s (`StallWatchdog.STALL_MS`), on the processor's own GL thread's handler, never the codecs'
+looper. Each repeat is stamped one 33 ms past the last stamp drawn, and a camera frame stamped at or behind a repeat is
+not drawn into the encoder, so its timestamps only move forward.
+
+A repeat passes the N64 gate and carries the score when the targets name the encoder. It is never drawn on the
+viewfinder, and neither it nor a skipped camera frame counts as sponsor airtime (review 1, m6). The repeats forget at a
+source swap (the slate), a new encoder, a gate with no streaming encoder and release; their state is one value, so the
+tick cannot throw (review 1, m5). They run on the GL thread, so N66's holes from that thread waiting for CPU are not
+theirs to fill.
+
+What the stall watch measures: `FrameTally`'s video count is now the encoded frames that reached the endpoint less the
+repeats drawn, held to its high-water mark: fresh camera frames out of the encoder. So a stopped camera still reads
+flat, and the no-video stall, the 10 fps floor, CD33's gap line and N65's `measurable` judge it as before. No record
+kind: repeats show only as the encoder's count above the tally's, which the record does not carry.
+
+**Device-only:** whether a hiccup reaches Cloudflare as a held picture rather than a hole (the tap), whether repeats on a
+starved codec make the GL thread wait longer at a lock, and that the re-drawn texture, which both camera inputs latch
+into, shows the camera's last picture.
+
+### N71 — The mic was read on the audio encoder's input path, so a stalled muxer left it unread and its audio was lost
+
+**Status:** built (RootEncoder copy, the mic reader; the owner approved copying RootEncoder's approach, 2026-12-02), on
+`fix/regulator-overshoot`. Device round pending.
+**Where:** core `MicQueue` · `MicPlan` · `MicRead` · `MicReading` · `MicReaders` · `AudioClock.countLost` ·
+`ClockedMicSource` · `VendorLines` · `src/scrub/allow-list.json` (`lost`, `count`, `audio-gap`, `vendor-log`) · AGENTS §8
+
+**Seen:** R-489H (build 1580; Perfetto and the development-only TS tap): at the lock, the unlock and Home every core ran
+at 100% and ART's garbage collector held locks while short of CPU (4.4 s at the lock). The video output thread stalled
+545 ms holding `TsMuxer.write`'s lock, the audio output waited 472 ms behind it, and the audio encoder's
+`queueInputBuffer` took up to 686 ms with no free input buffer. N66's mic was read inside `fillAudioFrame`, which
+StreamPack's `CallbackAudioPort` calls on that encoder's thread (`StreamPack-audio-encoder-0`), so it went unread for
+2,799, 2,048 and 2,655 ms; AudioRecord overran (logcat `getTimestamp: BIRecord timeDiffMs` 2800, 2060, 2660), N66's
+2 s fill limit left those gaps, the audio's stamps jumped 2 to 2.8 s, and Cloudflare dropped segments for A/V desync.
+`media-default`, the codecs' looper, slept through every edge: not the cause. Also: at a stop the mic thread waited 73
+ms in `getRecordingState()` while `media-default` ran `AudioRecord.native_stop()`, and around a reconnect the source
+threw "Unknown audio record error: 0": a read the stop woke with 0, taken for an error.
+
+**So:** RootEncoder's shape (`MicrophoneManager` 2.8.2: a thread of its own reads the mic into a queue the encoder takes
+from), with our stamps.
+
+1. `ClockedMicSource` starts a reader thread (`seazn-mic`, `THREAD_PRIORITY_URGENT_AUDIO`) at each start, which loops a
+   blocking `AudioRecord.read` of 1,024 frames (one AAC frame), stamps each read with `AudioClock` at once (N66's
+   formula, unchanged) and puts it in `MicQueue`. The encoder's `fillAudioFrame` only takes.
+2. `MicQueue` is a ring made once at configure, 4 s of reads (188 at 48 kHz; 768 KB stereo), so neither thread allocates
+   per buffer. A gap's silence goes in before the read that found it (N66's M7, moved here from `SilenceQueue`, which is
+   gone). Full, it drops its oldest read; each run of drops until the next take is one gap left unfilled, counted in
+   `audio-gap`'s `lost` (the allow-list's reason says so; no new key or kind). A start and a stop clear it and move its
+   epoch, so a put from a reader it replaced is refused.
+3. The recording is 500 ms (`MicPlan`), not the platform minimum: the mic's own backlog while the reader is late, 96 KB
+   at 48 kHz stereo, with no added latency (a blocking read returns once its frames are there). `AudioClock`'s bound is
+   the buffer the platform granted (`bufferSizeInFrames`), not the one asked for.
+4. The stop's race: the reader asks its own flag whether to go on, never `getRecordingState` (`MicRead`); the stop lowers
+   the flag, then `AudioRecord.stop` wakes the read in flight, whose 0 or part is the stop, never an error; then a join
+   of at most 200 ms (RootEncoder's), on the codecs' looper. A release does the same before it frees the recording.
+   A 0 while reading is no error; below 0 is AudioRecord's, kept for the encoder's next empty take; either pauses one
+   read so a stopped or dead recording never spins the reader.
+
+**The controller's rulings, not the owner's:**
+
+- The queue's size, 4 s: the worst encoder-side stall R-489H measured left the mic unread 2.8 s, which the queue now
+  holds, and a gap's silence (up to 2 s) goes in at once on top of what is queued. Oldest dropped, as the brief asked;
+  RootEncoder drops the newest (`AudioEncoder.inputPCMData`: a full `offer` is refused), which would keep stale audio
+  ahead of the live picture.
+- An empty queue: the take waits two reads at most (42.7 ms at 48 kHz, what one of StreamPack's 2,048-frame blocking
+  reads cost the encoder's thread before), then throws, as StreamPack's own source does for a failed read. StreamPack
+  then queues an empty input buffer and logs a `vendor-log` line (`MediaCodecEncoder.onInputBufferAvailable`, 3.2.1);
+  no frame reaches the meter, whose "no buffer" is "no mic" (`PeakMeter`). Rejected: an empty frame of our own, which
+  would read a dead mic as a silent room on the meter; silence with a made-up stamp, which is the fill's to decide once
+  the reader resumes; RootEncoder's unbounded `queue.take()`, which would hold StreamPack's processing mutex, and the
+  encoder's stop behind it, for as long as the mic is gone.
+- `AudioClock`'s 2 s no-fill limit stays. R-489H's 2 to 2.8 s gaps came from the read on the encoder's path, which this
+  removes; a gap over 2 s now needs an urgent-audio thread starved past its 500 ms recording, or the recording
+  interrupted, which silence would only hide, and its fill would crowd the 4 s queue. A 1,024-frame silence buffer puts
+  2 s at 94 buffers, under its 256.
+
+**Review 1 (the controller's rulings, 2026-12-02):**
+
+- I1, never two readers on one recording: the loop is core's (`MicReading`, behind a `MicRecording` port, JVM-tested,
+  M5) and asks its flag before every read. A stopped reader is kept until it ends (`MicReaders`): a start waits for it
+  at most 1 s (`START_JOIN_MS`) and fails rather than start a second; a release frees the recording only once its reader
+  has ended, else the reader frees it after its last read, so nothing reads or stamps a freed recording. A stop whose
+  200 ms wait times out is a `vendor-log` line ("The microphone reader still reads after 200 ms").
+- I2: the reader catches anything thrown, keeps it, and ends; the encoder's next empty take throws "The microphone reader
+  ended: <class>", as StreamPack's own source failure would surface. A refused urgent-audio priority is one
+  `vendor-log` line a process, and the reader reads at its thread's own priority.
+- I3: the first take after a start waits up to 500 ms or until the first read lands (`MicPlan.startWaitNanos`), so a
+  start or a reconnect normally hands the encoder no empty pts-0 buffer.
+- M1: `VendorLines` writes a run of identical lines (level, tag, message, throwable class) once per 10 s; the first line
+  after the window carries `count`, the lines it stands for (an existing key, its reason added). Lines held at a run's
+  end are said at the next stop or release (re-review m2, below).
+- M2: a take waits two reads or the platform's minimum buffer, whichever is longer (a HAL with long periods or bursts
+  asks a longer minimum). The granted 500 ms is the backlog, not a period, so it is not the bound.
+- M4: a codec input buffer under one frame throws `IllegalArgumentException` ("Input buffer under one frame"), never
+  "no audio". It cannot be checked at configure: the codec's buffers are made after the source's configure.
+
+**Re-review 1 (APPROVED; the controller's rulings on its minors, 2026-12-02):**
+
+- m1: AGENTS §8 names the three bounded waits of ours on the codecs' looper (a start after a timed-out stop, 1 s; a
+  stop's or a release's wait for the reader, 200 ms) and on the audio encoder's thread (the first take after a start,
+  500 ms).
+- m2: a broadcast's stop and the capture's release say every run's held `vendor-log` lines at once
+  (`VendorLines.flush`), one line each with the `count` it stands for, so a run's count is its own broadcast's.
+- m3: a steady take waits the platform's minimum 100 ms at most (`MicPlan.MAX_WAIT_MS`), never under two reads.
+- m4: a clear (a start, a stop) wakes a take still waiting, which gives nothing, so a stop never waits behind it.
+- m5: the runs `VendorLines` keeps are tested bounded once their windows end; a flush lets held runs go too.
+- m6: the two timing tests have hundreds of ms of slack.
+- m7: a reader that ended on a throw is restarted once a start, on the same recording and epoch, from the encoder's
+  next empty take (`MicReaders.restart`), said as a `vendor-log` line ("…; restarted once"); a second throw stands until
+  the next start, and the take's failure names it, as before.
+- m8: `MicReaders` is synchronized: the encoder's restart and the control thread's start, stop and release both reach
+  it. A stop before the restart leaves none to replace; a restart before the stop is stopped by it (core-tested).
+
+**Device-only:** that the reader keeps reading through a lock, an unlock and Home (the trace: `seazn-mic` running while
+the encoder's threads stall; no `BIRecord timeDiffMs` over 500), that the tap shows no audio hole and A/V within ±20 ms
+at each edge, that Cloudflare drops nothing, that a stop no longer waits in `getRecordingState` and a reconnect no
+longer says "Unknown audio record error: 0", how often the empty take's `vendor-log` line fires at an edge and in
+steady state (its `count`), the number of "No microphone audio within the take's wait" lines at each start (expected
+none), the first audio PTS against the first video PTS, whether "The microphone reader still reads after 200 ms" ever
+appears, and the buffer each phone grants for 500 ms. The round: N66's, with `audio-gap`'s `lost` read at each edge.
+
+### N72 — The codecs' looper was quit after a Stop, so the released camera's next call cancelled the new preview
+
+**Status:** built on `fix/regulator-overshoot` (N66 regression, build 1580). Device round pending.
+**Where:** `LooperDispatchers` · `StreamerAdapter` (build, release) · GlueRulesTest (N72)
+
+**Seen:** R-528Z (build 1580). At the stop, the streamer was released and N66's `media-default` looper quit after it
+(`LooperDispatchers.close`). The preview view still held the released streamer's camera: StreamPack 3.2.1's
+`CameraSourceFactory.create` hands the provider's `default` to `CameraSource` and its `CameraController`, and every
+preview call dispatches onto it (`withContext(defaultDispatcher)`). At the viewfinder's rebuild (Back, 23:24:03), the
+view's switch to the new streamer stopped the old camera's preview first (`PreviewView.setVideoSourceProvider` ->
+`SixteenNineCamera.stopPreview` -> `CameraSource.stopPreview`), which posted to the dead thread (logcat 23:24:04.003,
+"sending message to a Handler on a dead thread", the same handler until 23:29), and kotlinx cancelled the view's job
+(`HandlerContext.cancelOnRejection`). The new streamer's camera was never previewed (the preview stayed black), and the
+next Go live broadcast black for 5 minutes.
+
+**So:** the looper is one `HandlerThread` for the process, made by the first streamer and never quit; streamers share
+it one after another. The late calls now run, so they must be safe on their own (review 2 I1, corrected by its
+re-review). A late stop or reset is: StreamPack 3.2.1's `CameraController.release` clears its outputs after closing
+the session and the device (`outputs.clear()` after its `withContext`, CameraController.kt:466-475; cc.txt bytecode
+131-135), on this same looper, so `removeTarget` finds nothing. A late set and start are not: `setPreview` adds the
+output again, and the `startPreview` after it calls `addTarget`, which rebuilds the device controller and opens the
+camera, the same back camera id the new streamer holds; Camera2 lets the later opener evict the earlier one.
+PreviewView makes those calls on its old provider when `onSizeChanged` or `onWindowVisibilityChanged(VISIBLE)` runs
+before the rebind. So the release retires its streamer's camera before any StreamPack call on it
+(`ReleasedCameras`, core `Retired`), and the preview wrapper (`SixteenNineCamera`) skips every set, start, stop and
+reset on a retired camera, saying it as a `vendor-log` line (`A released camera's <call> was skipped`, folded by
+`VendorLines`); its viewfinder hide still runs, so the token is let go. RetiredTest and GlueRulesTest (every
+`real.*Preview(` behind the gate; the retire after the view's unbind and before `stopStream`) pin it. The other dispatchers we hand StreamPack were already
+safe: the RTMP and SRT IO pools are made once with the adapter and never shut down, and the GL thread is the
+processor's own, made by the provider and quit by the processor's own release (StreamPack's rule). GlueRulesTest pins
+all of it: one `HandlerThread(` in `LooperDispatchers`, kept in its companion, no quit, close or shutdown in the files
+that make or hold those dispatchers.
+
+**No core rule:** the failure is Android's (a `Handler` on a quit `Looper`) and kotlinx's rejection, which a JVM test
+cannot run; the rule that guards it is the glue rule above. The regression scenarios are device-only.
+
+**Device-only:** start, stop, the viewfinder's rebuild (Back, then Live Stream again), start again: the preview shows
+the camera and the broadcast is the picture; stop, a camera switch, start; no "dead thread" line in logcat for the
+app; `media-default` one thread across both streamers (a trace). Review 2 I1: a stop with the viewfinder shown, then at
+once Live Stream again and a start: no `CameraDevice` open of the old source after its release, no camera-loss line, no
+exception or `capture-call-failed` after a release; a court's next match the same.
+
+**Open (review 2 m5, older than N72):** StreamPack 3.2.1's `CameraSourceFactory` builds a `CameraDispatcherProvider`
+per `CameraSource` with lazy camera executors (`createVideoExecutor`, `createVideoHandlerExecutor`), and neither
+`CameraSource.release` nor `CameraController.release` shuts them down: probably one camera thread per streamer for the
+process, one per match on a court day. Count the threads per broadcast in N72's trace before deciding; no code now
+(StreamPack's, not reachable without a fork). N72's never-quit rule does not cover them.
+
+### N73 — R-528Z's black broadcast had camera frames reaching the encoder, so a fresh-frame rule would not have seen it
+
+**Status:** open; not built. The controller's B (a fresh-frame camera-lost rule) is held: its premise does not match
+the evidence. The controller decides.
+**Where:** R-528Z's logcat (build 1580) · `FrameTally` · `StallWatchdog` · `OverlayProcessor`
+
+**Seen:** the brief read R-528Z's `videoFps` of about 30 with a black picture as frames that were not fresh. Build 1580
+was 13 commits before this branch's head and had no N70 repeats: every encoded frame was drawn by the processor's
+`onFrameAvailable`, which only a camera input's frame calls. The device's own encoder counter agrees: the camera opened
+for the start at 23:24:28, and the AVC encoder's input ran at 29 fps from 23:24:29 (`OplusFeedbackInfo ... inputFps=29`,
+then 23 and 19 by 23:26). In 1580 the encoder was drawn only in the stream input's `onFrameAvailable` (the overlay
+layer's listener only sets a flag, and `onPreviewFrame` draws the viewfinder alone; review 2 m4, read at 7710568c), so
+each encoder frame needed a producer frame on that input, which is the camera unless a slate source was swapped in;
+R-528Z's record shows no slate over the black window. So frames from the camera reached the encoder through the black broadcast, and both rules the
+brief offers (`FrameTally`'s fresh count, encoded less repeats; or the camera's own frame callback) would have counted
+them and found nothing wrong. With N70, a camera that truly stops is already caught on air: its repeats are not fresh,
+so the stall watchdog's zero test rebuilds after 3 s (`StallWatchdog.STALL_MS`), or 5 s for a first frame.
+
+**Not known:** why the frames that reached the encoder were black. N72 explains the black preview (the view's switch was
+cancelled) and is the likeliest cause of the black broadcast too, but not shown: the new camera opened and delivered.
+Candidates to settle on a device: N72's fix alone ends it (the scenario above); the new camera's frames were black from
+the start (exposure never converged, or a session the cancelled preview left half configured; at 23:29:34 a later
+start met "Unsupported set of inputs/outputs"); the processor drew an empty texture.
+
+**Options for the controller:** (a) wait for N72's device round; (b) a content check, the mean luma of a small read of
+the encoded picture, which the sponsor proof's reader already does for the score layer alone (`OverlayProofReader`), a
+new GL readback on the camera's pixels, which is a decision (§7 keeps the proof's reader off them); (c) the brief's fresh-frame rule anyway, for a camera that stops, knowing it
+would not have caught R-528Z and duplicates the stall watchdog on air.
+
+### N74 — Audio left the phone late at a lock and at Home: the AAC encoder took one read per round trip
+
+**Status:** built on `fix/regulator-overshoot` (A and B). Device round pending.
+**Where:** `MicQueue.take` · `MicPlan.INPUT_READS` · `StreamerAdapter.AUDIO` (`max-input-size`) · `KeptPriority` ·
+`LooperDispatchers.keepPriority` · MicQueueJoinTest, KeptPriorityTest, GlueRulesTest (N74)
+
+**Seen:** R-ZEE5 (build 1596) and its trace (`trace-1596/result.md`). N71 held: `seazn-mic` read 46–47 times a
+second through the lock and Home, with no hole over 30 ms. But the audio encoder queued only 0–18 input buffers a
+second at the edges, against the 47 the mic produced. Each buffer was one 1 024-frame read, a round trip through the
+encoder thread, the codec's looper and `media.swcodec`'s AAC thread, all starved for CPU (every core 86–99 %, ~1 s
+GCs). The queue's backlog was the audio's lag on the wire: 3.54 s and 3.65 s at the lock, 1.66 s at Home. Cloudflare
+dropped the late audio (about 6 s lost at the lock; holes of 0.7 s and 1.2 s).
+
+**Why one read per buffer (read from the sources):**
+
+- StreamPack 3.2.1 passes no limit on the buffer. `CallbackAudioPort` hands `fillAudioFrame` the codec's input buffer
+  whole. `queueInputBuffer` then sends what we filled (`position`, `limit`; javap of `MediaCodecEncoder$EncoderCallback`)
+  with our stamp. The meter's copy and `MuteEffect` both size by `remaining()`.
+- But StreamPack sets `max-input-size` to 0 (`AudioCodecConfig.getFormat`), so Codec2 gives the component's own size.
+  `C2SoftAacEnc` calculates that as 1 024 × 2 bytes × channels: 4 096 at 48 kHz stereo, exactly one read.
+- CCodec takes a larger client size for audio ("only used to ask for bigger buffers than component suggested size",
+  `CCodec::configure`).
+- The encoder loops over every sample in a buffer, and stamps each output frame from the input stamp plus the samples
+  before it (`C2SoftAacEnc::process`).
+- `AudioCodecConfig`'s `customize` runs after StreamPack sets the key (javap), so ours wins.
+
+**So (A):** the codec is asked for 8 reads, 32 768 bytes (`MicPlan.inputBytes`, set in `AUDIO`'s `customize`).
+
+- A take with a backlog fills the buffer with every queued chunk that fits and follows on in time from the first.
+  "Follows on" means its stamp is where the chunks before it end, within 2 ms (`MicQueue.JOIN_TOLERANCE_US`, the
+  builder's choice). The take answers the first chunk's stamp.
+- A chunk that does not follow on starts the next take. That covers an unfilled gap, a run of drops, or a gap's
+  silence that does not end where the read starts. A clear empties the queue, so nothing joins across one. AudioClock's
+  silence fill is unchanged.
+- With no backlog, a take is one read, as before. A starved encoder's 6 round trips a second now carry 47 reads.
+- Hand-worked in MicQueueJoinTest: a backlog of 7 into a buffer of 4 goes as 4, then 3. The stamps are
+  1 000 000 and 1 085 333.
+
+**Seen (B):** `media-default` ran at nice 0 for the whole trace. `LooperDispatchers` makes it as a `HandlerThread` at
+video priority, whose `run` sets it. What moved it is not known. At each streamer's build the thread now reads its
+own priority. When it is not video priority it is set again, and a `vendor-log` line says what was found
+(`KeptPriority`). The trace showed the looper was not the bottleneck, so this is a correction, not the fix.
+
+**Not done (from the trace, for the controller):**
+
+- The TS tap's lock blocked the audio output once for 226 ms (`SrtTsTap.write`). It should hand off a copy, or be
+  built into diagnostic builds only.
+- The TsMuxer lock, shared by audio and video writes, cost 0.1–0.4 s in the worst seconds. Changing it is a StreamPack
+  change.
+
+**Fix round 1 (the review of N74, 2026-12-03):**
+
+- I1: on the device each read is stamped from its own `getTimestamp`, so under load the stamps jitter, and a 2 ms join
+  would refuse most of them. AudioClock now continues from the previous end any read whose own stamp is within 4 ms of
+  it, either side (`AudioClock.FOLLOW_ON_US`, the builder's). The stamps can then drift from the mic's clock by at most
+  4 ms, because each one is measured against the end it continued. A gap past 4 ms keeps its own stamp and breaks the
+  join. A loss of 4 ms or less is absorbed, not seen: the stamps after it run up to 4 ms early until the next
+  re-anchor. This replaces N66's "a stamp inside the previous buffer stands" for misses up to 4 ms.
+- I2: the takes are counted, and the device round has three `vendor-log` lines to read (counts and names only):
+  - `StreamerAdapter: Audio encoder: <name>` at each start, the AAC encoder StreamPack picked.
+  - `ClockedMicSource: Audio input buffer: <capacity> bytes, asked 32768` at the first take after each start.
+  - `ClockedMicSource: Audio takes: <n> takes, <n> reads, mean <x>, most <n>; refused near <n>, gap <n>, worst miss
+<us> us`, at most once a minute and once at a stop (`MicQueue.joinReport`). "Near" is a chunk within 10 ms of its
+    place (`MicQueue.NEAR_MISS_US`), which is jitter past AudioClock's 4 ms; "gap" is further.
+- M4: the priority is checked again once each stream has started, so no `media-default was at priority` line means it
+  held after the codecs were made.
+- M1 to M3 are N75's (below).
+
+**Device-only:**
+
+- At a lock and at Home on air, the TS audio lag stays under about 0.3 s, with no holes in Cloudflare's recording.
+- Reading the lines:
+  - The codec ignored the size: `Audio input buffer` says 4096, and `Audio takes` says `most 1`.
+  - Jitter refused the joins: `Audio input buffer` says 32768, but `Audio takes` shows `most` near 1 at a lock and
+    many `refused near`.
+  - It worked: `most` reaches 8 at a lock and Home, and `mean` rises above 1 there.
+  - On an encoder other than `c2.android.aac.encoder` (the one whose stamps were read: review M5), compare the TS audio
+    PTS steps for repeats.
+- No `media-default was at priority` line, or one per build or start (which says something resets it).
+- Calm periods sound the same: no join across a real gap (`refused gap` counts them).
+
+### N75 — Every broadcast lost about 4 s at its end: the Stop closed the SRT socket at once
+
+**Status:** built on `fix/regulator-overshoot` (the bounded drain). Open: the receiver's share, below.
+**Where:** `SeaznSrtSink.close` · `SrtDrain` · `SrtConnection.letGo` · `CaptureParts.stop(drain)` · `CaptureRun.stopBroadcast`
+· SrtDrainTest, SrtConnectionTest, CaptureRunAttemptTest, GlueRulesTest (N75)
+
+**Seen:** R-AGD6: the phone was live 31.2 s, and Cloudflare's recording held 27.0 s. R-ZEE5's second broadcast was
+similar. This happened with no lock and no Home.
+
+**How Stop ended it:**
+
+1. StreamPack's `stopStream` stopped the encoders.
+2. `close` reached our sink, which called `socket.close()` at once.
+3. libsrt in live mode does not linger on a close (SRTO_LINGER is off in the live preset), so whatever the send
+   buffer held was dropped. That is packets sent but not yet acknowledged, and packets not yet sent under MAXBW's pacing.
+
+**So:** a broadcast's Stop or End drains the socket its close closes. A reconnect, a Rebuild or a replaced attempt
+does not, because its link failed and the next socket must not meet the old one at the ingest.
+
+- The connection is closed at once. The requested drop is said at the Stop, as before, and the machine and the
+  operator's Stop move on at once.
+- The socket is handed to a drain on the sink's own IO threads (`srt-io`, never main or `media-default`). The drain
+  polls libsrt's `byteSndBuf` every 20 ms until it is 0, at most 2 s, then closes the socket.
+- When the drain closes the old socket, possibly after the next broadcast has connected, its end is ignored
+  (`letGone`), so it never ends or drops the new attempt. Every drained attempt is kept, so a second Stop within the
+  first's drain is safe too (review M1).
+- The decision is `SrtConnection.release`'s, tested by behaviour (review M3): a socket whose end already came, or none,
+  closes at once. The flag is set only when there is a streamer to close and is cleared at every close (review M2).
+- A broadcast on the backup link (RTMPS) still closes at once: TCP's own close is expected to deliver its tail. The
+  device round includes one fell-back Stop to check it.
+- A buffer left at the bound was said as a `vendor-log` line. N76 replaced it with an `srt-drain` line for every drain.
+
+**Not known: how much of the 4 s this recovers.** The send buffer at a clean Stop usually holds about a round trip.
+
+- The larger share may be the receiver's own buffer: up to the SRT latency of packets waiting for their play time,
+  which a receiver may drop when the sender closes. Whether Cloudflare's ingest does is not known; libsrt's docs do
+  not say.
+- Cloudflare may also discard an incomplete last GOP (keyframes every 3 s).
+
+**Options if the device round shows a loss left:**
+
+- (a) Hold the socket open for the SRT latency after the buffer drains, still off the caller. This stays inside a
+  bound if the controller widens it.
+- (b) Ask for a keyframe just before the encoders stop, so the last GOP is complete.
+- (c) Both.
+
+**Device-only:** Stop after 30 s on air, three times. Compare the phone's live time with Cloudflare's recording; look
+for `srt-drain {state: emptied}` on a clean link (N76). Then a court's next match, and a quick Stop then Go live:
+the new connect is not refused, and the old socket is gone within 2 s.
+
+### N76 — Cloudflare lost a GOP or more at a lock, at Home and at each Stop, though the phone sent every byte
+
+**Status:** built on `fix/regulator-overshoot`: keyframes at the edges, and the end-of-broadcast lines. The cause is a
+hypothesis until the device check below.
+**Where:** `KeyFrames` · `KeyFrameSpacing` · `CaptureRun.stopBroadcast`, `transitioned` · `CaptureParts.askKeyFrame`,
+`keyFrameWritten` · `CountingEndpoint` · `BridgeCore.endLine` · `SrtDrain.Outcome.entry` · `MicQueue.JoinReport.entry`
+· KeyFramesTest, CaptureRunKeyFrameTest, BridgeCoreEndLineTest, SrtDrainTest, MicQueueJoinTest, KeyFrameGuardTest
+
+**Seen:** R-60ES (build 1606, two broadcasts). The phone delivered everything: SRT dropped 0 and lost 0 for the whole
+run, and the send buffer stayed at 223 ms or less. The encoder's GOP was a steady 3.0 s (a keyframe every 90 frames),
+with no extra keyframe at any focus change.
+
+| Edge                                         | On the phone                                     | Cloudflare's recording                  |
+| -------------------------------------------- | ------------------------------------------------ | --------------------------------------- |
+| Lock: focus lost 09:26:24.8, screen off 29.1 | ~0.5 s of frames dropped; audio up to 1.8 s late | nothing from ~09:26:23 to ~30.4 (7.4 s) |
+| Home: focus lost 09:28:12.4, back 09:28:34.8 | 0.6 s of video lag                               | nothing from ~09:28:11 to ~17 (6.1 s)   |
+| Stop, first broadcast (B1) and second (B2)   | the last frame sent                              | ends 1.5 s (B1) and 3.2 s (B2) early    |
+
+**Hypothesis (not proven):** Cloudflare keeps whole GOPs. It drops a GOP whose frames came disrupted, and the last GOP
+when it is incomplete. A lock's 7.4 s is about the GOP that held the disruption plus the next; a Stop's loss is about
+the last, incomplete GOP. A keyframe forced at each edge would make the dropped GOPs short.
+
+**So:** the capture asks the video encoder for a keyframe at each edge (StreamPack 3.2.1's
+`IEncoder.requestKeyFrame`, MediaCodec's `PARAMETER_KEY_REQUEST_SYNC_FRAME`).
+
+- **Stop or End.** Before the stop, the capture asks for a keyframe and waits until it has been written past the
+  endpoint (into the muxer and the SRT socket), at most 300 ms. Then the stop and N75's drain run as before. Only the
+  capture's own queue waits: the machine's Stop is immediate, and nothing waits on `media-default`. The stop is marked
+  as asked first, so an endpoint that closes during the wait is no drop.
+- **A lost focus or a screen going off.** A keyframe is asked at once, and again 2 s later while still on air (cause
+  `after-loss`; review M4). The starvation comes 0.3–2 s after the edge, inside the GOP the first keyframe began, so a
+  phone that stays locked would otherwise wait for the next natural keyframe, up to 3 s.
+- **A return (focus gained, screen on).** A keyframe is asked 2 s later, past stall fix C's starvation of 0.3–2 s. No
+  reading says when the pipeline has caught up, so this is the brief's "short bound".
+- Edge asks (a loss's two and a return's) are at least 1 s apart, so a flapping focus cannot storm the encoder. A
+  Stop's ask is not limited: an extra keyframe at the end costs one frame's bits, and skipping it would bring back the
+  incomplete last GOP.
+- Asks happen only while an attempt is held. A reconnect or a replaced attempt asks for none, because its new codec
+  session starts on a keyframe (N51). The camera-controls ruling's "keyframe on resume" means that reconnect case, which
+  needs no code, so there was no mechanism to reuse.
+- Edge asks are never waited for. Each is watched for one GOP (3 s), for its line only.
+
+**Why the Stop's lines were missing (C).** The mic's takes line (N74) was written at each Stop. The record could not
+keep it:
+
+1. The machine writes `ended` the moment Stop is heard.
+2. The capture's stop runs after that, so its lines come after `ended`. This includes the takes line, a gap flush and
+   now the keyframe and drain lines.
+3. Under capture-record's rule A2, a line with no sid is filed only inside a pairing window, which runs through
+   `ended`. Send record drops such a line, and so does the server.
+
+R-60ES shows this: nothing between each `ended` and the next `pair` survived except `stopped-delivered`, which fell
+inside the next window. The takes line is still a `vendor-log` line with the minute's words, as a line about the
+broadcast. `BridgeCore.endLine` writes it with a broadcast's sid, and rule A1 files a line by its sid whenever it
+comes. The stop's `audio-gap` flush, the keyframe lines, the drain line and the stop's held `vendor-log` runs
+(`VendorLines.flush`, review M1) go the same way, and so do a release's.
+
+The sid is the one the event took when it began (review M2): the capture reads the broadcast held, or the last one held
+(`BridgeCore.endSid`), as a Stop, an edge ask or a release begins (`CoreCalls.endWriter`), and every line of that
+event carries it. So a broadcast armed during an old one's tail (a remote Go live within the drain's 2 s) never lends
+the old lines its sid. A new pair clears the last sid, so a release on another code names none of the last code's
+broadcasts.
+
+The mic's flush is written from inside StreamPack's stop, which also runs when StreamPack stops on its own (its
+endpoint closed). Its writer is the stop's only while our stop or release runs (`EndingLines.within`, re-review N1);
+outside one, each line takes the sid held as it is written, so a later broadcast's self-stop is never filed under the
+last Stop's sid.
+
+**One window is left open (re-review N2).** The sid is read when the capture's serial queue reaches the Stop, not when
+the machine decided it. If a new Go live reaches Arming and is published before then, the whole Stop's lines carry the
+new broadcast's sid (`Phase.heldSid` names Arming's). That needs the queue to be busy longer than a start's ask and
+answer, for example behind a connect waiting out its timeout, with a remote or automatic start; the operator's own 3 s
+hold makes it unlikely. The effect is a misfiled diagnostic under the same code. Closing it means the machine carrying
+the sid in `Command.StopBroadcast` and `Command.End`, which are emitted from four places in the core and matched in 23
+test files, so it is left for a later change.
+
+**New lines (D), counts and words only:**
+
+- `keyframe {cause, state, ms}`: cause is `stop`, `focus-lost`, `after-loss` or `resume`. State is `written`, `unseen`
+  (not within its bound) or `refused` (no encoder to ask, or the codec threw).
+- `srt-drain {state, ms, bytes, held}`: state is `emptied`, `timed-out` (at 2 s) or `unknown` (a reading failed).
+  `bytes` is what the send buffer held at the start, left out when not read; `held` is what was left at the close.
+  It replaces N75's `vendor-log` line, which said only a buffer left at the bound.
+
+Both kinds are listed in the allow-list. Capture-record admits a kind outside the list, and the keys are its own.
+
+**Device check that would confirm it:** the same lock, Home and two Stops on a stream code, then the recording.
+
+- Each edge loses at most a fraction of a GOP (under 3 s), against 6.1–7.4 s in R-60ES.
+- Each Stop's tail is under 0.5 s.
+- The record holds `keyframe {cause: focus-lost, state: written}` at the lock and at Home,
+  `keyframe {cause: after-loss}` 2 s after each, and `keyframe {cause: resume}` 2 s after each return.
+- Each Stop has `keyframe {cause: stop, state: written, ms}` with ms under 300, `srt-drain {state: emptied}`, and the
+  takes line, all with the broadcast's sid, in Send record.
+- A `written` keyframe's `ms` may be a natural keyframe that the encoder had already made and that was written just
+  after the ask (review M5): the ask's mark is the count before it, and any later keyframe passes it. At a Stop on the
+  3 s grid the line can read a few ms. The last GOP then starts at that keyframe and is just as short, so the loss is
+  unchanged, but a low `ms` is not the encoder's response time.
+- If an edge's keyframe reads `unseen`, or the losses stand with written keyframes, the hypothesis is wrong for that
+  edge. Then the GOP is not what Cloudflare drops, and the next suspect is the receiver's latency window (N75 (a)).
+
+### N77 — Cloudflare still lost about 6 s at a lock, and 4.7 s of a broadcast with no transition, though the phone sent every byte
+
+**Status:** open. Accepted by the owner on 2026-12-04 (below); the cause is unknown and every explanation here is a
+hypothesis.
+**Where:** nothing changed. Evidence for N74, N75 and N76, which stand.
+
+**Seen:** R-JYZ3 (build 1612 = N74 to N76, two broadcasts), set against R-60ES (build 1606).
+
+- **The phone sent everything.** Every keyframe ask was written (10 of 10; the tap shows a real IDR at the lock's focus
+  loss). SRT dropped 0 and lost 1, and the send buffer stayed at 185 ms or less. `srt-drain` read `emptied` with 0 bytes
+  held at both Stops, so nothing was left on the phone at a Stop. Audio left the phone up to 1.2 s late at the lock
+  (1606: 1.8 s; 1596: 3.5 s).
+- **B1 (lock, Home, Stop):** 235.27 s recorded against 242.39 s sent, 7.1 s lost (2.9%; build 1606: 5.9%). The lock
+  still lost about 6.2 s: Cloudflare's recording has nothing from about 2 s before the focus loss to about 6 s after
+  (11:09:44 to 11:09:52.5; build 1606: about 7.4 s). Home, the Stop's tail and the start together lost under 1 s
+  (build 1606: Home 6.1 s, tail 1.5 s). So N76 removed Home's loss and B1's tail, and moved the lock's by about 1 s.
+- **B2 (no transitions, organiser start, Stop):** 62.96 s recorded against 67.64 s sent, 4.7 s lost (6.9%). It cannot
+  be placed: the tap wrote only its first two windows, so it did not cover B2.
+
+| Build | B1 lock | B1 Home        | B1 Stop tail | B1 total | B2 total |
+| ----- | ------- | -------------- | ------------ | -------- | -------- |
+| 1606  | ~7.4 s  | ~6.1 s         | ~1.5 s       | 5.9%     | 5.4%     |
+| 1612  | ~6.2 s  | < 1 s together |              | 2.9%     | 6.9%     |
+
+**So:** the lock's loss happens inside Cloudflare's ingest or recording. Nothing on the phone shows why: the bytes left,
+the keyframes are in place and the buffer was empty at each Stop.
+
+**Hypotheses (none proven):**
+
+1. **A residual audio/video desync at screen-off, the leading suspect.** Cloudflare's input events in earlier rounds
+   named `INPUT_GOP_OUT_OF_RANGE` and `SEGMENT_DROPPED_AV_DESYNC` at focus changes (N47, N49 and the unlock in N66).
+   R-JYZ3's lock still sent audio up to 1.2 s behind video for about 2 s (the tap's A-V reads down to -740 ms at
+   send). That may be enough for Cloudflare to drop a segment, whatever the keyframes. N76's keyframes cannot touch it.
+2. Cloudflare discards around a send-rate disruption at screen-off, whatever the IDR.
+3. B2's loss is a start trim and/or an end cut (build 1606's B2 was a start trim of about 0.85 s and a tail of about
+   3.2 s, with no loss mid-broadcast). That is a guess from the earlier round, not a reading of this one.
+
+**Decision (owner, 2026-12-04):** both broadcasts are under the 10% bar (owner, 2026-12-03: fix found gaps first, then
+10% overall at most). Accepted, PR #88 pushed, and this finding left open.
+
+**Next steps when reopened:**
+
+1. Read Cloudflare's own input events for R-JYZ3's B1 input, at the lock (about 11:09:44 to 11:09:52): whether
+   `SEGMENT_DROPPED_AV_DESYNC` or `INPUT_GOP_OUT_OF_RANGE` is there. This is the first step; it tests hypothesis 1.
+2. A tap that covers every edge and every broadcast, so that B2's loss is placed.
+3. A Cloudflare-side comparison for the lock: a second recording path, or Cloudflare's own ingest stats.

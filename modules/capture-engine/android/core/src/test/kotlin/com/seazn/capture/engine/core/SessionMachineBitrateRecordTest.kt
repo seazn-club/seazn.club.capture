@@ -49,14 +49,14 @@ class SessionMachineBitrateRecordTest {
   @Test
   fun `a raise says raise, with the reading it fell due on, its interval's mean egress and no held raises`() {
     // Steady 4 Mbps: the interval's mean is the reading's, 4_000_000, and nothing was held before it (count 0).
-    // 4 Mbps clean: the raise at 11 s is 20% of 1_500_000, 300_000.
+    // 4 Mbps clean: the raise at 5 s is a quarter of the gap from 1_500_000 to 3000k, 375_000.
     val rig = MachineRig()
     rig.link = steady()
     rig.live()
-    rig.advance(12_000)
+    rig.advance(6_000)
     val line = rig.records("bitrate").single()
     val reading = listOf("egressBps" to 4_000_000L, "dropped" to 0L, "lost" to 0L, "sendBufferMs" to 50, "bandwidthBps" to null)
-    assertEquals(listOf("from" to 1_500_000, "to" to 1_800_000, "reason" to BitrateMove.RAISE) + reading + ("count" to 0), line.fields)
+    assertEquals(listOf("from" to 1_500_000, "to" to 1_875_000, "reason" to BitrateMove.RAISE) + reading + ("count" to 0), line.fields)
     assertEquals("raise", line.word("reason"))
   }
 
@@ -68,17 +68,17 @@ class SessionMachineBitrateRecordTest {
     val rig = MachineRig()
     var bytes = 0L
     rig.link = { t ->
-      bytes += if (t >= 11_000) 500_000 else 250_000
+      bytes += if (t >= 5_000) 500_000 else 250_000
       LinkCounters(bytes, t, 0, 0, 0, 20, 50, null)
     }
     rig.live()
-    rig.advance(12_000)
+    rig.advance(6_000)
     val line = rig.records("bitrate").single()
     assertEquals(BitrateMove.RAISE, line.field("reason"))
     val egress = line.field("egressBps") as Long
-    assertEquals(2_200_000L, egress, "the mean of nine 2 Mbps readings and one of 4 Mbps, (9 × 2_000_000 + 4_000_000) / 10")
+    assertEquals(2_400_000L, egress, "the mean of four 2 Mbps readings and one of 4 Mbps, (4 × 2_000_000 + 4_000_000) / 5")
     assertEquals(0, line.field("count"))
-    rig.send(Input.Link(1, LinkCounters(bytes + 250_000, 13_000, 0, 3, 0, 20, 40, null)))
+    rig.send(Input.Link(1, LinkCounters(bytes + 250_000, 8_000, 0, 3, 0, 20, 40, null)))
     assertTrue(rig.records("bitrate").last().fields.none { it.first == "count" }, "a cut names no held raises")
   }
 
@@ -94,15 +94,16 @@ class SessionMachineBitrateRecordTest {
   @Test
   fun `a quiet picture writes bitrate-held once a minute on air, with the encoded frame rate`() {
     // 500_000 b/s is under 1500k's gate: (1_500_000 + 128_000) × 115 / 100 = 1_872_200, × 70 / 100 = 1_310_540. The
-    // rig encodes 15 frames every 500 ms: 30 a second. A raise falls due 10 s after the first clean reading, and
-    // every 10 s after: the first line counts 1, the next, a minute later, 6. 80 s holds two.
+    // rig encodes 15 frames every 500 ms: 30 a second. A raise falls due 4 s after the first clean reading, and
+    // every 4 s after: the first line counts 1 (5 s), the next, a minute later (65 s), 15, those due at 9 s to 65 s.
+    // 81 s holds two.
     val rig = MachineRig()
     rig.link = steady(bps = 500_000)
     rig.live()
     rig.advance(80_000)
     val lines = rig.records("bitrate-held")
     val held = listOf("target" to 1_500_000, "egressBps" to 500_000L, "gateBps" to 1_310_540L)
-    assertEquals(listOf(held + ("count" to 1) + ("videoFps" to 30.0), held + ("count" to 6) + ("videoFps" to 30.0)), lines.map { it.fields })
+    assertEquals(listOf(held + ("count" to 1) + ("videoFps" to 30.0), held + ("count" to 15) + ("videoFps" to 30.0)), lines.map { it.fields })
     assertTrue(rig.records("bitrate").isEmpty(), "nothing moved: ${rig.records("bitrate")}")
   }
 
@@ -135,17 +136,17 @@ class SessionMachineBitrateRecordTest {
 
   @Test
   fun `a raise after held raises names how many no held line said`() {
-    // Review of #23. Quiet at 1500k: a raise falls due and is held at 11 s (said, count 1), 21 s and 31 s (counted,
-    // unsaid). Busy from 32 s: the wait restarted at 31 s, so the raise falls due at 41 s on ten 4 Mbps readings, and
-    // 1500k rises by 20% to 1800k. Its line carries the 2 no held line said.
+    // Review of #23. Quiet at 1500k: a raise falls due and is held at 5 s (said, count 1), 9 s and 13 s (counted,
+    // unsaid). Busy from 14 s: the wait restarted at 13 s, so the raise falls due at 17 s on four 4 Mbps readings, and
+    // 1500k rises by a quarter of the gap to 3000k, to 1875k. Its line carries the 2 no held line said.
     val rig = MachineRig()
-    rig.link = quietThenBusy(busyFromMs = 32_000)
+    rig.link = quietThenBusy(busyFromMs = 14_000)
     rig.live()
-    rig.advance(42_000)
+    rig.advance(16_000)
     assertEquals(listOf(1), rig.records("bitrate-held").map { it.field("count") })
     val line = rig.records("bitrate").single()
     assertEquals(BitrateMove.RAISE, line.field("reason"))
-    assertEquals(1_800_000, line.field("to"))
+    assertEquals(1_875_000, line.field("to"))
     assertEquals(4_000_000L, line.field("egressBps"))
     assertEquals(2, line.field("count"))
   }
@@ -239,9 +240,9 @@ class SessionMachineBitrateRecordTest {
     cut.send(Input.Link(1, LinkCounters(250_000, 400, 0, 3, 0, 20, 40, null)))
     // The raise line is the only bitrate line with `count`.
     val raised = MachineRig()
-    raised.link = quietThenBusy(busyFromMs = 32_000)
+    raised.link = quietThenBusy(busyFromMs = 14_000)
     raised.live()
-    raised.advance(42_000)
+    raised.advance(16_000)
     val floor = MachineRig().live()
     floor.link = dropping()
     floor.advance(10_000)

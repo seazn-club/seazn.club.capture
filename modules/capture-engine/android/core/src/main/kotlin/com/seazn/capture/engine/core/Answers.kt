@@ -48,8 +48,8 @@ class BroadcastDescriptor(
   /**
    * The secrets the record must never carry. Blank ones are no secret. Stage A, Task 7: the watch URL, whose path carries
    * a Cloudflare token on a Seazn-hosted broadcast (web T7), and the score page's URL, which carries its key; protected
-   * with the answer, before any line could quote them. The snapshot still hands the watch URL to JS, for the hidden What
-   * viewers see.
+   * with the answer, before any line could quote them. The snapshot still hands the watch URL to JS, for the
+   * viewers-confirmed rule's playlist check (`selectConfirmSource`) and the logger's own masking (`protectLink`).
    * The playback URL is masked by this secrets(), not by the shared scrub vectors (`SessionConfig.secrets`, P5).
    */
   fun secrets(): List<String> =

@@ -236,7 +236,6 @@ describe('useIdleDim and the status line (D2 §4.5)', () => {
       charging: selectCharging(snapshot),
       keepOpen: selectKeepOpen(snapshot),
       live: selectPublishing(snapshot),
-      viewerCheck: false,
     });
     expect(caption).toBe('notCharging');
     expect(fakes.screen.dimmed).toBe(true);

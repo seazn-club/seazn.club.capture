@@ -342,7 +342,16 @@ class CaptureRunAttemptTest : CaptureRunTestKit() {
         assertEquals(listOf("before 1", "start 1", "start done", "stop 1", "stop done", "after"), s.parts.log, "$end")
         assertTrue(s.parts.held, "$end: the camera stays until close")
         assertEquals(emptyList(), s.told.reports.filterIsInstance<Input.Dropped>(), "$end")
+        assertEquals(listOf(true), s.parts.drains, "N75 $end: the broadcast's end drains its socket")
       }
+    }
+
+  @Test
+  fun `N75 a Disconnect, a Rebuild or a new session closes at once, with no drain`() =
+    runTest {
+      val s = opened()
+      does(s, connect(1), Command.Rebuild(1, connect(2)), Command.StartNewSession(2, connect(3)), Command.Disconnect(3))
+      assertEquals(listOf(false, false, false), s.parts.drains, "a link that failed, or a replaced attempt: the next socket must not meet the old one")
     }
 
   @Test

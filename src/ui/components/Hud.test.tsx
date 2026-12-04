@@ -431,7 +431,7 @@ describe('StatusStrip', () => {
   // is what it says when there is none. Never both.
   it('says the label, then ONE message, in the operator’s language: the caption when one is up, not the line', () => {
     const view = renderWithPorts(
-      <StatusStrip line="Wachten op Go live" lineTier="routine" advisory="shed" />,
+      <StatusStrip line="Wachten op Go live" lineTier="routine" advisory="hotLive" />,
       {
         deviceLanguages: ['nl'],
       },
@@ -442,7 +442,7 @@ describe('StatusStrip', () => {
       [...strip.children].map((child) => child.getAttribute('data-testid') ?? child.textContent),
     ).toEqual(['match-label', 'strip-message']);
     expect([...messageOf().children].map((child) => child.textContent)).toEqual([
-      nl['stream.advisory.shed'],
+      nl['stream.advisory.hotLive'],
     ]);
     expect(screen.queryByText('Wachten op Go live')).toBeNull();
     // The positive pair: the caption gone, the same line is back, alone.
@@ -450,10 +450,10 @@ describe('StatusStrip', () => {
     expect([...messageOf().children].map((child) => child.textContent)).toEqual([
       'Wachten op Go live',
     ]);
-    expect(screen.queryByText(nl['stream.advisory.shed'])).toBeNull();
+    expect(screen.queryByText(nl['stream.advisory.hotLive'])).toBeNull();
   });
 
-  it.each(['keepOpen', 'shed', 'hotLive', 'hot', 'notCharging'] as const)(
+  it.each(['keepOpen', 'hotLive', 'hot', 'notCharging'] as const)(
     'the %s caption takes the line over from a routine status line, and gives it back',
     (advisory) => {
       const view = renderWithPorts(
@@ -469,7 +469,7 @@ describe('StatusStrip', () => {
 
   // Owner ruling, 2026-10-08 (two tiers): a status line that needs action or reports a failure is URGENT and always
   // wins the one line, whichever caption is up; only a ROUTINE line gives way to a caption.
-  it.each(['keepOpen', 'shed', 'hotLive', 'hot', 'notCharging'] as const)(
+  it.each(['keepOpen', 'hotLive', 'hot', 'notCharging'] as const)(
     'an urgent status line beats the %s caption: the line is the one message, the caption is not shown',
     (advisory) => {
       const view = renderWithPorts(

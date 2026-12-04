@@ -49,6 +49,8 @@ data class LinkCounters(
   val bandwidthBps: Long?,
   /** SRT's `byteSndBuf`, the bytes waiting in the send buffer, for the `srt-stats` line (N62). RTMPS has none. */
   val sendBufferBytes: Int? = null,
+  /** N65: the bytes the muxer handed the SRT sink, video and audio as TS, before SRT and its retransmits. RTMPS has none. */
+  val mediaBytes: Long? = null,
 )
 
 /** One reading of the link, as deltas since the last one. */
@@ -61,6 +63,8 @@ data class LinkSample(
   val egressBps: Long?,
   /** Bytes written since the last reading, for data used. */
   val bytes: Long,
+  /** N65: bits per second the sink was handed since the last reading ([LinkCounters.mediaBytes]); null with none to judge. */
+  val mediaBps: Long? = null,
 )
 
 /** Turns cumulative counters into [LinkSample]s. A counter that went backwards counts as none. */
@@ -80,11 +84,18 @@ data class LinkMeter(val last: LinkCounters? = null, val lastAtMs: Long = 0) {
         bandwidthBps = counters.bandwidthBps,
         egressBps = egress,
         bytes = bytes,
+        mediaBps = rate(previous?.mediaBytes, counters.mediaBytes, elapsedMs),
       )
     return LinkMeter(counters, nowMs) to sample
   }
 
   private fun delta(previous: Long?, now: Long): Long = previous?.let { (now - it).coerceAtLeast(0) } ?: 0
+
+  /** Bits per second from [previous] to [now] over [elapsedMs]; null with either missing, no interval, or a reset count. */
+  private fun rate(previous: Long?, now: Long?, elapsedMs: Long): Long? {
+    if (previous == null || now == null || elapsedMs <= 0 || now < previous) return null
+    return (now - previous) * 8_000 / elapsedMs
+  }
 }
 
 /**

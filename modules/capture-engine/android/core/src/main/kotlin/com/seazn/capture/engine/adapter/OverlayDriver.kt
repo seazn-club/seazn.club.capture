@@ -11,7 +11,7 @@ import com.seazn.capture.engine.core.PageSignal
 import com.seazn.capture.engine.core.Phase
 import com.seazn.capture.engine.core.RecordEntry
 import com.seazn.capture.engine.core.ScoreOverlay
-import com.seazn.capture.engine.core.ViewfinderRoute
+import com.seazn.capture.engine.core.VIEWFINDER_ROUTED
 import com.seazn.capture.engine.core.camera
 import com.seazn.capture.engine.core.heldSid
 import com.seazn.capture.engine.core.holdsBroadcast
@@ -54,12 +54,9 @@ internal class OverlayDriver(
   private var fed: Config? = null
   private var env = Environment.STAGING
 
-  /** A load was ordered and not blanked since: only then is there a page to clear, and a page held (the route's key). */
+  /** A load was ordered and not blanked since: only then is there a page to clear. */
   private var loaded = false
   private var aimed = OverlayTargets.NONE
-
-  /** The viewfinder's route as last handed over ([ViewfinderRoute]); false with no host. */
-  private var routed = false
 
   /**
    * Fix round 2: the one numberer. Each load ordered gets the next number ([loads], for the process's life) on its
@@ -74,6 +71,15 @@ internal class OverlayDriver(
   /** Whether the last publish found a broadcast held: its end hands the route over again (fix round 2). */
   private var onAir = false
 
+  /**
+   * A Hold whose route was not yet handed over (review 1, m4, fix round 2): at the first publish off air once the preview
+   * view has been shown [VIEW_SETTLE_MS], or at the broadcast's end.
+   */
+  private var heldUnrouted = false
+
+  /** Since when the glue's preview view has been shown without a break, or null when it is not. */
+  private var shownSinceMs: Long? = null
+
   /** The policy's word for the snapshot (`pairing.overlay`); OFF with no host. */
   @Volatile
   var word: OverlayWord = OverlayWord.OFF
@@ -82,14 +88,13 @@ internal class OverlayDriver(
   /** `Hold`: the pairing's page host exists from here. */
   fun hold() {
     hosted = true
+    heldUnrouted = true
   }
 
-  /**
-   * `Release`: the host and its page are gone. The policy starts afresh and nothing is drawn. The viewfinder's route
-   * goes back to the camera's own at the publish that follows every Release ([aim]: no page held, no broadcast held).
-   */
+  /** `Release`: the host and its page are gone. The policy starts afresh and nothing is drawn. The route stays routed. */
   fun release() {
     hosted = false
+    heldUnrouted = false // the controller's ruling (m4 re-review): a Hold that ended owes no hand-over
     state = OverlayPolicy.initial()
     last = null
     fed = null
@@ -98,13 +103,17 @@ internal class OverlayDriver(
     point(OverlayTargets.NONE)
   }
 
-  /** At every publish: the config when it changed and the policy's tick, with a host; then the outputs for this phase. */
-  fun publish(phase: Phase, nowMs: Long) {
+  /**
+   * At every publish: the config when it changed and the policy's tick, with a host; then the outputs for this phase.
+   * [viewShown]: the glue's preview view is attached and visible (CD37), so its preview is set or about to be.
+   */
+  fun publish(phase: Phase, nowMs: Long, viewShown: Boolean = false) {
+    shownSinceMs = if (viewShown) shownSinceMs ?: nowMs else null
     if (hosted) {
       configure(phase, nowMs)
       apply(OverlayPolicy.onTick(state, nowMs))
     }
-    aim(phase)
+    aim(phase, nowMs)
   }
 
   /**
@@ -120,7 +129,7 @@ internal class OverlayDriver(
   fun signal(from: Long, signal: PageSignal, phase: Phase, nowMs: Long) {
     if (from != serving) return
     apply(OverlayPolicy.onSignal(state, signal, nowMs))
-    aim(phase)
+    aim(phase, nowMs)
   }
 
   private fun configure(phase: Phase, nowMs: Long) {
@@ -154,24 +163,34 @@ internal class OverlayDriver(
     }
   }
 
-  private fun aim(phase: Phase) {
+  private fun aim(phase: Phase, nowMs: Long) {
     val slated = phase.camera?.slateOnAir == true
     point(last?.takeIf { hosted && !slated }?.targets() ?: OverlayTargets.NONE)
     val ended = onAir && !phase.holdsBroadcast
     onAir = phase.holdsBroadcast
-    route(ViewfinderRoute.routes(pageHeld = loaded, onAir = onAir, routedNow = routed), again = ended)
-  }
-
-  /** On a change; and [again] at a broadcast's end, unchanged too, for a glue reroute that found the phone on air. */
-  private fun route(next: Boolean, again: Boolean) {
-    if (next == routed && !again) return
-    routed = next
-    platform.overlayRoute(next)
+    // RootEncoder copy, item 1: the viewfinder is always routed, so the route never changes. It is handed over at a
+    // broadcast's end, for a glue reroute that found the phone on air and for a kept preview's owed stop and reset, and
+    // once per Hold off air (review 1, m4), so a first preview that fell back direct is rerouted before air: only once the
+    // view has been shown long enough for its preview to be set, since a hand-over with no preview set does nothing.
+    val viewSettled = shownSinceMs?.let { nowMs - it >= VIEW_SETTLE_MS } == true
+    if (ended || (heldUnrouted && !onAir && viewSettled)) {
+      heldUnrouted = false
+      platform.overlayRoute(VIEWFINDER_ROUTED)
+    }
   }
 
   private fun point(targets: OverlayTargets) {
     if (targets == aimed) return
     aimed = targets
     platform.overlayTargets(targets)
+  }
+
+  companion object {
+    /**
+     * Review 1, m4, fix round 2: how long the preview view is shown before the Hold's hand-over. The view sets its preview
+     * as its surface is made, at once after it attaches, and a set waits at most 500 ms for the processor's input
+     * (`OverlayProcessor.GL_WAIT_MS`) before it falls back direct; 2 s is past both, four publishes on.
+     */
+    const val VIEW_SETTLE_MS = 2_000L
   }
 }

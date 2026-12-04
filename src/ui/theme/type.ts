@@ -105,11 +105,10 @@ export const typeScale = {
     color: colour.ink,
   },
   /**
-   * The secondary action — today only the peek control. Same face, caps and
-   * letterspacing as `action`, so a column holding "HOLD TO PREVIEW" above
-   * "HOLD TO STOP" reads as one pair of controls rather than a link above a
-   * button. Smaller because it is subordinate, and because 24px condensed sets
-   * "HOLD TO PREVIEW SCORE" on three lines in the 150px column it was sized in.
+   * The secondary action: a pad's tool row and Undo. Same face, caps and
+   * letterspacing as `action`, so a secondary control beside or above a primary
+   * one reads as one pair of controls rather than a link above a button.
+   * Smaller because it is subordinate.
    */
   actionSecondary: {
     fontFamily: font.displaySemibold,

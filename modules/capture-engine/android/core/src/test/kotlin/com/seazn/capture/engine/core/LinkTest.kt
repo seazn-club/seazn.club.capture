@@ -110,4 +110,33 @@ class LinkTest {
     assertEquals(899_300, SrtBandwidth.maxBwBytesPerSecond(9_000_000))
     assertEquals(180_550, SrtBandwidth.maxBwBytesPerSecond(0))
   }
+
+  // N65: the media the sink was handed, before SRT, is a rate of its own, measured as egress is. 230_000 bytes in 1 s is
+  // 1_840_000 b/s (R-SRRA's tap at a 1.35M target); egress over the same second, retransmits and all, is its own number.
+  private fun withMedia(bytes: Long, media: Long?) = LinkCounters(bytes, 0, 0, 0, 0, 20, 50, null, mediaBytes = media)
+
+  @Test
+  fun `N65 the media rate is the sink's bytes over the real interval, apart from egress`() {
+    val (meter, _) = LinkMeter().read(withMedia(0, 0), nowMs = 1_000)
+    val (_, sample) = meter.read(withMedia(400_000, 230_000), nowMs = 2_000)
+    assertEquals(1_840_000, sample.mediaBps)
+    assertEquals(3_200_000, sample.egressBps)
+  }
+
+  @Test
+  fun `N65 no media count, a first reading, a same-instant reading or a count that went backwards is no media rate`() {
+    assertNull(LinkMeter().read(withMedia(0, 5_000), nowMs = 1_000).second.mediaBps, "no interval")
+    val (meter, _) = LinkMeter().read(withMedia(0, 5_000), nowMs = 1_000)
+    assertNull(meter.read(withMedia(1_000, null), nowMs = 2_000).second.mediaBps, "RTMPS: no count")
+    assertNull(meter.read(withMedia(1_000, 6_000), nowMs = 1_000).second.mediaBps, "same instant")
+    assertNull(meter.read(withMedia(1_000, 4_000), nowMs = 2_000).second.mediaBps, "a new connection's count")
+    val (unknown, _) = LinkMeter().read(withMedia(0, null), nowMs = 1_000)
+    assertNull(unknown.read(withMedia(1_000, 6_000), nowMs = 2_000).second.mediaBps, "nothing to count from")
+  }
+
+  @Test
+  fun `N65 a media count that did not move is zero, not no reading`() {
+    val (meter, _) = LinkMeter().read(withMedia(0, 7_000), nowMs = 1_000)
+    assertEquals(0, meter.read(withMedia(0, 7_000), nowMs = 2_000).second.mediaBps)
+  }
 }

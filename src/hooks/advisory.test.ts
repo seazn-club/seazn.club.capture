@@ -13,27 +13,14 @@ import {
 import en from '@/i18n/en.json';
 
 describe('topAdvisory (D17, CD18, D2 §4.1)', () => {
-  // Live (the plate LIVE), with What viewers see hidden as shipped (owner ruling, 2026-10-09).
-  const calm = {
-    shed: false,
-    charging: true,
-    keepOpen: false,
-    live: true,
-    viewerCheck: false,
-  } as const;
+  // Live (the plate LIVE).
+  const calm = { shed: false, charging: true, keepOpen: false, live: true } as const;
   it.each([
     ['nothing up', calm, null],
     ['charging unknown', { ...calm, charging: null }, null],
     ['not charging', { ...calm, charging: false }, 'notCharging'],
-    ['hot, live, the view hidden', { ...calm, shed: true }, 'hotLive'],
-    ['hot before air, the view hidden', { ...calm, shed: true, live: false }, 'hot'],
-    ['hot, live, the view built in', { ...calm, shed: true, viewerCheck: true }, 'shed'],
-    // Unchanged with the view built in: final review m2 goes back to the owner with the view (progress ledger).
-    [
-      'hot before air, the view built in',
-      { ...calm, shed: true, live: false, viewerCheck: true },
-      'shed',
-    ],
+    ['hot, live', { ...calm, shed: true }, 'hotLive'],
+    ['hot before air', { ...calm, shed: true, live: false }, 'hot'],
     ['heat over not charging', { ...calm, shed: true, charging: false }, 'hotLive'],
     [
       'heat over not charging, before air',
@@ -45,25 +32,14 @@ describe('topAdvisory (D17, CD18, D2 §4.1)', () => {
     expect(topAdvisory(input)).toBe(expected);
   });
 
-  it('has five captions, each with its key', () => {
-    expect(Object.keys(ADVISORY_KEY).sort()).toEqual([
-      'hot',
-      'hotLive',
-      'keepOpen',
-      'notCharging',
-      'shed',
-    ]);
+  it('has four captions, each with its key', () => {
+    expect(Object.keys(ADVISORY_KEY).sort()).toEqual(['hot', 'hotLive', 'keepOpen', 'notCharging']);
   });
 });
 
 describe('the advisory copy', () => {
-  it('is the spec’s shed sentence, with no prefix (carry 7, spec §4)', () => {
-    expect(en[ADVISORY_KEY.shed]).toBe('Phone hot — viewer check off, still live');
-  });
-
-  // The controller's ruling implementing the owner's (2026-10-09): with the view hidden the caption does not name it,
-  // and says "still live" only where it is.
-  it('with the view hidden, is "Phone hot · still live" live and "Phone hot" before air', () => {
+  // The controller's ruling (2026-10-09): the caption says "still live" only where it is.
+  it('is "Phone hot · still live" live and "Phone hot" before air', () => {
     expect(en[ADVISORY_KEY.hotLive]).toBe('Phone hot · still live');
     expect(en[ADVISORY_KEY.hot]).toBe('Phone hot');
   });
@@ -72,7 +48,7 @@ describe('the advisory copy', () => {
 // CD18: a phone that would not survive the background must say so before
 // anything else, since leaving the app is what would end the capture.
 describe('topAdvisory: keep the app open (CD18)', () => {
-  const phase = { live: true, viewerCheck: false } as const;
+  const phase = { live: true } as const;
   it('outranks every other caption', () => {
     expect(topAdvisory({ ...phase, shed: true, charging: false, keepOpen: true })).toBe('keepOpen');
     expect(topAdvisory({ ...phase, shed: false, charging: false, keepOpen: true })).toBe(

@@ -47,11 +47,12 @@ describe('the stage draws no score preview (D2 §4.1)', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it('has no overlay surface: the port is the preview and the viewers’ video', async () => {
+  it('has no overlay surface: the port is the preview alone', async () => {
     expect('Overlay' in createFakeSurfaces()).toBe(false);
     const view = await renderViewfinder();
     expect('Overlay' in view.ports.surfaces).toBe(false);
-    expect(['Preview', 'Video'].every((name) => name in view.ports.surfaces)).toBe(true);
+    expect('Video' in view.ports.surfaces).toBe(false);
+    expect('Preview' in view.ports.surfaces).toBe(true);
   });
 
   it.each(['en', 'es', 'fr', 'nl'] as const)(

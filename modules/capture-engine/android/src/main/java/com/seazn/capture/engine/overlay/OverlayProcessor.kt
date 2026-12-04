@@ -24,7 +24,9 @@
 // camera frame tells the score frames whether the overlay had a picture and went into a streaming encoder, and a
 // capture they hand back is read from the overlay's texture alone by the proof reader, made at the overlay's start and
 // released at its stop. N64: its draws into the encoder pass a gate the capture shuts before a stop flushes the encoder
-// (EncoderGate), and a new encoder surface opens it; the viewfinder and the proof reader never read it.
+// (EncoderGate), and a new encoder surface opens it; the viewfinder and the proof reader never read it. RootEncoder copy,
+// item 3 (N70): when the camera goes quiet the last frame is drawn into the encoder again (FrameRepeats), on this GL
+// thread's handler, through the same gate, never on the viewfinder, and each repeat drawn is counted for the stall watch.
 package com.seazn.capture.engine.overlay
 
 import android.graphics.Bitmap
@@ -36,6 +38,7 @@ import androidx.annotation.IntRange
 import androidx.concurrent.futures.CallbackToFutureAdapter
 import com.google.common.util.concurrent.ListenableFuture
 import com.seazn.capture.engine.core.EncoderGate
+import com.seazn.capture.engine.core.FrameRepeats
 import com.seazn.capture.engine.core.GateConfirm
 import com.seazn.capture.engine.core.OverlayOutput
 import com.seazn.capture.engine.core.OverlayTargets
@@ -59,10 +62,11 @@ import io.github.thibaultbee.streampack.core.elements.utils.time.VideoTimebaseCo
 import io.github.thibaultbee.streampack.core.logger.Logger
 import io.github.thibaultbee.streampack.core.pipelines.utils.HandlerThreadExecutor
 import io.github.thibaultbee.streampack.core.utils.InternalStreamPackApi
+import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 @OptIn(InternalStreamPackApi::class)
 internal class OverlayProcessor(
@@ -74,6 +78,8 @@ internal class OverlayProcessor(
     // Changed by Seazn (sponsor airtime): the frame facts this processor writes, and where a proof reader's answer goes.
     private val frames: ScoreFrames,
     private val proofAnswer: (ticket: Long, picture: ScoreLayerPicture?, inVideo: Boolean, glMs: Long?) -> Unit,
+    // Changed by Seazn (N70): told of each repeat drawn into a streaming encoder (the frame tally's).
+    private val repeated: () -> Unit,
 ) : ISurfaceProcessorInternal, SurfaceTexture.OnFrameAvailableListener, ISnapshotable, ViewfinderOutput, EncoderGated {
     override var isMuted: Boolean = false
 
@@ -103,6 +109,13 @@ internal class OverlayProcessor(
     private val viewfinderRetry = ViewfinderRetry()
 
     private val glHandler = glThread.handler
+
+    // Changed by Seazn (N70; GL thread only): the last frame's repeats, their tick on this thread's handler, and whether
+    // it is posted; a repeat's throw is said once until a repeat draws.
+    private val repeats = FrameRepeats()
+    private val repeatTick = Runnable { onRepeatTick() }
+    private var repeatPosted = false
+    private var repeatFaultSaid = false
 
     private val isReleaseRequested = AtomicBoolean(false)
     private var isReleased = false
@@ -155,12 +168,21 @@ internal class OverlayProcessor(
                 TimeUtils.systemTimeProvider
             )
             streamInputSize = surfaceSize // Changed by Seazn: the camera's preview target is made the same size
-            SurfaceInput(Surface(surfaceTexture), surfaceTexture)
+            // Changed by Seazn (N66, review I1): tracked here, on the GL thread, so an input made after the caller gave up
+            // waiting is still released with the processor.
+            SurfaceInput(Surface(surfaceTexture), surfaceTexture).also { surfaceInputs.add(it) }
         }
 
-        val surfaceInput = future.get()
-        surfaceInputs.add(surfaceInput)
-        return surfaceInput.surface
+        // Changed by Seazn (N66, review I1, fix round 2 N1): StreamPack calls this on its default dispatcher, the
+        // streamer's looper, where both codecs' events arrive, and on every build: a backstop of its own, longer than any
+        // GL wait a saturated phone showed (433 ms at a lock), so a slow GL thread still builds and a stuck one fails the
+        // call, never holds the looper. When it fires it is said, as a `vendor-log` line (StreamPack's Logger, ours).
+        return try {
+            future.get(INPUT_BACKSTOP_MS, TimeUnit.MILLISECONDS).surface
+        } catch (e: TimeoutException) {
+            Logger.e(TAG, "Input surface not made within $INPUT_BACKSTOP_MS ms", e)
+            throw e
+        }
     }
 
     override fun removeInputSurface(surface: Surface) {
@@ -178,6 +200,7 @@ internal class OverlayProcessor(
 
                 surfaceInputsToTimeConverterMap.remove(surfaceTexture)
                 surfaceInputs.remove(surfaceInput)
+                repeats.forget() // Changed by Seazn (N70): a source swap (the slate) repeats nothing of the old one
 
                 checkReadyToRelease()
             } else {
@@ -216,6 +239,7 @@ internal class OverlayProcessor(
                 // Changed by Seazn (N64): StreamPack adds only encoder surfaces; one the gate never had is the encoder
                 // after a reset (review minor 3: a re-add of the same surface opens nothing).
                 encoderGate.added(surfaceOutput.targetSurface)
+                repeats.forget() // Changed by Seazn (N70): a new encoder gets no repeat of the old one's frame
             } else {
                 Logger.w(TAG, "Surface already added")
             }
@@ -311,6 +335,7 @@ internal class OverlayProcessor(
             // the renderer, while its context is current.
             viewfinder.clear()?.let { renderer.unregisterOutputSurface(it) }
             releasePreviewInput()
+            stopRepeats()
             lastEncoder = null
             stopOverlay()
 
@@ -328,14 +353,20 @@ internal class OverlayProcessor(
      * @return The snapshot as a [Bitmap].
      */
     override suspend fun takeSnapshot(rotationDegrees: Int): Bitmap {
-        return suspendCoroutine { continuation ->
-            val listener = snapshot(rotationDegrees)
-            try {
-                val bitmap = listener.get()
-                continuation.resume(bitmap)
-            } catch (e: Exception) {
-                continuation.resumeWith(Result.failure(e))
-            }
+        // Changed by Seazn (N66, review I1): StreamPack calls this on its default dispatcher, now the streamer's looper,
+        // where both codecs' events arrive. It suspends until the GL thread completes the snapshot, never blocking that
+        // thread in `get()` (StreamPack's waits for the next camera frame there); a cancelled photo cancels the wait.
+        val future = snapshot(rotationDegrees)
+        return suspendCancellableCoroutine { continuation ->
+            continuation.invokeOnCancellation { future.cancel(false) }
+            future.addListener({
+                val done = try {
+                    Result.success(future.get()) // done: the listener runs once the future has completed
+                } catch (e: Exception) {
+                    Result.failure(e)
+                }
+                if (continuation.isActive) continuation.resumeWith(done)
+            }, DIRECT)
         }
     }
 
@@ -369,15 +400,20 @@ internal class OverlayProcessor(
         val quad = latchedOverlay()
         val frameTargets = if (quad == null) OverlayTargets.NONE else readTargets()
 
+        // Changed by Seazn (N70): the camera arms the repeats, and a frame stamped at or before a repeat already drawn
+        // is not drawn into the encoder, whose timestamps only move forward.
+        val ptsNs = timeConverter.convertToUptimeNs(surfaceTexture.timestamp)
+        val fresh = repeats.camera(SystemClock.uptimeMillis(), ptsNs)
+        postRepeat(FrameRepeats.QUIET_MS)
+
         surfaceOutputs.filterIsInstance<SurfaceOutput>().forEach {
+            if (!fresh) return@forEach
             try {
                 it.updateTransformMatrix(surfaceOutputMatrix, textureMatrix)
                 // Changed by Seazn (N64): never into an encoder surface a stop is flushing.
                 if (encoderGate.drawsEncoder(it.isStreaming())) {
                     renderer.render(
-                        timeConverter.convertToUptimeNs(
-                            surfaceTexture.timestamp
-                        ),
+                        ptsNs,
                         surfaceOutputMatrix,
                         it.targetSurface,
                         isMuted,
@@ -391,8 +427,9 @@ internal class OverlayProcessor(
             }
         }
 
-        // Changed by Seazn (sponsor airtime): this frame's facts, and the capture asked for, after the encoder's frames.
-        proofFrame(quad, quad != null && !isMuted && frameTargets.drawsOn(OverlayOutput.ENCODER) && encoderGate.drawsEncoder(isStreaming()))
+        // Changed by Seazn (sponsor airtime): this frame's facts, and the capture asked for, after the encoder's frames. N70,
+        // review 1 m6: a frame not drawn into the encoder (not fresh) is no airtime.
+        proofFrame(quad, fresh && quad != null && !isMuted && frameTargets.drawsOn(OverlayOutput.ENCODER) && encoderGate.drawsEncoder(isStreaming()))
 
         // Surface, size and transform matrix for JPEG Surface if exists
         if (pendingSnapshots.isNotEmpty()) {
@@ -767,6 +804,67 @@ internal class OverlayProcessor(
         }
     }
 
+    /**
+     * Changed by Seazn (N70; GL thread): the repeats' tick. Nothing is repeated while no encoder streams through the gate
+     * (a stop flushing, none yet): the repeats forget, and the next camera frame arms them again.
+     */
+    private fun onRepeatTick() {
+        repeatPosted = false
+        if (isReleaseRequested.get()) return
+        if (!encoderGate.drawsEncoder(isStreaming())) {
+            repeats.forget()
+            return
+        }
+        when (val tick = repeats.tick(SystemClock.uptimeMillis())) {
+            FrameRepeats.Tick.Idle -> Unit
+            is FrameRepeats.Tick.Wait -> postRepeat(tick.inMs)
+            is FrameRepeats.Tick.Repeat -> {
+                drawRepeat(tick.ptsNs)
+                postRepeat(tick.nextInMs)
+            }
+        }
+    }
+
+    /** Changed by Seazn (N70; GL thread): one tick at a time, on this GL thread's handler, never the codecs' looper. */
+    private fun postRepeat(inMs: Long) {
+        if (!repeatPosted) repeatPosted = glHandler.postDelayed(repeatTick, inMs)
+    }
+
+    /** Changed by Seazn (N70; GL thread): at release, no tick left to run. */
+    private fun stopRepeats() {
+        glHandler.removeCallbacks(repeatTick)
+        repeatPosted = false
+        repeats.forget()
+    }
+
+    /**
+     * Changed by Seazn (N70; GL thread): the last frame again, stamped [ptsNs], into each encoder output exactly as a
+     * camera frame is drawn: through the gate, with the score when the targets name the encoder, the overlay latched so
+     * the score stays current. The texture is the one both camera inputs latch into, the same camera at the same size.
+     * Never the viewfinder, never the proof's frame facts (R3-2). Counted once when it reached a streaming encoder.
+     */
+    private fun drawRepeat(ptsNs: Long) {
+        val quad = latchedOverlay()
+        val frameTargets = if (quad == null) OverlayTargets.NONE else readTargets()
+        var drawn = false
+        surfaceOutputs.filterIsInstance<SurfaceOutput>().forEach {
+            try {
+                if (encoderGate.drawsEncoder(it.isStreaming())) {
+                    it.updateTransformMatrix(surfaceOutputMatrix, textureMatrix)
+                    renderer.render(ptsNs, surfaceOutputMatrix, it.targetSurface, isMuted, quad.takeIf { frameTargets.drawsOn(OverlayOutput.ENCODER) })
+                    drawn = true
+                }
+            } catch (t: Throwable) {
+                if (!repeatFaultSaid) Logger.e(TAG, "Error while repeating frame", t)
+                repeatFaultSaid = true
+            }
+        }
+        if (drawn) {
+            repeatFaultSaid = false
+            repeated()
+        }
+    }
+
     /** Changed by Seazn (GL thread): the quad is dropped for this frame; only the run's first throw is said. */
     private fun onQuadFault(t: Throwable) {
         if (faults.onThrow()) Logger.w(TAG, "Overlay quad failed", t)
@@ -777,6 +875,12 @@ internal class OverlayProcessor(
 
         // Changed by Seazn: how long a caller off the GL thread waits for it (the preview input, the viewfinder's hide).
         private const val GL_WAIT_MS = 500L
+
+        // Changed by Seazn (N66, fix round 2 N1): the input surface's wait, a backstop for the build, not a fail-fast.
+        private const val INPUT_BACKSTOP_MS = 5_000L
+
+        /** Runs a future's listener on the thread that completes it (the GL thread), which only resumes a coroutine. */
+        private val DIRECT = Executor { it.run() }
     }
 
     private data class SurfaceInput(val surface: Surface, val surfaceTexture: SurfaceTexture)

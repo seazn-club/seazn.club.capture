@@ -51,9 +51,10 @@ enum class Delivery(override val wire: String) : Wire {
 }
 
 /**
- * The degradation ladder (AGENTS §8), in order, never reordered. Step 1 is What viewers see, which the app closes and
- * disables (D2 §4.2). Steps 2 and 3 are reported only: no native code lowers the frame rate or the encode (_FINDINGS
- * N26).
+ * The degradation ladder (AGENTS §8), in order, never reordered. Step 1 is reported and the app shows the heat caption
+ * (D2 §4.2). `viewer-feed` is its historical wire name, from the What viewers see view the owner removed on
+ * 2026-12-02: it now means "level 2 reached", and renaming it is a web and phone contract change. Steps 2 and 3 are
+ * reported only: no native code lowers the frame rate or the encode (_FINDINGS N26).
  */
 enum class ShedStep(override val wire: String) : Wire {
   VIEWER_FEED("viewer-feed"),

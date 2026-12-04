@@ -6,7 +6,6 @@ import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCharacteristics
 import android.media.AudioFormat
 import android.media.MediaFormat
-import android.media.MediaRecorder
 import android.os.Process
 import android.os.SystemClock
 import android.util.Size
@@ -17,7 +16,10 @@ import com.seazn.capture.engine.adapter.CameraFailures
 import com.seazn.capture.engine.adapter.EncoderDumpRules
 import com.seazn.capture.engine.adapter.EncoderFormatLine
 import com.seazn.capture.engine.adapter.EncoderKeys
+import com.seazn.capture.engine.adapter.EncoderThreads
 import com.seazn.capture.engine.adapter.FrameTally
+import com.seazn.capture.engine.adapter.KeyFrames
+import com.seazn.capture.engine.adapter.MicPlan
 import com.seazn.capture.engine.adapter.MicSilenceWatch
 import com.seazn.capture.engine.adapter.PeakMeter
 import com.seazn.capture.engine.adapter.RtmpsLink
@@ -27,6 +29,7 @@ import com.seazn.capture.engine.capture.run.Built
 import com.seazn.capture.engine.capture.run.CaptureParts
 import com.seazn.capture.engine.capture.run.CaptureRun
 import com.seazn.capture.engine.capture.run.CoreCalls
+import com.seazn.capture.engine.capture.run.EndingLines
 import com.seazn.capture.engine.capture.run.Probe
 import com.seazn.capture.engine.capture.run.StopGate
 import com.seazn.capture.engine.core.Antibanding
@@ -43,6 +46,7 @@ import com.seazn.capture.engine.core.RtmpsTarget
 import com.seazn.capture.engine.core.Side
 import com.seazn.capture.engine.core.SpeechState
 import com.seazn.capture.engine.core.SrtTarget
+import com.seazn.capture.engine.core.Transition
 import com.seazn.capture.engine.core.Tuning
 import com.seazn.capture.engine.core.ZoomRange
 import com.seazn.capture.engine.endpoints.CaptureClockLine
@@ -58,11 +62,11 @@ import com.seazn.capture.engine.preview.PreviewSizes
 import com.seazn.capture.engine.srt.SeaznSrtSink
 import io.github.thibaultbee.streampack.core.elements.encoders.AudioCodecConfig
 import io.github.thibaultbee.streampack.core.elements.encoders.VideoCodecConfig
-import io.github.thibaultbee.streampack.core.elements.sources.audio.audiorecord.MicrophoneSourceFactory
 import io.github.thibaultbee.streampack.core.elements.endpoints.composites.muxers.ts.data.TSServiceInfo
 import io.github.thibaultbee.streampack.core.elements.sources.video.IVideoSourceInternal
 import io.github.thibaultbee.streampack.core.elements.sources.video.camera.CameraException
 import io.github.thibaultbee.streampack.core.elements.sources.video.camera.CameraSourceFactory
+import com.seazn.capture.engine.ReleasedCameras
 import io.github.thibaultbee.streampack.core.elements.sources.video.camera.ICameraSource
 import io.github.thibaultbee.streampack.core.elements.sources.video.camera.extensions.backCameras
 import io.github.thibaultbee.streampack.core.elements.sources.video.camera.extensions.cameraManager
@@ -70,7 +74,7 @@ import io.github.thibaultbee.streampack.core.elements.sources.video.camera.exten
 import io.github.thibaultbee.streampack.core.elements.sources.video.camera.extensions.frontCameras
 import io.github.thibaultbee.streampack.core.elements.sources.video.camera.extensions.isBackCamera
 import io.github.thibaultbee.streampack.core.interfaces.startStream
-import io.github.thibaultbee.streampack.core.pipelines.DispatcherProvider
+import io.github.thibaultbee.streampack.core.logger.Logger
 import io.github.thibaultbee.streampack.core.streamers.single.SingleStreamer
 import io.github.thibaultbee.streampack.core.streamers.single.cameraSingleStreamer
 import io.github.thibaultbee.streampack.ext.srt.configuration.mediadescriptor.SrtMediaDescriptor
@@ -82,6 +86,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
@@ -95,7 +100,9 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Capture and publish with StreamPack (CD27, CD37, CD42). Holds no rule: [CaptureRun] decides which call
@@ -115,6 +122,11 @@ class StreamerAdapter(
   private val busies: Flow<String>,
   /** Stage A, Task 6: the pairing's score page (EngineHost's PairingOverlay), which outlives every streamer. */
   overlay: PairingOverlay,
+  /**
+   * N71 re-review m2: EngineHost's `VendorLines.flush`, so a stop's and a release's held vendor lines are said then; N76
+   * review M1: through the writer it is handed, as lines about the broadcast ([flushVendor]).
+   */
+  private val vendorFlush: (write: (level: String, fields: Map<String, Any?>) -> Unit) -> Unit,
 ) : Capture {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, t -> calls.failure(t) })
   private val shown = PeakMeter()
@@ -124,6 +136,15 @@ class StreamerAdapter(
   // on `Dispatchers.IO`, whose normal priority the system starves at a lock, a wake or a focus change (diagnosis §4 A).
   private val sink =
     SeaznSrtSink(MediaThreads.pool(2, "srt-io-", Process.THREAD_PRIORITY_VIDEO, Process::setThreadPriority).asCoroutineDispatcher(), signals, calls.report, calls.line)
+
+  /**
+   * N76 review M2/N1: the mic's flush lines, through the writer of the stop or release under way, or, when StreamPack
+   * stops on its own, with the sid held as each is written ([EndingLines]).
+   */
+  private val ending = EndingLines(calls)
+
+  /** N76 review M1: the held vendor lines, said through [end] as `vendor-log` lines about the broadcast. */
+  private fun flushVendor(end: (RecordEntry) -> Unit) = vendorFlush { level, fields -> end(RecordEntry("vendor-log", fields.toList(), level)) }
   private val lookup = HostLookup()
   private val clock = CaptureClockLine(calls.line, calls.report)
 
@@ -133,15 +154,19 @@ class StreamerAdapter(
   /** Spec §3: the dev twin's dump; null in the production app, whose package is not the dev twin's. */
   private val dump = if (EncoderDumpRules.allowed(context.packageName)) EncoderDump(context.filesDir, calls.line) else null
   private val encoder = EncoderTap(format, dump, { lastMode }, { current.value?.videoEncoder?.info?.name }, calls.line)
-  private val endpoints = CaptureEndpointFactory(tally, sink, RtmpDispatcher.create(), clock, SERVICE, encoder)
+
+  /** N76: the video keyframes written past the endpoint, for the process: an ask's mark is the count before it. */
+  private val keyFrames = MutableStateFlow(0L)
+  private val endpoints = CaptureEndpointFactory(tally, sink, RtmpDispatcher.create(), clock, SERVICE, encoder) { keyFrames.update { it + 1 } }
 
   /**
    * Stage A: our copy of StreamPack's surface processor, which draws the score page's picture into the outputs the
    * targets name. The source is the pairing's page (Task 6) and the targets are the session's (Task 7: the overlay
    * policy's, none while the slate is up or no page is ready): until a page says ready, the camera alone. Sponsor
-   * airtime: the pairing's score frames, and the proof reader's answer, which the overlay hands to the session.
+   * airtime: the pairing's score frames, and the proof reader's answer, which the overlay hands to the session. N70: the
+   * repeats a processor draws are counted in the frame tally, so the stall watch reads camera frames alone.
    */
-  private val overlayFactory = OverlayProcessorFactory(overlay, overlay::targets, overlay::routed, overlay.scoreFrames, overlay::answer)
+  private val overlayFactory = OverlayProcessorFactory(overlay, overlay::targets, overlay::routed, overlay.scoreFrames, overlay::answer, tally::repeated)
 
   /** Session 7, item 2: RTMPS's link reading, for the RTMPS attempt begun at its start. */
   private val rtmps = RtmpsLink()
@@ -161,6 +186,9 @@ class StreamerAdapter(
    * by the build once `setVideoConfig` returns.
    */
   @Volatile private var lastMode: BitrateMode = BitrateMode.VBR
+
+  /** N66: the thread each encoder's events came on, said once a broadcast. */
+  private val threads = EncoderThreads()
   private var readinessJob: Job? = null
 
   /** D2 (1): a scope of its own, so a throw on a photo cannot reach `scope`'s handler above, which fails the session. */
@@ -183,6 +211,9 @@ class StreamerAdapter(
   override fun foreground() = run.foreground()
 
   override fun touch(touch: CameraTouch) = run.touch(touch)
+
+  /** N76: a lock, a wake or a focus change, as the machine hears it: an on-air keyframe ask ([CaptureRun.transitioned]). */
+  override fun transitioned(transition: Transition) = run.transitioned(transition)
 
   /** N45 I1: CameraWatch's word that our camera may be free now (an available, Camera2's priorities): a probe at once. */
   fun cameraMayBeFree() = run.mayBeFree()
@@ -223,8 +254,11 @@ class StreamerAdapter(
    */
   fun audioSessionId(): Int? = MicSilenceWatch.ours(sound.sessionId(), ::streamerSession)
 
-  /** StreamPack's AudioRecord's session id, by reflection (StreamPack keeps it private). */
-  private fun streamerSession(): Int? = current.value?.audioInput?.sourceFlow?.value?.let(AudioSessionIds::of)
+  /** N66: the broadcast's recording's session id, our own source's ([ClockedMicSource]). */
+  private fun streamerSession(): Int? = (current.value?.audioInput?.sourceFlow?.value as? ClockedMicSource)?.sessionId
+
+  /** N66: a dispatch onto an encoder's own dispatcher, on the thread its codec's event came on. */
+  private fun encoderDispatch(video: Boolean, thread: String) = threads.seen(video, thread)?.let(calls.line)
 
   private fun level(peak: Double) {
     shown.offer(peak)
@@ -287,18 +321,26 @@ class StreamerAdapter(
     override suspend fun build(rotation: Int, tuning: Tuning): Built {
       val id = context.cameraManager.backCameras.firstOrNull() ?: context.defaultCameraId
       cameras.selfChange(SystemClock.elapsedRealtime()) // our own open's availability events are ours
+      // Stall fix A's priorities; N66: the codecs are made, and their events come, on the media looper, which N72 keeps for
+      // the process: a released streamer's camera may still dispatch onto it.
+      val dispatchers = LooperDispatchers(Process.THREAD_PRIORITY_AUDIO, Process.THREAD_PRIORITY_VIDEO, ::encoderDispatch)
+      return buildOn(dispatchers, id, rotation, tuning)
+    }
+
+    /** [build] on [dispatchers]. */
+    private suspend fun buildOn(dispatchers: LooperDispatchers, id: String, rotation: Int, tuning: Tuning): Built {
       val made =
         try {
-          // Spec 2026-11-24-capture-tuning §3.1: CAMCORDER, StreamPack's own source, with none of its default effects
-          // (AEC and NS): match sound on is the ground's sound. Speech processing, when wanted, is ours ([speech]).
+          // Spec 2026-11-24-capture-tuning §3.1: CAMCORDER with no effects: match sound on is the ground's sound. Speech
+          // processing, when wanted, is ours ([speech]). N66: our own source, which stamps each buffer's first sample.
           cameraSingleStreamer(
             context,
             cameraId = id,
-            audioSourceFactory = MicrophoneSourceFactory(MediaRecorder.AudioSource.CAMCORDER, emptySet()),
+            audioSourceFactory = ClockedMicSource.Factory(calls.line, ending::write),
             endpointFactory = endpoints,
             defaultRotation = rotation,
             surfaceProcessorFactory = overlayFactory,
-            dispatcherProvider = MEDIA_DISPATCHERS,
+            dispatcherProvider = dispatchers,
           )
         } catch (e: CancellationException) {
           throw e
@@ -309,6 +351,7 @@ class StreamerAdapter(
       configured(made, tuning)?.let { return Built.Failed(id, accessReason(it), encoder = true, error = it) }
       cameraId = id
       current.value = made
+      threads.arm()
       sound.start()
       readinessJob = scope.launch { reportReadiness() }
       return Built.Ready(id, lastMode) // I-2: asked for, not opened: StreamPack opens it at the first preview or the start
@@ -318,7 +361,11 @@ class StreamerAdapter(
     private fun accessReason(e: Throwable): Int? =
       generateSequence(e) { it.cause }.take(8).filterIsInstance<CameraAccessException>().firstOrNull()?.reason
 
-    /** The codecs and the level effect; the streamer is released when they fail, and the failure returned. */
+    /**
+     * The codecs and the level effect; the streamer is released when they fail, and the failure returned. A cancelled
+     * build releases it too, so no codec of a streamer nobody holds keeps running (review M8; N72: the looper is never
+     * quit).
+     */
     private suspend fun configured(made: SingleStreamer, tuning: Tuning): Exception? =
       try {
         made.setAudioConfig(AUDIO)
@@ -326,6 +373,7 @@ class StreamerAdapter(
         made.audioInput.processor.add(AudioLevelEffect(::level))
         null
       } catch (e: CancellationException) {
+        withContext(NonCancellable) { quietly("release") { made.release() } }
         throw e
       } catch (e: Exception) {
         quietly("release") { made.release() }
@@ -333,6 +381,11 @@ class StreamerAdapter(
       }
 
     override suspend fun release() {
+      val end = calls.endWriter() // N76 review M2: the release's lines, the sid taken as it begins
+      ending.within(end) { releaseStreamer(end) } // review N1: and none left behind for a later self-stop
+    }
+
+    private suspend fun releaseStreamer(end: (RecordEntry) -> Unit) {
       rtmps.end()
       sound.stop()
       readinessJob?.cancel()
@@ -342,11 +395,14 @@ class StreamerAdapter(
       sizedCamera = null
       speechEffects.release() // spec 2026-11-24-capture-tuning §3.1: before the recording goes
       if (held != null) {
+        // N72, review 2 I1: the view may still set and start the old camera's preview, which would reopen it (same id).
+        (held.videoInput.sourceFlow.value as? ICameraSource)?.let(ReleasedCameras.gate::retire)
         gateEncoder(held) // N64 (b): the streamer goes either way, so the answer changes nothing here
         quietly("stop") { held.stopStream() }
         quietly("close") { held.close() }
         quietly("release") { held.release() }
       }
+      flushVendor(end) // re-review m2: and the capture's, at its release
       cameras.held(null) // C6: another app's take of our old camera is heard again
       cameras.sessionEnded()
       tally.begin(-1)
@@ -378,16 +434,25 @@ class StreamerAdapter(
           held.startStream(target.url.trimEnd('/') + "/" + URLEncoder.encode(target.streamKey, "UTF-8"))
         }
       }
+      LooperDispatchers.keepMediaPriority() // review N74 M4: once the codecs are made and started on it
+      // Review N74 I2/M5: which AAC encoder the device round's joins went to (a name, never a credential).
+      Logger.w("StreamerAdapter", "Audio encoder: ${runCatching { held.audioEncoder?.info?.name }.getOrNull() ?: "unknown"}")
       return true
     }
 
-    override suspend fun stop(): StopGate {
+    // N76 review M2: the mic's flush is about the broadcast this stop began for; review N1: and only within it.
+    override suspend fun stop(drain: Boolean, end: (RecordEntry) -> Unit): StopGate = ending.within(end) { stopStreamer(drain, end) }
+
+    private suspend fun stopStreamer(drain: Boolean, end: (RecordEntry) -> Unit): StopGate {
       rtmps.end()
       dump?.stopped()
       val held = current.value ?: return StopGate.UNGATED
+      sink.drainNextClose(drain, end) // N75: a broadcast's Stop or End drains the SRT socket its close closes (review N74 M2: held)
       val gate = gateEncoder(held)
       quietly("stop") { held.stopStream() }
       quietly("close") { held.close() }
+      sink.drainNextClose(false) // an RTMPS close never reached the sink: the flag is never left for a later close
+      flushVendor(end) // re-review m2: the broadcast's held vendor lines, counted as its own (N76 M1: with its sid)
       // Review minor 2: read after the stop and the close, not at the confirm's bound: a GL thread that was slow has run
       // the no-op by now, and only a stuck one has not.
       return StopGate.of(gate)
@@ -404,6 +469,26 @@ class StreamerAdapter(
       if (!held.isStreamingFlow.value) return null
       val gated = held.videoInput.processor as? EncoderGated ?: return null
       return gated.shutEncoder()
+    }
+
+    /**
+     * N76: StreamPack 3.2.1's `IEncoder.requestKeyFrame` (MediaCodecEncoder: `setParameters` with
+     * `PARAMETER_KEY_REQUEST_SYNC_FRAME`), from the run's queue, never the media looper; a codec not executing throws,
+     * which is no keyframe, never a failure.
+     */
+    override fun askKeyFrame(): Long? {
+      val encoder = current.value?.videoEncoder ?: return null
+      val mark = keyFrames.value
+      return try {
+        encoder.requestKeyFrame()
+        mark
+      } catch (e: Exception) {
+        null
+      }
+    }
+
+    override suspend fun keyFrameWritten(mark: Long) {
+      keyFrames.first { KeyFrames.past(it, mark) }
     }
 
     override suspend fun endpointClosed() {
@@ -439,6 +524,7 @@ class StreamerAdapter(
     }
 
     override suspend fun afterBroadcast() {
+      threads.arm() // N66: the next broadcast says its encoders' threads
       dump?.broadcastOver()
       slate(false)
       tally.begin(-1)
@@ -632,15 +718,6 @@ class StreamerAdapter(
      */
     val BUSY_WORDS = setOf("Camera already in use", "Max cameras in use")
 
-    /**
-     * Stall fix A: StreamPack 3.2.1's own media threads, named and pinned. Its encoders' output (`processDispatcher`), the
-     * pipeline output's collector (which runs the muxer and our sink's send, `EncodingPipelineOutput.kt:321`) and the
-     * GL thread (`createVideoHandlerExecutor`, our `OverlayProcessorFactory`) take the video priority; the audio read and
-     * its encoder the audio one (`DispatcherProvider.kt:81`, `EncodingPipelineOutput.kt:152`). 3.2.1's default gives the
-     * same on API 28 and up (`ThreadUtils.defaultVideoPriorityValue`); written out, a later default cannot lower them.
-     */
-    val MEDIA_DISPATCHERS =
-      DispatcherProvider(audioThreadPriority = Process.THREAD_PRIORITY_AUDIO, videoThreadPriority = Process.THREAD_PRIORITY_VIDEO)
 
     // StreamPack's TSServiceInfo declares `id: Short` (3.2.0's source, TSServiceInfo.kt:20; 3.2.1 javap).
     val SERVICE = TSServiceInfo(TSServiceInfo.ServiceType.DIGITAL_TV, 0x4698.toShort(), "Seazn", "Seazn Capture")
@@ -653,6 +730,11 @@ class StreamerAdapter(
         sampleRate = 48_000,
         channelConfig = AudioFormat.CHANNEL_IN_STEREO,
         byteFormat = AudioFormat.ENCODING_PCM_16BIT,
+        // N74: after StreamPack's `max-input-size` 0, so the codec's input buffer holds a backlog's reads (MicQueue.take).
+        customize = { setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, MicPlan.inputBytes(AUDIO_BYTES_PER_FRAME)) },
       )
+
+    /** Stereo 16-bit: the frame [AUDIO] asks for, so the codec's input buffer is sized in its frames (N74). */
+    private const val AUDIO_BYTES_PER_FRAME = 4
   }
 }

@@ -6,6 +6,7 @@ import com.seazn.capture.engine.core.Command
 import com.seazn.capture.engine.core.GateConfirm
 import com.seazn.capture.engine.core.MeterPoint
 import com.seazn.capture.engine.core.PanCentre
+import com.seazn.capture.engine.core.RecordEntry
 import com.seazn.capture.engine.core.SpeechState
 import com.seazn.capture.engine.core.Tuning
 import com.seazn.capture.engine.core.ZoomRange
@@ -35,8 +36,25 @@ interface CaptureParts {
   /** Opens the endpoint and starts the stream. False when the target does not plan; a throw is the connect's failure. */
   suspend fun start(connect: Command.Connect): Boolean
 
-  /** Stops the stream and closes the endpoint. A call's failure is recorded, never thrown. N64 (b): its encoder gate. */
-  suspend fun stop(): StopGate
+  /**
+   * Stops the stream and closes the endpoint. A call's failure is recorded, never thrown. N64 (b): its encoder gate.
+   * N75: [drain] for a broadcast's Stop or End: the SRT socket is closed once its send buffer empties, at most 2 s
+   * later, off the caller; a reconnect's or a replaced attempt's close is at once. N76 review M1/M2: [end] writes the
+   * stop's lines that come after the machine's `ended` (the mic's flush, the drain's outcome, the held vendor lines), with
+   * the sid the run took when the stop began.
+   */
+  suspend fun stop(drain: Boolean, end: (RecordEntry) -> Unit): StopGate
+
+  /**
+   * N76: asks the held streamer's video encoder for a keyframe now (StreamPack 3.2.1's `IEncoder.requestKeyFrame`,
+   * MediaCodec's `PARAMETER_KEY_REQUEST_SYNC_FRAME`): the count of video keyframes written past the endpoint before the
+   * ask, for [keyFrameWritten], or null when none could be asked (no streamer or encoder held, or the codec refused).
+   * Never thrown, never waits.
+   */
+  fun askKeyFrame(): Long?
+
+  /** N76: returns once a video keyframe past [mark] has been written past the endpoint. Unbounded: the run bounds it. */
+  suspend fun keyFrameWritten(mark: Long)
 
   /** Returns once the held endpoint has closed. */
   suspend fun endpointClosed()

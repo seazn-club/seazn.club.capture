@@ -19,8 +19,8 @@ import { renderWithPorts } from '../../../test/renderWithPorts';
 // reader gets the words. Colour, press feedback and how it sits beside the other buttons are the device check's.
 
 /**
- * The props the Pressable is handed: react-native-web 0.21.2 has no `accessibilityHint` in its forwarded props
- * (ViewerPeek.test.tsx), so the hint never reaches the DOM. What the badge hands the Pressable is what TalkBack is given.
+ * The props the Pressable is handed: react-native-web 0.21.2 has no `accessibilityHint` in its forwarded props, so the
+ * hint never reaches the DOM. What the badge hands the Pressable is what TalkBack is given.
  */
 const handed = vi.hoisted(() => [] as Record<string, unknown>[]);
 vi.mock('react-native', async (importOriginal) => {

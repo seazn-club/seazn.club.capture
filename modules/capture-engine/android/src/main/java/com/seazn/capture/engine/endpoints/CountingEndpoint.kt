@@ -21,12 +21,16 @@ class CountingEndpoint(
   private val tally: FrameTally,
   private val clock: CaptureClockLine,
   private val encoder: EncoderTap,
+  /** N76: a video keyframe was written past this endpoint (the muxer and the sink, or RTMPS's), after its write returned. */
+  private val keyFrameWritten: () -> Unit,
 ) : IEndpointInternal by inner {
   override suspend fun write(frame: Frame, streamPid: Int) {
     val mime = frame.format.getString(MediaFormat.KEY_MIME)
     tally.counted(mime, frame.rawBuffer.remaining())
     val video = mime?.startsWith("video/") == true
+    val key = video && frame.isKeyFrame // read before the write, which closes the frame
     if (video) clock.videoFrame(frame.ptsInUs)
     tapThenWrite({ if (video) encoder.videoFrame(frame) }, { inner.write(frame, streamPid) })
+    if (key) keyFrameWritten()
   }
 }

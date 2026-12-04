@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -141,13 +142,43 @@ class FakeParts : CaptureParts {
   /** Review minor 5: how long a confirmed gate took, in ms; null as a stop with nothing gated. */
   var gateMs: Long? = null
 
-  override suspend fun stop(): StopGate {
+  /** N75: each stop's drain, in order. */
+  val drains = mutableListOf<Boolean>()
+
+  /** N76 review M1/M2: when set, a stop writes this line through the writer it was handed, as the mic's flush does. */
+  var stopFlush: RecordEntry? = null
+
+  override suspend fun stop(drain: Boolean, end: (RecordEntry) -> Unit): StopGate {
+    drains += drain
     log += "stop ${publishing ?: "-"}"
     delay(STEP_MS)
+    stopFlush?.let(end)
     close()
     log += "stop done"
     stopped?.invoke()
     return StopGate(gateConfirms, gateMs.takeIf { gateConfirms })
+  }
+
+  /**
+   * N76: each keyframe ask, and when its keyframe is written past the endpoint: [keyFrameAfterMs] later, never when null
+   * (an encoder that stalled). [keyFrameRefused]: no encoder to ask. Written to [log] only when [logKeyFrames], so the
+   * other tests' logs read as before.
+   */
+  var keyFrameAfterMs: Long? = 0
+  var keyFrameRefused = false
+  var logKeyFrames = false
+  var keyFrameAsks = 0
+    private set
+
+  override fun askKeyFrame(): Long? {
+    keyFrameAsks += 1
+    if (logKeyFrames) log += if (keyFrameRefused) "keyframe refused" else "keyframe"
+    return if (keyFrameRefused) null else keyFrameAsks.toLong()
+  }
+
+  override suspend fun keyFrameWritten(mark: Long) {
+    delay(keyFrameAfterMs ?: awaitCancellation())
+    if (logKeyFrames) log += "keyframe written"
   }
 
   /** The far end closed the endpoint: a drop nobody asked for. */
@@ -459,6 +490,15 @@ class Told {
   val busy = mutableListOf<PairRequest>()
   val lines = mutableListOf<RecordEntry>()
 
+  /** N76: the lines about a broadcast that may be written past its `ended`, which BridgeCore writes with its sid. */
+  val endLines = mutableListOf<RecordEntry>()
+
+  /** N76 review M2: the sid each of [endLines] was written with, beside it: the one [sid] named when its event began. */
+  val endSids = mutableListOf<String?>()
+
+  /** N76 review M2: BridgeCore's `endSid`, the broadcast held or last held, as a test sets it. */
+  var sid: String? = null
+
   /** Spec 2026-11-25-zoom-and-metering: BridgeCore's word that the machine holds a broadcast, from Arming on. */
   var held = false
 
@@ -471,5 +511,10 @@ class Told {
       readiness = { _, _ -> },
       line = { lines += it },
       broadcastHeld = { held },
+      endSid = { sid },
+      sidLine = { entry, named ->
+        endLines += entry
+        endSids += named
+      },
     )
 }

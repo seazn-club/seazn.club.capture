@@ -20,8 +20,8 @@ import kotlinx.coroutines.flow.StateFlow
  * the core's number for it, which the host's words carry back (fix round 2: the core is the one numberer); a load with
  * no host, as after a Hold whose make threw, makes it then. [aim] names the outputs the score is drawn on, which every
  * processor reads once a camera frame ([targets], a volatile read on its GL thread, carry 6); [route] whether the
- * viewfinder goes through the processor ([routed], read at each preview set), each hand-over counted ([routeHandOvers])
- * so the preview checks itself again, even when the route is unchanged (carry 5; fix round 2: a broadcast's end hands it
+ * viewfinder goes through the processor ([routed], read at each preview set: always, since the RootEncoder copy's item 1),
+ * each hand-over counted ([routeHandOvers]) so the preview checks itself again, even when the route is unchanged (carry 5; fix round 2: a broadcast's end hands it
  * over again, for a check that found the phone on air).
  *
  * Why a class (fix round 1, 5b): core cannot name `SurfaceTexture` or the factory's `OverlaySurfaceSource`, so this is
@@ -48,7 +48,8 @@ class PairingOverlay(
   override fun inVideoTotalMs(): Long = scoreFrames.inVideoTotalMs()
 
   @Volatile private var aimed = OverlayTargets.NONE
-  @Volatile private var routes = false
+  // RootEncoder copy, item 1: routed from the start, so a process's first preview set already goes through the processor.
+  @Volatile private var routes = true
   private val handOvers = MutableStateFlow(0L)
 
   /** Counts the route's hand-overs: each is a reason for the preview to check its route again. */
@@ -69,7 +70,11 @@ class PairingOverlay(
   /** Any thread, at each preview set: the route the session named last. */
   fun routed(): Boolean = routes
 
-  /** The engine's thread, on a change and at a broadcast's end (never while one is held): the viewfinder's route. */
+  /**
+   * The engine's thread, at a broadcast's end and once per Hold, off air 2 s after the preview view is shown (never while
+   * one is held): the viewfinder's
+   * route, always routed. Each hand-over lets a preview that fell back direct check its route again (N68, review 1 m4).
+   */
   fun route(routed: Boolean) {
     routes = routed
     handOvers.value += 1

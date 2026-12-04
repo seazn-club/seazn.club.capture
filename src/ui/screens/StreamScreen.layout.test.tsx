@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ADVISORY_KEY } from '@/hooks/advisory';
@@ -46,7 +46,6 @@ const buttonNames = (row: HTMLElement) =>
 
 const goLive = () => screen.getByRole('button', { name: 'Go live. Press and hold for 3 seconds.' });
 const stopLive = () => screen.getByRole('button', { name: 'Hold to stop and unpair' });
-const peek = () => screen.getByRole('button', { name: 'What viewers see' });
 /** en['stream.status.waitingGoLive'] with FAKE_PAIRING's destination, written out. */
 const WAITING = 'Waiting for Go live · YouTube · Fake CC';
 
@@ -74,16 +73,15 @@ const notChargingCase: AdvisoryCase = [
  *
  * Which can be SEEN is decided by the two tiers (owner, 2026-10-08, and 2026-10-09, option B): a caption beats only a
  * routine status line, and "Waiting for Go live" is routine, so the phone's captions can reach the strip before air;
- * on air the live line is routine too, so they can there as well. Heat has three wordings (`topAdvisory`): with What
- * viewers see hidden, as shipped (owner's ruling, 2026-10-09), "Phone hot · still live" beside the LIVE plate and
- * "Phone hot" before air; built in, the spec's, which names the view (`BUILT_IN_HEAT`).
+ * on air the live line is routine too, so they can there as well. Heat has two wordings (`topAdvisory`): "Phone hot ·
+ * still live" beside the LIVE plate and "Phone hot" before air.
  */
 const ADVISORIES: readonly AdvisoryCase[] = [
   keepOpenCase,
   ['hotLive', en['stream.advisory.hotLive'], (view) => view.engine.scene('shed')],
   notChargingCase,
 ];
-/** Before air, as shipped: native sends `shed` from Armed on (Projection.kt:29), so the heat row is a Connecting phone. */
+/** Before air: native sends `shed` from Armed on (Projection.kt:29), so the heat row is a Connecting phone. */
 const BEFORE_AIR: readonly AdvisoryCase[] = [
   keepOpenCase,
   [
@@ -95,12 +93,6 @@ const BEFORE_AIR: readonly AdvisoryCase[] = [
     },
   ],
   notChargingCase,
-];
-/** The heat caption with What viewers see built in: D2 §4.2's, unchanged. */
-const BUILT_IN_HEAT: AdvisoryCase = [
-  'shed',
-  en['stream.advisory.shed'],
-  (view) => view.engine.scene('shed'),
 ];
 /** Every caption the dictionary has, so "no caption is up" is read from the copy, not from the code's table. */
 const CAPTIONS = Object.entries(en).filter(([key]) => key.startsWith('stream.advisory.'));
@@ -193,22 +185,6 @@ describe('the camera half (spec §1)', () => {
     // Spec §1: 16:9. react-native-web writes the ratio as "1.7777… / 1"; compared as a number.
     const [across, down] = style.getPropertyValue('aspect-ratio').split('/').map(Number);
     expect((across ?? NaN) / (down ?? NaN)).toBeCloseTo(16 / 9, 5);
-  });
-
-  it('plays What viewers see over the camera box, not the whole half, when it is built in', async () => {
-    const view = await renderViewfinder({}, { viewerCheck: true });
-    act(() => view.engine.scene('live'));
-    fireEvent.click(peek());
-    // D2 §4.3: the cover, and the player in it, sit over the camera box only; the strip and Stop stay clear.
-    for (const id of ['viewer-cover', 'viewer-video']) {
-      const drawn = byId(id);
-      expect({ id, inBox: byId('camera-box').contains(drawn) }).toEqual({ id, inBox: true });
-      expect({ id, inStrip: byId('status-strip').contains(drawn) }).toEqual({ id, inStrip: false });
-      expect({ id, inControls: byId('controls-half').contains(drawn) }).toEqual({
-        id,
-        inControls: false,
-      });
-    }
   });
 
   it('is drawn the same with the controls mirrored to the left', async () => {
@@ -335,32 +311,14 @@ describe('the status strip (spec §1)', () => {
     },
   );
 
-  it('carries the built-in heat caption on air the same way, with What viewers see built in', async () => {
-    const [, text, bringUp] = BUILT_IN_HEAT;
-    const view = await renderViewfinder({}, { viewerCheck: true });
-    act(() => view.engine.scene('live'));
-    act(() => bringUp(view));
-    const strip = byId('status-strip');
-    const caption = within(strip).getByText(text);
-    expect(byId('camera-box').contains(caption)).toBe(false);
-    expect(byId('controls-half').contains(caption)).toBe(false);
-    expect(within(strip).getByTestId('strip-message').textContent).toBe(text);
-    // Built in, the cell's own reason says "Phone hot" in the controls half; the strip has the spec's caption alone.
-    for (const [other, otherText] of CAPTIONS) {
-      if (otherText !== text) expect(within(strip).queryByText(otherText), other).toBeNull();
-    }
-    expect(linesAllowed(caption)).toBe(layout.messageLines);
-    advisoriesRun += 1;
-  });
-
-  it('ran every advisory: the phone’s before air and on air, and the built-in heat caption', () => {
-    // Anti-vacuity: the sweeps above ran once per row before air and on air, and once for the built-in heat caption, and
-    // between them every caption `ADVISORY_KEY` declares, and every one the dictionary has, was shown.
-    const names = new Set([...BEFORE_AIR, ...ADVISORIES, BUILT_IN_HEAT].map(([name]) => name));
+  it('ran every advisory: the phone’s before air and on air', () => {
+    // Anti-vacuity: the sweeps above ran once per row before air and on air, and between them every caption
+    // `ADVISORY_KEY` declares, and every one the dictionary has, was shown.
+    const names = new Set([...BEFORE_AIR, ...ADVISORIES].map(([name]) => name));
     expect([...names].sort()).toEqual(Object.keys(ADVISORY_KEY).sort());
     expect(names.size).toBe(CAPTIONS.length);
-    expect(advisoriesRun).toBe(BEFORE_AIR.length + ADVISORIES.length + 1);
-    expect(advisoriesRun).toBe(7);
+    expect(advisoriesRun).toBe(BEFORE_AIR.length + ADVISORIES.length);
+    expect(advisoriesRun).toBe(6);
   });
 
   it('draws the strip with no label and no caption before the pairing, and still says the line (empty case)', async () => {
@@ -646,27 +604,7 @@ describe('the controls half (spec §1)', () => {
     expect(screen.queryByRole('button', { name: 'Diagnostics' })).toBeNull();
   });
 
-  // What viewers see is hidden as shipped (the owner's ruling, 2026-10-09; the shipped row is the test below and
-  // StreamScreen.viewerHidden.test.tsx). Built in, it ends the row and takes the row's remaining width.
-  it('on air with What viewers see built in: Take photo and Remote scoring, then What viewers see, sit in the icon row after Settings, Home is not offered, and no Diagnostics', async () => {
-    const view = await renderViewfinder({}, { viewerCheck: true });
-    act(() => view.engine.scene('live'));
-    expect(buttonNames(byId('icon-row'))).toEqual([
-      en['stream.link.settings'],
-      en['stream.photo.label'],
-      en['stream.scoring.open'],
-      en['stream.peek.label'],
-    ]);
-    // The peek keeps its text and takes the row's remaining width (spec §3: "text, as today").
-    expect(peek().textContent).toBe(en['stream.peek.label']);
-    expect(getComputedStyle(peek().closest('[data-testid="peek-cell"]') as Element).flexGrow).toBe(
-      '1',
-    );
-    expect(screen.queryByRole('button', { name: 'Diagnostics' })).toBeNull();
-    expect(screen.queryByRole('button', { name: en['stream.home'] })).toBeNull();
-  });
-
-  it('follows the broadcast through the icon row, as shipped: Settings, Home, Take photo and Remote scoring, then Settings, Take photo and Remote scoring, then Settings and Home again when it ends', async () => {
+  it('follows the broadcast through the icon row: Settings, Home, Take photo and Remote scoring, then Settings, Take photo and Remote scoring, then Settings and Home again when it ends', async () => {
     const view = await renderViewfinder();
     expect(buttonNames(byId('icon-row'))).toEqual([
       en['stream.link.settings'],
@@ -675,7 +613,7 @@ describe('the controls half (spec §1)', () => {
       en['stream.scoring.open'],
     ]);
     act(() => view.engine.scene('live'));
-    // What viewers see hidden (the owner's ruling, 2026-10-09): the row ends at Remote scoring.
+    // On air the row ends at Remote scoring, and Home is not offered.
     expect(buttonNames(byId('icon-row'))).toEqual([
       en['stream.link.settings'],
       en['stream.photo.label'],
@@ -686,6 +624,24 @@ describe('the controls half (spec §1)', () => {
     // Ended: the camera picture is gone, so the shutter goes with it, and the pairing is gone, so Remote scoring does
     // (the absence witness: a stopped broadcast leaves no pairing to score for).
     expect(buttonNames(byId('icon-row'))).toEqual([en['stream.link.settings'], en['stream.home']]);
+  });
+
+  // The on-air row once ended in a fourth cell that flexed to the row's remaining width (What viewers see, removed
+  // 2026-12-02). With it gone NO cell flexes: the three 48 dp buttons pack from the start, as the four do before air.
+  it('lets no cell of the on-air row flex: three 48 dp buttons from the start, as before air', async () => {
+    const view = await renderViewfinder({}, { quiet: true });
+    act(() => view.engine.scene('live'));
+    const row = byId('icon-row');
+    const cells = [...row.children].map((cell) => {
+      const style = getComputedStyle(cell);
+      return [style.flexGrow, style.width];
+    });
+    expect(cells).toEqual([
+      ['0', '48px'],
+      ['0', '48px'],
+      ['0', '48px'],
+    ]);
+    expect(getComputedStyle(row).justifyContent).toBe('normal');
   });
 
   it('is 72 dp tall at the hold button, Go live and Stop alike (spec §1)', async () => {
@@ -871,28 +827,6 @@ describe('the camera box gives way to the strip, before the label is measured (s
     layOut(byId('camera-half'), { width: 400, height: 360 });
     expect(getComputedStyle(byId('camera-box')).alignSelf).toBe('center');
     expect(getComputedStyle(byId('camera-half')).backgroundColor).toBe(paintOf(TOKEN.surface));
-  });
-
-  it('keeps What viewers see inside the narrower box, when it is built in', async () => {
-    const view = await renderViewfinder({}, { viewerCheck: true });
-    // A half of 480: the strip's 154 leaves a box 206 tall, 366.2 wide, narrower than the half.
-    layOut(byId('camera-half'), { width: 480, height: 360 });
-    const box = byId('camera-box');
-    act(() => view.engine.scene('live'));
-    fireEvent.click(peek());
-    expect(box.contains(byId('viewer-video'))).toBe(true);
-    // The cover has the camera box's size: it fills the box, edge to edge, and the box is the narrower one.
-    const cover = byId('viewer-cover');
-    expect(box.contains(cover)).toBe(true);
-    const fill = getComputedStyle(cover);
-    expect([fill.position, fill.top, fill.right, fill.bottom, fill.left]).toEqual([
-      'absolute',
-      '0px',
-      '0px',
-      '0px',
-      '0px',
-    ]);
-    expect(boxSize().width).toBeCloseTo(366.2222222, 2);
   });
 
   it('follows the screen and never remounts: a 480 half at 360, then a 320 half, then a 560 half at 390', async () => {

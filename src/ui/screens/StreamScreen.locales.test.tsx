@@ -86,20 +86,6 @@ const SUB_STATES: Readonly<Record<string, (lang: Lang) => Promise<void>>> = {
     await renderViewfinder({ deviceLanguages: [lang] }, { engine: 'idle' });
     expect(visibleCopy()).toContain(shown(lang, 'stream.status.starting'));
   },
-  // No broadcast reported on air: forced on an engine that holds no pairing. What viewers see built in: it is hidden
-  // as shipped (the owner's ruling, 2026-10-09), and its reason stays swept.
-  'on air with no viewer picture': async (lang) => {
-    await renderViewfinder(
-      { deviceLanguages: [lang] },
-      {
-        viewerCheck: true,
-        engine: 'idle',
-        prepare: (fakes) =>
-          fakes.engine.forceState({ kind: 'publishing', transport: 'srt', sinceEpochMs: 1 }),
-      },
-    );
-    expect(visibleCopy()).toContain(shown(lang, 'stream.peek.unavailable'));
-  },
 };
 
 const SCENE_CASES = LANGS.flatMap((lang) => FAKE_SCENES.map((scene) => [lang, scene] as const));
@@ -137,10 +123,10 @@ describe('the paired and starting lines read in every language', () => {
 
 describe('no screen in any state shows a raw key (AGENTS §10, question 4)', () => {
   // Review M3: an empty table registers no case and passes. Update the counts
-  // when a scene or a sub-state is added: 4 languages × 26 scenes (going-live, 2026-11-26), × 6 sub-states.
+  // when a scene or a sub-state is added: 4 languages × 26 scenes (going-live, 2026-11-26), × 5 sub-states.
   it('sweeps every scene and every sub-state, in every language', () => {
     expect(SCENE_CASES).toHaveLength(104);
-    expect(SUB_STATE_CASES).toHaveLength(24);
+    expect(SUB_STATE_CASES).toHaveLength(20);
   });
 
   it.each(SUB_STATE_CASES)('%s, %s', async (lang, name) => {

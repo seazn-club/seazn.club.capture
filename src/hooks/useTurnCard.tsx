@@ -16,8 +16,8 @@ export function TurnCardProvider({ showing, children }: { showing: boolean; chil
 
 /**
  * Ruling N4: while the card shows, nothing under it acts. A hold in progress
- * is abandoned and the peek dropped, because the card covers the controls and
- * the operator cannot see what they are holding. Outside the gate (a test
+ * is abandoned, because the card covers the controls and the operator cannot
+ * see what they are holding. Outside the gate (a test
  * rendering one screen) there is no card.
  */
 export function useTurnCardShowing(): boolean {

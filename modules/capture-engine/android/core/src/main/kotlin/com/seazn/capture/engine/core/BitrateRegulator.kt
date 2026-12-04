@@ -6,7 +6,13 @@ package com.seazn.capture.engine.core
  */
 data class FailedRate(val bps: Int, val atMs: Long, val repeats: Int = 0)
 
-/** What the regulator remembers between readings, and across the attempts of one session. */
+/** N65: the egress of one clean reading, and when: what the link has shown it carries ([BitrateRegulator.roomCap]). */
+data class Carried(val atMs: Long, val egressBps: Long)
+
+/**
+ * What the regulator remembers between readings, and across the attempts of one session. N65: [targetBps] is the desired
+ * output, what should go out; the encoder is asked [askedBps], the desired output over the measured [ratioPermille].
+ */
 data class Regulation(
   val targetBps: Int,
   val lastCutAtMs: Long? = null,
@@ -36,6 +42,31 @@ data class Regulation(
   val floorSaidAtMs: Long? = null,
   /** The rule of the last cut at the floor: what the session's end says [floorCuts] under (N49 fix round 1, item 5). */
   val floorReason: BitrateMove? = null,
+  /**
+   * N65: the target the encoder is asked ([BitrateRegulator.askedFor]); the desired output until a ratio is measured. Its
+   * default is read once, at construction: every later move of [targetBps] goes through the regulator's `asked` or
+   * `askedAgain`, which move this with it (review gap hunt; a `copy(targetBps = …)` elsewhere leaves it stale).
+   */
+  val askedBps: Int = targetBps,
+  /**
+   * N65: the encoder's measured output over the target it was asked, in thousandths, smoothed; 1_000 until measured. A
+   * drop, a new attempt and a new network keep it: it is the picture's and the encoder's, not the link's.
+   */
+  val ratioPermille: Int = BitrateRegulator.RATIO_MIN_PERMILLE,
+  /**
+   * N65: when the ratio's settle began, the encoder's target changing or frames coming back; null until the next reading
+   * that measures the output starts it. No sample is taken within [BitrateRegulator.RATIO_SETTLE_MS] of it.
+   */
+  val settleFromMs: Long? = null,
+  /** N65: the clean readings' egress of the last [BitrateRegulator.ROOM_WINDOW_MS], oldest first. A new network forgets it. */
+  val carried: List<Carried> = emptyList(),
+  /**
+   * N65 fix round 1 (review item 2): the ratio's re-asks since the last `overshoot` line, which none has said. A drop, a
+   * new attempt and a new network keep it, as [untestedRaises].
+   */
+  val overshootAsks: Int = 0,
+  /** When the last `overshoot` line was said; null before the first. A drop, a new attempt and a new network keep it. */
+  val overshootSaidAtMs: Long? = null,
 )
 
 /** Why a reading moved the target: the `bitrate` line's `reason` (R-990P). */
@@ -60,6 +91,9 @@ enum class BitrateMove(override val wire: String) : Wire {
 
   /** N53: a new network restarted the regulator at the start rate ([BitrateRegulator.newNetwork]). */
   NEW_NETWORK("new-network"),
+
+  /** N65: the measured ratio moved the encoder's target while the desired output stood ([BitrateRegulator.askedFor]). */
+  OVERSHOOT("overshoot"),
 }
 
 /**
@@ -77,8 +111,9 @@ data class HeldRaise(val targetBps: Int, val egressBps: Long?, val gateBps: Long
 data class Tested(val egressBps: Long, val heldBefore: Int)
 
 /**
- * One reading's outcome: the next state, the rule that moved the target (null when it is where it was), a held line due,
- * and what a raise was decided on.
+ * One reading's outcome: the next state, the rule that moved the target (null when it is where it was, or when the ratio
+ * alone moved the target asked within a minute of the last `overshoot` line), a held line due, and what a raise was
+ * decided on.
  */
 data class Regulated(
   val state: Regulation,
@@ -86,6 +121,8 @@ data class Regulated(
   val held: HeldRaise? = null,
   val tested: Tested? = null,
   val floor: FloorCut? = null,
+  /** N65 fix round 1: the count an `overshoot` line says, the ratio's re-asks since the last one, when one is due. */
+  val overshoot: Int? = null,
 )
 
 /**
@@ -103,15 +140,24 @@ data class FloorCut(val reason: BitrateMove, val count: Int)
  * the link carried 2149 kbps with no new drops, and the raise-gate run on a fat link read 10–320 Mbps.
  */
 object BitrateRegulator {
-  /** The smallest raise. Above the 500k floor 20% is never less, so it binds at the floor only, where they are equal. */
+  /**
+   * The smallest raise (conflict C2-1 of the RootEncoder copy: RootEncoder's 5% is 25k at the 500k floor; ours stays).
+   * It binds under 2M when the aim is within 400k.
+   */
   const val RAISE_STEP_BPS = 100_000
 
   /**
-   * A raise is this share of the target (R-990P, 2026-10-26: the controller's call, the owner having asked for a faster
-   * tested climb). At 100k a step the floor needs 13 raises, 130 s or more, to reach 1.8M; at 20% it passes it in 8.
+   * RootEncoder copy, item 2 (owner, 2026-12-02; RootEncoder 2.8.2 `QueueAwareBitrateAdapter.GAP_CLOSE`): a raise closes
+   * this share of the gap between the target and its aim ([raiseStepBps], [raiseAim]), so recovery from a deep cut takes
+   * seconds, not minutes. It replaces R-990P's 20% of the target: from the floor 3000k is 10 raises, 40 s, where 20% took 100 s.
    */
-  const val RAISE_STEP_PERCENT = 20L
-  const val RAISE_INTERVAL_MS = 10_000L
+  const val RAISE_GAP_PERCENT = 25L
+
+  /** RootEncoder's `PROBE`: a raise is never under this share of the target, so the last of the gap is not crept up on. */
+  const val RAISE_MIN_PERCENT = 5L
+
+  /** RootEncoder's `HOLD_SECONDS`: a raise falls due after this long clean, and this long after the last raise (was 10 s). */
+  const val RAISE_INTERVAL_MS = 4_000L
 
   /** A cut means the link just failed the old rate. Probing straight back would recreate the overload. */
   const val RAISE_AFTER_CUT_MS = 30_000L
@@ -142,6 +188,13 @@ object BitrateRegulator {
   /** At most one `bitrate-floor` line in this long, as for [HELD_LINE_MS]. */
   const val FLOOR_LINE_MS = HELD_LINE_MS
 
+  /**
+   * N65 fix round 1 (review item 2; the controller's ruling, 2026-12-02): at most one `overshoot` line in this long, as
+   * for [HELD_LINE_MS]. Each re-ask still reaches the encoder; the line keeps Send's 1,000 lines for events, at the cost
+   * of a coarser trace of the ratio (a 3 h match at one swing a minute wrote 806 lines, the review's model).
+   */
+  const val OVERSHOOT_LINE_MS = HELD_LINE_MS
+
   /** A drop within this long of the link failing restarts at half; later, at the healthy target. */
   const val FAILING_LOOKBACK_MS = 10_000L
 
@@ -155,7 +208,80 @@ object BitrateRegulator {
   /** Clean means a send buffer under a tenth of the latency: drained, not merely draining. */
   private const val CLEAN_BUFFER_DIVISOR = 10
 
+  /**
+   * N65 (R-SRRA, build 1549): VBR overshot its target 1.4-1.6 times on a busy picture, so the target that choked a link
+   * was not the rate it carried. A sample of the encoder's output over its target is held to 1.0-2.0 before it moves the
+   * ratio: a quiet picture never asks the encoder for more than the desired output, and a burst never for less than
+   * half. The brief's bounds (owner direction, 2026-12-01), set as the controller's numbers.
+   */
+  const val RATIO_MIN_PERMILLE = 1_000
+  const val RATIO_MAX_PERMILLE = 2_000
+
+  /**
+   * N65 fix round 1 (review item 1; the controller's ruling, 2026-12-02: fast to protect the link, slow to relax): a
+   * sample over the ratio moves it half the way to it, so a quiet picture turning busy is asked its corrected target
+   * within two settled samples (1.15 to a steady 1.5: the output 1.30, then 1.13, then 1.06 times the desired output),
+   * where a tenth took 20 s to close 80% of the gap, in the choke class N65 fixes (R-SRRA, 21:16:24). The cost if wrong:
+   * after one busy burst the ratio stays high about 15 s, relaxing a tenth a sample (N65), a slightly softer picture,
+   * no choke.
+   */
+  const val RATIO_RISE_PERCENT = 50
+
+  /**
+   * N65: a sample under the ratio moves it a tenth of the way to it, about a 10 s average at the Link poller's 1 s, so a
+   * quiet second in a busy picture does not ask the encoder for more. The controller's number.
+   */
+  const val RATIO_FALL_PERCENT = 10
+
+  /**
+   * N65: no sample within 2 s of the encoder's target changing, or of frames coming back after a gap: a second's reading
+   * that straddles the change measures neither rate. The controller's number.
+   */
+  const val RATIO_SETTLE_MS = 2_000L
+
+  /**
+   * N65: frames flow while our camera's last frame is under 1 s old, one Link reading's interval. The frames poller reads
+   * 501-520 ms apart on a device (F-S7-3), so a flowing second always holds one; the stall watch's 500 ms sample
+   * ([StallWatchdog.FRAME_SAMPLE_MS]) would call a late read a gap. The controller's number.
+   */
+  const val FRAMES_FLOWING_MS = 1_000L
+
+  /**
+   * N65: the ratio alone re-asks the encoder only when the target it would ask is 5% or more from the one it has, so the
+   * average's drift is not a `SetBitrate` and a `bitrate` line every second. A move of the desired output asks exactly.
+   * The controller's number.
+   */
+  const val ASK_STEP_PERCENT = 5L
+
+  /**
+   * N65's room (owner direction, 2026-12-01: raise only when the output fits what the link has shown it carries). A cut
+   * in the last minute is the link showing a limit; within it a raise takes the output to no more than [ROOM_PERCENT] of
+   * the most egress the link carried cleanly in the same minute. Outside it a raise probes, as F-P5-7 tests it: a link
+   * that has failed nothing has shown no limit above what it was offered, and a rule that bound every raise to what was
+   * already carried would never raise. A minute is N53's low hold and twice the cut's 30 s wait, so the room binds the
+   * raises from 30 to 60 s after a cut. The controller's number.
+   */
+  const val ROOM_WINDOW_MS = 60_000L
+
+  /**
+   * N65: the output a raise may reach within [ROOM_WINDOW_MS] of a cut, as a share of the best clean egress: 10% for
+   * VBR's seconds over its mean (R-SRRA's tap: 6-20%) less SRT's own headers in the egress. The controller's number.
+   */
+  const val ROOM_PERCENT = 90L
+
   fun sessionStarted(): Regulation = Regulation(Encode.START_BPS)
+
+  /**
+   * N65: the encoder's target for [desiredBps] of output at [ratioPermille], never under the floor. Proposed ruling (the
+   * controller's to make): the floor is the encoder's, as it was, so the picture at the floor is no worse than today's,
+   * and its output is the ratio's share over it (R-SRRA: about 0.8 Mb/s at 500k). The desired output's own floor stays
+   * 500k, so R-RTRF's floor cuts, N53's low cap and the link-stuck watch read as before.
+   */
+  fun askedFor(desiredBps: Int, ratioPermille: Int): Int =
+    (desiredBps.toLong() * 1_000 / ratioPermille).toInt().coerceAtLeast(Encode.FLOOR_BPS)
+
+  /** N65: a connect configures the encoder afresh, so it asks exactly, wherever [ASK_STEP_PERCENT]'s band left it. */
+  fun connecting(state: Regulation): Regulation = state.copy(askedBps = askedFor(state.targetBps, state.ratioPermille))
 
   /**
    * N53 (owner ruling, 2026-11-26), superseding N49 fix round 1's "the target and the cut stand": a connection on a new
@@ -177,12 +303,17 @@ object BitrateRegulator {
         cleanEgressBps = emptyList(),
         healthyTargetBps = target,
         healthyAtMs = null,
+        carried = emptyList(),
       )
       .cleanWaitRestarted(null)
+      .askedAgain(moved = target != state.targetBps)
   }
 
-  /** A new attempt keeps the target, the cut and the failed rate. Only the clean interval restarts. */
-  fun attemptStarted(state: Regulation): Regulation = state.cleanWaitRestarted(null)
+  /**
+   * A new attempt keeps the target, the cut and the failed rate. Only the clean interval restarts, and N65's settle: the
+   * new connection's first reading starts it.
+   */
+  fun attemptStarted(state: Regulation): Regulation = state.cleanWaitRestarted(null).copy(settleFromMs = null)
 
   /**
    * The regulator restart (P5 final soak): a drop after a clean link was the far end's, and restarts
@@ -200,12 +331,14 @@ object BitrateRegulator {
       return state
         .copy(targetBps = halved, lastCutAtMs = nowMs, failed = failedAt(state, halved, nowMs))
         .cleanWaitRestarted(null)
+        .askedAgain(moved = halved != state.targetBps)
     }
     val healthySince = state.healthyAtMs ?: Long.MIN_VALUE
     val failedInEpisode = state.failed?.let { it.atMs >= healthySince } ?: false
     return state
       .copy(targetBps = state.healthyTargetBps, failed = if (failedInEpisode) null else state.failed)
       .cleanWaitRestarted(null)
+      .askedAgain(moved = state.healthyTargetBps != state.targetBps)
   }
 
   /** [regulate]'s next state alone. */
@@ -217,14 +350,71 @@ object BitrateRegulator {
    *
    * @param link null when nothing could be read, which holds the target and the clean wait. A reading
    *   with no usable send buffer ([usableBufferMs]) is still judged on its drops and loss.
+   * @param measurable N65: whether a reading may measure the encoder's ratio: our own camera's frames, a frame within the
+   *   last [FRAMES_FLOWING_MS], and not within N64's window after a lock, a wake or a focus change (the session
+   *   machine's `measurable`). A reading without it measures no ratio, and the next one with it starts the settle again.
    */
-  fun regulate(state: Regulation, link: LinkSample?, nowMs: Long, transport: Transport, srtLatencyMs: Int): Regulated {
-    val current = state.copy(targetBps = state.targetBps.coerceIn(Encode.FLOOR_BPS, Encode.CEILING_BPS))
+  fun regulate(
+    state: Regulation,
+    link: LinkSample?,
+    nowMs: Long,
+    transport: Transport,
+    srtLatencyMs: Int,
+    measurable: Boolean = true,
+  ): Regulated {
+    val measured = measured(state, link, nowMs, measurable)
+    val current = measured.copy(targetBps = measured.targetBps.coerceIn(Encode.FLOOR_BPS, Encode.CEILING_BPS))
     val judged = if (link == null) Regulated(current) else judged(current, link, nowMs, transport, srtLatencyMs)
+    val moved = judged.state.targetBps != state.targetBps
+    val asked = asked(judged.state, moved, nowMs)
     // A cut or a raise names the move, after a clamp too. A target no rule moved can only have moved by the clamp, and
-    // a target still where it was did not move at all, whatever ran: a cut at the floor lands on it.
-    val move = judged.move ?: BitrateMove.CLAMP
-    return judged.copy(move = move.takeIf { judged.state.targetBps != state.targetBps })
+    // a target still where it was did not move at all, whatever ran: a cut at the floor lands on it. N65: the encoder's
+    // target moved by the ratio alone is an overshoot move.
+    val move =
+      when {
+        moved -> judged.move ?: BitrateMove.CLAMP
+        asked.askedBps != state.askedBps -> BitrateMove.OVERSHOOT
+        else -> null
+      }
+    if (move == BitrateMove.OVERSHOOT) return overshoot(judged.copy(state = asked), nowMs)
+    return judged.copy(state = asked, move = move)
+  }
+
+  /**
+   * N65 fix round 1: the ratio alone re-asked the encoder. The first re-ask since [OVERSHOOT_LINE_MS] is said, with the
+   * count since the last line, this one included, as `bitrate-held` counts; the others move the encoder and say nothing.
+   */
+  private fun overshoot(regulated: Regulated, nowMs: Long): Regulated {
+    val state = regulated.state
+    val count = state.overshootAsks + 1
+    if (since(state.overshootSaidAtMs, nowMs) < OVERSHOOT_LINE_MS) return regulated.copy(state = state.copy(overshootAsks = count), move = null)
+    return regulated.copy(state = state.copy(overshootAsks = 0, overshootSaidAtMs = nowMs), move = BitrateMove.OVERSHOOT, overshoot = count)
+  }
+
+  /**
+   * N65: a reading's sample of the encoder's output over its target, held to [RATIO_MIN_PERMILLE]-[RATIO_MAX_PERMILLE],
+   * moves the ratio [RATIO_RISE_PERCENT] of the way to it when it is over the ratio and [RATIO_FALL_PERCENT] when under,
+   * when the reading is [measurable], it measured some output, and the settle has run [RATIO_SETTLE_MS]. A reading with
+   * no output while measurable (the muxer's stall; review item 8) starts the settle again, as a frames gap does, so the
+   * catch-up after it is no sample. A reading with no count at all (RTMPS) leaves it.
+   */
+  private fun measured(state: Regulation, link: LinkSample?, nowMs: Long, measurable: Boolean): Regulation {
+    if (!measurable) return state.copy(settleFromMs = null)
+    val media = link?.mediaBps ?: return state
+    if (media <= 0) return state.copy(settleFromMs = null)
+    val from = state.settleFromMs ?: return state.copy(settleFromMs = nowMs)
+    if (nowMs - from < RATIO_SETTLE_MS) return state
+    val sample = (media * 1_000 / state.askedBps).coerceIn(RATIO_MIN_PERMILLE.toLong(), RATIO_MAX_PERMILLE.toLong()).toInt()
+    val weight = if (sample > state.ratioPermille) RATIO_RISE_PERCENT else RATIO_FALL_PERCENT
+    return state.copy(ratioPermille = state.ratioPermille + (sample - state.ratioPermille) * weight / 100)
+  }
+
+  /** N65: a moved desired output asks the encoder exactly; the ratio alone re-asks it at [ASK_STEP_PERCENT] off. */
+  private fun asked(state: Regulation, moved: Boolean, nowMs: Long): Regulation {
+    val ideal = askedFor(state.targetBps, state.ratioPermille)
+    val off = Math.abs(ideal - state.askedBps).toLong() * 100 >= state.askedBps.toLong() * ASK_STEP_PERCENT
+    if (ideal == state.askedBps || !(moved || off)) return state
+    return state.copy(askedBps = ideal, settleFromMs = nowMs)
   }
 
   private fun judged(current: Regulation, link: LinkSample, nowMs: Long, transport: Transport, srtLatencyMs: Int): Regulated {
@@ -244,14 +434,52 @@ object BitrateRegulator {
     }
   }
 
-  /** [RAISE_STEP_PERCENT] of [targetBps], rounded down, and never under [RAISE_STEP_BPS]. */
-  fun raiseStepBps(targetBps: Int): Int = maxOf((targetBps * RAISE_STEP_PERCENT / 100).toInt(), RAISE_STEP_BPS)
+  /**
+   * RootEncoder copy, item 2: a raise from [targetBps] towards [aimBps] ([raiseAim]) is the largest of [RAISE_GAP_PERCENT]
+   * of the gap, [RAISE_MIN_PERCENT] of the target and [RAISE_STEP_BPS], each rounded down. An aim at or under the target
+   * makes the gap's share nothing or less, so the others win. The raise is then held to every cap ([raiseIfDue]). RootEncoder's ceiling, which a cut may
+   * only halve once in a row, is not taken (conflict C2-2): a failed rate's cap names the rate a link failed, and stays
+   * under it.
+   */
+  fun raiseStepBps(targetBps: Int, aimBps: Int): Int {
+    val gap = (aimBps.toLong() - targetBps) * RAISE_GAP_PERCENT / 100
+    val least = targetBps.toLong() * RAISE_MIN_PERCENT / 100
+    return maxOf(gap, least, RAISE_STEP_BPS.toLong()).toInt()
+  }
+
+  /**
+   * RootEncoder copy, item 2 (conflict C2-5, ours wins): what a raise's gap is measured to: the ceiling, N65's room, and
+   * 80% of a failed rate while it is remembered ([remembersMs]), even once a low cap's short hold ([lowCapHoldMs]) has run
+   * out, as RootEncoder's ceiling outlives a failure. So after N53's low hold a link that failed near a rate is probed
+   * past it by the least step, as before, and N53's oscillation guard sees the next failure as a repeat; a gap to the
+   * ceiling would leap far past it and fail at a rate whose cap is no low cap, resetting the guard.
+   */
+  fun raiseAim(state: Regulation, nowMs: Long): Int {
+    val remembered = state.failed?.takeIf { nowMs - it.atMs < remembersMs(it) }?.let(::capOf) ?: Encode.CEILING_BPS
+    return minOf(Encode.CEILING_BPS, remembered, roomCap(state, nowMs))
+  }
+
+  /**
+   * How long [failed] aims a raise's gap ([raiseAim]): a low cap for its hold and [FAILED_RATE_MEMORY_MS] after, the
+   * window in which N53 counts a new failure as a repeat ([repeatsAfter]); any other for its 5-min hold.
+   */
+  fun remembersMs(failed: FailedRate): Long = if (capOf(failed) < LOW_CAP_BPS) holdMs(failed) + FAILED_RATE_MEMORY_MS else FAILED_RATE_MEMORY_MS
 
   /** 80% of a rate that failed less than its hold ago ([holdMs]); otherwise the ceiling. */
   fun raiseCap(state: Regulation, nowMs: Long): Int =
     state.failed?.takeIf { nowMs - it.atMs < holdMs(it) }?.let(::capOf) ?: Encode.CEILING_BPS
 
   private fun capOf(failed: FailedRate): Int = failed.bps / 100 * FAILED_RATE_PERCENT
+
+  /**
+   * N65: within [ROOM_WINDOW_MS] of a cut, [ROOM_PERCENT] of the most egress carried cleanly in that minute, never under
+   * [LOW_CAP_BPS], N53's range, so recovery from the floor is N53's alone; otherwise, or with nothing carried, the ceiling.
+   */
+  fun roomCap(state: Regulation, nowMs: Long): Int {
+    if (since(state.lastCutAtMs, nowMs) >= ROOM_WINDOW_MS) return Encode.CEILING_BPS
+    val best = state.carried.maxOfOrNull { it.egressBps } ?: return Encode.CEILING_BPS
+    return (best * ROOM_PERCENT / 100).toInt().coerceAtLeast(LOW_CAP_BPS)
+  }
 
   /** How long [failed] caps raises: a low cap's short hold ([lowCapHoldMs]), or [FAILED_RATE_MEMORY_MS]. */
   fun holdMs(failed: FailedRate): Long = if (capOf(failed) < LOW_CAP_BPS) lowCapHoldMs(failed.repeats) else FAILED_RATE_MEMORY_MS
@@ -344,6 +572,7 @@ object BitrateRegulator {
     return interval.copy(
       cleanEgressBps = (state.cleanEgressBps + egress).takeLast(CLEAN_EGRESS_TICKS),
       intervalEgressTicks = (state.intervalEgressTicks + 1).coerceAtMost(CLEAN_EGRESS_TICKS),
+      carried = (state.carried + Carried(nowMs, egress)).filter { nowMs - it.atMs < ROOM_WINDOW_MS },
     )
   }
 
@@ -353,7 +582,8 @@ object BitrateRegulator {
       since(state.cleanSinceMs, nowMs) >= RAISE_INTERVAL_MS &&
         since(state.lastRaiseAtMs, nowMs) >= RAISE_INTERVAL_MS &&
         since(state.lastCutAtMs, nowMs) >= RAISE_AFTER_CUT_MS
-    val raised = minOf(state.targetBps + raiseStepBps(state.targetBps), Encode.CEILING_BPS, raiseCap(state, nowMs))
+    val step = state.targetBps + raiseStepBps(state.targetBps, raiseAim(state, nowMs))
+    val raised = minOf(step, Encode.CEILING_BPS, raiseCap(state, nowMs), roomCap(state, nowMs))
     val mean = intervalEgressBps(state)
     return when {
       !due || raised <= state.targetBps -> Regulated(state)
@@ -391,6 +621,10 @@ object BitrateRegulator {
 
   private fun Regulation.cleanWaitRestarted(atMs: Long?): Regulation =
     copy(cleanSinceMs = atMs, intervalEgressTicks = 0)
+
+  /** N65: a drop or a new network that [moved] the desired output asks the encoder it exactly; the settle restarts. */
+  private fun Regulation.askedAgain(moved: Boolean): Regulation =
+    copy(askedBps = if (moved) askedFor(targetBps, ratioPermille) else askedBps, settleFromMs = null)
 
   private fun since(atMs: Long?, nowMs: Long): Long = atMs?.let { nowMs - it } ?: Long.MAX_VALUE
 }

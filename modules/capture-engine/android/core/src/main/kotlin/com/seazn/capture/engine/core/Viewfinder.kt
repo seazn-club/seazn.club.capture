@@ -1,19 +1,19 @@
 package com.seazn.capture.engine.core
 
 /**
- * Whether the camera previews through our processor. Task 7, fix round 1 (controller's ruling): only while a page is
- * held for the pairing (a load issued and not cleared), never by the targets, which move at every ready, stale, fresh
- * and failure: the processor draws the camera alone on a viewfinder the targets leave out. Otherwise the camera
- * previews straight into the view's surface, as before Stage A, and pays for no GL viewfinder.
+ * The camera always previews through our processor (RootEncoder copy, item 1; owner, 2026-12-02), with or without a
+ * page: the camera only ever feeds the processor's inputs, as RootEncoder's camera only ever feeds GL, so on air Home or
+ * a lock keeps the camera session whether a page is held or not ([HiddenViewfinder]; N59's open half). This supersedes
+ * Task 7 fix round 1's route, which was keyed on a page held and left a phone with no page on the camera's own preview.
+ * The processor draws the camera alone on a viewfinder the targets leave out, so the §7 rules are the targets', as
+ * before: nothing on the preview until a page says ready. The camera previews straight into the view's surface only as
+ * the fallback [ViewfinderRestart.afterHide] and the camera wrapper (SixteenNineCamera) name: no processor of ours, or
+ * its input not had in time.
  *
- * On air (Arming to the broadcast's end) the route in place stays, whatever the page: in StreamPack 3.2.1 a re-set of
- * the preview recreates the camera session (`setPreview` -> `addOutput` -> `restartSessionUnsafe`), the encoder's
- * surface with it, which gaps the viewers' video. A wanted change waits for the broadcast's end. The cost: a page first
- * held mid-broadcast is not on the operator's preview until then (the viewers' video has it, by the targets).
+ * The route is handed to the glue only at a broadcast's end ([com.seazn.capture.engine.adapter.OverlayDriver]), always
+ * routed: a preview held off on air catches up then, and a kept preview's owed stop and reset are paid ([KeptPreview]).
  */
-object ViewfinderRoute {
-  fun routes(pageHeld: Boolean, onAir: Boolean, routedNow: Boolean): Boolean = if (onAir) routedNow else pageHeld
-}
+const val VIEWFINDER_ROUTED = true
 
 /**
  * Fix round 1, finding 1: the processor's one viewfinder surface and who showed it. Each [show] gets a token, the
@@ -127,9 +127,9 @@ enum class PreviewPath {
 }
 
 /**
- * Task 7, carries 5 and 7: the route ([ViewfinderRoute]) is read only when the preview is set, so a route that moves
- * (a page says ready, a stale score is removed, a page is cleared or fails) sets the preview again. Pure; the camera
- * wrapper (SixteenNineCamera) runs the steps, one caller at a time.
+ * Task 7, carries 5 and 7: the route is read only when the preview is set, so a preview set on a fallback (the camera's
+ * own, [afterHide]) is set again, routed, at the next hand-over ([VIEWFINDER_ROUTED]: a broadcast's end). Pure; the
+ * camera wrapper (SixteenNineCamera) runs the steps, one caller at a time.
  */
 object ViewfinderRestart {
   enum class Step {

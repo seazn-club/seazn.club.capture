@@ -265,7 +265,7 @@ object SessionMachine {
 /** Connects, drops, frames and link readings: the attempt's life. */
 internal object Transports {
   /** What the platform's counters read at a connect: they restart at zero on every one ([LinkCounters]). */
-  private val CONNECT_COUNTERS = LinkCounters(0, 0, 0, 0, 0, null, null, null)
+  private val CONNECT_COUNTERS = LinkCounters(0, 0, 0, 0, 0, null, null, null, mediaBytes = 0)
 
   fun connect(session: Session, transport: Transport, outage: Outage?, now: Now): Step {
     val (asked, connect) = connectCommand(session, transport, now) ?: return missingTarget(session, transport, now)
@@ -293,11 +293,13 @@ internal object Transports {
 
   private fun connectCommand(session: Session, transport: Transport, now: Now): Pair<Session, Command.Connect>? {
     val target = session.config.target(transport) ?: return null
-    val bps = session.regulation.targetBps
+    // N65: the encoder is asked the corrected target, exactly, and SRT's cap follows what it is asked.
+    val regulation = BitrateRegulator.connecting(session.regulation)
+    val bps = regulation.askedBps
     val maxBw = if (transport == Transport.SRT) SrtBandwidth.maxBwBytesPerSecond(bps) else null
     val id = session.nextAttemptId
     // N49: the attempt is asked on the default network the machine holds, and keeps it until the next is asked.
-    val asked = session.copy(nextAttemptId = id + 1, attemptNetwork = session.defaultNetwork)
+    val asked = session.copy(nextAttemptId = id + 1, attemptNetwork = session.defaultNetwork, regulation = regulation)
     return graced(asked, now) to Command.Connect(id, target, bps, maxBw, asked.attemptNetwork)
   }
 
@@ -434,7 +436,7 @@ internal object Transports {
       )
     if (decision.fellBack) commands += record("fell-back", "from" to phase.transport, "to" to decision.policy.current)
     val regulation = BitrateRegulator.afterDrop(session.regulation, now.monoMs)
-    dropMoved(session.regulation.targetBps, regulation.targetBps)?.let { commands += it }
+    dropMoved(session.regulation.targetBps, regulation)?.let { commands += it }
     val counted = session.copy(fallback = decision.policy, regulation = regulation)
     if (quick != null) return provisionalRetry(counted, quick, outage, commands, now)
     val retries = if (session.liveSinceEpochMs == null) session.retries.dropped(now.monoMs) else session.retries
@@ -543,10 +545,12 @@ internal object Transports {
     if (after == before) return Step(next)
     val commands = mutableListOf<Command>()
     if (phase is Phase.OnAir) {
-      commands += Command.SetBitrate(phase.attemptId, after)
-      if (phase.transport == Transport.SRT) commands += Command.SetMaxBw(phase.attemptId, SrtBandwidth.maxBwBytesPerSecond(after))
+      // N65: the encoder hears what it is asked, the restarted output over the ratio.
+      commands += Command.SetBitrate(phase.attemptId, regulation.askedBps)
+      if (phase.transport == Transport.SRT) commands += Command.SetMaxBw(phase.attemptId, SrtBandwidth.maxBwBytesPerSecond(regulation.askedBps))
     }
-    commands += record("bitrate", "from" to before, "to" to after, "reason" to BitrateMove.NEW_NETWORK)
+    val fields = listOf("from" to before, "to" to after, "reason" to BitrateMove.NEW_NETWORK) + asked(regulation)
+    commands += Command.Record(RecordEntry("bitrate", fields))
     return Step(next, commands)
   }
 
@@ -612,7 +616,7 @@ internal object Transports {
     val session = phase.session
     val (meter, sample) = phase.meter.read(input.counters, now.monoMs)
     val latency = (session.config.target(Transport.SRT) as? SrtTarget)?.latencyMs ?: 0
-    val regulated = BitrateRegulator.regulate(session.regulation, sample, now.monoMs, phase.transport, latency)
+    val regulated = BitrateRegulator.regulate(session.regulation, sample, now.monoMs, phase.transport, latency, measurable(phase, now))
     val regulation = regulated.state
     val counters = input.counters
     val srt = if (phase.transport == Transport.SRT) SrtTelemetry(counters.packetsSent, counters.packetsRetransmitted, counters.packetsDropped, counters.rttMs) else null
@@ -625,7 +629,7 @@ internal object Transports {
         srt = srt,
         egressBps = sample.egressBps ?: phase.egressBps,
       )
-    val commands = regulatedCommands(phase, session.regulation.targetBps, regulated, sample)
+    val commands = regulatedCommands(phase, session.regulation, regulated, sample)
     statsLine?.let { commands.add(0, Command.Record(it)) }
     val (stuckWatch, stuck) = phase.stuck.read(sample, regulation.targetBps, phase.transport, latency, now.monoMs)
     val advancing = session.delivery.sinceAdvanceMs < StuckReplaces.STUCK_UNDELIVERED_MS
@@ -639,15 +643,30 @@ internal object Transports {
     return replaced.copy(commands = commands + replaced.commands)
   }
 
-  /** The regulator's move, its held raise and its floor cut, as commands and lines. */
-  private fun regulatedCommands(phase: Phase.OnAir, before: Int, regulated: Regulated, sample: LinkSample): MutableList<Command> {
-    val target = regulated.state.targetBps
+  /**
+   * N65: whether a reading may measure the encoder's ratio. Our own camera's frames still coming, a frame within
+   * [BitrateRegulator.FRAMES_FLOWING_MS]: a slate, a reopen, a switch or a gap measures none. Fix round 1 (review item 7):
+   * nor does a reading within N64's [Transitions.TRANSITION_QUIET_MS] of a lock, a wake or a focus change, whose starved
+   * seconds (R-0ZXK: 8.3 fps) are not the picture's ratio.
+   */
+  private fun measurable(phase: Phase.OnAir, now: Now): Boolean {
+    val lastFrame = phase.watchdog.lastAdvanceAtMs ?: return false
+    if (Transitions.quiet(phase.session.transitionAtMs, now.monoMs)) return false
+    return phase.session.camera == CameraState.OWN && now.monoMs - lastFrame < BitrateRegulator.FRAMES_FLOWING_MS
+  }
+
+  /**
+   * The regulator's move, its held raise and its floor cut, as commands and lines. N65: the encoder hears only a target
+   * it is asked that moved, and the line says a move of either the desired output or the target asked.
+   */
+  private fun regulatedCommands(phase: Phase.OnAir, before: Regulation, regulated: Regulated, sample: LinkSample): MutableList<Command> {
+    val state = regulated.state
     val commands = mutableListOf<Command>()
-    if (target != before) {
-      commands += Command.SetBitrate(phase.attemptId, target)
-      if (phase.transport == Transport.SRT) commands += Command.SetMaxBw(phase.attemptId, SrtBandwidth.maxBwBytesPerSecond(target))
-      commands += bitrateLine(before, regulated, sample)
+    if (state.askedBps != before.askedBps) {
+      commands += Command.SetBitrate(phase.attemptId, state.askedBps)
+      if (phase.transport == Transport.SRT) commands += Command.SetMaxBw(phase.attemptId, SrtBandwidth.maxBwBytesPerSecond(state.askedBps))
     }
+    if (regulated.move != null) commands += bitrateLine(before.targetBps, regulated, sample)
     regulated.held?.let { commands += heldLine(it, phase.watchdog.videoFps) }
     regulated.floor?.let { commands += floorLine(it, sample) }
     return commands
@@ -681,15 +700,27 @@ internal object Transports {
   }
 
   /** S3: a drop that moved the target says so, as a reading's move does, with no reading to cite. */
-  private fun dropMoved(before: Int, after: Int): Command? {
+  private fun dropMoved(before: Int, regulation: Regulation): Command? {
+    val after = regulation.targetBps
     if (after == before) return null
     val move = if (after < before) BitrateMove.DROP_HALVED else BitrateMove.DROP_RESTORED
-    return record("bitrate", "from" to before, "to" to after, "reason" to move)
+    return Command.Record(RecordEntry("bitrate", listOf("from" to before, "to" to after, "reason" to move) + asked(regulation)))
   }
 
   /**
+   * N65: the encoder's target (`target`) when it is not the desired output (`to`), and the measured ratio (`headroom`)
+   * when it is not 1.0. A session that measured nothing writes neither, as before.
+   */
+  private fun asked(regulation: Regulation): List<Pair<String, Any?>> =
+    listOfNotNull(
+      ("target" to regulation.askedBps).takeIf { regulation.askedBps != regulation.targetBps },
+      ("headroom" to regulation.ratioPermille / 1_000.0).takeIf { regulation.ratioPermille != BitrateRegulator.RATIO_MIN_PERMILLE },
+    )
+
+  /**
    * R-990P: the move, the rule that made it, and the reading it was made on. A raise was decided on its interval's mean
-   * egress, not the reading's, so its line carries that mean, and the due raises held before it (`count`).
+   * egress, not the reading's, so its line carries that mean, and the due raises held before it (`count`). N65 fix round
+   * 1: an overshoot line's `count` is the ratio's re-asks since the last one, this one included.
    */
   private fun bitrateLine(before: Int, regulated: Regulated, sample: LinkSample): Command {
     val tested = regulated.tested
@@ -704,7 +735,8 @@ internal object Transports {
         "sendBufferMs" to sample.sendBufferMs,
         "bandwidthBps" to sample.bandwidthBps,
       )
-    return Command.Record(RecordEntry("bitrate", fields + listOfNotNull(tested?.let { "count" to it.heldBefore })))
+    val count = tested?.let { "count" to it.heldBefore } ?: regulated.overshoot?.let { "count" to it }
+    return Command.Record(RecordEntry("bitrate", fields + listOfNotNull(count) + asked(regulated.state)))
   }
 
   /** R-RTRF (N49): cuts that found the target at the floor, which no `bitrate` line says, and the reading said on. */

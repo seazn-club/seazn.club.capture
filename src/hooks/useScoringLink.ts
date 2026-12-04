@@ -137,8 +137,9 @@ export function useScoringLink(trouble: boolean) {
     blockedUntil.current = 0;
     hide();
   }, [code, slot, tokenTag, hide]);
-  // Court stream (the scoring stale guard, Review Focus 3): on a court the link is the court's next called match's (O10),
-  // so when the match behind the court moves (a handover's sid, the label, the next match) the panel goes and an answer
+  // Court stream (the scoring stale guard, Review Focus 3): on a court the link is the court's match in play first, else
+  // its next called match (O10, web #1345), so when the match behind the court moves (a handover's sid, the label, the
+  // next match) the panel goes and an answer
   // in flight is dropped by the token `hide` moves. A string, so a 1 Hz report that moves nothing never fires it, and
   // always "" on a fixture's code. Not `blockedUntil`: the court's code is the same code, and so is its rate limit.
   useEffect(() => {

@@ -85,10 +85,11 @@ class RegulatorNetworkResetTest {
     assertTrue(Command.SetBitrate(2, Encode.START_BPS) in commands)
     assertTrue(Command.SetMaxBw(2, SrtBandwidth.maxBwBytesPerSecond(Encode.START_BPS)) in commands)
     assertEquals(listOf("network", "bitrate"), commands.filterIsInstance<Command.Record>().map { it.entry.kind })
-    // A busy picture on the 11.4 Mbps network: clean from the first reading, so the first raise is 10 s on, 1_800_000.
+    // A busy picture on the 11.4 Mbps network: clean from the first reading, so the first raise is 4 s on, a quarter of
+    // the gap to 3000k with nothing failed to measure it to (N69): 1_875_000. The next is 4 s after it.
     rig.link = steady()
-    rig.advance(11_000)
-    assertEquals(1_800_000, rig.session.regulation.targetBps)
+    rig.advance(7_000)
+    assertEquals(1_875_000, rig.session.regulation.targetBps)
   }
 
   @Test

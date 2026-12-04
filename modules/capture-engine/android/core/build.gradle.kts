@@ -118,8 +118,12 @@ tasks.test {
     .files(layout.projectDirectory.file("../build.gradle"), layout.projectDirectory.file("../consumer-rules.pro"))
     .withPropertyName("glueBuild")
     .withPathSensitivity(PathSensitivity.RELATIVE)
+  // A test that hangs fails by name instead of running into the workflow's 15 minutes. 60 s is far past the slowest
+  // test's own bounds; a separate thread so a test stuck where an interrupt cannot reach it is abandoned too.
+  systemProperty("junit.jupiter.execution.timeout.default", "60 s")
+  systemProperty("junit.jupiter.execution.timeout.thread.mode.default", "SEPARATE_THREAD")
   testLogging {
-    events("failed")
+    events("failed", "skipped")
     exceptionFormat = TestExceptionFormat.FULL
   }
 }

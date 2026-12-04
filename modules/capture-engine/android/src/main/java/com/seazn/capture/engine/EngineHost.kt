@@ -184,7 +184,8 @@ object EngineHost {
       readiness = { frames, peak -> core().readiness(cameraFrames = frames, audioPeak = peak) },
       line = ::line,
       broadcastHeld = { core().broadcastHeld() },
-      endLine = { core().endLine(it) },
+      endSid = { core().endSid() },
+      sidLine = { entry, sid -> core().endLine(entry, sid) },
     )
 
   /**

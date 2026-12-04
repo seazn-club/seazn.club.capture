@@ -103,11 +103,11 @@ class SrtConnectionTest {
     /** N75: the sockets a Stop's drain holds, closed when the test says. */
     val draining = mutableListOf<FakeSocket>()
 
-    override suspend fun stop(drain: Boolean): StopGate {
+    override suspend fun stop(drain: Boolean, end: (RecordEntry) -> Unit): StopGate {
       val held = socket
       if (connection.release(drain, held != null) { held?.close() }) draining += checkNotNull(held)
       socket = null
-      return fake.stop(drain)
+      return fake.stop(drain, end)
     }
 
     override suspend fun endpointClosed() {

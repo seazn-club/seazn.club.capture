@@ -76,8 +76,6 @@ class SeaznSrtSink(
   signals: AttemptSignals,
   report: (Input) -> Unit,
   line: (RecordEntry) -> Unit,
-  /** N76: a line about the broadcast, past its `ended` (`CoreCalls.endLine`): the drain's outcome. */
-  private val endLine: (RecordEntry) -> Unit,
 ) : AbstractSink() {
   override val supportedSinkTypes: List<MediaSinkType> = listOf(MediaSinkType.SRT)
 
@@ -93,6 +91,9 @@ class SeaznSrtSink(
   private val drains = CoroutineScope(dispatcher + SupervisorJob())
 
   @Volatile private var drainNext = false
+
+  /** N76: the drain's line, about the broadcast whose Stop asked for it (`CoreCalls.endWriter`, its sid taken then). */
+  @Volatile private var drainLine: (RecordEntry) -> Unit = {}
 
   @Volatile private var socket: CoroutineSrtSocket? = null
 
@@ -157,19 +158,24 @@ class SeaznSrtSink(
     pcr.closed()
     val held = socket
     val draining = connection.release(drainNext, held != null) { held?.close() }
+    val said = drainLine
     drainNext = false
     socket = null
     attemptId = null
-    if (draining) drains.launch { drainThenClose(checkNotNull(held)) }
+    if (draining) drains.launch { drainThenClose(checkNotNull(held), said) }
   }
 
-  /** N75: whether the next close is a broadcast's Stop or End, whose socket is drained before it closes ([SrtDrain]). */
-  fun drainNextClose(on: Boolean) {
+  /**
+   * N75: whether the next close is a broadcast's Stop or End, whose socket is drained before it closes ([SrtDrain]).
+   * N76: [endLine] says its outcome, as a line about that broadcast.
+   */
+  fun drainNextClose(on: Boolean, endLine: (RecordEntry) -> Unit = {}) {
+    drainLine = endLine
     drainNext = on
   }
 
   /** N75: off the caller, on the sink's own IO threads. N76: its outcome is one `srt-drain` line, whatever it was. */
-  private suspend fun drainThenClose(held: CoroutineSrtSocket) {
+  private suspend fun drainThenClose(held: CoroutineSrtSocket, endLine: (RecordEntry) -> Unit) {
     val outcome = drain.drain { held.bistats(clear = false, instantaneous = true).byteSndBuf.toLong().takeIf { it >= 0 } }
     try {
       held.close()

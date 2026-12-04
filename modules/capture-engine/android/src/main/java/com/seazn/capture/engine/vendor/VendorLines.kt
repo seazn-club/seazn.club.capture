@@ -31,15 +31,16 @@ class VendorLines(
   /**
    * Re-review m2: a stop or a release says every run's held lines now, as one line with the `count` they stand for (none
    * for one), so a run's count is its broadcast's, never a later one's. Review 2 m3: then every run is forgotten, so the
-   * next broadcast's first line of each is written at once.
+   * next broadcast's first line of each is written at once. N76 review M1: a stop's flush comes after the machine's
+   * `ended`, so the capture hands its own [write], which names the broadcast's sid; the default is the plain line.
    */
-  fun flush() {
+  fun flush(write: (level: String, fields: Map<String, Any?>) -> Unit = line) {
     val said = synchronized(this) {
       val held = runs.values.filter { it.held > 0 }.map { run -> run.level to if (run.held > 1) run.fields + ("count" to run.held) else run.fields }
       runs.clear() // review 2 m3: the next broadcast's first line is written at its time
       held
     }
-    said.forEach { (level, fields) -> line(level, fields) }
+    said.forEach { (level, fields) -> write(level, fields) }
   }
 
   /** Re-review m5: the runs kept, for the bound's test. */

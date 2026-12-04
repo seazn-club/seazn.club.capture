@@ -882,7 +882,7 @@ class GlueRulesTest {
   @Test
   fun `capture tuning - a microphone with no effects of StreamPack's, CBR only where the encoder lists it, AUTO antibanding`() {
     val adapter = glue("StreamerAdapter.kt")
-    assertTrue("audioSourceFactory = ClockedMicSource.Factory(calls.line, calls.endLine)" in adapter, "N66: our own microphone source")
+    assertTrue("audioSourceFactory = ClockedMicSource.Factory(calls.line, ::endingLine)" in adapter, "N66: our own microphone source")
     assertEquals(0, uses(adapter, "MicrophoneSourceFactory"), "never StreamPack's, whose stamps are the newest frame's")
     val mic = code(glue("ClockedMicSource.kt"))
     assertTrue(".setAudioSource(MediaRecorder.AudioSource.CAMCORDER)" in mic, "CAMCORDER, as StreamPack's was asked for")
@@ -1084,7 +1084,7 @@ class GlueRulesTest {
     assertTrue(start.indexOf("rtmps.end()") in srt until rtmp, "an SRT start ends any RTMPS reading: $start")
     val begun = start.indexOf("rtmps.begin(connect.attemptId)")
     assertTrue(begun > rtmp && begun < start.indexOf("held.startStream(target.url"), "begun before the RTMPS start: $start")
-    for (signature in listOf("override suspend fun stop(drain: Boolean)", "override suspend fun release()")) {
+    for (signature in listOf("override suspend fun stop(drain: Boolean, end: (RecordEntry) -> Unit)", "override suspend fun release()")) {
       assertTrue("rtmps.end()" in body(adapter, signature), "$signature ends it")
     }
     val factory = glue("CaptureEndpointFactory.kt")
@@ -1108,7 +1108,7 @@ class GlueRulesTest {
     assertTrue("SrtConnection(signals, report, line, SystemClock::elapsedRealtime)" in sink, "the connection's lines and monotonic clock")
     assertTrue("connection.release(drainNext, held != null) { held?.close() }" in sink, "the sink's close is marked, so a send failing on it is no cut")
     assertTrue(
-      "signals, calls.report, calls.line, calls.endLine)" in glue("StreamerAdapter.kt").substringAfter("SeaznSrtSink("),
+      "signals, calls.report, calls.line)" in glue("StreamerAdapter.kt").substringAfter("SeaznSrtSink("),
       "the adapter hands the sink the record's line",
     )
   }
@@ -1251,7 +1251,7 @@ class GlueRulesTest {
   fun `stall fix A the media path runs on video and audio priority threads, never the shared pools`() {
     val adapter = code(glue("StreamerAdapter.kt"))
     assertTrue(
-      "SeaznSrtSink(MediaThreads.pool(2, \"srt-io-\", Process.THREAD_PRIORITY_VIDEO, Process::setThreadPriority).asCoroutineDispatcher(), signals, calls.report, calls.line, calls.endLine)" in adapter,
+      "SeaznSrtSink(MediaThreads.pool(2, \"srt-io-\", Process.THREAD_PRIORITY_VIDEO, Process::setThreadPriority).asCoroutineDispatcher(), signals, calls.report, calls.line)" in adapter,
       "the sink's own two threads at video priority",
     )
     assertEquals(0, uses(adapter, "limitedParallelism"), "no shared IO pool for the sink")
@@ -1379,9 +1379,9 @@ class GlueRulesTest {
    */
   @Test
   fun `N75 only a broadcast's end drains the SRT socket, off the caller`() {
-    val stop = body(code(glue("StreamerAdapter.kt")), "override suspend fun stop(drain: Boolean)")
+    val stop = body(code(glue("StreamerAdapter.kt")), "override suspend fun stop(drain: Boolean, end: (RecordEntry) -> Unit)")
     val held = stop.indexOf("val held = current.value ?: return StopGate.UNGATED")
-    val set = stop.indexOf("sink.drainNextClose(drain)")
+    val set = stop.indexOf("sink.drainNextClose(drain, end)")
     val close = stop.indexOf("quietly(\"close\") { held.close() }")
     val reset = stop.indexOf("sink.drainNextClose(false)")
     assertTrue(held in 0 until set && set < close && close < reset, "set only with a streamer to close (review N74 M2), cleared after: $stop")
@@ -1390,7 +1390,7 @@ class GlueRulesTest {
     // The decision is SrtConnection.release's (SrtConnectionTest, review N74 M3): a live socket asked to drain.
     val release = closing.indexOf("val draining = connection.release(drainNext, held != null) { held?.close() }")
     assertTrue(release >= 0 && closing.indexOf("drainNext = false") > release, "the flag cleared at every close: $closing")
-    assertTrue("if (draining) drains.launch { drainThenClose(checkNotNull(held)) }" in closing, "not awaited")
+    assertTrue("if (draining) drains.launch { drainThenClose(checkNotNull(held), said) }" in closing, "not awaited")
     assertTrue("private val drains = CoroutineScope(dispatcher + SupervisorJob())" in sink, "the sink's IO pool (srt-io)")
     val drained = body(sink, "private suspend fun drainThenClose(")
     assertTrue(Regex("""try \{\s+held\.close\(\)\s+\} catch \(e: Exception\)""").containsMatchIn(drained), "closed once drained or at the bound, never thrown on srt-io: $drained")
@@ -1512,8 +1512,8 @@ class GlueRulesTest {
     assertTrue("val again = readers.restart { MicReading(Recording(held), plan, clock, queue, queue.epoch()) } ?: return" in restart, "the core's once-a-start rule decides")
     assertTrue(restart.indexOf("Thread({ readAtAudioPriority(again) }, THREAD_NAME).start()") < restart.indexOf("Logger.w(TAG,"), "run as the first is, then said")
     val adapter = code(glue("StreamerAdapter.kt"))
-    assertTrue(body(adapter, "override suspend fun stop(drain: Boolean)").let { it.indexOf("held.close()") < it.indexOf("vendorFlush()") }, "re-review m2: a stop says the broadcast's held vendor lines")
-    assertTrue(body(adapter, "override suspend fun release()").let { it.indexOf("held.release()") < it.indexOf("vendorFlush()") }, "and a release")
+    assertTrue(body(adapter, "override suspend fun stop(drain: Boolean, end: (RecordEntry) -> Unit)").let { it.indexOf("held.close()") < it.indexOf("flushVendor(end)") }, "re-review m2: a stop says the broadcast's held vendor lines")
+    assertTrue(body(adapter, "override suspend fun release()").let { it.indexOf("held.release()") < it.indexOf("flushVendor(end)") }, "and a release")
     assertTrue("busyOpens, overlay, vendor::flush)" in code(glue("EngineHost.kt")), "the one VendorLines' flush")
     assertFalse("SilenceQueue" in mic, "the order moved into MicQueue")
   }

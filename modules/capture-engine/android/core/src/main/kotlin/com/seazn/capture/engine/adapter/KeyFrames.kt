@@ -13,6 +13,12 @@ enum class KeyFrameCause(override val wire: String) : Wire {
   /** The activity lost the foreground, or the screen went off: a starvation of 0.3–2 s is likely to follow. */
   FOCUS_LOST("focus-lost"),
 
+  /**
+   * Review N76 M4: [KeyFrames.RESUME_AFTER_MS] after a lost focus or a screen going off, still on air: the starvation
+   * comes 0.3–2 s after the edge, inside the GOP the edge's keyframe began, so a phone that stays locked gets one past it.
+   */
+  AFTER_LOSS("after-loss"),
+
   /** The activity or the screen came back, [KeyFrames.RESUME_AFTER_MS] later, once its starvation is over. */
   RESUME("resume"),
 }
@@ -49,12 +55,21 @@ object KeyFrames {
   /** The least time between two edge asks (the brief's "e.g. ≥1 s apart"). */
   const val MIN_GAP_MS = 1_000L
 
-  /** The cause a [transition] asks with, and how long after it. */
-  fun forTransition(transition: Transition): Pair<KeyFrameCause, Long> =
+  /**
+   * The asks a [transition] makes, each a cause and how long after it. A loss asks at once and again past its starvation
+   * (review M4), a return once past it; every one is an edge ask, so [KeyFrameSpacing] keeps them a second apart.
+   */
+  fun asks(transition: Transition): List<Pair<KeyFrameCause, Long>> =
     when (transition) {
-      Transition.FOCUS_LOST, Transition.SCREEN_OFF -> KeyFrameCause.FOCUS_LOST to 0L
-      Transition.FOCUS_GAINED, Transition.SCREEN_ON -> KeyFrameCause.RESUME to RESUME_AFTER_MS
+      Transition.FOCUS_LOST, Transition.SCREEN_OFF -> listOf(KeyFrameCause.FOCUS_LOST to 0L, KeyFrameCause.AFTER_LOSS to RESUME_AFTER_MS)
+      Transition.FOCUS_GAINED, Transition.SCREEN_ON -> listOf(KeyFrameCause.RESUME to RESUME_AFTER_MS)
     }
+
+  /**
+   * Review N76 M3: whether the keyframes written past the endpoint, [count], include one after an ask whose [mark] was
+   * the count before it. Only a later one: the ask's own, or a natural one written after it (N76's device-check note).
+   */
+  fun past(count: Long, mark: Long): Boolean = count > mark
 
   /** `keyframe {cause, state, ms}`: words and a count, nothing else. [ms] from the ask to its end. */
   fun entry(cause: KeyFrameCause, state: KeyFrameState, ms: Long): RecordEntry =

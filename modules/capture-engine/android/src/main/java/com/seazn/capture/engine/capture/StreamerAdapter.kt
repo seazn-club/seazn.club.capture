@@ -18,6 +18,7 @@ import com.seazn.capture.engine.adapter.EncoderFormatLine
 import com.seazn.capture.engine.adapter.EncoderKeys
 import com.seazn.capture.engine.adapter.EncoderThreads
 import com.seazn.capture.engine.adapter.FrameTally
+import com.seazn.capture.engine.adapter.KeyFrames
 import com.seazn.capture.engine.adapter.MicPlan
 import com.seazn.capture.engine.adapter.MicSilenceWatch
 import com.seazn.capture.engine.adapter.PeakMeter
@@ -120,8 +121,11 @@ class StreamerAdapter(
   private val busies: Flow<String>,
   /** Stage A, Task 6: the pairing's score page (EngineHost's PairingOverlay), which outlives every streamer. */
   overlay: PairingOverlay,
-  /** N71 re-review m2: EngineHost's `VendorLines.flush`, so a stop's and a release's held vendor lines are said then. */
-  private val vendorFlush: () -> Unit,
+  /**
+   * N71 re-review m2: EngineHost's `VendorLines.flush`, so a stop's and a release's held vendor lines are said then; N76
+   * review M1: through the writer it is handed, as lines about the broadcast ([flushVendor]).
+   */
+  private val vendorFlush: (write: (level: String, fields: Map<String, Any?>) -> Unit) -> Unit,
 ) : Capture {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, t -> calls.failure(t) })
   private val shown = PeakMeter()
@@ -130,7 +134,18 @@ class StreamerAdapter(
   // Stall fix A: the sink's connect and srtdroid's socket calls run on two threads of their own at video priority, not
   // on `Dispatchers.IO`, whose normal priority the system starves at a lock, a wake or a focus change (diagnosis §4 A).
   private val sink =
-    SeaznSrtSink(MediaThreads.pool(2, "srt-io-", Process.THREAD_PRIORITY_VIDEO, Process::setThreadPriority).asCoroutineDispatcher(), signals, calls.report, calls.line, calls.endLine)
+    SeaznSrtSink(MediaThreads.pool(2, "srt-io-", Process.THREAD_PRIORITY_VIDEO, Process::setThreadPriority).asCoroutineDispatcher(), signals, calls.report, calls.line)
+
+  /**
+   * N76 review M2: the writer of the stop or release under way, its sid taken when it began (`CoreCalls.endWriter`), for
+   * the mic's flush, which StreamPack's stop calls from inside it ([endingLine]).
+   */
+  @Volatile private var ending: (RecordEntry) -> Unit = calls.line
+
+  private fun endingLine(entry: RecordEntry) = ending(entry)
+
+  /** N76 review M1: the held vendor lines, said through [end] as `vendor-log` lines about the broadcast. */
+  private fun flushVendor(end: (RecordEntry) -> Unit) = vendorFlush { level, fields -> end(RecordEntry("vendor-log", fields.toList(), level)) }
   private val lookup = HostLookup()
   private val clock = CaptureClockLine(calls.line, calls.report)
 
@@ -322,7 +337,7 @@ class StreamerAdapter(
           cameraSingleStreamer(
             context,
             cameraId = id,
-            audioSourceFactory = ClockedMicSource.Factory(calls.line, calls.endLine),
+            audioSourceFactory = ClockedMicSource.Factory(calls.line, ::endingLine),
             endpointFactory = endpoints,
             defaultRotation = rotation,
             surfaceProcessorFactory = overlayFactory,
@@ -367,6 +382,8 @@ class StreamerAdapter(
       }
 
     override suspend fun release() {
+      val end = calls.endWriter() // N76 review M2: the release's lines, the sid taken as it begins
+      ending = end
       rtmps.end()
       sound.stop()
       readinessJob?.cancel()
@@ -383,7 +400,7 @@ class StreamerAdapter(
         quietly("close") { held.close() }
         quietly("release") { held.release() }
       }
-      vendorFlush() // re-review m2: and the capture's, at its release
+      flushVendor(end) // re-review m2: and the capture's, at its release
       cameras.held(null) // C6: another app's take of our old camera is heard again
       cameras.sessionEnded()
       tally.begin(-1)
@@ -421,16 +438,17 @@ class StreamerAdapter(
       return true
     }
 
-    override suspend fun stop(drain: Boolean): StopGate {
+    override suspend fun stop(drain: Boolean, end: (RecordEntry) -> Unit): StopGate {
+      ending = end // N76 review M2: the mic's flush is about the broadcast this stop began for
       rtmps.end()
       dump?.stopped()
       val held = current.value ?: return StopGate.UNGATED
-      sink.drainNextClose(drain) // N75: a broadcast's Stop or End drains the SRT socket its close closes (review N74 M2: held)
+      sink.drainNextClose(drain, end) // N75: a broadcast's Stop or End drains the SRT socket its close closes (review N74 M2: held)
       val gate = gateEncoder(held)
       quietly("stop") { held.stopStream() }
       quietly("close") { held.close() }
       sink.drainNextClose(false) // an RTMPS close never reached the sink: the flag is never left for a later close
-      vendorFlush() // re-review m2: the broadcast's held vendor lines, counted as its own
+      flushVendor(end) // re-review m2: the broadcast's held vendor lines, counted as its own (N76 M1: with its sid)
       // Review minor 2: read after the stop and the close, not at the confirm's bound: a GL thread that was slow has run
       // the no-op by now, and only a stuck one has not.
       return StopGate.of(gate)
@@ -466,7 +484,7 @@ class StreamerAdapter(
     }
 
     override suspend fun keyFrameWritten(mark: Long) {
-      keyFrames.first { it > mark }
+      keyFrames.first { KeyFrames.past(it, mark) }
     }
 
     override suspend fun endpointClosed() {

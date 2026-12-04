@@ -8,6 +8,7 @@ import com.seazn.capture.engine.adapter.KeyFrames
 import com.seazn.capture.engine.core.Command
 import com.seazn.capture.engine.core.EndReason
 import com.seazn.capture.engine.core.Input
+import com.seazn.capture.engine.core.RecordEntry
 import com.seazn.capture.engine.core.Side
 import com.seazn.capture.engine.core.Transition
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -144,14 +145,74 @@ class CaptureRunKeyFrameTest : CaptureRunTestKit() {
       runCurrent()
       assertEquals(1, s.parts.keyFrameAsks)
       assertTrue("bitrate 1000000" in s.parts.log, "the queue goes on while the keyframe is watched: ${s.parts.log}")
-      advanceUntilIdle()
-      assertEquals(listOf(KeyFrames.entry(KeyFrameCause.FOCUS_LOST, KeyFrameState.UNSEEN, KeyFrames.EDGE_WAIT_MS)), s.told.endLines)
-      advanceTimeBy(1_000)
+      advanceTimeBy(KeyFrames.EDGE_WAIT_MS)
+      runCurrent()
+      assertEquals(KeyFrames.entry(KeyFrameCause.FOCUS_LOST, KeyFrameState.UNSEEN, KeyFrames.EDGE_WAIT_MS), s.told.endLines.first())
+    }
+
+  @Test
+  fun `M4 a loss asks again 2 s later while still on air, as after-loss`() =
+    runTest {
+      val s = onAir()
       s.parts.keyFrameAfterMs = 33
       s.run.transitioned(Transition.SCREEN_OFF)
+      runCurrent()
+      assertEquals(1, s.parts.keyFrameAsks, "the edge's, at once")
+      advanceTimeBy(KeyFrames.RESUME_AFTER_MS - 1)
+      runCurrent()
+      assertEquals(1, s.parts.keyFrameAsks, "not yet at 1 999 ms")
+      advanceTimeBy(1)
+      runCurrent()
+      assertEquals(2, s.parts.keyFrameAsks, "past the starvation")
       advanceUntilIdle()
-      assertEquals(KeyFrames.entry(KeyFrameCause.FOCUS_LOST, KeyFrameState.WRITTEN, 33), s.told.endLines.last())
-      assertEquals(2, s.parts.keyFrameAsks)
+      val written = listOf(KeyFrames.entry(KeyFrameCause.FOCUS_LOST, KeyFrameState.WRITTEN, 33), KeyFrames.entry(KeyFrameCause.AFTER_LOSS, KeyFrameState.WRITTEN, 33))
+      assertEquals(written, s.told.endLines)
+    }
+
+  @Test
+  fun `M4 a loss whose broadcast stopped within its 2 s asks no follow-up, and the follow-up is spaced like any edge ask`() =
+    runTest {
+      val s = onAir()
+      s.run.transitioned(Transition.FOCUS_LOST)
+      advanceTimeBy(200)
+      s.run.transitioned(Transition.FOCUS_GAINED) // its resume at 2 200, 200 after the follow-up at 2 000: refused
+      advanceUntilIdle()
+      assertEquals(listOf<Any?>("focus-lost", "after-loss"), s.told.endLines.map { it.fields.first().second }, "${s.told.endLines}")
+      val stopped = onAir()
+      stopped.run.transitioned(Transition.FOCUS_LOST)
+      advanceTimeBy(500)
+      does(stopped, Command.StopBroadcast)
+      advanceUntilIdle()
+      assertEquals(listOf<Any?>("focus-lost", "stop"), stopped.told.endLines.map { it.fields.first().second })
+    }
+
+  @Test
+  fun `M2 every line of a Stop names the broadcast held as it began, though another is armed during its wait`() =
+    runTest {
+      val s = onAir()
+      s.told.sid = "sid-a"
+      s.parts.keyFrameAfterMs = null
+      s.parts.stopFlush = RecordEntry("vendor-log", listOf("tag" to "AudioEncoder"))
+      s.run.execute(Command.StopBroadcast)
+      runCurrent()
+      s.told.sid = "sid-b" // a remote Go live armed during the keyframe's 300 ms
+      advanceUntilIdle()
+      assertEquals(listOf("keyframe", "vendor-log"), s.told.endLines.map { it.kind })
+      assertEquals(listOf<String?>("sid-a", "sid-a"), s.told.endSids)
+    }
+
+  @Test
+  fun `M2 an edge's line names the broadcast on air at its ask, though it comes after another arms`() =
+    runTest {
+      val s = onAir()
+      s.told.sid = "sid-a"
+      s.parts.keyFrameAfterMs = null
+      s.run.transitioned(Transition.FOCUS_LOST)
+      runCurrent()
+      s.told.sid = "sid-b"
+      advanceTimeBy(KeyFrames.EDGE_WAIT_MS)
+      runCurrent()
+      assertEquals("sid-a", s.told.endSids.first())
     }
 
   @Test

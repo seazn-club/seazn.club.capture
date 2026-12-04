@@ -145,10 +145,14 @@ class FakeParts : CaptureParts {
   /** N75: each stop's drain, in order. */
   val drains = mutableListOf<Boolean>()
 
-  override suspend fun stop(drain: Boolean): StopGate {
+  /** N76 review M1/M2: when set, a stop writes this line through the writer it was handed, as the mic's flush does. */
+  var stopFlush: RecordEntry? = null
+
+  override suspend fun stop(drain: Boolean, end: (RecordEntry) -> Unit): StopGate {
     drains += drain
     log += "stop ${publishing ?: "-"}"
     delay(STEP_MS)
+    stopFlush?.let(end)
     close()
     log += "stop done"
     stopped?.invoke()
@@ -489,6 +493,12 @@ class Told {
   /** N76: the lines about a broadcast that may be written past its `ended`, which BridgeCore writes with its sid. */
   val endLines = mutableListOf<RecordEntry>()
 
+  /** N76 review M2: the sid each of [endLines] was written with, beside it: the one [sid] named when its event began. */
+  val endSids = mutableListOf<String?>()
+
+  /** N76 review M2: BridgeCore's `endSid`, the broadcast held or last held, as a test sets it. */
+  var sid: String? = null
+
   /** Spec 2026-11-25-zoom-and-metering: BridgeCore's word that the machine holds a broadcast, from Arming on. */
   var held = false
 
@@ -501,6 +511,10 @@ class Told {
       readiness = { _, _ -> },
       line = { lines += it },
       broadcastHeld = { held },
-      endLine = { endLines += it },
+      endSid = { sid },
+      sidLine = { entry, named ->
+        endLines += entry
+        endSids += named
+      },
     )
 }

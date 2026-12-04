@@ -14,11 +14,20 @@ import kotlin.test.assertTrue
  */
 class KeyFramesTest {
   @Test
-  fun `a lost focus or a screen going off asks at once, a return asks 2 s later, as resume`() {
-    assertEquals(KeyFrameCause.FOCUS_LOST to 0L, KeyFrames.forTransition(Transition.FOCUS_LOST))
-    assertEquals(KeyFrameCause.FOCUS_LOST to 0L, KeyFrames.forTransition(Transition.SCREEN_OFF))
-    assertEquals(KeyFrameCause.RESUME to 2_000L, KeyFrames.forTransition(Transition.FOCUS_GAINED))
-    assertEquals(KeyFrameCause.RESUME to 2_000L, KeyFrames.forTransition(Transition.SCREEN_ON))
+  fun `a lost focus or a screen going off asks at once and 2 s later, a return asks 2 s later, as resume`() {
+    val loss = listOf(KeyFrameCause.FOCUS_LOST to 0L, KeyFrameCause.AFTER_LOSS to 2_000L)
+    assertEquals(loss, KeyFrames.asks(Transition.FOCUS_LOST))
+    assertEquals(loss, KeyFrames.asks(Transition.SCREEN_OFF))
+    assertEquals(listOf(KeyFrameCause.RESUME to 2_000L), KeyFrames.asks(Transition.FOCUS_GAINED))
+    assertEquals(listOf(KeyFrameCause.RESUME to 2_000L), KeyFrames.asks(Transition.SCREEN_ON))
+    assertEquals("after-loss", KeyFrameCause.AFTER_LOSS.wire)
+  }
+
+  @Test
+  fun `M3 an ask is answered only by a keyframe written after its mark, never the count it was made at`() {
+    assertFalse(KeyFrames.past(count = 7, mark = 7), "the count at the ask: nothing written since")
+    assertFalse(KeyFrames.past(count = 6, mark = 7))
+    assertTrue(KeyFrames.past(count = 8, mark = 7), "one written since")
   }
 
   @Test

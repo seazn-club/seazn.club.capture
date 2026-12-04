@@ -194,11 +194,15 @@ class CaptureRun(
    * return, when the attempt is still held then ([edgeKeyFrame]).
    */
   fun transitioned(transition: Transition) {
-    val (cause, afterMs) = KeyFrames.forTransition(transition)
-    if (afterMs == 0L) return serial.submit { edgeKeyFrame(cause) }
-    scope.launch {
-      delay(afterMs)
-      serial.submit { edgeKeyFrame(cause) }
+    for ((cause, afterMs) in KeyFrames.asks(transition)) {
+      if (afterMs == 0L) {
+        serial.submit { edgeKeyFrame(cause) }
+        continue
+      }
+      scope.launch {
+        delay(afterMs)
+        serial.submit { edgeKeyFrame(cause) }
+      }
     }
   }
 
@@ -900,9 +904,9 @@ class CaptureRun(
   }
 
   /** The stop's encoder gate ([CaptureParts.stop]): unconfirmed when the GL thread is stuck. */
-  private suspend fun stopHeld(id: Int, rebuildStuck: Boolean = true, drain: Boolean = false): StopGate {
+  private suspend fun stopHeld(id: Int, rebuildStuck: Boolean = true, drain: Boolean = false, end: (RecordEntry) -> Unit = calls.endWriter()): StopGate {
     letGo(id)
-    return stopParts(rebuildStuck, drain)
+    return stopParts(rebuildStuck, drain, end)
   }
 
   /**
@@ -912,8 +916,8 @@ class CaptureRun(
    * with nothing on air, and the next broadcast (a court's next match) or attempt gets a new GL thread. A reconnect
    * passes [rebuildStuck] false and rebuilds by its own rule; an End too, since its release follows.
    */
-  private suspend fun stopParts(rebuildStuck: Boolean = true, drain: Boolean = false): StopGate {
-    val gate = parts.stop(drain)
+  private suspend fun stopParts(rebuildStuck: Boolean = true, drain: Boolean = false, end: (RecordEntry) -> Unit = calls.endWriter()): StopGate {
+    val gate = parts.stop(drain, end)
     if (rebuildStuck && !gate.confirmed) rebuild("gate-timeout")
     return gate
   }
@@ -968,9 +972,10 @@ class CaptureRun(
    */
   private suspend fun stopBroadcast(ending: Boolean = false) {
     attempt?.let {
+      val end = calls.endWriter() // N76 review M2: every line of this stop names the broadcast held as it began
       asked(it) // N76: its close during the keyframe's wait is asked for, no drop
-      stopKeyFrame()
-      stopHeld(it, rebuildStuck = !ending, drain = true) // N75: the broadcast's last packets leave
+      stopKeyFrame(end)
+      stopHeld(it, rebuildStuck = !ending, drain = true, end = end) // N75: the broadcast's last packets leave
     }
     framing.grounded()
     cameras.offAir()
@@ -982,10 +987,10 @@ class CaptureRun(
    * last GOP is whole at Cloudflare. Only the capture's queue waits: the machine's Stop has already moved on. Its line comes
    * after the machine's `ended`, so it is a line about the broadcast ([CoreCalls.endLine]).
    */
-  private suspend fun stopKeyFrame() {
+  private suspend fun stopKeyFrame(end: (RecordEntry) -> Unit) {
     val fromMs = monoMs()
     val state = awaitKeyFrame(parts.askKeyFrame(), KeyFrames.STOP_WAIT_MS)
-    calls.endLine(KeyFrames.entry(KeyFrameCause.STOP, state, monoMs() - fromMs))
+    end(KeyFrames.entry(KeyFrameCause.STOP, state, monoMs() - fromMs))
   }
 
   /**
@@ -996,8 +1001,9 @@ class CaptureRun(
     if (attempt == null) return
     val fromMs = monoMs()
     if (!edgeSpacing.admits(fromMs)) return
+    val end = calls.endWriter() // review M2: the broadcast on air at the ask, whenever its line comes
     val mark = parts.askKeyFrame()
-    scope.launch { calls.endLine(KeyFrames.entry(cause, awaitKeyFrame(mark, KeyFrames.EDGE_WAIT_MS), monoMs() - fromMs)) }
+    scope.launch { end(KeyFrames.entry(cause, awaitKeyFrame(mark, KeyFrames.EDGE_WAIT_MS), monoMs() - fromMs)) }
   }
 
   /** N76: what came of an ask whose [mark] the parts answered, watched at most [boundMs]. */

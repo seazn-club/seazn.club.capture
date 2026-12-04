@@ -157,6 +157,19 @@ class VendorLinesTest {
   }
 
   @Test
+  fun `N76 M1 a flush handed a writer says the held runs through it alone, and the plain line hears none`() {
+    val plain = mutableListOf<Map<String, Any?>>()
+    val ended = mutableListOf<Pair<String, Map<String, Any?>>>()
+    val vendor = VendorLines(nowMs = { 0L }) { _, fields -> plain += fields }
+    repeat(3) { vendor.w("AudioEncoder(1)", "dry", null) }
+    assertEquals(1, plain.size, "the run's first, written at its time")
+    vendor.flush { level, fields -> ended += level to fields }
+    assertEquals(1, plain.size, "the held lines are the broadcast's, through its writer")
+    val expected: List<Pair<String, Map<String, Any?>>> = listOf("warn" to mapOf("tag" to "AudioEncoder:1", "message" to "dry", "error" to null, "count" to 2))
+    assertEquals(expected, ended)
+  }
+
+  @Test
   fun `re-review m5 the runs kept are bounded once their windows end`() {
     var now = 0L
     val vendor = VendorLines(nowMs = { now }) { _, _ -> }

@@ -53,7 +53,11 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 @OptIn(InternalStreamPackApi::class)
 @SuppressLint("MissingPermission") // CD37: the capture opens only after CAMERA and RECORD_AUDIO are granted
-class ClockedMicSource private constructor(private val line: (RecordEntry) -> Unit) : IAudioSourceInternal {
+class ClockedMicSource private constructor(
+  private val line: (RecordEntry) -> Unit,
+  /** N76 (C): a line about the broadcast, past its `ended` (`CoreCalls.endLine`): what a stop or a release flushes. */
+  private val endLine: (RecordEntry) -> Unit,
+) : IAudioSourceInternal {
   @Volatile private var record: AudioRecord? = null
   @Volatile private var clock: AudioClock? = null
   @Volatile private var plan: MicPlan? = null
@@ -176,18 +180,25 @@ class ClockedMicSource private constructor(private val line: (RecordEntry) -> Un
     if (!stopping.awaitExit(MicPlan.JOIN_MS)) Logger.w(TAG, "The microphone reader still reads after ${MicPlan.JOIN_MS} ms")
   }
 
+  /**
+   * N76 (C): a stop's or a release's lines come after the machine's `ended` (its Stop is immediate), so they are lines
+   * about the broadcast ([endLine]), which BridgeCore writes with its sid: R-60ES's Send record had no takes line at
+   * either Stop, its window having closed at `ended`.
+   */
   private fun flushGaps() {
     val clock = clock ?: return
     queue?.let { clock.countLost(it.takeOverflows()) }
-    clock.flush(SystemClock.elapsedRealtime())?.let(::reportGaps)
-    queue?.joinFlush()?.let(::reportJoins)
+    clock.flush(SystemClock.elapsedRealtime())?.let { endLine(gapEntry(it)) }
+    queue?.joinFlush()?.let { endLine(it.entry(TAG)) }
   }
 
-  /** Review N74 I2: counts only, a line a minute at most and one at a stop. */
+  /** Review N74 I2: counts only, a line a minute at most; a stop's is [flushGaps]'s. */
   private fun reportJoins(report: MicQueue.JoinReport) = Logger.w(TAG, report.line())
 
-  private fun reportGaps(report: AudioClock.GapReport) =
-    line(RecordEntry("audio-gap", listOf("ms" to report.filledMs, "count" to report.count, "lost" to report.lost, "dropped" to report.dropped)))
+  private fun reportGaps(report: AudioClock.GapReport) = line(gapEntry(report))
+
+  private fun gapEntry(report: AudioClock.GapReport) =
+    RecordEntry("audio-gap", listOf("ms" to report.filledMs, "count" to report.count, "lost" to report.lost, "dropped" to report.dropped))
 
   /** The reader's three calls on [held]. Only [MicReading] calls them, on `seazn-mic`, and its last is its own. */
   private class Recording(private val held: AudioRecord) : MicRecording {
@@ -202,8 +213,8 @@ class ClockedMicSource private constructor(private val line: (RecordEntry) -> Un
   }
 
   /** Our source for every streamer; one of ours already set is kept (`AudioInput.setSource` skips an equal source). */
-  class Factory(private val line: (RecordEntry) -> Unit) : IAudioSource.Factory {
-    override suspend fun create(context: Context): IAudioSourceInternal = ClockedMicSource(line)
+  class Factory(private val line: (RecordEntry) -> Unit, private val endLine: (RecordEntry) -> Unit) : IAudioSource.Factory {
+    override suspend fun create(context: Context): IAudioSourceInternal = ClockedMicSource(line, endLine)
 
     override fun isSourceEquals(source: IAudioSourceInternal?): Boolean = source is ClockedMicSource
   }

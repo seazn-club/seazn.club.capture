@@ -1,5 +1,6 @@
 package com.seazn.capture.engine.adapter
 
+import com.seazn.capture.engine.core.RecordEntry
 import java.nio.ByteBuffer
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -161,6 +162,12 @@ class MicQueue(
     fun line(): String =
       "Audio takes: $takes takes, $reads reads, mean ${String.format(java.util.Locale.ROOT, "%.1f", reads.toDouble() / takes)}, most $most; " +
         "refused near $refusedNear, gap $refusedGap, worst miss $worstMissUs us"
+
+    /**
+     * N76 (C): the stop's report as the record line the minute's would be (VendorLines' `vendor-log`, warn, [tag]), built
+     * here so its glue writer hands it to `CoreCalls.endLine`, which gives it the broadcast's sid: it comes after `ended`.
+     */
+    fun entry(tag: String): RecordEntry = RecordEntry("vendor-log", listOf("tag" to tag, "message" to line(), "error" to null), "warn")
   }
 
   private var takes = 0

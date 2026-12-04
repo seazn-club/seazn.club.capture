@@ -1,5 +1,7 @@
 package com.seazn.capture.engine.srt.connect
 
+import com.seazn.capture.engine.core.RecordEntry
+
 /**
  * N75: a broadcast's last packets, given time to leave before its socket closes. R-AGD6: the phone was live 31.2 s and
  * Cloudflare's recording held 27.0 s, every broadcast losing about 4 s at its end. The sink closed its socket the moment
@@ -13,10 +15,23 @@ package com.seazn.capture.engine.srt.connect
  */
 class SrtDrain(private val nowMs: () -> Long, private val pause: suspend (Long) -> Unit) {
   /** Whether the buffer emptied, after [ms], and the bytes it still held (null when not known). */
-  data class Outcome(val drained: Boolean, val ms: Long, val leftBytes: Long?)
+  data class Outcome(val drained: Boolean, val ms: Long, val leftBytes: Long?, val startBytes: Long?) {
+    /**
+     * N76 (D): `srt-drain {state, ms, bytes, held}`, counts and words only: `emptied`, `timed-out` (at [BOUND_MS]) or
+     * `unknown` (a reading failed); the bytes the buffer held at the drain's start and at its end, each only when read
+     * (capture-record's `bytes` is never null).
+     */
+    fun entry(): RecordEntry {
+      val state = if (drained) "emptied" else if (leftBytes != null) "timed-out" else "unknown"
+      val fields = listOf("state" to state, "ms" to ms) + listOfNotNull(startBytes?.let { "bytes" to it }, leftBytes?.let { "held" to it })
+      return RecordEntry("srt-drain", fields)
+    }
+  }
 
   suspend fun drain(buffered: () -> Long?): Outcome {
     val start = nowMs()
+    var startBytes: Long? = null
+    var first = true
     while (true) {
       val left =
         try {
@@ -24,10 +39,12 @@ class SrtDrain(private val nowMs: () -> Long, private val pause: suspend (Long) 
         } catch (e: Exception) {
           null
         }
+      if (first) startBytes = left
+      first = false
       val ms = nowMs() - start
-      if (left == null) return Outcome(drained = false, ms = ms, leftBytes = null)
-      if (left <= 0) return Outcome(drained = true, ms = ms, leftBytes = 0)
-      if (ms >= BOUND_MS) return Outcome(drained = false, ms = ms, leftBytes = left)
+      if (left == null) return Outcome(drained = false, ms = ms, leftBytes = null, startBytes = startBytes)
+      if (left <= 0) return Outcome(drained = true, ms = ms, leftBytes = 0, startBytes = startBytes)
+      if (ms >= BOUND_MS) return Outcome(drained = false, ms = ms, leftBytes = left, startBytes = startBytes)
       pause(POLL_MS)
     }
   }

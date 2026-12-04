@@ -3,6 +3,10 @@ package com.seazn.capture.engine.capture.run
 import com.seazn.capture.engine.adapter.AttemptSignals
 import com.seazn.capture.engine.adapter.CameraAvailability
 import com.seazn.capture.engine.adapter.EncoderKeys
+import com.seazn.capture.engine.adapter.KeyFrameCause
+import com.seazn.capture.engine.adapter.KeyFrameSpacing
+import com.seazn.capture.engine.adapter.KeyFrameState
+import com.seazn.capture.engine.adapter.KeyFrames
 import com.seazn.capture.engine.adapter.PermanentPlatformFailure
 import com.seazn.capture.engine.adapter.StartEnd
 import com.seazn.capture.engine.core.Antibanding
@@ -19,6 +23,7 @@ import com.seazn.capture.engine.core.SpeechProcessing
 import com.seazn.capture.engine.core.SpeechState
 import com.seazn.capture.engine.core.Stabilisation
 import com.seazn.capture.engine.core.Stabiliser
+import com.seazn.capture.engine.core.Transition
 import com.seazn.capture.engine.core.Tuning
 import java.io.IOException
 import java.util.concurrent.TimeoutException
@@ -151,6 +156,9 @@ class CaptureRun(
   private val pinches = PinchBuffer()
   private val drags = DragBuffer()
 
+  /** N76: the edge keyframes' spacing, on the queue. */
+  private val edgeSpacing = KeyFrameSpacing()
+
   fun open(asked: PairRequest) = serial.submit { opened(asked) }
 
   /** Re-review 2 (R2-M2 ruling): the unpair never waits behind a probe ([abandonProbe]). */
@@ -178,6 +186,20 @@ class CaptureRun(
   fun foreground() {
     serial.submit { rearm() }
     returns.trySend(Unit)
+  }
+
+  /**
+   * N76: a lock, a wake or a focus change (the core's [Transition], heard by the glue as it tells the machine), any thread.
+   * On air, a keyframe is asked: at once for a lost focus or a screen going off, [KeyFrames.RESUME_AFTER_MS] later for a
+   * return, when the attempt is still held then ([edgeKeyFrame]).
+   */
+  fun transitioned(transition: Transition) {
+    val (cause, afterMs) = KeyFrames.forTransition(transition)
+    if (afterMs == 0L) return serial.submit { edgeKeyFrame(cause) }
+    scope.launch {
+      delay(afterMs)
+      serial.submit { edgeKeyFrame(cause) }
+    }
   }
 
   /**
@@ -945,10 +967,43 @@ class CaptureRun(
    * release follows, so a stuck stop rebuilds nothing ([stopParts]).
    */
   private suspend fun stopBroadcast(ending: Boolean = false) {
-    attempt?.let { stopHeld(it, rebuildStuck = !ending, drain = true) } // N75: the broadcast's last packets leave
+    attempt?.let {
+      asked(it) // N76: its close during the keyframe's wait is asked for, no drop
+      stopKeyFrame()
+      stopHeld(it, rebuildStuck = !ending, drain = true) // N75: the broadcast's last packets leave
+    }
     framing.grounded()
     cameras.offAir()
     parts.afterBroadcast()
+  }
+
+  /**
+   * N76: before a broadcast's stop, a keyframe asked and waited for, at most [KeyFrames.STOP_WAIT_MS], so the broadcast's
+   * last GOP is whole at Cloudflare. Only the capture's queue waits: the machine's Stop has already moved on. Its line comes
+   * after the machine's `ended`, so it is a line about the broadcast ([CoreCalls.endLine]).
+   */
+  private suspend fun stopKeyFrame() {
+    val fromMs = monoMs()
+    val state = awaitKeyFrame(parts.askKeyFrame(), KeyFrames.STOP_WAIT_MS)
+    calls.endLine(KeyFrames.entry(KeyFrameCause.STOP, state, monoMs() - fromMs))
+  }
+
+  /**
+   * N76: an edge's keyframe, on the queue, while an attempt is held and the last edge ask is [KeyFrames.MIN_GAP_MS] back.
+   * The ask is made here; it is watched for its line off the queue, which never waits for it.
+   */
+  private fun edgeKeyFrame(cause: KeyFrameCause) {
+    if (attempt == null) return
+    val fromMs = monoMs()
+    if (!edgeSpacing.admits(fromMs)) return
+    val mark = parts.askKeyFrame()
+    scope.launch { calls.endLine(KeyFrames.entry(cause, awaitKeyFrame(mark, KeyFrames.EDGE_WAIT_MS), monoMs() - fromMs)) }
+  }
+
+  /** N76: what came of an ask whose [mark] the parts answered, watched at most [boundMs]. */
+  private suspend fun awaitKeyFrame(mark: Long?, boundMs: Long): KeyFrameState {
+    if (mark == null) return KeyFrameState.REFUSED
+    return if (withTimeoutOrNull(boundMs) { parts.keyFrameWritten(mark) } != null) KeyFrameState.WRITTEN else KeyFrameState.UNSEEN
   }
 
   companion object {

@@ -76,6 +76,8 @@ class SeaznSrtSink(
   signals: AttemptSignals,
   report: (Input) -> Unit,
   line: (RecordEntry) -> Unit,
+  /** N76: a line about the broadcast, past its `ended` (`CoreCalls.endLine`): the drain's outcome. */
+  private val endLine: (RecordEntry) -> Unit,
 ) : AbstractSink() {
   override val supportedSinkTypes: List<MediaSinkType> = listOf(MediaSinkType.SRT)
 
@@ -166,7 +168,7 @@ class SeaznSrtSink(
     drainNext = on
   }
 
-  /** N75: off the caller, on the sink's own IO threads; a buffer left at the bound is said as a `vendor-log` line. */
+  /** N75: off the caller, on the sink's own IO threads. N76: its outcome is one `srt-drain` line, whatever it was. */
   private suspend fun drainThenClose(held: CoroutineSrtSocket) {
     val outcome = drain.drain { held.bistats(clear = false, instantaneous = true).byteSndBuf.toLong().takeIf { it >= 0 } }
     try {
@@ -174,7 +176,7 @@ class SeaznSrtSink(
     } catch (e: Exception) {
       Logger.w(TAG, "A drained socket's close failed: ${e.javaClass.simpleName}")
     }
-    if (!outcome.drained) Logger.w(TAG, "SRT send buffer not drained after ${outcome.ms} ms: ${outcome.leftBytes ?: "unknown"} bytes")
+    endLine(outcome.entry())
   }
 
   /** N57: [PaddedTsEndpoint][com.seazn.capture.engine.endpoints.PaddedTsEndpoint] padded a frame of this connection. */

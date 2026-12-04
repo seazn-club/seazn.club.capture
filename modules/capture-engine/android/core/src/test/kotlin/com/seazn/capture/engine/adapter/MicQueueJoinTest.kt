@@ -1,6 +1,7 @@
 package com.seazn.capture.engine.adapter
 
 import com.seazn.capture.engine.adapter.AudioClock.Next
+import com.seazn.capture.engine.core.RecordEntry
 import java.nio.ByteBuffer
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -187,6 +188,38 @@ class MicQueueJoinTest {
     assertEquals(listOf(1) to 2_000_000L, take(queue, room = 8 * chunk))
     assertNull(queue.joinReport(nowMs = 60_009))
     assertEquals(MicQueue.JoinReport(takes = 1, reads = 1, most = 1, refusedNear = 0, refusedGap = 0, worstMissUs = 0), queue.joinReport(nowMs = 60_010))
+  }
+
+  /**
+   * N76 (C): R-60ES has a takes line each minute and none at either Stop. A stop clears the queue before it flushes
+   * (ClockedMicSource.stopStream): the clear keeps the counts, so the flush still says them.
+   */
+  @Test
+  fun `N76 a stop's clear keeps the minute's counts for its flush`() {
+    val queue = queue()
+    put(queue, 0, 1_000_000)
+    assertNull(queue.joinReport(nowMs = 0))
+    take(queue, room = 8 * chunk)
+    queue.clear()
+    assertEquals(MicQueue.JoinReport(takes = 1, reads = 1, most = 1, refusedNear = 0, refusedGap = 0, worstMissUs = 0), queue.joinFlush())
+  }
+
+  /**
+   * N76 (C): the line was written, after the machine's `ended`, with no sid, so Send record's attribution (capture-record
+   * A2: a window runs through `ended`) and the server's dropped it. The stop's report is the minute's `vendor-log` line, word
+   * for word, written as a line about the broadcast (BridgeCore gives it the broadcast's sid).
+   */
+  @Test
+  fun `N76 the stop's report is the minute's vendor-log line, tagged as ClockedMicSource writes it`() {
+    val report = MicQueue.JoinReport(takes = 2, reads = 5, most = 4, refusedNear = 1, refusedGap = 0, worstMissUs = 5_000)
+    assertEquals(
+      RecordEntry(
+        "vendor-log",
+        listOf("tag" to "ClockedMicSource", "message" to "Audio takes: 2 takes, 5 reads, mean 2.5, most 4; refused near 1, gap 0, worst miss 5000 us", "error" to null),
+        "warn",
+      ),
+      report.entry("ClockedMicSource"),
+    )
   }
 
   /**

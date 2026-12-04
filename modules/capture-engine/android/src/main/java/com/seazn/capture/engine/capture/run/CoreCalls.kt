@@ -17,4 +17,10 @@ class CoreCalls(
    * BridgeCore last published it). The pinch zoom is locked while it does.
    */
   val broadcastHeld: () -> Boolean,
+  /**
+   * N76: a line about the broadcast held, or the last one held, which may come after the machine's `ended` (a Stop's
+   * keyframe, the mic's last takes, the SRT drain): BridgeCore writes it with that broadcast's sid
+   * (`BridgeCore.endLine`), so capture-record's rule A1 files it whenever it comes.
+   */
+  val endLine: (RecordEntry) -> Unit = line,
 )

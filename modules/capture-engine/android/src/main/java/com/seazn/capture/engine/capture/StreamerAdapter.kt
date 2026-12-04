@@ -44,6 +44,7 @@ import com.seazn.capture.engine.core.RtmpsTarget
 import com.seazn.capture.engine.core.Side
 import com.seazn.capture.engine.core.SpeechState
 import com.seazn.capture.engine.core.SrtTarget
+import com.seazn.capture.engine.core.Transition
 import com.seazn.capture.engine.core.Tuning
 import com.seazn.capture.engine.core.ZoomRange
 import com.seazn.capture.engine.endpoints.CaptureClockLine
@@ -97,6 +98,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -128,7 +130,7 @@ class StreamerAdapter(
   // Stall fix A: the sink's connect and srtdroid's socket calls run on two threads of their own at video priority, not
   // on `Dispatchers.IO`, whose normal priority the system starves at a lock, a wake or a focus change (diagnosis §4 A).
   private val sink =
-    SeaznSrtSink(MediaThreads.pool(2, "srt-io-", Process.THREAD_PRIORITY_VIDEO, Process::setThreadPriority).asCoroutineDispatcher(), signals, calls.report, calls.line)
+    SeaznSrtSink(MediaThreads.pool(2, "srt-io-", Process.THREAD_PRIORITY_VIDEO, Process::setThreadPriority).asCoroutineDispatcher(), signals, calls.report, calls.line, calls.endLine)
   private val lookup = HostLookup()
   private val clock = CaptureClockLine(calls.line, calls.report)
 
@@ -138,7 +140,10 @@ class StreamerAdapter(
   /** Spec §3: the dev twin's dump; null in the production app, whose package is not the dev twin's. */
   private val dump = if (EncoderDumpRules.allowed(context.packageName)) EncoderDump(context.filesDir, calls.line) else null
   private val encoder = EncoderTap(format, dump, { lastMode }, { current.value?.videoEncoder?.info?.name }, calls.line)
-  private val endpoints = CaptureEndpointFactory(tally, sink, RtmpDispatcher.create(), clock, SERVICE, encoder)
+
+  /** N76: the video keyframes written past the endpoint, for the process: an ask's mark is the count before it. */
+  private val keyFrames = MutableStateFlow(0L)
+  private val endpoints = CaptureEndpointFactory(tally, sink, RtmpDispatcher.create(), clock, SERVICE, encoder) { keyFrames.update { it + 1 } }
 
   /**
    * Stage A: our copy of StreamPack's surface processor, which draws the score page's picture into the outputs the
@@ -192,6 +197,9 @@ class StreamerAdapter(
   override fun foreground() = run.foreground()
 
   override fun touch(touch: CameraTouch) = run.touch(touch)
+
+  /** N76: a lock, a wake or a focus change, as the machine hears it: an on-air keyframe ask ([CaptureRun.transitioned]). */
+  override fun transitioned(transition: Transition) = run.transitioned(transition)
 
   /** N45 I1: CameraWatch's word that our camera may be free now (an available, Camera2's priorities): a probe at once. */
   fun cameraMayBeFree() = run.mayBeFree()
@@ -314,7 +322,7 @@ class StreamerAdapter(
           cameraSingleStreamer(
             context,
             cameraId = id,
-            audioSourceFactory = ClockedMicSource.Factory(calls.line),
+            audioSourceFactory = ClockedMicSource.Factory(calls.line, calls.endLine),
             endpointFactory = endpoints,
             defaultRotation = rotation,
             surfaceProcessorFactory = overlayFactory,
@@ -439,6 +447,26 @@ class StreamerAdapter(
       if (!held.isStreamingFlow.value) return null
       val gated = held.videoInput.processor as? EncoderGated ?: return null
       return gated.shutEncoder()
+    }
+
+    /**
+     * N76: StreamPack 3.2.1's `IEncoder.requestKeyFrame` (MediaCodecEncoder: `setParameters` with
+     * `PARAMETER_KEY_REQUEST_SYNC_FRAME`), from the run's queue, never the media looper; a codec not executing throws,
+     * which is no keyframe, never a failure.
+     */
+    override fun askKeyFrame(): Long? {
+      val encoder = current.value?.videoEncoder ?: return null
+      val mark = keyFrames.value
+      return try {
+        encoder.requestKeyFrame()
+        mark
+      } catch (e: Exception) {
+        null
+      }
+    }
+
+    override suspend fun keyFrameWritten(mark: Long) {
+      keyFrames.first { it > mark }
     }
 
     override suspend fun endpointClosed() {

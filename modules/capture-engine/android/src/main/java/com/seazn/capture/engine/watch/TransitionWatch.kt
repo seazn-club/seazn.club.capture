@@ -19,6 +19,8 @@ class TransitionWatch(
   private val context: Context,
   private val report: (Input) -> Unit,
   private val line: (RecordEntry) -> Unit,
+  /** N76: and the capture, whose on-air keyframe asks it times (`StreamerAdapter.transitioned`). */
+  private val heard: (Transition) -> Unit,
 ) {
   fun start() {
     val filter = IntentFilter().apply {
@@ -41,6 +43,7 @@ class TransitionWatch(
           else -> return
         }
       report(Input.Transitioned(transition))
+      heard(transition)
     }
   }
 }

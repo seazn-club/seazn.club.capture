@@ -30,6 +30,8 @@ class CaptureEndpointFactory(
   private val clock: CaptureClockLine,
   private val service: TSServiceInfo,
   private val encoder: EncoderTap,
+  /** N76: each video keyframe written past the endpoint, for a keyframe asked at a Stop or an edge. */
+  private val keyFrameWritten: () -> Unit,
 ) : IEndpoint.Factory { // StreamPack 3.2.1 (javap): `IEndpointInternal.Factory` became `IEndpoint.Factory`, same `create`
   /** The RTMP endpoint of the streamer built last: its counters are RTMPS's link reading (session 7, item 2). */
   @Volatile private var rtmp: RtmpEndpoint? = null
@@ -39,7 +41,7 @@ class CaptureEndpointFactory(
     val srt = PaddedTsEndpoint(muxed, sink::padded) // N57: no frame fits one TS packet, which 3.2.1 mangles
     val rtmpEndpoint = RtmpEndpointFactory().create(context, RtmpDispatcherProvider(dispatcherProvider, rtmpIo))
     rtmp = rtmpEndpoint as? RtmpEndpoint
-    return CountingEndpoint(RoutingEndpoint(srt, rtmpEndpoint), tally, clock, encoder)
+    return CountingEndpoint(RoutingEndpoint(srt, rtmpEndpoint), tally, clock, encoder, keyFrameWritten)
   }
 
   /** 3.2.1 (javap): `RtmpEndpoint.getMetrics()` reads komuxer's counters synchronously, zero with no client. */

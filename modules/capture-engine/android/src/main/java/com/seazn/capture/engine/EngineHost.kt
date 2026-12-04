@@ -75,10 +75,14 @@ object EngineHost {
 
   /**
    * Stall fix C: the app's activity lost or regained the foreground (the module's lifecycle: Home, the lock, another app),
-   * for the core's transition window. Dropped before the core exists: no broadcast is held then.
+   * for the core's transition window, and (N76) the capture's on-air keyframe asks. Dropped before the core exists: no
+   * broadcast is held then.
    */
   fun focus(gained: Boolean) {
-    parts?.core?.report(Input.Transitioned(if (gained) Transition.FOCUS_GAINED else Transition.FOCUS_LOST))
+    val transition = if (gained) Transition.FOCUS_GAINED else Transition.FOCUS_LOST
+    val held = parts ?: return
+    held.core.report(Input.Transitioned(transition))
+    held.capture.transitioned(transition)
   }
 
   /** A glue line into the record, from any thread; dropped before the core exists. */
@@ -163,7 +167,7 @@ object EngineHost {
     CameraWatch(app, cameras, report, toCore, capture::cameraMayBeFree).start()
     MicWatch(app, capture::audioSessionId, MicSilenceWatch(), report, toCore).start()
     NetworkWatch(app, report, toCore).start()
-    TransitionWatch(app, report, toCore).start()
+    TransitionWatch(app, report, toCore, capture::transitioned).start()
     device.start()
   }
 
@@ -180,6 +184,7 @@ object EngineHost {
       readiness = { frames, peak -> core().readiness(cameraFrames = frames, audioPeak = peak) },
       line = ::line,
       broadcastHeld = { core().broadcastHeld() },
+      endLine = { core().endLine(it) },
     )
 
   /**

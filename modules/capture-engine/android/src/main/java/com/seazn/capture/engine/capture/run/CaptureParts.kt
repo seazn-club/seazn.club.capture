@@ -42,6 +42,17 @@ interface CaptureParts {
    */
   suspend fun stop(drain: Boolean): StopGate
 
+  /**
+   * N76: asks the held streamer's video encoder for a keyframe now (StreamPack 3.2.1's `IEncoder.requestKeyFrame`,
+   * MediaCodec's `PARAMETER_KEY_REQUEST_SYNC_FRAME`): the count of video keyframes written past the endpoint before the
+   * ask, for [keyFrameWritten], or null when none could be asked (no streamer or encoder held, or the codec refused).
+   * Never thrown, never waits.
+   */
+  fun askKeyFrame(): Long?
+
+  /** N76: returns once a video keyframe past [mark] has been written past the endpoint. Unbounded: the run bounds it. */
+  suspend fun keyFrameWritten(mark: Long)
+
   /** Returns once the held endpoint has closed. */
   suspend fun endpointClosed()
 

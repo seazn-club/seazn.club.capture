@@ -1,0 +1,87 @@
+package com.seazn.capture.engine.adapter
+
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/**
+ * N76: the keyframe asks and the end-of-broadcast lines are wired where JVM tests cannot run them (StreamPack and the
+ * activity are Android), so their places are read from the sources. What the run asks and when is CaptureRunKeyFrameTest's;
+ * the sid an end line carries is BridgeCoreEndLineTest's; the lines' words are KeyFramesTest's, SrtDrainTest's and
+ * MicQueueJoinTest's. The inert seam (AGENTS §13) is what this guards: each rule reaches the phone.
+ */
+class KeyFrameGuardTest {
+  private val glue = File(System.getProperty("capture.glue") ?: error("capture.glue is not set: run through Gradle"))
+
+  private fun source(path: String) = File(glue, "main/java/com/seazn/capture/engine/$path").readText()
+
+  /** The body of the function whose declaration starts with [head], up to its closing brace at [indent]. */
+  private fun body(text: String, head: String, indent: String): String {
+    val from = text.indexOf(head)
+    assertTrue(from >= 0, "no `$head`")
+    val to = text.indexOf("\n$indent}\n", from)
+    assertTrue(to > from, "no end for `$head`")
+    return text.substring(from, to)
+  }
+
+  private val adapter = source("capture/StreamerAdapter.kt")
+
+  @Test
+  fun `the ask is StreamPack's requestKeyFrame on the held encoder, its mark read first, and a refusal is no keyframe`() {
+    val ask = body(adapter, "override fun askKeyFrame(): Long?", "    ")
+    assertTrue("val encoder = current.value?.videoEncoder ?: return null" in ask, ask)
+    val mark = ask.indexOf("val mark = keyFrames.value")
+    val asked = ask.indexOf("encoder.requestKeyFrame()")
+    assertTrue(mark in 0 until asked, "the count before the ask, so its own keyframe is past the mark: $ask")
+    assertTrue(Regex("""try \{\s+encoder\.requestKeyFrame\(\)\s+mark\s+\} catch \(e: Exception\) \{\s+null\s+\}""").containsMatchIn(ask), "never thrown on the run's queue: $ask")
+    val written = body(adapter, "override suspend fun keyFrameWritten(mark: Long)", "    ")
+    assertTrue("keyFrames.first { it > mark }" in written, written)
+  }
+
+  @Test
+  fun `each video keyframe is counted once it was written past the endpoint`() {
+    assertTrue("private val keyFrames = MutableStateFlow(0L)" in adapter)
+    assertTrue("CaptureEndpointFactory(tally, sink, RtmpDispatcher.create(), clock, SERVICE, encoder) { keyFrames.update { it + 1 } }" in adapter)
+    assertTrue("return CountingEndpoint(RoutingEndpoint(srt, rtmpEndpoint), tally, clock, encoder, keyFrameWritten)" in source("endpoints/CaptureEndpointFactory.kt"))
+    val write = body(source("endpoints/CountingEndpoint.kt"), "override suspend fun write(", "  ")
+    val key = write.indexOf("val key = video && frame.isKeyFrame")
+    val wrote = write.indexOf("tapThenWrite(")
+    val told = write.indexOf("if (key) keyFrameWritten()")
+    assertTrue(key in 0 until wrote && wrote < told, "read before the write closes the frame, told after it returned: $write")
+  }
+
+  @Test
+  fun `the drain's outcome is one line about the broadcast, after the close`() {
+    val sink = source("srt/SeaznSrtSink.kt")
+    val drained = body(sink, "private suspend fun drainThenClose(", "  ")
+    val close = drained.indexOf("held.close()")
+    val said = drained.indexOf("endLine(outcome.entry())")
+    assertTrue(close in 0 until said, drained)
+    assertFalse("not drained" in drained, "the vendor-log line the release build never showed is gone: $drained")
+    assertTrue("signals, calls.report, calls.line, calls.endLine)" in adapter, "the sink's end lines are BridgeCore's")
+  }
+
+  @Test
+  fun `a stop's mic lines are lines about the broadcast`() {
+    val mic = source("capture/ClockedMicSource.kt")
+    val flush = body(mic, "private fun flushGaps()", "  ")
+    assertTrue("clock.flush(SystemClock.elapsedRealtime())?.let { endLine(gapEntry(it)) }" in flush, flush)
+    assertTrue("queue?.joinFlush()?.let { endLine(it.entry(TAG)) }" in flush, flush)
+    assertEquals(1, Regex("""\bflushGaps\(\)""").findAll(body(mic, "override suspend fun stopStream()", "  ")).count(), "a stop flushes")
+    assertEquals(1, Regex("""\bflushGaps\(\)""").findAll(body(mic, "override fun release()", "  ")).count(), "a release flushes")
+    assertTrue("ClockedMicSource.Factory(calls.line, calls.endLine)" in adapter)
+  }
+
+  @Test
+  fun `every transition reaches the capture beside the machine, and the end lines reach BridgeCore`() {
+    val receiver = body(source("watch/TransitionWatch.kt"), "override fun onReceive(", "    ")
+    assertTrue(Regex("""report\(Input\.Transitioned\(transition\)\)\s+heard\(transition\)""").containsMatchIn(receiver), receiver)
+    val host = source("EngineHost.kt")
+    assertTrue("TransitionWatch(app, report, toCore, capture::transitioned).start()" in host)
+    assertTrue("held.capture.transitioned(transition)" in body(host, "fun focus(gained: Boolean)", "  "))
+    assertTrue("endLine = { core().endLine(it) }," in host)
+    assertTrue("override fun transitioned(transition: Transition) = run.transitioned(transition)" in adapter)
+  }
+}

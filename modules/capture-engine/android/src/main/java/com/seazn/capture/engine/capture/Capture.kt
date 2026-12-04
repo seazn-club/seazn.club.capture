@@ -5,6 +5,7 @@ import com.seazn.capture.engine.core.CameraTouch
 import com.seazn.capture.engine.core.Command
 import com.seazn.capture.engine.core.LinkCounters
 import com.seazn.capture.engine.core.PairRequest
+import com.seazn.capture.engine.core.Transition
 import io.github.thibaultbee.streampack.core.streamers.single.SingleStreamer
 import kotlinx.coroutines.flow.StateFlow
 
@@ -40,6 +41,9 @@ interface Capture {
 
   /** Re-review 4 cap: the app came back to the foreground, which re-arms the camera's loss rebuilds. Returns at once. */
   fun foreground()
+
+  /** N76: a lock, a wake or a focus change, as the machine hears it, for the on-air keyframe asks. Any thread; at once. */
+  fun transitioned(transition: Transition)
 
   /**
    * Spec §8: one still, answered once with a photo word ("saved" or "failed"). Returns at once, from any thread; never

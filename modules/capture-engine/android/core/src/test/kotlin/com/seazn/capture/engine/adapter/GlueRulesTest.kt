@@ -882,7 +882,7 @@ class GlueRulesTest {
   @Test
   fun `capture tuning - a microphone with no effects of StreamPack's, CBR only where the encoder lists it, AUTO antibanding`() {
     val adapter = glue("StreamerAdapter.kt")
-    assertTrue("audioSourceFactory = ClockedMicSource.Factory(calls.line)" in adapter, "N66: our own microphone source")
+    assertTrue("audioSourceFactory = ClockedMicSource.Factory(calls.line, calls.endLine)" in adapter, "N66: our own microphone source")
     assertEquals(0, uses(adapter, "MicrophoneSourceFactory"), "never StreamPack's, whose stamps are the newest frame's")
     val mic = code(glue("ClockedMicSource.kt"))
     assertTrue(".setAudioSource(MediaRecorder.AudioSource.CAMCORDER)" in mic, "CAMCORDER, as StreamPack's was asked for")
@@ -1108,7 +1108,7 @@ class GlueRulesTest {
     assertTrue("SrtConnection(signals, report, line, SystemClock::elapsedRealtime)" in sink, "the connection's lines and monotonic clock")
     assertTrue("connection.release(drainNext, held != null) { held?.close() }" in sink, "the sink's close is marked, so a send failing on it is no cut")
     assertTrue(
-      "signals, calls.report, calls.line)" in glue("StreamerAdapter.kt").substringAfter("SeaznSrtSink("),
+      "signals, calls.report, calls.line, calls.endLine)" in glue("StreamerAdapter.kt").substringAfter("SeaznSrtSink("),
       "the adapter hands the sink the record's line",
     )
   }
@@ -1178,7 +1178,7 @@ class GlueRulesTest {
     val factory = code(glue("CaptureEndpointFactory.kt"))
     assertTrue("val srt = PaddedTsEndpoint(muxed, sink::padded)" in factory, factory)
     assertTrue("val muxed = CompositeEndpoint(TsMuxer().apply { addService(service) }, sink)" in factory, "the TS path inside")
-    assertTrue("CountingEndpoint(RoutingEndpoint(srt, rtmpEndpoint), tally, clock, encoder)" in factory, "RTMPS outside it")
+    assertTrue("CountingEndpoint(RoutingEndpoint(srt, rtmpEndpoint), tally, clock, encoder, keyFrameWritten)" in factory, "RTMPS outside it")
     val write = body(code(glue("PaddedTsEndpoint.kt")), "override suspend fun write(frame: Frame, streamPid: Int)")
     assertTrue("== MediaFormat.MIMETYPE_VIDEO_AVC" in write && "== MediaFormat.MIMETYPE_AUDIO_AAC" in write, write)
     assertTrue("if (video) TsPad.h264(frame.rawBuffer, frame.isKeyFrame) else if (audio) TsPad.aac(frame.rawBuffer) else null" in write, write)
@@ -1251,7 +1251,7 @@ class GlueRulesTest {
   fun `stall fix A the media path runs on video and audio priority threads, never the shared pools`() {
     val adapter = code(glue("StreamerAdapter.kt"))
     assertTrue(
-      "SeaznSrtSink(MediaThreads.pool(2, \"srt-io-\", Process.THREAD_PRIORITY_VIDEO, Process::setThreadPriority).asCoroutineDispatcher(), signals, calls.report, calls.line)" in adapter,
+      "SeaznSrtSink(MediaThreads.pool(2, \"srt-io-\", Process.THREAD_PRIORITY_VIDEO, Process::setThreadPriority).asCoroutineDispatcher(), signals, calls.report, calls.line, calls.endLine)" in adapter,
       "the sink's own two threads at video priority",
     )
     assertEquals(0, uses(adapter, "limitedParallelism"), "no shared IO pool for the sink")
@@ -1368,7 +1368,7 @@ class GlueRulesTest {
     assertTrue(said in 0 until fill.indexOf("queue.take("), "before the take fills it: $fill")
     assertTrue("capacityToSay = false" in fill && "queue.joinReport(SystemClock.elapsedRealtime())?.let(::reportJoins)" in fill, fill)
     assertTrue("capacityToSay = true" in body(mic, "override suspend fun startStream()"), "once a start")
-    assertTrue("queue?.joinFlush()?.let(::reportJoins)" in body(mic, "private fun flushGaps()"), "a stop says what it holds")
+    assertTrue("queue?.joinFlush()?.let { endLine(it.entry(TAG)) }" in body(mic, "private fun flushGaps()"), "a stop says what it holds, as a line about the broadcast (N76)")
     assertTrue("private fun reportJoins(report: MicQueue.JoinReport) = Logger.w(TAG, report.line())" in mic, "a vendor-log line, MicQueueJoinTest's words")
   }
 
@@ -1531,9 +1531,10 @@ class GlueRulesTest {
     assertTrue("report(Input.Transitioned(transition))" in watch)
     assertTrue("context.registerReceiver(Receiver(), filter)" in watch)
     val host = code(glue("EngineHost.kt"))
-    assertTrue("TransitionWatch(app, report, toCore).start()" in body(host, "private fun startWatchers("), "started with the other watches")
+    assertTrue("TransitionWatch(app, report, toCore, capture::transitioned).start()" in body(host, "private fun startWatchers("), "started with the other watches, telling the capture too (N76)")
     val focus = body(host, "fun focus(gained: Boolean)")
-    assertTrue("parts?.core?.report(Input.Transitioned(if (gained) Transition.FOCUS_GAINED else Transition.FOCUS_LOST))" in focus, focus)
+    assertTrue(Regex("""held\.core\.report\(Input\.Transitioned\(transition\)\)\s+held\.capture\.transitioned\(transition\)""").containsMatchIn(focus), focus)
+    assertTrue("val transition = if (gained) Transition.FOCUS_GAINED else Transition.FOCUS_LOST" in focus, focus)
     val module = code(glue("CaptureEngineModule.kt"))
     assertTrue(Regex("""OnActivityEntersForeground \{[^}]*EngineHost\.focus\(true\)""").containsMatchIn(module), "regained")
     assertTrue(Regex("""OnActivityEntersBackground \{[^}]*EngineHost\.focus\(false\)""").containsMatchIn(module), "lost")

@@ -2585,7 +2585,7 @@ does not, because its link failed and the next socket must not meet the old one 
   closes at once. The flag is set only when there is a streamer to close and is cleared at every close (review M2).
 - A broadcast on the backup link (RTMPS) still closes at once: TCP's own close is expected to deliver its tail. The
   device round includes one fell-back Stop to check it.
-- A buffer left at the bound is said as a `vendor-log` line.
+- A buffer left at the bound was said as a `vendor-log` line. N76 replaced it with an `srt-drain` line for every drain.
 
 **Not known: how much of the 4 s this recovers.** The send buffer at a clean Stop usually holds about a round trip.
 
@@ -2602,5 +2602,81 @@ does not, because its link failed and the next socket must not meet the old one 
 - (c) Both.
 
 **Device-only:** Stop after 30 s on air, three times. Compare the phone's live time with Cloudflare's recording; look
-for no `SRT send buffer not drained` line on a clean link. Then a court's next match, and a quick Stop then Go live:
+for `srt-drain {state: emptied}` on a clean link (N76). Then a court's next match, and a quick Stop then Go live:
 the new connect is not refused, and the old socket is gone within 2 s.
+
+### N76 — Cloudflare lost a GOP or more at a lock, at Home and at each Stop, though the phone sent every byte
+
+**Status:** built on `fix/regulator-overshoot`: keyframes at the edges, and the end-of-broadcast lines. The cause is a
+hypothesis until the device check below.
+**Where:** `KeyFrames` · `KeyFrameSpacing` · `CaptureRun.stopBroadcast`, `transitioned` · `CaptureParts.askKeyFrame`,
+`keyFrameWritten` · `CountingEndpoint` · `BridgeCore.endLine` · `SrtDrain.Outcome.entry` · `MicQueue.JoinReport.entry`
+· KeyFramesTest, CaptureRunKeyFrameTest, BridgeCoreEndLineTest, SrtDrainTest, MicQueueJoinTest, KeyFrameGuardTest
+
+**Seen:** R-60ES (build 1606, two broadcasts). The phone delivered everything: SRT dropped 0 and lost 0 for the whole
+run, and the send buffer stayed at 223 ms or less. The encoder's GOP was a steady 3.0 s (a keyframe every 90 frames),
+with no extra keyframe at any focus change.
+
+| Edge                                         | On the phone                                     | Cloudflare's recording                  |
+| -------------------------------------------- | ------------------------------------------------ | --------------------------------------- |
+| Lock: focus lost 09:26:24.8, screen off 29.1 | ~0.5 s of frames dropped; audio up to 1.8 s late | nothing from ~09:26:23 to ~30.4 (7.4 s) |
+| Home: focus lost 09:28:12.4, back 09:28:34.8 | 0.6 s of video lag                               | nothing from ~09:28:11 to ~17 (6.1 s)   |
+| Stop, first broadcast (B1) and second (B2)   | the last frame sent                              | ends 1.5 s (B1) and 3.2 s (B2) early    |
+
+**Hypothesis (not proven):** Cloudflare keeps whole GOPs. It drops a GOP whose frames came disrupted, and the last GOP
+when it is incomplete. A lock's 7.4 s is about the GOP that held the disruption plus the next; a Stop's loss is about
+the last, incomplete GOP. A keyframe forced at each edge would make the dropped GOPs short.
+
+**So:** the capture asks the video encoder for a keyframe at each edge (StreamPack 3.2.1's
+`IEncoder.requestKeyFrame`, MediaCodec's `PARAMETER_KEY_REQUEST_SYNC_FRAME`).
+
+- **Stop or End.** Before the stop, the capture asks for a keyframe and waits until it has been written past the
+  endpoint (into the muxer and the SRT socket), at most 300 ms. Then the stop and N75's drain run as before. Only the
+  capture's own queue waits: the machine's Stop is immediate, and nothing waits on `media-default`. The stop is marked
+  as asked first, so an endpoint that closes during the wait is no drop.
+- **A lost focus or a screen going off.** A keyframe is asked at once.
+- **A return (focus gained, screen on).** A keyframe is asked 2 s later, past stall fix C's starvation of 0.3–2 s. No
+  reading says when the pipeline has caught up, so this is the brief's "short bound".
+- Edge asks are at least 1 s apart, so a flapping focus cannot storm the encoder. A Stop's ask is not limited.
+- Asks happen only while an attempt is held. A reconnect or a replaced attempt asks for none, because its new codec
+  session starts on a keyframe (N51). The camera-controls ruling's "keyframe on resume" means that reconnect case, which
+  needs no code, so there was no mechanism to reuse.
+- Edge asks are never waited for. Each is watched for one GOP (3 s), for its line only.
+
+**Why the Stop's lines were missing (C).** The mic's takes line (N74) was written at each Stop. The record could not
+keep it:
+
+1. The machine writes `ended` the moment Stop is heard.
+2. The capture's stop runs after that, so its lines come after `ended`. This includes the takes line, a gap flush and
+   now the keyframe and drain lines.
+3. Under capture-record's rule A2, a line with no sid is filed only inside a pairing window, which runs through
+   `ended`. Send record drops such a line, and so does the server.
+
+R-60ES shows this: nothing between each `ended` and the next `pair` survived except `stopped-delivered`, which fell
+inside the next window. The takes line is still a `vendor-log` line with the minute's words, as a line about the
+broadcast. `BridgeCore.endLine` writes it with the sid of the broadcast held, or of the last one held. Rule A1 files a
+line by its sid whenever it comes. The stop's `audio-gap` flush, the keyframe lines and the drain line go the same way.
+A broadcast armed before an old one's last line is written (a Go live within its drain's 2 s) would lend that line the
+newer sid, which belongs to the same code. The stop's held `vendor-log` runs (`VendorLines.flush`) still carry no sid
+and are still dropped. Route that to a later task.
+
+**New lines (D), counts and words only:**
+
+- `keyframe {cause, state, ms}`: cause is `stop`, `focus-lost` or `resume`. State is `written`, `unseen` (not within
+  its bound) or `refused` (no encoder to ask, or the codec threw).
+- `srt-drain {state, ms, bytes, held}`: state is `emptied`, `timed-out` (at 2 s) or `unknown` (a reading failed).
+  `bytes` is what the send buffer held at the start, left out when not read; `held` is what was left at the close.
+  It replaces N75's `vendor-log` line, which said only a buffer left at the bound.
+
+Both kinds are listed in the allow-list. Capture-record admits a kind outside the list, and the keys are its own.
+
+**Device check that would confirm it:** the same lock, Home and two Stops on a stream code, then the recording.
+
+- Each edge loses at most a fraction of a GOP (under 3 s), against 6.1–7.4 s in R-60ES.
+- Each Stop's tail is under 0.5 s.
+- The record holds `keyframe {cause: focus-lost, state: written}` at the lock and at Home, and
+  `keyframe {cause: resume}` 2 s after each return.
+- Each Stop has `keyframe {cause: stop, state: written, ms}` with ms under 300, `srt-drain {state: emptied}`, and the
+  takes line, all with the broadcast's sid, in Send record.
+- If an edge's keyframe reads `unseen`, or the losses stand with written keyframes, the hypothesis is wrong for that
+  edge. Then the GOP is not what Cloudflare drops, and the next suspect is the receiver's latency window (N75 (a)).

@@ -29,6 +29,7 @@ import com.seazn.capture.engine.capture.run.Built
 import com.seazn.capture.engine.capture.run.CaptureParts
 import com.seazn.capture.engine.capture.run.CaptureRun
 import com.seazn.capture.engine.capture.run.CoreCalls
+import com.seazn.capture.engine.capture.run.EndingLines
 import com.seazn.capture.engine.capture.run.Probe
 import com.seazn.capture.engine.capture.run.StopGate
 import com.seazn.capture.engine.core.Antibanding
@@ -137,12 +138,10 @@ class StreamerAdapter(
     SeaznSrtSink(MediaThreads.pool(2, "srt-io-", Process.THREAD_PRIORITY_VIDEO, Process::setThreadPriority).asCoroutineDispatcher(), signals, calls.report, calls.line)
 
   /**
-   * N76 review M2: the writer of the stop or release under way, its sid taken when it began (`CoreCalls.endWriter`), for
-   * the mic's flush, which StreamPack's stop calls from inside it ([endingLine]).
+   * N76 review M2/N1: the mic's flush lines, through the writer of the stop or release under way, or, when StreamPack
+   * stops on its own, with the sid held as each is written ([EndingLines]).
    */
-  @Volatile private var ending: (RecordEntry) -> Unit = calls.line
-
-  private fun endingLine(entry: RecordEntry) = ending(entry)
+  private val ending = EndingLines(calls)
 
   /** N76 review M1: the held vendor lines, said through [end] as `vendor-log` lines about the broadcast. */
   private fun flushVendor(end: (RecordEntry) -> Unit) = vendorFlush { level, fields -> end(RecordEntry("vendor-log", fields.toList(), level)) }
@@ -337,7 +336,7 @@ class StreamerAdapter(
           cameraSingleStreamer(
             context,
             cameraId = id,
-            audioSourceFactory = ClockedMicSource.Factory(calls.line, ::endingLine),
+            audioSourceFactory = ClockedMicSource.Factory(calls.line, ending::write),
             endpointFactory = endpoints,
             defaultRotation = rotation,
             surfaceProcessorFactory = overlayFactory,
@@ -383,7 +382,10 @@ class StreamerAdapter(
 
     override suspend fun release() {
       val end = calls.endWriter() // N76 review M2: the release's lines, the sid taken as it begins
-      ending = end
+      ending.within(end) { releaseStreamer(end) } // review N1: and none left behind for a later self-stop
+    }
+
+    private suspend fun releaseStreamer(end: (RecordEntry) -> Unit) {
       rtmps.end()
       sound.stop()
       readinessJob?.cancel()
@@ -438,8 +440,10 @@ class StreamerAdapter(
       return true
     }
 
-    override suspend fun stop(drain: Boolean, end: (RecordEntry) -> Unit): StopGate {
-      ending = end // N76 review M2: the mic's flush is about the broadcast this stop began for
+    // N76 review M2: the mic's flush is about the broadcast this stop began for; review N1: and only within it.
+    override suspend fun stop(drain: Boolean, end: (RecordEntry) -> Unit): StopGate = ending.within(end) { stopStreamer(drain, end) }
+
+    private suspend fun stopStreamer(drain: Boolean, end: (RecordEntry) -> Unit): StopGate {
       rtmps.end()
       dump?.stopped()
       val held = current.value ?: return StopGate.UNGATED

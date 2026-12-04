@@ -146,7 +146,7 @@ class GlueRulesTest {
   @Test
   fun `F5 the glue's release reports no audio buffer, and its tick hands over the meter's take`() {
     val glue = sources().single { it.name == "StreamerAdapter.kt" }.readText()
-    val at = glue.indexOf("override suspend fun release()").also { assertTrue(it >= 0, "release()") }
+    val at = glue.indexOf("private suspend fun releaseStreamer(end: (RecordEntry) -> Unit)").also { assertTrue(it >= 0, "release()") }
     val release = glue.substring(at, glue.indexOf("\n    }\n", at))
     assertTrue("calls.readiness(false, null)" in release, "release() reports no buffer: $release")
     assertFalse(Regex("""calls\.readiness\([^)]*\b0\.0\b""").containsMatchIn(glue), "no literal level reaches the core as a buffer")
@@ -798,7 +798,7 @@ class GlueRulesTest {
           """calls\.line\(PreviewSizes\.entry\(PreviewSizes\.report\(sizes, wired = true\)\)\)""",
       )
     assertTrue(derived.containsMatchIn(report), "the camera's own characteristics, the sizes StreamPack's PreviewView asks for (a SurfaceHolder's), whole and as (width, height), and the rule's report is the line, wired: the preview sees the 16:9 rule (N30): $report")
-    assertTrue(Regex("""sizedCamera = null""").containsMatchIn(body(adapter, "override suspend fun release()")), "a new capture reports again")
+    assertTrue(Regex("""sizedCamera = null""").containsMatchIn(body(adapter, "private suspend fun releaseStreamer(end: (RecordEntry) -> Unit)")), "a new capture reports again")
     assertEquals(2, Regex("""\bsizedCamera = """).findAll(adapter).count(), "set by the report and the release only")
   }
 
@@ -882,7 +882,7 @@ class GlueRulesTest {
   @Test
   fun `capture tuning - a microphone with no effects of StreamPack's, CBR only where the encoder lists it, AUTO antibanding`() {
     val adapter = glue("StreamerAdapter.kt")
-    assertTrue("audioSourceFactory = ClockedMicSource.Factory(calls.line, ::endingLine)" in adapter, "N66: our own microphone source")
+    assertTrue("audioSourceFactory = ClockedMicSource.Factory(calls.line, ending::write)" in adapter, "N66: our own microphone source")
     assertEquals(0, uses(adapter, "MicrophoneSourceFactory"), "never StreamPack's, whose stamps are the newest frame's")
     val mic = code(glue("ClockedMicSource.kt"))
     assertTrue(".setAudioSource(MediaRecorder.AudioSource.CAMCORDER)" in mic, "CAMCORDER, as StreamPack's was asked for")
@@ -894,7 +894,7 @@ class GlueRulesTest {
     assertTrue("val mode = BitrateMode.of(constant, if (constant) EncoderModes.cbrSupported(this) else null)" in adapter, "CBR only where listed")
     assertTrue("EncoderKeys.video(mode).forEach { (key, value) -> setInteger(key, value) }" in adapter, "the keys follow the mode")
     assertFalse("EncoderKeys.VIDEO.forEach" in adapter, "never the fixed keys alone")
-    assertTrue("speechEffects.release()" in adapter.substringAfter("override suspend fun release()").substringBefore("override fun beforeConnect"), "the release drops our effects")
+    assertTrue("speechEffects.release()" in adapter.substringAfter("private suspend fun releaseStreamer(end: (RecordEntry) -> Unit)").substringBefore("override fun beforeConnect"), "the release drops our effects")
     assertTrue("heldCamera(cameraId)?.let { Antibands.set(it) }" in adapter, "only the source held now, of that id")
     val modes = glue("EncoderModes.kt")
     assertTrue("isBitrateModeSupported(EncoderCapabilities.BITRATE_MODE_CBR)" in modes)
@@ -1084,7 +1084,7 @@ class GlueRulesTest {
     assertTrue(start.indexOf("rtmps.end()") in srt until rtmp, "an SRT start ends any RTMPS reading: $start")
     val begun = start.indexOf("rtmps.begin(connect.attemptId)")
     assertTrue(begun > rtmp && begun < start.indexOf("held.startStream(target.url"), "begun before the RTMPS start: $start")
-    for (signature in listOf("override suspend fun stop(drain: Boolean, end: (RecordEntry) -> Unit)", "override suspend fun release()")) {
+    for (signature in listOf("private suspend fun stopStreamer(drain: Boolean, end: (RecordEntry) -> Unit)", "private suspend fun releaseStreamer(end: (RecordEntry) -> Unit)")) {
       assertTrue("rtmps.end()" in body(adapter, signature), "$signature ends it")
     }
     val factory = glue("CaptureEndpointFactory.kt")
@@ -1379,7 +1379,7 @@ class GlueRulesTest {
    */
   @Test
   fun `N75 only a broadcast's end drains the SRT socket, off the caller`() {
-    val stop = body(code(glue("StreamerAdapter.kt")), "override suspend fun stop(drain: Boolean, end: (RecordEntry) -> Unit)")
+    val stop = body(code(glue("StreamerAdapter.kt")), "private suspend fun stopStreamer(drain: Boolean, end: (RecordEntry) -> Unit)")
     val held = stop.indexOf("val held = current.value ?: return StopGate.UNGATED")
     val set = stop.indexOf("sink.drainNextClose(drain, end)")
     val close = stop.indexOf("quietly(\"close\") { held.close() }")
@@ -1413,7 +1413,7 @@ class GlueRulesTest {
       assertTrue(line.endsWith("onCamera(\"${call.groupValues[1]}\") { "), "every real call asks the gate: ...$line${call.value}")
     }
     assertTrue(Regex("""private inline fun onCamera\(call: String, block: \(\) -> Unit\) \{\s+if \(ReleasedCameras\.gate\.passes\(real, call\)\) block\(\)""").containsMatchIn(wrapper), "the gate, by this camera")
-    val release = body(code(glue("StreamerAdapter.kt")), "override suspend fun release()")
+    val release = body(code(glue("StreamerAdapter.kt")), "private suspend fun releaseStreamer(end: (RecordEntry) -> Unit)")
     val retire = release.indexOf("(held.videoInput.sourceFlow.value as? ICameraSource)?.let(ReleasedCameras.gate::retire)")
     assertTrue(retire in 0 until release.indexOf("held.stopStream()"), "retired before any StreamPack call on the streamer")
     assertTrue(release.indexOf("current.value = null") < retire, "after the view's streamer is gone")
@@ -1512,8 +1512,8 @@ class GlueRulesTest {
     assertTrue("val again = readers.restart { MicReading(Recording(held), plan, clock, queue, queue.epoch()) } ?: return" in restart, "the core's once-a-start rule decides")
     assertTrue(restart.indexOf("Thread({ readAtAudioPriority(again) }, THREAD_NAME).start()") < restart.indexOf("Logger.w(TAG,"), "run as the first is, then said")
     val adapter = code(glue("StreamerAdapter.kt"))
-    assertTrue(body(adapter, "override suspend fun stop(drain: Boolean, end: (RecordEntry) -> Unit)").let { it.indexOf("held.close()") < it.indexOf("flushVendor(end)") }, "re-review m2: a stop says the broadcast's held vendor lines")
-    assertTrue(body(adapter, "override suspend fun release()").let { it.indexOf("held.release()") < it.indexOf("flushVendor(end)") }, "and a release")
+    assertTrue(body(adapter, "private suspend fun stopStreamer(drain: Boolean, end: (RecordEntry) -> Unit)").let { it.indexOf("held.close()") < it.indexOf("flushVendor(end)") }, "re-review m2: a stop says the broadcast's held vendor lines")
+    assertTrue(body(adapter, "private suspend fun releaseStreamer(end: (RecordEntry) -> Unit)").let { it.indexOf("held.release()") < it.indexOf("flushVendor(end)") }, "and a release")
     assertTrue("busyOpens, overlay, vendor::flush)" in code(glue("EngineHost.kt")), "the one VendorLines' flush")
     assertFalse("SilenceQueue" in mic, "the order moved into MicQueue")
   }

@@ -77,7 +77,7 @@ class EncoderGateGuardTest {
 
   @Test
   fun `the adapter shuts the gate before it stops a stream, in a stop and in a release, and only while it streams`() {
-    for (head in listOf("override suspend fun stop(", "override suspend fun release(")) {
+    for (head in listOf("private suspend fun stopStreamer(", "private suspend fun releaseStreamer(")) {
       val part = partsFun(head)
       val shut = part.indexOf("gateEncoder(held)")
       val stop = part.indexOf("held.stopStream()")
@@ -119,7 +119,7 @@ class EncoderGateGuardTest {
   /** Review minor 2: the stop's answer is the confirm read after the stop and the close, so a slow GL thread is not stuck. */
   @Test
   fun `the stop reads the confirm after the stop and the close, not at its bound`() {
-    val stop = partsFun("override suspend fun stop(")
+    val stop = partsFun("private suspend fun stopStreamer(")
     val closed = stop.indexOf("quietly(\"close\") { held.close() }")
     val read = stop.indexOf("return StopGate.of(gate)")
     assertTrue(closed >= 0 && read > closed, "read once the close is done")

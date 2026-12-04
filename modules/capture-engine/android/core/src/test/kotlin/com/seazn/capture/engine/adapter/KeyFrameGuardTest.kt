@@ -65,20 +65,20 @@ class KeyFrameGuardTest {
     assertTrue("drains.launch { drainThenClose(checkNotNull(held), said) }" in closing, closing)
     val set = body(sink, "fun drainNextClose(on: Boolean, endLine: (RecordEntry) -> Unit = {})", "  ")
     assertTrue("drainLine = endLine" in set, set)
-    val stop = body(adapter, "override suspend fun stop(drain: Boolean, end: (RecordEntry) -> Unit)", "    ")
+    val stop = body(adapter, "private suspend fun stopStreamer(drain: Boolean, end: (RecordEntry) -> Unit)", "    ")
     assertTrue("sink.drainNextClose(drain, end)" in stop, "the drain says its outcome through the Stop's writer: $stop")
   }
 
   @Test
   fun `review M1 M2 a stop's and a release's held vendor lines and mic flush go through the writer taken as it began`() {
-    val stop = body(adapter, "override suspend fun stop(drain: Boolean, end: (RecordEntry) -> Unit)", "    ")
-    assertTrue(stop.trimStart().startsWith("override suspend fun stop(drain: Boolean, end: (RecordEntry) -> Unit): StopGate {\n      ending = end"), "first, before StreamPack's stop flushes the mic: $stop")
-    assertTrue("flushVendor(end)" in stop, stop)
+    assertTrue("override suspend fun stop(drain: Boolean, end: (RecordEntry) -> Unit): StopGate = ending.within(end) { stopStreamer(drain, end) }" in adapter, "the whole stop, StreamPack's mic flush inside it, within the Stop's writer")
+    assertTrue("flushVendor(end)" in body(adapter, "private suspend fun stopStreamer(drain: Boolean, end: (RecordEntry) -> Unit)", "    "))
     val release = body(adapter, "override suspend fun release()", "    ")
-    assertTrue(Regex("""val end = calls\.endWriter\(\)[^\n]*\n\s+ending = end""").containsMatchIn(release), release)
-    assertTrue("flushVendor(end)" in release, release)
+    assertTrue(Regex("""val end = calls\.endWriter\(\)[^\n]*\n\s+ending\.within\(end\) \{ releaseStreamer\(end\) \}""").containsMatchIn(release), release)
+    assertTrue("flushVendor(end)" in body(adapter, "private suspend fun releaseStreamer(end: (RecordEntry) -> Unit)", "    "))
     assertTrue("private fun flushVendor(end: (RecordEntry) -> Unit) = vendorFlush { level, fields -> end(RecordEntry(\"vendor-log\", fields.toList(), level)) }" in adapter)
-    assertTrue("private fun endingLine(entry: RecordEntry) = ending(entry)" in adapter)
+    assertTrue("private val ending = EndingLines(calls)" in adapter, "review N1: no writer kept past its stop (EndingLinesTest)")
+    assertFalse(Regex("""var ending\b""").containsMatchIn(adapter), "no second, sticky writer")
     assertTrue("said.forEach { (level, fields) -> write(level, fields) }" in source("vendor/VendorLines.kt"))
   }
 
@@ -90,7 +90,7 @@ class KeyFrameGuardTest {
     assertTrue("queue?.joinFlush()?.let { endLine(it.entry(TAG)) }" in flush, flush)
     assertEquals(1, Regex("""\bflushGaps\(\)""").findAll(body(mic, "override suspend fun stopStream()", "  ")).count(), "a stop flushes")
     assertEquals(1, Regex("""\bflushGaps\(\)""").findAll(body(mic, "override fun release()", "  ")).count(), "a release flushes")
-    assertTrue("ClockedMicSource.Factory(calls.line, ::endingLine)" in adapter)
+    assertTrue("ClockedMicSource.Factory(calls.line, ending::write)" in adapter)
   }
 
   @Test

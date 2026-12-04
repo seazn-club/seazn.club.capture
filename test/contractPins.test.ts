@@ -15,7 +15,7 @@ import { listFiles, OURS } from '../scripts/vendor-contracts.mjs';
  * values and the commit are copied below BY HAND from apps/web/src/server/api-v1/__tests__/capture-contract.test.ts:57-91,
  * so a re-vendor cannot quietly move both sides at once. WEB_COMMIT is the commit actually vendored (plan D1, D-10).
  *
- * The commit is f06a224b52, web branch feat/court-vs-own-code (whoever goes first wins: a match's own code is refused on
+ * The commit is d6091d03fc, web branch feat/court-vs-own-code (f06a224b52 first; review fixes moved no contract file) (whoever goes first wins: a match's own code is refused on
  * its first claim beat with 409 `court_streamed` while its court's Stream switch is on and the court has a live link;
  * the word joins the shared refusal list of the beat, descriptor, start and scoring-link contracts; two fixtures). No
  * other schema moved. Before it:
@@ -54,7 +54,7 @@ import { listFiles, OURS } from '../scripts/vendor-contracts.mjs';
  *
  * relay-job.v1 sits beside them and is not the phone's: the script takes only the capture contracts.
  */
-const WEB_COMMIT = 'f06a224b5215a1afdc0be30705ae3593fc097ce1';
+const WEB_COMMIT = 'd6091d03fc4422fac8f176044b23ae22e5c81e51';
 const WEB_PINS: Readonly<Record<string, string>> = {
   'capture-qr.v2.json': '0943072e30489dad04822cf266cc62d4e004e3a2ef46fe20e712a274ae272fbe',
   'capture-descriptor.v1.json': '1959c34509070d2136e68f31a4ca6aeade521331a1608c26c4fae8152b09c50f',

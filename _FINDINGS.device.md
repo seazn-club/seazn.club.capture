@@ -2705,3 +2705,50 @@ Both kinds are listed in the allow-list. Capture-record admits a kind outside th
   unchanged, but a low `ms` is not the encoder's response time.
 - If an edge's keyframe reads `unseen`, or the losses stand with written keyframes, the hypothesis is wrong for that
   edge. Then the GOP is not what Cloudflare drops, and the next suspect is the receiver's latency window (N75 (a)).
+
+### N77 — Cloudflare still lost about 6 s at a lock, and 4.7 s of a broadcast with no transition, though the phone sent every byte
+
+**Status:** open. Accepted by the owner on 2026-12-04 (below); the cause is unknown and every explanation here is a
+hypothesis.
+**Where:** nothing changed. Evidence for N74, N75 and N76, which stand.
+
+**Seen:** R-JYZ3 (build 1612 = N74 to N76, two broadcasts), set against R-60ES (build 1606).
+
+- **The phone sent everything.** Every keyframe ask was written (10 of 10; the tap shows a real IDR at the lock's focus
+  loss). SRT dropped 0 and lost 1, and the send buffer stayed at 185 ms or less. `srt-drain` read `emptied` with 0 bytes
+  held at both Stops, so nothing was left on the phone at a Stop. Audio left the phone up to 1.2 s late at the lock
+  (1606: 1.8 s; 1596: 3.5 s).
+- **B1 (lock, Home, Stop):** 235.27 s recorded against 242.39 s sent, 7.1 s lost (2.9%; build 1606: 5.9%). The lock
+  still lost about 6.2 s: Cloudflare's recording has nothing from about 2 s before the focus loss to about 6 s after
+  (11:09:44 to 11:09:52.5; build 1606: about 7.4 s). Home, the Stop's tail and the start together lost under 1 s
+  (build 1606: Home 6.1 s, tail 1.5 s). So N76 removed Home's loss and B1's tail, and moved the lock's by about 1 s.
+- **B2 (no transitions, organiser start, Stop):** 62.96 s recorded against 67.64 s sent, 4.7 s lost (6.9%). It cannot
+  be placed: the tap wrote only its first two windows, so it did not cover B2.
+
+| Build | B1 lock | B1 Home        | B1 Stop tail | B1 total | B2 total |
+| ----- | ------- | -------------- | ------------ | -------- | -------- |
+| 1606  | ~7.4 s  | ~6.1 s         | ~1.5 s       | 5.9%     | 5.4%     |
+| 1612  | ~6.2 s  | < 1 s together |              | 2.9%     | 6.9%     |
+
+**So:** the lock's loss happens inside Cloudflare's ingest or recording. Nothing on the phone shows why: the bytes left,
+the keyframes are in place and the buffer was empty at each Stop.
+
+**Hypotheses (none proven):**
+
+1. **A residual audio/video desync at screen-off, the leading suspect.** Cloudflare's input events in earlier rounds
+   named `INPUT_GOP_OUT_OF_RANGE` and `SEGMENT_DROPPED_AV_DESYNC` at focus changes (N47, N49 and the unlock in N66).
+   R-JYZ3's lock still sent audio up to 1.2 s behind video for about 2 s (the tap's A-V reads down to -740 ms at
+   send). That may be enough for Cloudflare to drop a segment, whatever the keyframes. N76's keyframes cannot touch it.
+2. Cloudflare discards around a send-rate disruption at screen-off, whatever the IDR.
+3. B2's loss is a start trim and/or an end cut (build 1606's B2 was a start trim of about 0.85 s and a tail of about
+   3.2 s, with no loss mid-broadcast). That is a guess from the earlier round, not a reading of this one.
+
+**Decision (owner, 2026-12-04):** both broadcasts are under the 10% bar (owner, 2026-12-03: fix found gaps first, then
+10% overall at most). Accepted, PR #88 pushed, and this finding left open.
+
+**Next steps when reopened:**
+
+1. Read Cloudflare's own input events for R-JYZ3's B1 input, at the lock (about 11:09:44 to 11:09:52): whether
+   `SEGMENT_DROPPED_AV_DESYNC` or `INPUT_GOP_OUT_OF_RANGE` is there. This is the first step; it tests hypothesis 1.
+2. A tap that covers every edge and every broadcast, so that B2's loss is placed.
+3. A Cloudflare-side comparison for the lock: a second recording path, or Cloudflare's own ingest stats.

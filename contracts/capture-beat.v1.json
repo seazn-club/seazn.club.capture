@@ -1358,7 +1358,7 @@
       ]
     },
     "refusal": {
-      "description": "Every refusal: `code` is the machine word the phone keys its copy on; `message` is a developer string, never shown (§4). 401 code_ended (an unknown code, a wrong tok or an ended code), 404 not_a_stream_code (a malformed code), 426 app_outdated (court codes only, court device check 2026-11-19: a claim beat — claim \"new\" or \"resume\" — from a build older than the server's court minimum; it is never paired, and every later claim from that build gets the same answer until the app is updated), 422 invalid, 429 rate_limited (with Retry-After) and 503 unavailable (also a court claim while the server has no court minimum configured). 422, 429 and 503 count as a failed beat (§6.3.2, §10.1).",
+      "description": "Every refusal: `code` is the machine word the phone keys its copy on; `message` is a developer string, never shown (§4). 401 code_ended (an unknown code, a wrong tok or an ended code), 404 not_a_stream_code (a malformed code), 426 app_outdated (court codes only, court device check 2026-11-19: a claim beat — claim \"new\" or \"resume\" — from a build older than the server's court minimum; it is never paired, and every later claim from that build gets the same answer until the app is updated), 409 court_streamed (a FIXTURE code only, owner ruling 2026-12-04: a claim \"new\" while the match's court phone streams the match — its Stream switch is on and its court is linked — so the match's own code cannot be paired; a resume or a plain beat is never refused by it, the claim is answered again once the switch goes off or the court's link ends, and a code minted or printed earlier is refused the same way), 422 invalid, 429 rate_limited (with Retry-After) and 503 unavailable (also a court claim while the server has no court minimum configured). 422, 429 and 503 count as a failed beat (§6.3.2, §10.1).",
       "anyOf": [
         {
           "type": "object",
@@ -1414,7 +1414,8 @@
                 "rate_limited",
                 "match_finished",
                 "no_match",
-                "app_outdated"
+                "app_outdated",
+                "court_streamed"
               ]
             },
             "message": {

@@ -760,6 +760,9 @@ export function createFakeCaptureEngine(now: () => number = Date.now): FakeCaptu
       // N46: a 426 answers a claim, which goes while paired and while Arming; from Armed on it is counted, nothing more.
       case 'app-outdated':
         return isPaired || kind === 'arming' ? unpaired('app-outdated') : undefined;
+      // Owner, 2026-12-04: a 409 answers a claim too, so it goes while paired and while Arming, as a 426 does.
+      case 'court-streamed':
+        return isPaired || kind === 'arming' ? unpaired('court-streamed') : undefined;
     }
   };
 

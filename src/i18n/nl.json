@@ -58,6 +58,8 @@
   "panel.expired.body": "Deze code is om {time} verlopen. Vraag bij de balie om een nieuwe.",
   "panel.newerVersion.title": "Werk de app bij",
   "panel.newerVersion.body": "Voor deze code is een nieuwere versie van de app nodig.",
+  "panel.courtStreamed.title": "Uitgezonden door de baan",
+  "panel.courtStreamed.body": "Deze wedstrijd wordt uitgezonden door de telefoon van zijn baan.",
   "panel.seaznPage.title": "Dit is een pagina, geen code",
   "panel.seaznPage.body": "Dit is een Seazn-pagina, geen code. Scan de code op de pagina.",
   "panel.foreign.title": "Geen Seazn-code",

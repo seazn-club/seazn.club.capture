@@ -354,4 +354,21 @@ export const ENGINE_SCENARIOS: readonly Scenario[] = [
       same(kit.snapshot().unpaired, { reason: 'app-outdated', ...nameOf(KIT_CODE_A) }, 'unpaired');
     },
   },
+  {
+    // Owner, 2026-12-04 (web f06a224b52): a match's own code's claim while its court's phone streams the match. Last,
+    // so the device probe's scene ids do not move.
+    name: 'a match streamed by its court: a 409 court_streamed answer unpairs to idle, naming the code and the reason',
+    needsServer: true,
+    onPhone: false,
+    run: async (kit) => {
+      await kit.send(KIT_CODE_A);
+      await kit.say({ word: 'court-streamed' });
+      same(kind(kit), 'idle', 'after court-streamed');
+      same(
+        kit.snapshot().unpaired,
+        { reason: 'court-streamed', ...nameOf(KIT_CODE_A) },
+        'unpaired',
+      );
+    },
+  },
 ];

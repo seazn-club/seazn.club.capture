@@ -95,7 +95,8 @@
                 "rate_limited",
                 "match_finished",
                 "no_match",
-                "app_outdated"
+                "app_outdated",
+                "court_streamed"
               ]
             },
             "message": {

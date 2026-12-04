@@ -162,7 +162,7 @@ class StartPendingTest {
   }
 
   @Test fun `a beat that ends the pairing while pending leaves no late failure`() {
-    val answers = listOf("replaced" to 200, "taken" to 200, "code-ended" to 401, "app-outdated" to 426)
+    val answers = listOf("replaced" to 200, "taken" to 200, "code-ended" to 401, "app-outdated" to 426, "court-streamed" to 409)
     for ((state, status) in answers) {
       val rig = ready()
       val askedAt = unanswered(rig, afterMs = 1_000)

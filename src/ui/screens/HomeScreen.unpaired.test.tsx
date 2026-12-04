@@ -66,6 +66,8 @@ const PANEL: Readonly<Record<PanelUnpairReason, readonly [title: string, body: s
   // N46 (court device check, 2026-11-19): the server refused this build's court claim (426 app_outdated). The words of
   // a scanned code that needs a newer app, because that is what it is.
   'app-outdated': ['Update the app', 'This code needs a newer version of the app.'],
+  // Owner, 2026-12-04: a match's own code, refused because its court's phone streams the match.
+  'court-streamed': ['Streamed by the court', "This match is streamed by its court's phone."],
 };
 const showsPanel = (reason: PanelUnpairReason) => {
   const [title, body] = PANEL[reason];
@@ -98,7 +100,7 @@ describe('Home after an unpair the operator did not ask for', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it.each(['code-ended', 'replaced', 'taken', 'app-outdated'] as const)(
+  it.each(['code-ended', 'replaced', 'taken', 'app-outdated', 'court-streamed'] as const)(
     'names why for %s, with no Continue card and the code forgotten',
     async (word) => {
       const app = await pairedOnStream();

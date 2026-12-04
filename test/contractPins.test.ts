@@ -15,7 +15,11 @@ import { listFiles, OURS } from '../scripts/vendor-contracts.mjs';
  * values and the commit are copied below BY HAND from apps/web/src/server/api-v1/__tests__/capture-contract.test.ts:57-91,
  * so a re-vendor cannot quietly move both sides at once. WEB_COMMIT is the commit actually vendored (plan D1, D-10).
  *
- * The commit is d18ef21ab2, web main's merge of PR #1345 (a court code's scoring link is its match in play first, else
+ * The commit is f06a224b52, web branch feat/court-vs-own-code (whoever goes first wins: a match's own code is refused on
+ * its first claim beat with 409 `court_streamed` while its court's Stream switch is on and the court has a live link;
+ * the word joins the shared refusal list of the beat, descriptor, start and scoring-link contracts; two fixtures). No
+ * other schema moved. Before it:
+ * The commit was d18ef21ab2, web main's merge of PR #1345 (a court code's scoring link is its match in play first, else
  * its next called: the order, not the shape, so no contract text moved). Its thirteen capture schemas and their
  * fixtures are byte-identical to 037b219270's; only relay-job.v1, which is not the phone's, moved in between, and the
  * web's own pins are the same thirteen values. Before it, 037b219270, web main's merge of PR #1339
@@ -50,14 +54,14 @@ import { listFiles, OURS } from '../scripts/vendor-contracts.mjs';
  *
  * relay-job.v1 sits beside them and is not the phone's: the script takes only the capture contracts.
  */
-const WEB_COMMIT = 'd18ef21ab2d765cb06dbddb35dda182435595d9f';
+const WEB_COMMIT = 'f06a224b5215a1afdc0be30705ae3593fc097ce1';
 const WEB_PINS: Readonly<Record<string, string>> = {
   'capture-qr.v2.json': '0943072e30489dad04822cf266cc62d4e004e3a2ef46fe20e712a274ae272fbe',
-  'capture-descriptor.v1.json': '222ef3744e27d5a60117a54b74a5fb6abec6b4cbf87daf25b5b0289e616351a9',
-  'capture-beat.v1.json': '3035c47ba70f98edbdad99b86736a03f5cc3393310d443d5ea262dd1f540e798',
-  'capture-start.v1.json': 'daf6383be934c600c6dbd439e8596f9af01f3d655578fa8b0b771d695672ad64',
+  'capture-descriptor.v1.json': '1959c34509070d2136e68f31a4ca6aeade521331a1608c26c4fae8152b09c50f',
+  'capture-beat.v1.json': '6e5c2a31d107adffbf4a4d0eab226407d5127caebc875353c68a00cd888add71',
+  'capture-start.v1.json': 'b10e8903adea5eb151a88115f47197b0fb69faa0f02a3051893985fd93305719',
   'capture-scoring-link.v1.json':
-    'daa81ed4f907545f0fb1a8265d11011fab3b90a52d880dda8e3839f7651b5032',
+    '79d3545954bb7747cc3f2a2b8d8cf958123027fcc80dbb65fd87136b20085e58',
   'capture-record.v1.json': 'aefad4064090a62ffd0948a1ad9bead8679566dfcc680afbac8d9809c62607ee',
   'capture-matchday-day.v1.json':
     'e1cf16d557bfb7b8a90497df22c2c4e44172ba0f555d91b592a8463b2dc60330',
@@ -88,9 +92,9 @@ const vendored = JSON.parse(readFileSync(new URL('VENDORED.json', root), 'utf8')
 const onDisk = listFiles(fileURLToPath(root)).filter((path) => !OURS.includes(path));
 
 describe('the vendored contracts, pinned (plan D spec §3.1, R7)', () => {
-  it('pins 409 files: the thirteen schemas and 396 fixtures (moves only with a re-vendor)', () => {
+  it('pins 411 files: the thirteen schemas and 398 fixtures (moves only with a re-vendor)', () => {
     const pinned = Object.keys(vendored.files);
-    expect(pinned).toHaveLength(409);
+    expect(pinned).toHaveLength(411);
     expect(pinned.filter((path) => !path.includes('/'))).toHaveLength(13);
   });
 

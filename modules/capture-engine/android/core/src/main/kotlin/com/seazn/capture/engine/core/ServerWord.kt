@@ -28,6 +28,13 @@ sealed interface ServerWord {
    */
   data object AppOutdated : ServerWord
 
+  /**
+   * 409 `court_streamed` (web f06a224b52, owner 2026-12-04, "allow both, whoever goes first"): a match's own code's first
+   * claim beat, while its court's Stream switch is on and the court has a live link. The court's phone streams this
+   * match, so this phone cannot hold the code. Court codes never get it.
+   */
+  data object CourtStreamed : ServerWord
+
   /** Counted; nothing changes. */
   data object NoEvidence : ServerWord
 
@@ -51,6 +58,7 @@ sealed interface ServerWord {
         401 -> CodeEnded
         404 -> NotFound
         426 -> AppOutdated
+        409 -> CourtStreamed
         // Beats are no longer answered 410 (2026-10-01); one is still read as the web ruled for any code call.
         410 -> Over(named, response.reply?.endReason)
         in 200..299 -> ofReply(response.reply)

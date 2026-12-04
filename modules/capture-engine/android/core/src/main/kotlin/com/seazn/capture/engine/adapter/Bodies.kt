@@ -77,15 +77,22 @@ object Bodies {
 
   /**
    * X1: the statuses that end something, each with the one word that says so (amendment, the answer
-   * table): a 401 forgets the code, a 404 refuses S, and a 426 leaves a court pairing this build cannot hold (court
-   * device check, 2026-11-19, web #1265: a claim from a build below the server's court minimum). A 410 ends the held
+   * table): a 401 forgets the code, a 404 refuses S, a 426 leaves a court pairing this build cannot hold (court
+   * device check, 2026-11-19, web #1265: a claim from a build below the server's court minimum), and a 409
+   * `court_streamed` refuses a match's own code while its court's phone streams it (web f06a224b52, owner 2026-12-04). A 410 ends the held
    * broadcast and delivers a stopped record (N1); neither route sends one (ask 8), so it names no word (null): any
    * refusal's will do, and an `endReason` alone is none. A start's 404 and 410 end nothing, so a start holds only its
    * 401 to this.
    */
   private val ENDING: Map<Int, String?> = mapOf(401 to "code_ended", 404 to "not_a_stream_code", 410 to null, 426 to "app_outdated")
 
-  /** Why a 401, 404, 410 or 426 is no answer: its body is not the server's refusal. A literal, never the body. */
+  /**
+   * A beat's [ENDING], plus the one status only a claim beat gets: a 409 `court_streamed` (web f06a224b52, owner
+   * 2026-12-04). The descriptor's GET never answers it, so a code's 409 stays the plain status it was.
+   */
+  private val BEAT_ENDING: Map<Int, String?> = ENDING + (409 to "court_streamed")
+
+  /** Why a 401, 404, 409, 410 or 426 is no answer: its body is not the server's refusal. A literal, never the body. */
   private const val NOT_REFUSAL = "not-refusal"
 
   /** capture-descriptor.v1's bounds. Lengths are in characters (code points). */
@@ -315,7 +322,7 @@ object Bodies {
   fun beat(status: Int, body: String, retryAfterS: Int?, env: Environment): HeartbeatResponse {
     val fields = obj(body)
     if (fields == null && status in 200..299) return HeartbeatResponse.Failed(NOT_JSON)
-    if (unconfirmed(status, fields)) return HeartbeatResponse.Failed(notRefusal(status))
+    if (unconfirmed(status, fields, BEAT_ENDING)) return HeartbeatResponse.Failed(notRefusal(status))
     val state = word(fields?.get("state"), BEAT_STATES)
     val waiting = fields?.let { beatWaiting(it, state, env) }
     val reply =
@@ -496,10 +503,10 @@ object Bodies {
     }
 
   /** X1: [status] ends something, and [fields] is not the server's refusal: no `code`, or not the word [ENDING] names. */
-  private fun unconfirmed(status: Int, fields: Map<String, Any?>?): Boolean {
-    if (status !in ENDING) return false
+  private fun unconfirmed(status: Int, fields: Map<String, Any?>?, ending: Map<Int, String?> = ENDING): Boolean {
+    if (status !in ending) return false
     val code = fields?.get("code") as? String ?: return true
-    return ENDING[status]?.let { it != code } ?: false
+    return ending[status]?.let { it != code } ?: false
   }
 
   private fun notRefusal(status: Int): String = "$status-$NOT_REFUSAL"

@@ -79,5 +79,7 @@ export function scriptFor(says: ServerSays): Script {
       return { path: 'beat', status: 401, body: { code: 'code_ended', message: 'scripted' } };
     case 'app-outdated':
       return { path: 'beat', status: 426, body: { code: 'app_outdated', message: 'scripted' } };
+    case 'court-streamed':
+      return { path: 'beat', status: 409, body: { code: 'court_streamed', message: 'scripted' } };
   }
 }

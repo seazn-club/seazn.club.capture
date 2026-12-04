@@ -58,6 +58,8 @@
   "panel.expired.body": "Ce code a expiré à {time}. Demandez-en un nouveau à l'accueil.",
   "panel.newerVersion.title": "Mettez l'app à jour",
   "panel.newerVersion.body": "Ce code nécessite une version plus récente de l'app.",
+  "panel.courtStreamed.title": "Diffusé par le terrain",
+  "panel.courtStreamed.body": "Ce match est diffusé par le téléphone de son terrain.",
   "panel.seaznPage.title": "C'est une page, pas un code",
   "panel.seaznPage.body": "C'est une page Seazn, pas un code. Scannez le code affiché sur la page.",
   "panel.foreign.title": "Pas un code Seazn",

@@ -302,6 +302,21 @@ class AnswerTableTest {
     assertEquals(UnpairReason.APP_OUTDATED, idle(rig).unpaired?.reason)
   }
 
+  // 409 court_streamed (web f06a224b52, owner 2026-12-04): a match's own code's claim, while its court's phone streams it.
+  @Test fun `409 on the claim while paired - Idle, unpaired court-streamed, the service released`() {
+    val rig = MachineRig().paired()
+    rig.hear(null, status = 409)
+    assertEquals(UnpairReason.COURT_STREAMED, idle(rig).unpaired?.reason)
+    assertEquals(1, rig.sent<Command.Release>().size)
+    assertEquals(listOf<Any?>(UnpairReason.COURT_STREAMED), rig.records("unpaired").map { it.field("reason") })
+  }
+
+  @Test fun `409 while Arming, a resume claim's answer - the same`() {
+    val rig = arming()
+    rig.hear(null, status = 409)
+    assertEquals(UnpairReason.COURT_STREAMED, idle(rig).unpaired?.reason)
+  }
+
   @Test fun `a 426 from Armed on is counted and changes nothing else - the broadcast runs on`() {
     val cases =
       sweep(held.drop(1)) { name, rig ->

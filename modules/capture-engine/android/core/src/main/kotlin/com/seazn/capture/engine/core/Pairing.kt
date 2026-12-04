@@ -108,6 +108,12 @@ enum class UnpairReason(override val wire: String) : Wire {
    * court minimum, so it can never pair the code. The code itself has not ended: an updated app pairs it again.
    */
   APP_OUTDATED("app-outdated"),
+
+  /**
+   * A match's own code's claim answered 409 `court_streamed` (web f06a224b52, owner 2026-12-04): the match's court phone
+   * streams it. The code has not ended: it pairs again once the court's switch is off.
+   */
+  COURT_STREAMED("court-streamed"),
 }
 
 /** What names a pairing to JS (plan A's `sameCode`, moved to the pairing): never the token. */

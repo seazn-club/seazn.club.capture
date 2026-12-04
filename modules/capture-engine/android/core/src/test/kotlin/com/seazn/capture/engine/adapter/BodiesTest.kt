@@ -652,6 +652,21 @@ class BodiesTest {
   }
 
   @Test
+  fun `a match's own code's 409 court_streamed (web f06a224b52) is the server's refusal naming it, read through ServerWord`() {
+    val streamed = Bodies.beat(409, Vendored.text("fixtures/capture-beat.v1/refusal-valid-court_streamed.json"), 12, Environment.STAGING)
+    assertEquals(HeartbeatResponse.Answered(409, NO_REPLY, null), streamed, "only a 429 keeps Retry-After")
+    assertEquals(ServerWord.CourtStreamed, ServerWord.ofBeat(streamed, named = null))
+    // A stray sid (the web's invalid fixture) is never read: the word is what is read.
+    val withSid = Bodies.beat(409, Vendored.text("fixtures/capture-beat.v1/refusal-invalid-court_streamed-sid.json"), null, Environment.STAGING)
+    assertEquals(ServerWord.CourtStreamed, ServerWord.ofBeat(withSid, named = SID))
+    // X1: only the server's refusal naming the word says so; an edge's page, a cut body, no code or another word is no answer.
+    val pages = listOf(PORTAL, "", refusal("court_streamed").dropLast(1), """{"message":"m"}""", """{"code":7,"message":"m"}""", refusal("app_outdated"), refusal("replaced"))
+    for (page in pages) assertEquals(HeartbeatResponse.Failed("409-not-refusal"), Bodies.beat(409, page, null, Environment.STAGING), page)
+    // A start's 409 words are its own: court_streamed there is no refusal the phone has a line for.
+    assertEquals(StartAnswer.Refused(Refusal.UNKNOWN, "m"), Bodies.start(409, refusal("court_streamed")))
+  }
+
+  @Test
   fun `X1 a 401, a 404 or a 410 ends something only on the server's refusal - any other body is no answer`() {
     // Not the server's: an edge's page, nothing, a cut body, an object with no code or a code that is no
     // string, and a refusal naming another status's word.

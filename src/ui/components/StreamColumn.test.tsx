@@ -35,6 +35,7 @@ const viewOf = (overrides: Partial<Viewfinder>): Viewfinder => ({
   stopUnpairs: false,
   court: null,
   starting: false,
+  noMatch: false,
   onAir: false,
   shutter: false,
   scoring: false,
@@ -107,6 +108,20 @@ describe('StreamColumn’s Go live', () => {
     expect(screen.getByRole('button', { name: 'Hold to stop and unpair' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Hold to stop' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Stop\. Press and hold/ })).toBeNull();
+  });
+
+  // Owner, 2026-12-04 ("2 Ok"): a court with no streamed match has nothing to start by hand.
+  it('cannot be held on a court with no streamed match, and can once there is one', () => {
+    const view = viewOf({ court: 'Court 2', noMatch: true });
+    const { rerender } = renderWithPorts(<StreamColumn view={view} {...ICONS} />);
+    const control = goLive();
+    expect(control.getAttribute('aria-disabled')).toBe('true');
+    pressIn(control);
+    act(() => vi.advanceTimersByTime(HOLD_MS));
+    pressOut(control);
+    expect(view.start).not.toHaveBeenCalled();
+    rerender(<StreamColumn view={viewOf({ court: 'Court 2', noMatch: false })} {...ICONS} />);
+    expect(goLive().getAttribute('aria-disabled')).not.toBe('true');
   });
 
   // Court stream Task 13 (P2): the hold's start in flight. Its control is the same one (keyed by the action), so a

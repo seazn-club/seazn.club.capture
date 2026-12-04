@@ -77,7 +77,7 @@ export const StreamColumn = memo(function StreamColumn(props: ColumnProps) {
         action={view.action}
         stopUnpairs={view.stopUnpairs}
         court={view.court !== null}
-        goLiveOff={view.kind !== 'paired' || view.blocker !== null}
+        goLiveOff={view.kind !== 'paired' || view.blocker !== null || view.noMatch}
         starting={view.starting}
         reason={view.kind === 'paired' ? view.reason : null}
         start={view.start}

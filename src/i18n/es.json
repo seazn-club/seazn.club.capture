@@ -98,7 +98,7 @@
   "stream.status.waitingGoLive": "Esperando el directo · {destination}",
   "stream.status.courtNextAt": "Siguiente: {label} · {time}",
   "stream.status.courtNext": "Siguiente: {label}",
-  "stream.status.courtNone": "Aún no hay partido para emitir",
+  "stream.status.courtNone": "Sin partido emitido en esta pista",
   "stream.status.courtAutomaticOff": "Auto desactivado — inicia y para a mano",
   "stream.status.courtRefusedDestination": "Destino no listo: habla con el organizador",
   "stream.status.courtDestinationBusy": "Destino ocupado por otro partido",

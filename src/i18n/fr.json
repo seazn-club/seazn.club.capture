@@ -98,7 +98,7 @@
   "stream.status.waitingGoLive": "En attente du direct · {destination}",
   "stream.status.courtNextAt": "Suivant : {label} · {time}",
   "stream.status.courtNext": "Suivant : {label}",
-  "stream.status.courtNone": "Aucun match diffusé pour l'instant",
+  "stream.status.courtNone": "Aucun match diffusé sur ce terrain",
   "stream.status.courtAutomaticOff": "Auto désactivé — départ et arrêt manuels",
   "stream.status.courtRefusedDestination": "Destination à régler : voyez avec l'organisateur",
   "stream.status.courtDestinationBusy": "Destination occupée par un autre match",

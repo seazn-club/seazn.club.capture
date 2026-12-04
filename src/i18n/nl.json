@@ -98,7 +98,7 @@
   "stream.status.waitingGoLive": "Wachten op de start · {destination}",
   "stream.status.courtNextAt": "Volgende: {label} · {time}",
   "stream.status.courtNext": "Volgende: {label}",
-  "stream.status.courtNone": "Nog geen wedstrijd om uit te zenden",
+  "stream.status.courtNone": "Geen uitgezonden wedstrijd op deze baan",
   "stream.status.courtAutomaticOff": "Auto uit — start en stop met de hand",
   "stream.status.courtRefusedDestination": "Bestemming niet klaar: vraag de organisator",
   "stream.status.courtDestinationBusy": "Bestemming bezet door een andere wedstrijd",

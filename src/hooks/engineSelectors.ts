@@ -154,6 +154,18 @@ export const selectCourtMatchKey = (snapshot: EngineSnapshot): string =>
   selectCourt(snapshot) === null
     ? ''
     : `${snapshot.broadcast?.sid ?? ''}|${selectLabel(snapshot) ?? ''}|${selectNextLabel(snapshot) ?? ''}`;
+/**
+ * A court code with nothing to start by hand (owner, 2026-12-04, "2 Ok"): the server has answered, there is no next
+ * streamed match, and no auto-start refusal stands (`match_stopped` and the others name a match that exists, so the
+ * hand start stays). The server would answer `no_match` to a hand start (§5.3, §5.6); Go live is off instead of
+ * flashing a refusal. Always false on a fixture's code. A boolean, so a 1 Hz tick re-renders nobody.
+ */
+export const selectCourtNoMatch = (snapshot: EngineSnapshot): boolean =>
+  selectCourt(snapshot) !== null &&
+  snapshot.state.kind === 'paired' &&
+  selectHeard(snapshot) &&
+  snapshot.pairing?.next == null &&
+  (snapshot.pairing?.autoRefusal ?? null) === null;
 /** When the court's next streamed match is scheduled to start, as epoch ms (a primitive); null with none. */
 export const selectNextStartMs = (snapshot: EngineSnapshot) =>
   snapshot.pairing?.next?.scheduledStart?.getTime() ?? null;

@@ -122,6 +122,7 @@ const OVER_NARROW: Readonly<Record<string, readonly string[]>> = {
     'stream.status.courtMatchStopped',
     'stream.status.courtNext',
     'stream.status.courtNextAt',
+    'stream.status.courtNone',
     'stream.status.courtRefusedDestination',
     'stream.status.courtWaitingForMatch',
     'stream.status.endedFatal',
@@ -418,25 +419,26 @@ describe('the strip’s one message line, measured in every language (owner, 202
     for (const row of over) byLanguage[row.lang]?.push(row.key);
     for (const keys of Object.values(byLanguage)) keys.sort();
     expect(byLanguage).toEqual(OVER_NARROW);
-    // 199 strings: 47 en, 49 es, 50 fr, 53 nl. At the 298 dp this file assumed until 2026-12-02 it was 71 (11 en,
+    // 200 strings (the court's "No streamed match on this court", owner 2026-12-04, is 0.6 dp over in en): 48 en, 49 es, 50 fr, 53 nl. At the 298 dp this file assumed until 2026-12-02 it was 71 (11 en,
     // 19 es, 20 fr, 21 nl: Stage A's stale score line, cut in all four; its unavailable line fits in all four since
     // final review M5's "camera only"; court stream added the Next line with its time, one per language, and the
     // start's no_match refusal, cut in es, fr and nl; E2 the court's refused automatic start, three lines cut in nl and
     // the destination one in fr), and every one of them is wider than 229 too.
-    expect(over).toHaveLength(199);
-    expect(Object.values(OVER_NARROW).map((keys) => keys.length)).toEqual([47, 49, 50, 53]);
+    expect(over).toHaveLength(200);
+    expect(Object.values(OVER_NARROW).map((keys) => keys.length)).toEqual([48, 49, 50, 53]);
   });
 
   // The ratchet's edge, as measured: the six strings within 4 dp of 229 on either side, so a font or size change that
   // moves the line by a few dp moves these first, and by name. (The sum of advances is an upper bound, no kerning: a
   // string cut by under 3 dp here may draw on one line on a phone; the list is what MAY be cut.)
-  it('pins the strings nearest 229 dp: two fit by under 2 dp, four are cut by under 3', () => {
+  it('pins the strings nearest 229 dp: two fit by under 2 dp, five are cut by under 3', () => {
     const near = REALISTIC.filter((row) => Math.abs(row.width - NARROW_AS_LAID_OUT) <= 4);
     expect(
       near
         .map((row) => [name(row), Math.round(row.width * 10) / 10])
         .sort(([a], [b]) => (a as string).localeCompare(b as string)),
     ).toEqual([
+      ['en stream.status.courtNone', 229.6],
       ['en stream.status.fellBack', 231.2],
       ['en stream.status.refusedUnknown', 227.5],
       ['es stream.status.courtDestinationBusy', 230.5],
@@ -450,8 +452,8 @@ describe('the strip’s one message line, measured in every language (owner, 202
     const fits = REALISTIC.filter((row) => row.width <= NARROW_AS_LAID_OUT);
     expect(fits.length).toBeGreaterThan(0);
     expect(REALISTIC.length - fits.length).toBeGreaterThan(0);
-    // 57 fit (17 en, 15 es, 14 fr, 11 nl) and 199 do not.
-    expect(fits).toHaveLength(57);
+    // 56 fit (16 en, 15 es, 14 fr, 11 nl) and 200 do not.
+    expect(fits).toHaveLength(56);
     // The captions: the widest is the Dutch keep-the-app-open, past 229 and well inside 462.
     const widest = (kind: Row['kind']) =>
       REALISTIC.filter((row) => row.kind === kind).reduce((a, b) => (b.width > a.width ? b : a));

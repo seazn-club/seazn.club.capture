@@ -98,7 +98,7 @@
   "stream.status.waitingGoLive": "Waiting for Go live · {destination}",
   "stream.status.courtNextAt": "Next: {label} · {time}",
   "stream.status.courtNext": "Next: {label}",
-  "stream.status.courtNone": "No streamed match yet",
+  "stream.status.courtNone": "No streamed match on this court",
   "stream.status.courtAutomaticOff": "Auto off — start and stop by hand",
   "stream.status.courtRefusedDestination": "Destination not ready — ask the organiser",
   "stream.status.courtDestinationBusy": "Destination busy with another match",

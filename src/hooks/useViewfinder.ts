@@ -4,6 +4,7 @@ import { airStage, type AirStage } from '@/domain/session/viewersConfirmed';
 import {
   selectAutomaticOn,
   selectCourt,
+  selectCourtNoMatch,
   selectDestination,
   selectNextLabel,
   selectNextStartMs,
@@ -61,6 +62,8 @@ export type Viewfinder = {
    * "Starting…" and cannot be held, and the plate reads Connecting, as the Arming it leads to.
    */
   readonly starting: boolean;
+  /** A court with no streamed match to start by hand (`selectCourtNoMatch`): Go live is off, its line says why. */
+  readonly noMatch: boolean;
   /**
    * Stop ends the pairing too: the broadcast went live, on a fixture's code. Owner decision 1 (2026-10-05): a Stop
    * before the first frame (Arming, Armed, Connecting) ends the broadcast only, and the pairing stays Paired. A court
@@ -128,6 +131,7 @@ export function useViewfinder(): Viewfinder {
   const engineSilent = useEngineSilent();
   const court = useEngineSelector(selectCourt);
   const starting = useEngineSelector(selectStarting);
+  const noMatch = useEngineSelector(selectCourtNoMatch);
   const backupOnly = useEngineSelector(selectBackupOnly);
   const stage = useAirStage(kind);
   return useMemo(
@@ -141,6 +145,7 @@ export function useViewfinder(): Viewfinder {
         engineSilent,
         court,
         starting,
+        noMatch,
         backupOnly,
         stage,
       }),
@@ -156,6 +161,7 @@ export function useViewfinder(): Viewfinder {
       engineSilent,
       court,
       starting,
+      noMatch,
       backupOnly,
       stage,
       countdown,
@@ -174,6 +180,8 @@ type ProjectInput = {
   readonly engineSilent: boolean;
   readonly court: string | null;
   readonly starting: boolean;
+  /** A court with no streamed match to start by hand (`selectCourtNoMatch`): Go live is off. */
+  readonly noMatch: boolean;
   /** Degraded for the fall to RTMPS alone: publishing on the backup link reads LIVE. */
   readonly backupOnly: boolean;
   /** The viewers' picture (owner, 2026-11-26): Going live until confirmed, then LIVE; LIVE with the warning at 60 s. */
@@ -189,7 +197,8 @@ type ProjectInput = {
 function project(
   input: ProjectInput,
 ): Omit<Viewfinder, 'holdRemaining' | 'holdWindow' | 'start' | 'stop'> {
-  const { kind, blocker, waiting, engineSilent, court, starting, backupOnly, stage } = input;
+  const { kind, blocker, waiting, engineSilent, court, starting, noMatch, backupOnly, stage } =
+    input;
   const action = ACTION[kind];
   return {
     kind,
@@ -205,6 +214,7 @@ function project(
     shutter: kind === 'paired' || action === 'stop',
     scoring: kind === 'paired' || action === 'stop',
     starting,
+    noMatch,
     ...waiting,
   };
 }

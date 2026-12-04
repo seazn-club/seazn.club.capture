@@ -2666,8 +2666,20 @@ The sid is the one the event took when it began (review M2): the capture reads t
 (`BridgeCore.endSid`), as a Stop, an edge ask or a release begins (`CoreCalls.endWriter`), and every line of that
 event carries it. So a broadcast armed during an old one's tail (a remote Go live within the drain's 2 s) never lends
 the old lines its sid. A new pair clears the last sid, so a release on another code names none of the last code's
-broadcasts. One window remains: a Go live armed before the capture's queue reaches the Stop at all, which the queue's
-order makes a few milliseconds at most.
+broadcasts.
+
+The mic's flush is written from inside StreamPack's stop, which also runs when StreamPack stops on its own (its
+endpoint closed). Its writer is the stop's only while our stop or release runs (`EndingLines.within`, re-review N1);
+outside one, each line takes the sid held as it is written, so a later broadcast's self-stop is never filed under the
+last Stop's sid.
+
+**One window is left open (re-review N2).** The sid is read when the capture's serial queue reaches the Stop, not when
+the machine decided it. If a new Go live reaches Arming and is published before then, the whole Stop's lines carry the
+new broadcast's sid (`Phase.heldSid` names Arming's). That needs the queue to be busy longer than a start's ask and
+answer, for example behind a connect waiting out its timeout, with a remote or automatic start; the operator's own 3 s
+hold makes it unlikely. The effect is a misfiled diagnostic under the same code. Closing it means the machine carrying
+the sid in `Command.StopBroadcast` and `Command.End`, which are emitted from four places in the core and matched in 23
+test files, so it is left for a later change.
 
 **New lines (D), counts and words only:**
 

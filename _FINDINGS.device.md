@@ -2634,10 +2634,14 @@ the last, incomplete GOP. A keyframe forced at each edge would make the dropped 
   endpoint (into the muxer and the SRT socket), at most 300 ms. Then the stop and N75's drain run as before. Only the
   capture's own queue waits: the machine's Stop is immediate, and nothing waits on `media-default`. The stop is marked
   as asked first, so an endpoint that closes during the wait is no drop.
-- **A lost focus or a screen going off.** A keyframe is asked at once.
+- **A lost focus or a screen going off.** A keyframe is asked at once, and again 2 s later while still on air (cause
+  `after-loss`; review M4). The starvation comes 0.3–2 s after the edge, inside the GOP the first keyframe began, so a
+  phone that stays locked would otherwise wait for the next natural keyframe, up to 3 s.
 - **A return (focus gained, screen on).** A keyframe is asked 2 s later, past stall fix C's starvation of 0.3–2 s. No
   reading says when the pipeline has caught up, so this is the brief's "short bound".
-- Edge asks are at least 1 s apart, so a flapping focus cannot storm the encoder. A Stop's ask is not limited.
+- Edge asks (a loss's two and a return's) are at least 1 s apart, so a flapping focus cannot storm the encoder. A
+  Stop's ask is not limited: an extra keyframe at the end costs one frame's bits, and skipping it would bring back the
+  incomplete last GOP.
 - Asks happen only while an attempt is held. A reconnect or a replaced attempt asks for none, because its new codec
   session starts on a keyframe (N51). The camera-controls ruling's "keyframe on resume" means that reconnect case, which
   needs no code, so there was no mechanism to reuse.
@@ -2654,16 +2658,21 @@ keep it:
 
 R-60ES shows this: nothing between each `ended` and the next `pair` survived except `stopped-delivered`, which fell
 inside the next window. The takes line is still a `vendor-log` line with the minute's words, as a line about the
-broadcast. `BridgeCore.endLine` writes it with the sid of the broadcast held, or of the last one held. Rule A1 files a
-line by its sid whenever it comes. The stop's `audio-gap` flush, the keyframe lines and the drain line go the same way.
-A broadcast armed before an old one's last line is written (a Go live within its drain's 2 s) would lend that line the
-newer sid, which belongs to the same code. The stop's held `vendor-log` runs (`VendorLines.flush`) still carry no sid
-and are still dropped. Route that to a later task.
+broadcast. `BridgeCore.endLine` writes it with a broadcast's sid, and rule A1 files a line by its sid whenever it
+comes. The stop's `audio-gap` flush, the keyframe lines, the drain line and the stop's held `vendor-log` runs
+(`VendorLines.flush`, review M1) go the same way, and so do a release's.
+
+The sid is the one the event took when it began (review M2): the capture reads the broadcast held, or the last one held
+(`BridgeCore.endSid`), as a Stop, an edge ask or a release begins (`CoreCalls.endWriter`), and every line of that
+event carries it. So a broadcast armed during an old one's tail (a remote Go live within the drain's 2 s) never lends
+the old lines its sid. A new pair clears the last sid, so a release on another code names none of the last code's
+broadcasts. One window remains: a Go live armed before the capture's queue reaches the Stop at all, which the queue's
+order makes a few milliseconds at most.
 
 **New lines (D), counts and words only:**
 
-- `keyframe {cause, state, ms}`: cause is `stop`, `focus-lost` or `resume`. State is `written`, `unseen` (not within
-  its bound) or `refused` (no encoder to ask, or the codec threw).
+- `keyframe {cause, state, ms}`: cause is `stop`, `focus-lost`, `after-loss` or `resume`. State is `written`, `unseen`
+  (not within its bound) or `refused` (no encoder to ask, or the codec threw).
 - `srt-drain {state, ms, bytes, held}`: state is `emptied`, `timed-out` (at 2 s) or `unknown` (a reading failed).
   `bytes` is what the send buffer held at the start, left out when not read; `held` is what was left at the close.
   It replaces N75's `vendor-log` line, which said only a buffer left at the bound.
@@ -2674,9 +2683,13 @@ Both kinds are listed in the allow-list. Capture-record admits a kind outside th
 
 - Each edge loses at most a fraction of a GOP (under 3 s), against 6.1–7.4 s in R-60ES.
 - Each Stop's tail is under 0.5 s.
-- The record holds `keyframe {cause: focus-lost, state: written}` at the lock and at Home, and
-  `keyframe {cause: resume}` 2 s after each return.
+- The record holds `keyframe {cause: focus-lost, state: written}` at the lock and at Home,
+  `keyframe {cause: after-loss}` 2 s after each, and `keyframe {cause: resume}` 2 s after each return.
 - Each Stop has `keyframe {cause: stop, state: written, ms}` with ms under 300, `srt-drain {state: emptied}`, and the
   takes line, all with the broadcast's sid, in Send record.
+- A `written` keyframe's `ms` may be a natural keyframe that the encoder had already made and that was written just
+  after the ask (review M5): the ask's mark is the count before it, and any later keyframe passes it. At a Stop on the
+  3 s grid the line can read a few ms. The last GOP then starts at that keyframe and is just as short, so the loss is
+  unchanged, but a low `ms` is not the encoder's response time.
 - If an edge's keyframe reads `unseen`, or the losses stand with written keyframes, the hypothesis is wrong for that
   edge. Then the GOP is not what Cloudflare drops, and the next suspect is the receiver's latency window (N75 (a)).

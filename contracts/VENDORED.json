@@ -1,5 +1,5 @@
 {
-  "web": "d6091d03fc4422fac8f176044b23ae22e5c81e51",
+  "web": "4abc73bfd94592b27e3cef95ba9946dc1aa15b19",
   "files": {
     "capture-beat.v1.json": "6e5c2a31d107adffbf4a4d0eab226407d5127caebc875353c68a00cd888add71",
     "capture-descriptor.v1.json": "1959c34509070d2136e68f31a4ca6aeade521331a1608c26c4fae8152b09c50f",
@@ -11,7 +11,7 @@
     "capture-overlay-title.v1.json": "1a6ba07c6a7ad9ad26a6d8013cf2d2634114892675cbf0091ad7473d58725982",
     "capture-qr.v2.json": "0943072e30489dad04822cf266cc62d4e004e3a2ef46fe20e712a274ae272fbe",
     "capture-record.v1.json": "aefad4064090a62ffd0948a1ad9bead8679566dfcc680afbac8d9809c62607ee",
-    "capture-scoring-link.v1.json": "79d3545954bb7747cc3f2a2b8d8cf958123027fcc80dbb65fd87136b20085e58",
+    "capture-scoring-link.v1.json": "a7eed0e897749383dfc84b053c7b826bd002d4aadabbdc4ed7596c3273c153d8",
     "capture-sponsor-proof.v1.json": "b17cbaf249e5e1174d0ce0057a0dfe283b5644b427739cdef72d75c86bf2c2ea",
     "capture-start.v1.json": "b10e8903adea5eb151a88115f47197b0fb69faa0f02a3051893985fd93305719",
     "fixtures/capture-beat.v1/answer-invalid-delivery-extra-key.json": "ddd3b6f8b5fe02c53bad382bbbfae80e3b9f4c69d08bbb2d60fd533371448b60",

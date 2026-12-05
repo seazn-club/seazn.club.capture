@@ -6,7 +6,16 @@ folder (`capture-*` and `fixtures/capture-*`) at one commit, and nothing here is
 services' contracts there too (`relay-job.v1`, the compositor's); they are not the phone's and stay behind (owner,
 2026-10-26, amending §3.1).
 
-Vendored from web `037b21927088a2816b51b718c705eaa91645001a` on 2026-12-01: 13 schemas and 396 fixtures, web main's
+Vendored from web `4abc73bfd94592b27e3cef95ba9946dc1aa15b19` on 2026-12-05: 13 schemas and 398 fixtures, web main's
+merge of PR #1363. Its capture contracts are byte-identical to web main's merge of PR #1357 (`8bb7381663`, the per-sport
+overlay), which brought the only move since the last vendoring here (`d6091d03fc`, 2026-12-04): one file,
+`capture-scoring-link.v1.json`, wording only. Its `label` and `no_match` prose follow O10 as amended 2026-12-01: a
+court code's link is its match in play first, else its next called, else none. No field, enum or shape moved, and no
+fixture changed. The 409 `court_streamed` refusal (web PR #1359, merged as `bfc4ff83f2`) was vendored at its branch
+commit `d6091d03fc`: it joined the refusal lists of the beat, the descriptor, the start and the scoring link, with two
+fixtures. Web main's merge holds the same bytes, so it moved nothing in this re-vendoring.
+
+Before it, `037b21927088a2816b51b718c705eaa91645001a` on 2026-12-01: 13 schemas and 396 fixtures, web main's
 merge of PR #1339 (`feat/sponsor-airtime-web`). Its contracts are byte-identical to the branch commit first vendored
 here on 2026-11-30, `e85a504bcacb6dac23d75acf841dd54debf0b301` (the controller's ruling, so the phone's sponsor airtime
 branch could build against it before the web merged). It added `capture-sponsor-proof.v1` (a sponsor proof's upload

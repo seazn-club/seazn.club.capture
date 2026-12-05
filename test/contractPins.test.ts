@@ -15,10 +15,15 @@ import { listFiles, OURS } from '../scripts/vendor-contracts.mjs';
  * values and the commit are copied below BY HAND from apps/web/src/server/api-v1/__tests__/capture-contract.test.ts:57-91,
  * so a re-vendor cannot quietly move both sides at once. WEB_COMMIT is the commit actually vendored (plan D1, D-10).
  *
- * The commit is d6091d03fc, web branch feat/court-vs-own-code (f06a224b52 first; review fixes moved no contract file) (whoever goes first wins: a match's own code is refused on
+ * The commit is 4abc73bfd9, web main's merge of PR #1363. Its capture contracts are byte-identical to PR #1357's merge
+ * into main (8bb7381663), which brought the only move since d6091d03fc: the scoring link's wording
+ * (capture-scoring-link.v1: `label` and the `no_match` prose follow O10 as amended 2026-12-01, a court code's link being
+ * its match in play first, else its next called, else none; no field, enum or shape moved). Before it:
+ * The commit was d6091d03fc, web branch feat/court-vs-own-code (f06a224b52 first; review fixes moved no contract file) (whoever goes first wins: a match's own code is refused on
  * its first claim beat with 409 `court_streamed` while its court's Stream switch is on and the court has a live link;
- * the word joins the shared refusal list of the beat, descriptor, start and scoring-link contracts; two fixtures). No
- * other schema moved. Before it:
+ * the word joins the shared refusal list of the beat, descriptor, start and scoring-link contracts; two fixtures). Web
+ * main's merge of that PR (#1359, bfc4ff83f2) holds the same bytes, so the `court_streamed` files were not touched
+ * again. No other schema moved. Before it:
  * The commit was d18ef21ab2, web main's merge of PR #1345 (a court code's scoring link is its match in play first, else
  * its next called: the order, not the shape, so no contract text moved). Its thirteen capture schemas and their
  * fixtures are byte-identical to 037b219270's; only relay-job.v1, which is not the phone's, moved in between, and the
@@ -54,14 +59,14 @@ import { listFiles, OURS } from '../scripts/vendor-contracts.mjs';
  *
  * relay-job.v1 sits beside them and is not the phone's: the script takes only the capture contracts.
  */
-const WEB_COMMIT = 'd6091d03fc4422fac8f176044b23ae22e5c81e51';
+const WEB_COMMIT = '4abc73bfd94592b27e3cef95ba9946dc1aa15b19';
 const WEB_PINS: Readonly<Record<string, string>> = {
   'capture-qr.v2.json': '0943072e30489dad04822cf266cc62d4e004e3a2ef46fe20e712a274ae272fbe',
   'capture-descriptor.v1.json': '1959c34509070d2136e68f31a4ca6aeade521331a1608c26c4fae8152b09c50f',
   'capture-beat.v1.json': '6e5c2a31d107adffbf4a4d0eab226407d5127caebc875353c68a00cd888add71',
   'capture-start.v1.json': 'b10e8903adea5eb151a88115f47197b0fb69faa0f02a3051893985fd93305719',
   'capture-scoring-link.v1.json':
-    '79d3545954bb7747cc3f2a2b8d8cf958123027fcc80dbb65fd87136b20085e58',
+    'a7eed0e897749383dfc84b053c7b826bd002d4aadabbdc4ed7596c3273c153d8',
   'capture-record.v1.json': 'aefad4064090a62ffd0948a1ad9bead8679566dfcc680afbac8d9809c62607ee',
   'capture-matchday-day.v1.json':
     'e1cf16d557bfb7b8a90497df22c2c4e44172ba0f555d91b592a8463b2dc60330',

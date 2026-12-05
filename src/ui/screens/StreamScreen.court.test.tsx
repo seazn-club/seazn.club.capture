@@ -75,6 +75,39 @@ describe('the court code’s waiting screen', () => {
     expect(message()).toBe(en['stream.status.courtNone']);
   });
 
+  // Owner, 2026-12-04 ("2 Ok"): Go live by hand needs a streamed match to start. Four questions (2) and (4).
+  describe('Go live with no streamed match', () => {
+    const goLive = () => screen.getByRole('button', { name: /^Go live/ });
+    const off = () => goLive().getAttribute('aria-disabled') === 'true';
+
+    it('is off with no next match and no refusal, and on again when a match appears', async () => {
+      const view = await waiting();
+      expect(off()).toBe(false);
+      act(() => view.engine.setPairing({ next: null }));
+      expect(off()).toBe(true);
+      expect(message()).toBe(en['stream.status.courtNone']);
+      act(() => view.engine.scene('court-waiting'));
+      expect(off()).toBe(false);
+    });
+
+    it('stays on when a stopped-by-hand match stands, though nothing is next', async () => {
+      const view = await waiting();
+      act(() => view.engine.setPairing({ next: null, autoRefusal: 'match_stopped' }));
+      expect(off()).toBe(false);
+    });
+
+    it('stays on until the server has answered the pairing, since "no next" is then unknown, not absent', async () => {
+      const view = await waiting();
+      act(() => view.engine.setPairing({ label: '', next: null }));
+      expect(off()).toBe(false);
+    });
+
+    it('is not touched on a fixture’s code', async () => {
+      await renderViewfinder({}, { quiet: true });
+      expect(off()).toBe(false);
+    });
+  });
+
   it('says the match with no start time when it has none', async () => {
     const view = await waiting();
     act(() =>

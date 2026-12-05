@@ -174,6 +174,8 @@ const UNPAIRED: Readonly<Record<PanelUnpairReason, { title: MessageKey; body: Me
   // N46 (court device check, 2026-11-19): the server refused this build's court claim (426 app_outdated). It is what a
   // scanned code that needs a newer app says, so it says the same.
   'app-outdated': { title: 'panel.newerVersion.title', body: 'panel.newerVersion.body' },
+  // Owner, 2026-12-04: a match's own code, refused because its court's phone streams the match (409 court_streamed).
+  'court-streamed': { title: 'panel.courtStreamed.title', body: 'panel.courtStreamed.body' },
 };
 
 /**

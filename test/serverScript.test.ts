@@ -60,6 +60,7 @@ const EVERY_SAYING: readonly ServerSays[] = [
   { word: 'taken' },
   { word: 'code-ended' },
   { word: 'app-outdated' },
+  { word: 'court-streamed' },
 ];
 
 /** The words the server never says: the phone's own ends and refusals. */
@@ -84,9 +85,9 @@ function schemaOf(path: 'beat' | 'start', status: number): [Record<string, unkno
 }
 
 describe('the server script (Task 27)', () => {
-  it('sweeps every ServerSays: 9 last ends, 7 refusals, 23 in all, 18 scripted and 5 refused', () => {
+  it('sweeps every ServerSays: 9 last ends, 7 refusals, 24 in all, 19 scripted and 5 refused', () => {
     expect([LAST_ENDS.length, REFUSALS.length]).toEqual([9, 7]);
-    expect([EVERY_SAYING.length, scripted.length, refused.length]).toEqual([23, 18, 5]);
+    expect([EVERY_SAYING.length, scripted.length, refused.length]).toEqual([24, 19, 5]);
   });
 
   // N46 (court device check, 2026-11-19, web #1265): a court claim from a build below the server's court minimum, in
@@ -100,6 +101,17 @@ describe('the server script (Task 27)', () => {
     });
     const words = (beat as Defs).$defs.refusal!.description.match(/(\d{3}) app_outdated/);
     expect(words?.[1]).toBe('426');
+  });
+
+  // Owner, 2026-12-04 (web f06a224b52): a match's own code's claim, in the beat contract's own words.
+  it("scripts a court-streamed match as the beat contract's 409 court_streamed", () => {
+    expect(scriptFor({ word: 'court-streamed' })).toEqual({
+      path: 'beat',
+      status: 409,
+      body: { code: 'court_streamed', message: 'scripted' },
+    });
+    const words = (beat as Defs).$defs.refusal!.description.match(/(\d{3}) court_streamed/);
+    expect(words?.[1]).toBe('409');
   });
 
   it.each(scripted.map((says) => [JSON.stringify(says), says] as const))(

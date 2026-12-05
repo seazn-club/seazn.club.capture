@@ -46,7 +46,15 @@
       "hold-window-expired",
       "stopped"
     ],
-    "unpairReason": ["code-ended", "replaced", "taken", "permissions", "forgotten", "app-outdated"],
+    "unpairReason": [
+      "code-ended",
+      "replaced",
+      "taken",
+      "permissions",
+      "forgotten",
+      "app-outdated",
+      "court-streamed"
+    ],
     "delivery": ["ok", "stalled", "unknown"],
     "shed": ["viewer-feed", "preview-framerate", "encode"],
     "heartbeatResult": ["ok", "failed", "session-over"],

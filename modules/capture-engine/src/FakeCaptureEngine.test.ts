@@ -420,6 +420,28 @@ describe('the paired phase', () => {
     expect(snapshot().unpaired).toBeNull();
   });
 
+  // Owner, 2026-12-04 (web f06a224b52): a 409 court_streamed answers a claim too, so it goes as a 426 does.
+  it('unpairs on a court-streamed match’s 409 while paired and while arming, and not on air', () => {
+    pair();
+    engine.hear({ word: 'court-streamed' });
+    expect(state()).toEqual({ kind: 'idle' });
+    expect(snapshot().unpaired).toEqual({
+      reason: 'court-streamed',
+      code: 'ka0000000001',
+      slot: 1,
+      tokenTag: TAG_A,
+    });
+    engine.scene('arming-retrying');
+    expect(state().kind).toBe('arming');
+    engine.hear({ word: 'court-streamed' });
+    expect(state()).toEqual({ kind: 'idle' });
+    onAirLive();
+    const live = state();
+    engine.hear({ word: 'court-streamed' });
+    expect(state()).toEqual(live);
+    expect(snapshot().unpaired).toBeNull();
+  });
+
   it('echoes setAutomatic in the pairing, and ignores it with none', () => {
     engine.send({ kind: 'setAutomatic', on: false });
     expect(snapshot().pairing).toBeNull();

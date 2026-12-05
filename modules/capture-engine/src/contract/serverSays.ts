@@ -14,4 +14,6 @@ export type ServerSays =
   | { readonly word: 'taken' }
   | { readonly word: 'code-ended' }
   /** N46 (web #1265): a court claim from a build below the server's court minimum, 426 `app_outdated`. */
-  | { readonly word: 'app-outdated' };
+  | { readonly word: 'app-outdated' }
+  /** Owner, 2026-12-04 (web f06a224b52): a match's own code's claim, 409 `court_streamed`; its court's phone streams it. */
+  | { readonly word: 'court-streamed' };

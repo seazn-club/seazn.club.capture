@@ -324,6 +324,7 @@ internal object Verdicts {
       ServerWord.Taken -> Pairings.unpaired(phase, UnpairReason.TAKEN, now)
       ServerWord.CodeEnded -> Pairings.unpaired(phase, UnpairReason.CODE_ENDED, now)
       ServerWord.AppOutdated -> Pairings.unpaired(phase, UnpairReason.APP_OUTDATED, now)
+      ServerWord.CourtStreamed -> Pairings.unpaired(phase, UnpairReason.COURT_STREAMED, now)
       else -> Step(phase)
     }
 
@@ -335,6 +336,8 @@ internal object Verdicts {
       // A 426 answers a claim. From Armed on a broadcast is held, and a claim whose 2xx was lost still rides every beat
       // there (only a 2xx clears it, SessionMachine.answered): its 426 is counted, and the broadcast runs on.
       word == ServerWord.AppOutdated && phase is Phase.Arming -> Pairings.unpaired(phase, UnpairReason.APP_OUTDATED, now)
+      // Likewise a 409 `court_streamed`: it answers a claim, so only Arming leaves on it.
+      word == ServerWord.CourtStreamed && phase is Phase.Arming -> Pairings.unpaired(phase, UnpairReason.COURT_STREAMED, now)
       word == ServerWord.CodeEnded -> codeEndedPending(phase, pairing)
       word == ServerWord.NotFound && phase is Phase.Arming -> Starts.failed(phase, StartFailure.NOT_FOUND, now)
       word is ServerWord.Open && word.sid == held -> if (phase is Phase.Arming && phase.notCurrent) Starts.claimed(phase, now) else Step(phase)

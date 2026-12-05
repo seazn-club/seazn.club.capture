@@ -144,9 +144,17 @@ export type LastEnd =
  * notification (R6 of the D3 findings design): native's own input, which JS hears only from the snapshot.
  * `app-outdated` is a court claim the server refused because this build is below its court minimum (426
  * `app_outdated`, court device check 2026-11-19, web #1265): the code has not ended, the app needs updating.
+ * `court-streamed` is a match's own code refused on its first claim (409 `court_streamed`, web f06a224b52, owner
+ * 2026-12-04, "whoever goes first"): the match's court phone streams it, and the code pairs again once that stops.
  */
 export type UnpairReason =
-  'code-ended' | 'replaced' | 'taken' | 'permissions' | 'forgotten' | 'app-outdated';
+  | 'code-ended'
+  | 'replaced'
+  | 'taken'
+  | 'permissions'
+  | 'forgotten'
+  | 'app-outdated'
+  | 'court-streamed';
 
 export type Unpaired = {
   readonly reason: UnpairReason;

@@ -79,6 +79,7 @@ export const WIRE_VOCABULARY = {
     'permissions',
     'forgotten',
     'app-outdated',
+    'court-streamed',
   ]),
   delivery: new Set(['ok', 'stalled', 'unknown']),
   shed: new Set(['viewer-feed', 'preview-framerate', 'encode']),

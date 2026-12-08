@@ -88,7 +88,7 @@ export function useCricketSetup(
   taps: SetupTaps,
   peopleSheet: () => void,
 ) {
-  const held = useHeld(pad?.display.stage ?? null);
+  const held = useHeld(pad === null ? null : `${pad.display.stage}|${pad.pair}`);
   const model = useMemo(() => modelOf(pad, held.now), [pad, held.now]);
   useAskPeople(model?.step ?? null, peopleSheet);
   const actions = useSetupActions(pad, sender, taps, held);
@@ -105,14 +105,15 @@ function useAskPeople(step: CricketSetupStep | null, peopleSheet: () => void): v
 }
 
 /**
- * What the phone holds, dropped whenever the stage changes: the toss recorded (or undone), Start, or a later innings.
- * Reset during render, as React's derived-state pattern, so no frame shows a stale winner.
+ * What the phone holds, dropped whenever `at` (the stage and the entrants) changes: the toss recorded (or undone), Start,
+ * a later innings, or other players. Reset during render, as React's derived-state pattern, so no frame shows a stale
+ * winner.
  */
-function useHeld(stage: CricketStage | null) {
+function useHeld(at: string | null) {
   const [now, set] = useState<Held>(NOTHING_HELD);
-  const [heldAt, setHeldAt] = useState(stage);
-  if (heldAt !== stage) {
-    setHeldAt(stage);
+  const [heldAt, setHeldAt] = useState(at);
+  if (heldAt !== at) {
+    setHeldAt(at);
     set(NOTHING_HELD);
   }
   return { now, set };

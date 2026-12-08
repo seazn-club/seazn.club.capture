@@ -11,8 +11,10 @@ import {
 import { isBoundary, type SheetExtra } from '@/domain/scoring/cricketExtras';
 import type { CricketPadActions } from '@/hooks/useCricketMatch';
 import { useT } from '@/hooks/useLanguage';
+import type { UndoCooldown } from '@/hooks/useUndoCooldown';
 import type { MessageKey } from '@/i18n/messages';
 import { Text } from '@/ui/components/Text';
+import { UndoCountdown } from '@/ui/components/UndoCountdown';
 import { colour, layout, radius, space } from '@/ui/theme/tokens';
 
 /**
@@ -21,7 +23,8 @@ import { colour, layout, radius, space } from '@/ui/theme/tokens';
  * opening its sheet; and Out (the caution outline), Undo and More, three equal, each word whole on two lines at most. Each row is a fixed height (`layout`),
  * so a ball never moves a key under the thumb. While a sheet is over the pad every key is disabled (the web's lesson: a
  * key under a sheet must not record). Undo takes back this phone's own last tap (ruling 81), enabled only when there is
- * one (`undo`); it is gone with the pad's Undo once a result's window has closed (`undoCell`).
+ * one (`undo`); it is gone with the pad's Undo once a result's window has closed (`undoCell`). After an Undo it waits
+ * 3 s, counting down, with the pad's other Undos (`useUndoCooldown`).
  */
 export const CricketKeys = memo(function CricketKeys({
   undo,
@@ -29,6 +32,7 @@ export const CricketKeys = memo(function CricketKeys({
   onMore,
   disabled,
   actions,
+  cooldown,
 }: {
   readonly undo: boolean;
   readonly undoCell: boolean;
@@ -36,7 +40,10 @@ export const CricketKeys = memo(function CricketKeys({
   readonly onMore: (() => void) | null;
   readonly disabled: boolean;
   readonly actions: CricketPadActions;
+  readonly cooldown: UndoCooldown;
 }) {
+  const { seconds, run } = cooldown;
+  const pressUndo = useCallback(() => run(actions.undo), [run, actions.undo]);
   return (
     <View testID="cricket-keys" style={styles.keys}>
       <RunRow testID="keys-runs-first" runs={FIRST_RUNS} disabled={disabled} onRun={actions.run} />
@@ -62,8 +69,9 @@ export const CricketKeys = memo(function CricketKeys({
           <ActionKey
             label="scoring.pad.undo"
             look="plain"
-            disabled={disabled || !undo}
-            onPress={actions.undo}
+            disabled={disabled || !undo || seconds > 0}
+            wait={seconds}
+            onPress={pressUndo}
           />
         ) : (
           <View style={styles.cell} />
@@ -190,27 +198,35 @@ const ActionKey = memo(function ActionKey({
   look,
   disabled,
   onPress,
+  wait = 0,
 }: {
   readonly label: MessageKey;
   readonly look: ActionLook;
   readonly disabled: boolean;
   readonly onPress: () => void;
+  /** Undo's wait, in seconds: the countdown takes the word's place, and the word is still the button's name. */
+  readonly wait?: number;
 }) {
   const { t } = useT();
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={t(label)}
       disabled={disabled}
       onPress={onPress}
       style={disabled ? OFF : ACTION[look]}
     >
-      <Text
-        variant="actionSecondary"
-        numberOfLines={2}
-        style={disabled ? styles.labelOff : ACTION_LABEL[look]}
-      >
-        {t(label)}
-      </Text>
+      {wait > 0 ? (
+        <UndoCountdown seconds={wait} />
+      ) : (
+        <Text
+          variant="actionSecondary"
+          numberOfLines={2}
+          style={disabled ? styles.labelOff : ACTION_LABEL[look]}
+        >
+          {t(label)}
+        </Text>
+      )}
     </Pressable>
   );
 });

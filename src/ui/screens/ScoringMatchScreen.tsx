@@ -22,5 +22,6 @@ export const ScoringMatchScreen = memo(function ScoringMatchScreen({
     const state = { kind: 'unsupportedSport', sportKey: pick.sportKey } as const;
     return <ScoringStateScreen fixtureId={fixtureId} state={state} />;
   }
-  return <Screen fixtureId={fixtureId} />;
+  // Keyed by the match: what a pad holds by itself (its Undo's wait) is never another match's.
+  return <Screen key={fixtureId} fixtureId={fixtureId} />;
 });

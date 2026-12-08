@@ -19,7 +19,8 @@ export type { PadLineWords };
 export type PadActions = {
   readonly home: () => void;
   readonly tapHalf: (side: PadSide) => void;
-  readonly undo: () => void;
+  /** Whether this phone's last tap was taken back: false when it was refused, or counted once with the tap before. */
+  readonly undo: () => boolean;
   readonly tool: (id: string) => void;
   readonly cancel: () => void;
   /** Match details' Close and dim: quiet in the bounce window of the sheet opening (review M2, `usePadSheets`). */

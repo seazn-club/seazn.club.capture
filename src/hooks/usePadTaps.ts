@@ -79,7 +79,8 @@ export function useTaps(
     (side: PadSide) => point(side, side, () => pad.rally(side)),
     [point, pad],
   );
-  const undo = useCallback(() => void once('undo', () => pad.undo()), [once, pad]);
+  // Whether the Undo was made: a refused or bounced one starts no wait (`useUndoCooldown`).
+  const undo = useCallback(() => once('undo', () => pad.undo()), [once, pad]);
   const opening = useCallback<Opening>((tap, make) => once(tap, make, true), [once]);
   const choose = useCallback<Choose>((tap, make) => void once(tap, make, false, true), [once]);
   const arm = useCallback<Arm>(

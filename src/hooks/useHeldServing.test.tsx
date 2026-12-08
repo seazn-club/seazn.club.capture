@@ -9,7 +9,8 @@ import { useHeldServing } from '@/hooks/useHeldServing';
 
 function mount(anchorNeeded: boolean, scoreEvents = 0) {
   return renderHook(
-    ({ needed, events }: { needed: boolean; events: number }) => useHeldServing(needed, events),
+    ({ needed, events }: { needed: boolean; events: number }) =>
+      useHeldServing(needed, events, 'a|b'),
     { initialProps: { needed: anchorNeeded, events: scoreEvents } },
   );
 }
@@ -244,5 +245,31 @@ describe('the score moving', () => {
     act(() => void result.current.put('first'));
     rerender({ needed: true, events: 3 });
     expect(result.current.side).toBe('first');
+  });
+});
+
+// Who serves is a side: for other entrants it is no answer (owner, 2026-12-08).
+describe('other entrants', () => {
+  function mountPair() {
+    return renderHook(({ pair }: { pair: string }) => useHeldServing(true, 0, pair), {
+      initialProps: { pair: 'a|b' },
+    });
+  }
+
+  it('keeps the answer through a redraw of the same pair', () => {
+    const view = mountPair();
+    act(() => void view.result.current.put('second'));
+    view.rerender({ pair: 'a|b' });
+    expect(view.result.current.side).toBe('second');
+  });
+
+  it('drops the answer, and no point carries it', () => {
+    const view = mountPair();
+    act(() => void view.result.current.put('second'));
+    view.rerender({ pair: 'c|d' });
+    expect(view.result.current.side).toBeNull();
+    const next = point();
+    act(() => void view.result.current.carry(next.send));
+    expect(next.seen).toEqual([null]);
   });
 });

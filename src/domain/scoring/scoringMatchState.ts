@@ -232,6 +232,13 @@ export type MatchHeld<S extends SportTypes = SportTypes> = {
 
 export const LOAD_BOOTSTRAP: MatchEffect = { kind: 'loadBootstrap' };
 
+/**
+ * Who the match is between, seat by seat, as one string: the entrants a choice of the scorer's was made for. A bootstrap
+ * with another pair drops what was chosen for the old one (`onBootstrapRead`, and what a screen holds itself).
+ */
+export const entrantPairOf = (bootstrap: Bootstrap): string =>
+  `${bootstrap.sides.home?.entrantId ?? ''}|${bootstrap.sides.away?.entrantId ?? ''}`;
+
 /** Why the match takes no more taps from this phone, whichever of the queue and a read said it. */
 export const deadOf = (state: MatchState): QueueDead | null =>
   state.sync.queue.dead ?? state.closed;

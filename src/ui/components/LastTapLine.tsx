@@ -24,6 +24,8 @@ type LastTapLineProps = {
    * (owner, 2026-11-03: `hasUndoCell`); every other pad keeps it in its place, disabled when it is not offered.
    */
   readonly undoCell?: boolean;
+  /** The seconds left of Undo's wait after an Undo (`useUndoCooldown`); 0, the default, when it is not waiting. */
+  readonly wait?: number;
   readonly onUndo: () => void;
 };
 
@@ -40,6 +42,7 @@ export const LastTapLine = memo(function LastTapLine({
   refusal,
   note = null,
   undoCell = true,
+  wait = 0,
   onUndo,
 }: LastTapLineProps) {
   const { t } = useT();
@@ -59,6 +62,7 @@ export const LastTapLine = memo(function LastTapLine({
           label={t('scoring.pad.undo')}
           onPress={onUndo}
           disabled={lastTap?.undo !== true}
+          wait={wait}
         />
       ) : null}
     </View>

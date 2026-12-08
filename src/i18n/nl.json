@@ -357,6 +357,7 @@
   "language.fr": "Français",
   "language.nl": "Nederlands",
   "scoring.pad.undo": "Ongedaan maken",
+  "scoring.pad.undoIn": "Ongedaan maken ({seconds}s)",
   "scoring.pad.tap": "Tik",
   "scoring.pad.call.gamePoint": "Gamepunt",
   "scoring.pad.call.matchPoint": "Matchpunt",

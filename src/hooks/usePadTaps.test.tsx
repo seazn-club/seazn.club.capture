@@ -77,3 +77,24 @@ describe('arm: the window of a close, with no tap and no line', () => {
     expect(view.result.current.secondTouch()).toBe(true);
   });
 });
+
+// The Undo's wait starts only when something was taken back (`useUndoCooldown`).
+describe('undo answers whether it was made', () => {
+  const answer = (view: ReturnType<typeof mount>) => {
+    let made: boolean | null = null;
+    act(() => {
+      made = view.result.current.undo();
+    });
+    return made;
+  };
+
+  it('true when it was taken, false for the bounce of the same Undo', () => {
+    const view = mount();
+    expect(answer(view)).toBe(true);
+    expect(answer(view)).toBe(false);
+  });
+
+  it('false when it was refused', () => {
+    expect(answer(mount(() => refusing('nothingToUndo')))).toBe(false);
+  });
+});

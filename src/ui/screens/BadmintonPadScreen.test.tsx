@@ -26,6 +26,9 @@ beforeEach(() => {
   holds.length = 0;
 });
 afterEach(restoreWindowSize);
+// The Undo wait's seconds are the one interval here: faked so a test can run them out.
+beforeEach(() => void vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }));
+afterEach(() => void vi.useRealTimers());
 
 type Pad = ReturnType<typeof renderWithPorts>;
 
@@ -71,8 +74,12 @@ function rally(pad: FakePorts, side: 'first' | 'second', times = 1) {
   }
 }
 
-/** The scorer's Undo, a second after whatever came before it. */
+/** Undo's 3 s wait run out (`useUndoCooldown`); `setInterval` alone is faked in this file. */
+const waitOutUndo = () => act(() => void vi.advanceTimersByTime(3000));
+
+/** The scorer's Undo, a second after whatever came before it, and past any wait an earlier Undo left. */
 function undoTap(pad: FakePorts) {
+  waitOutUndo();
   aSecondOn(pad);
   press(en['scoring.pad.undo']);
 }
@@ -245,23 +252,26 @@ describe('BadmintonPadScreen: rallies and Undo', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('counts a bounced Undo once: one tap taken back, not two, and says so', () => {
+  // Owner, 2026-12-08: Undo waits 3 s after one, so the second touch of a double tap reaches nothing.
+  it('counts a double tap on Undo once: one tap taken back, not two, and the button waits', () => {
     const pad = renderPad();
     rally(pad, 'first', 2);
     undoTap(pad);
     press(en['scoring.pad.undo']);
     expect(shows('first', 1)).toBe(true);
-    expect(screen.getByTestId('last-tap-note').textContent).toBe(en['scoring.pad.countedOnce']);
+    expect(undo().getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByTestId('undo-countdown').textContent).toBe('UNDO (3s)');
     expect(screen.getByTestId('last-tap-sentence').textContent).toBe(
       fill(en['scoring.badminton.undone.rally'], { side: 'A. Sharma' }),
     );
   });
 
-  it('takes a second Undo back a moment later, after the window', () => {
+  it('takes a second Undo back once the wait is over', () => {
     const pad = renderPad();
     rally(pad, 'first', 2);
     undoTap(pad);
-    pad.setNow(new Date(pad.ports.clock().getTime() + 250));
+    waitOutUndo();
+    pad.setNow(new Date(pad.ports.clock().getTime() + 3000));
     press(en['scoring.pad.undo']);
     expect(shows('first', 0)).toBe(true);
     expect(screen.queryByTestId('last-tap-note')).toBeNull();

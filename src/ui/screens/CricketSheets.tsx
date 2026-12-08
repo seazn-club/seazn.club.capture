@@ -32,9 +32,12 @@ export const CricketStepSheet = memo(function CricketStepSheet({
   onCancel,
   cancelKey = 'scoring.sheet.cancel',
   also = NO_BUTTONS,
+  wait = 0,
 }: {
   readonly step: CricketStep;
   readonly onChoose: (id: string) => void;
+  /** The way back is Undo and it waits this many seconds (`useUndoCooldown`): disabled, counting down. */
+  readonly wait?: number;
   readonly onDim: (() => void) | null;
   readonly onCancel: (() => void) | null;
   readonly cancelKey?: MessageKey;
@@ -49,7 +52,7 @@ export const CricketStepSheet = memo(function CricketStepSheet({
           <StepPart key={part.key} part={part} onChoose={onChoose} />
         ))}
       </ScrollView>
-      <SheetEnd also={also} cancelKey={cancelKey} onCancel={onCancel} />
+      <SheetEnd also={also} cancelKey={cancelKey} onCancel={onCancel} wait={wait} />
     </SheetFrame>
   );
 });
@@ -61,6 +64,7 @@ export const CricketStepSheet = memo(function CricketStepSheet({
  * word: the action takes back this phone's last tap, which may not be a ball), when this phone has one. Players and More
  * are on it, because an over's end is where a scorer declares, stops for rain, closes for time or retires a batter, and
  * "Nobody can bowl this over" would otherwise leave nothing to press; More only when the engine takes something now.
+ * While the pad's Undo waits (`wait`) it stands, counting down, even with nothing left to take back.
  */
 export const CricketStandingSheet = memo(function CricketStandingSheet({
   step,
@@ -70,8 +74,10 @@ export const CricketStandingSheet = memo(function CricketStandingSheet({
   onUndo,
   onPlayers,
   onMore,
+  wait = 0,
 }: {
   readonly step: CricketStep;
+  readonly wait?: number;
   readonly undo: boolean;
   readonly more: boolean;
   readonly onChoose: (id: string) => void;
@@ -85,7 +91,8 @@ export const CricketStandingSheet = memo(function CricketStandingSheet({
       step={step}
       onChoose={onChoose}
       onDim={null}
-      onCancel={undo ? onUndo : null}
+      onCancel={undo || wait > 0 ? onUndo : null}
+      wait={wait}
       cancelKey="scoring.pad.undo"
       also={also}
     />
@@ -119,16 +126,26 @@ function SheetEnd({
   also,
   cancelKey,
   onCancel,
+  wait,
 }: {
   readonly also: readonly SheetButton[];
   readonly cancelKey: MessageKey;
   readonly onCancel: (() => void) | null;
+  readonly wait: number;
 }) {
   const { t } = useT();
   return (
     <>
       <AlsoRow buttons={also} />
-      {onCancel === null ? null : <GhostButton label={t(cancelKey)} onPress={onCancel} />}
+      {onCancel === null ? null : (
+        <GhostButton
+          label={wait > 0 ? t('scoring.pad.undoIn', { seconds: wait }) : t(cancelKey)}
+          accessibilityLabel={t(cancelKey)}
+          disabled={wait > 0}
+          tabular={wait > 0}
+          onPress={onCancel}
+        />
+      )}
     </>
   );
 }

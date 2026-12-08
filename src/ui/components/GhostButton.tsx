@@ -26,6 +26,8 @@ type GhostButtonProps = {
   disabled?: boolean;
   /** What a screen reader says where the visible word is not enough alone (two cards' Dismiss); the label is still drawn. */
   accessibilityLabel?: string;
+  /** Digits of one width, for a label that counts (Undo's wait on cricket's over-end sheet); not for `compact`. */
+  tabular?: boolean;
 };
 
 /** The secondary action beside a lime plate: outlined, never a second lime. */
@@ -35,6 +37,7 @@ export const GhostButton = memo(function GhostButton({
   compact = false,
   disabled = false,
   accessibilityLabel,
+  tabular = false,
 }: GhostButtonProps) {
   const labelStyle = disabled ? styles.labelOff : undefined;
   const compactBox = useCompactBox(label, labelStyle, disabled);
@@ -49,7 +52,7 @@ export const GhostButton = memo(function GhostButton({
       {compact ? (
         compactBox
       ) : (
-        <Text variant="control" style={labelStyle}>
+        <Text variant="control" style={tabular ? [labelStyle, styles.tabular] : labelStyle}>
           {label}
         </Text>
       )}
@@ -114,6 +117,7 @@ const styles = StyleSheet.create({
   // disabled"): with the label at the inert ink, the outline was the one thing a resting and a disabled ghost shared.
   off: { borderColor: colour.rule },
   labelOff: { color: colour.ink3 },
+  tabular: { fontVariant: ['tabular-nums'] },
 });
 
 const pressedGhost = [styles.ghost, styles.pressed];

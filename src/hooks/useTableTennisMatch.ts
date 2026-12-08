@@ -80,7 +80,11 @@ function useTableTennisPad(
   usePointCallFault(ports.logger, pad?.display.callFault);
   const [flash, setFlash] = useState<HalfFlash>(null);
   const [cardNote, setCardNote] = useState<MessageKey | null>(null);
-  const held = useHeldServing(pad?.display.anchorNeeded ?? false, pad?.display.scoreEvents ?? 0);
+  const held = useHeldServing(
+    pad?.display.anchorNeeded ?? false,
+    pad?.display.scoreEvents ?? 0,
+    pad?.pair,
+  );
   const settle = useSettle(sender.say);
   const { carry, clear } = held;
   const driver = useMemo<PadTapDriver>(

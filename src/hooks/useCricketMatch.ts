@@ -76,7 +76,7 @@ export type CricketPadActions = PadActions &
     /** A choice on the step on screen (`useCricketSheets`). */
     readonly choose: (id: string) => void;
     /** The over-end sheet's Undo: the pad's Undo (this phone's last tap), quiet in the moment the sheet appears. */
-    readonly undoStanding: () => void;
+    readonly undoStanding: () => boolean;
     /** Record on the sheet of typed numbers (More's revision and rain break, Task 15): the fields as typed. */
     readonly enter: (values: readonly string[]) => void;
     /** Record over, on the over totals' entry (Task 17): the over's own runs, wickets and legal balls. */

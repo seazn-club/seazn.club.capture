@@ -97,7 +97,7 @@ export type SheetTaps = {
   readonly choose: Choose;
   readonly secondTouch: () => boolean;
   /** Undo of this phone's last tap (`useTaps`): the standing sheet's button reaches it through the sheet-appearing guard. */
-  readonly undo: () => void;
+  readonly undo: () => boolean;
 };
 
 /** What a choice on a step sends: a tap to the match, or the whole pending picks with one more kept. */
@@ -161,9 +161,7 @@ function useClosing({ snapshot, justShown, taps, setSheet }: ChooseParts) {
   const askDiscard = useCallback(() => {
     if (snapshot !== null && !justShown()) setSheet(DISCARD);
   }, [snapshot, justShown, setSheet]);
-  const undoStanding = useCallback(() => {
-    if (!justShown()) undo();
-  }, [justShown, undo]);
+  const undoStanding = useCallback(() => !justShown() && undo(), [justShown, undo]);
   return useMemo(
     () => ({ dismiss, askDiscard, undoStanding }),
     [dismiss, askDiscard, undoStanding],

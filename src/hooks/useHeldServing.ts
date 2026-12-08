@@ -22,9 +22,15 @@ import type { PadSide } from '@/domain/scoring/padView';
  * - `clear` is for the tap that takes one back without moving the score (Undo of a card or a timeout); a point, a game
  *   score or an Undo that moves the count ends the answer by the count alone.
  *
+ * It goes, too, when the match's entrants change (`pair`, the pad's): a side's serve was said of other players.
+ *
  * `anchorNeeded` and `scoreEvents` are the display's (`TableTennisDisplay.anchorNeeded`, `.scoreEvents`).
  */
-export function useHeldServing(anchorNeeded: boolean, scoreEvents: number) {
+export function useHeldServing(
+  anchorNeeded: boolean,
+  scoreEvents: number,
+  pair: string | undefined,
+) {
   const [side, setSide] = useState<PadSide | null>(null);
   // The answer a tap reads at once, which a redraw may not have caught up with, and the count of score events it was made at.
   const latest = useRef<{ readonly side: PadSide; readonly at: number } | null>(null);
@@ -37,6 +43,8 @@ export function useHeldServing(anchorNeeded: boolean, scoreEvents: number) {
   useLayoutEffect(() => {
     if (!anchorNeeded || (latest.current !== null && latest.current.at !== scoreEvents)) clear();
   }, [anchorNeeded, scoreEvents, clear]);
+  // The cleanup runs as the pair changes: the answer held for the old one goes.
+  useLayoutEffect(() => clear, [pair, clear]);
   const put = useCallback(
     (answer: PadSide): boolean => {
       if (!anchorNeeded) return false;

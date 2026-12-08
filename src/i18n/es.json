@@ -357,6 +357,7 @@
   "language.fr": "Français",
   "language.nl": "Nederlands",
   "scoring.pad.undo": "Deshacer",
+  "scoring.pad.undoIn": "Deshacer ({seconds}s)",
   "scoring.pad.tap": "Toca",
   "scoring.pad.call.gamePoint": "Punto de juego",
   "scoring.pad.call.matchPoint": "Punto de partido",

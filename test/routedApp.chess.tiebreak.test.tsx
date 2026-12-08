@@ -501,6 +501,8 @@ describe('Undo of a tie-break', () => {
       fill(en['scoring.chess.last.undone'], { what: advances('L. Chen', 'rapid') }),
     );
     expect(screen.queryByTestId('pad-card')).toBeNull();
+    // Past Undo's 3 s wait (`useUndoCooldown`): disabled because nothing of this phone's is left to take back.
+    await flush(3000);
     expect(undoCell()?.getAttribute('aria-disabled')).toBe('true');
 
     // A different tie-break: another rung, the other player, a score.

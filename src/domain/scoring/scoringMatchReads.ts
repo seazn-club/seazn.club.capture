@@ -8,6 +8,7 @@ import {
   onRules,
   type SyncState,
 } from '@/domain/scoring/sync';
+import { NO_PICKS } from '@/domain/scoring/pendingPicks';
 import type { Bootstrap, LedgerEvent, ReadFailure, Rules } from '@/domain/scoring/wire';
 import type { SportTypes } from '@/domain/scoring/scoringSport';
 import { withSync } from '@/domain/scoring/scoringMatchAnswers';
@@ -17,6 +18,7 @@ import {
   CARD_SCREENS,
   LOAD_BOOTSTRAP,
   closedByStatus,
+  entrantPairOf,
   deadOf,
   foldOfState,
   part,
@@ -155,6 +157,10 @@ export function onBootstrapRead<S extends SportTypes>(
     bootstrap,
     closed: closedByStatus(read.status),
     bootOffline: false,
+    // Other entrants (a 409's re-read): who serves first and the pending picks were chosen for other players.
+    ...(held !== null && entrantPairOf(held) !== entrantPairOf(read)
+      ? { toss: null, picks: NO_PICKS }
+      : {}),
   };
   return withSync(next, { state: sync, effects: status.effects });
 }

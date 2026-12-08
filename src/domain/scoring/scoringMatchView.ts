@@ -12,6 +12,7 @@ import type { PendingPicks } from '@/domain/scoring/pendingPicks';
 import { resultStands, type QueueDead } from '@/domain/scoring/queue';
 import {
   deadOf,
+  entrantPairOf,
   foldOfState,
   foldQueue,
   foldRead,
@@ -62,6 +63,8 @@ export type MatchPad<S extends SportTypes = SportTypes> = {
   readonly line: PadLineWords;
   /** The Start screen's pick, while the match has not started. */
   readonly toss: PadSide | null;
+  /** The entrants the pad is drawn for (`entrantPairOf`): a choice a screen holds is dropped when it changes. */
+  readonly pair: string;
   /** The scorer's pending picks as the match holds them: a sport's pad hook writes a new pick over them (`setPicks`). */
   readonly picks: PendingPicks;
   /** The reconnect question, while it stands: other scorers' events landed on this phone's queued taps. */
@@ -133,6 +136,8 @@ function padOf<S extends SportTypes>(state: MatchState<S>, fold: Folded<S>): Mat
     line: lineOf(state, fold),
     toss: sport.notStarted(display) ? state.toss : null,
     picks: state.picks,
+    // A pad is drawn only from a held bootstrap (`viewOf`).
+    pair: state.bootstrap === null ? '' : entrantPairOf(state.bootstrap),
     ask: askViewOf(state),
     decidedAt: state.decidedAt,
   };

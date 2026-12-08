@@ -600,6 +600,12 @@ Three rules travel with these tokens:
   record lines (`viewer.*`, `peek.*`), the viewers' video surface and the heat
   caption that named it are gone. The ladder's first rung is still reported
   (§8), and the heat caption is the whole of what it shows.
+- **After one Undo, a scoring pad's Undo waits 3 s** (owner, 2026-12-08):
+  greyed, "UNDO (3s)" counting down at the button's own width, every Undo on the
+  pad together (cricket's key, over-end sheet and line), and a screen reader
+  hears "Undo" only. A choice made for one pair of entrants (who serves first,
+  the toss's winner, pending picks) is dropped when the match's entrants change
+  (409 `FIXTURE_PLAYERS_CHANGED`).
 - Go live and Stop are the only holds on Live Stream. A third is football's End
   of period in Remote Scoring (Half-time, Full time and the end of each
   extra-time period; owner ruling 160, 2026-11-11: "half time and full time, we

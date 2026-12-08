@@ -43,6 +43,7 @@ function padWith(card: PadStateCard | null, lastTap: PadView<'k.x'>['lastTap'] =
   });
   return {
     kind: 'pad',
+    pair: 'home|away',
     view: {
       halves: [half('first'), half('second')],
       tally: { shown: '0:0', said: TEXT },

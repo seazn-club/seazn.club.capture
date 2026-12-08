@@ -319,6 +319,7 @@ describe('Undo and the status line', () => {
       (voiding?.payload as { event_id?: string } | undefined)?.event_id,
     ]).toEqual(['core.void', second?.id]);
     expect([runs(), overs()]).toEqual(['7/0', '(0.4 ov)']);
+    await flush(3000);
     expect(undo().getAttribute('aria-disabled')).not.toBe('true');
     expect(screen.getByTestId('last-tap-sentence').textContent).toBe('Undone — 1 run');
     await press(app, en['scoring.pad.undo']);
@@ -329,12 +330,13 @@ describe('Undo and the status line', () => {
     ]);
     expect([runs(), overs()]).toEqual(['5/0', '(0.3 ov)']);
     expect(screen.getByTestId('last-tap-sentence').textContent).toBe('Undone — 2 runs');
+    await flush(3000);
     expect(undo().getAttribute('aria-disabled')).toBe('true');
   });
 
-  // T19 P2: Undo no longer dims behind a take-back (D8), so a double tap rests on the bounce window alone: the second touch
-  // of the same Undo is counted once, voids nothing, and a later Undo still takes the next ball.
-  it('a double tap on Undo with two own balls voids one ball; the next Undo, a second on, takes the other', async () => {
+  // T19 P2: the second touch of the same Undo voids nothing (it waits 3 s after one: owner, 2026-12-08), and a later Undo
+  // still takes the next ball.
+  it('a double tap on Undo with two own balls voids one ball; the next Undo, after the wait, takes the other', async () => {
     const app = await scanned();
     await press(app, '2 runs');
     await press(app, '1 run');
@@ -348,6 +350,7 @@ describe('Undo and the status line', () => {
     expect(voided).toEqual([['core.void', { event_id: second?.id }]]);
     expect([runs(), screen.getByTestId('board-overs').textContent]).toEqual(['7/0', '(0.4 ov)']);
     expect(screen.getByTestId('last-tap-sentence').textContent).toBe('Undone — 1 run');
+    await flush(3000);
     await press(app, en['scoring.pad.undo']);
     expect((await ledger(app)).at(-1)?.payload).toEqual({ event_id: first?.id });
     expect(runs()).toBe('5/0');

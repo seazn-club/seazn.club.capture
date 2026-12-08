@@ -357,6 +357,7 @@
   "language.fr": "Français",
   "language.nl": "Nederlands",
   "scoring.pad.undo": "Annuler",
+  "scoring.pad.undoIn": "Annuler ({seconds}s)",
   "scoring.pad.tap": "Touchez",
   "scoring.pad.call.gamePoint": "Balle de jeu",
   "scoring.pad.call.matchPoint": "Balle de match",

@@ -1,8 +1,9 @@
-import { memo } from 'react';
+import { memo, useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { hasUndoCell, holdsScreen } from '@/domain/scoring/padView';
 import type { CricketPadActions, CricketPadModel } from '@/hooks/useCricketMatch';
 import type { CricketSheetView } from '@/hooks/useCricketSheets';
+import { useUndoCooldown, type UndoCooldown } from '@/hooks/useUndoCooldown';
 import { AskSheet } from '@/ui/components/AskSheet';
 import { KeepScreenOn } from '@/ui/components/KeepScreenOn';
 import { PadContent } from '@/ui/components/PadContent';
@@ -33,6 +34,8 @@ import { colour, space } from '@/ui/theme/tokens';
  */
 export function CricketPadScreen({ model }: { readonly model: CricketPadModel }) {
   const { view, sheet, setup } = model;
+  // One wait for every Undo the pad draws: the line's, the keys' and the over-end sheet's.
+  const cooldown = useUndoCooldown();
   const keys = setup === null && model.display.stage === 'live';
   // A decided board has no keys under it and is not given way, so it scrolls with its card when taller than the room.
   const scrolls = setup === null && model.totals === null && !keys && model.board.result !== null;
@@ -42,22 +45,32 @@ export function CricketPadScreen({ model }: { readonly model: CricketPadModel })
       <PadContent
         model={model}
         covered={sheet !== null}
-        body={<CricketBody model={model} keys={keys} />}
+        body={<CricketBody model={model} keys={keys} cooldown={cooldown} />}
         lineUndo={!keys}
         scrolls={scrolls}
+        undoCooldown={cooldown}
       />
       <PadSheet
         sheet={sheet}
         undo={view.lastTap?.undo === true}
         more={model.more}
         actions={model.actions}
+        cooldown={cooldown}
       />
     </View>
   );
 }
 
 /** The board and its keys, or the setup before the first ball. */
-function CricketBody({ model, keys }: { readonly model: CricketPadModel; readonly keys: boolean }) {
+function CricketBody({
+  model,
+  keys,
+  cooldown,
+}: {
+  readonly model: CricketPadModel;
+  readonly keys: boolean;
+  readonly cooldown: UndoCooldown;
+}) {
   const { view, sheet, actions, board, setup } = model;
   if (setup !== null)
     return (
@@ -74,6 +87,7 @@ function CricketBody({ model, keys }: { readonly model: CricketPadModel; readonl
           onMore={model.more ? actions.openMore : null}
           disabled={sheet !== null}
           actions={actions}
+          cooldown={cooldown}
         />
       ) : null}
     </View>
@@ -103,12 +117,17 @@ const PadSheet = memo(function PadSheet({
   undo,
   more,
   actions,
+  cooldown,
 }: {
   readonly sheet: CricketSheetView | null;
   readonly undo: boolean;
   readonly more: boolean;
   readonly actions: CricketPadActions;
+  readonly cooldown: UndoCooldown;
 }) {
+  const { run } = cooldown;
+  const { undoStanding } = actions;
+  const pressStanding = useCallback(() => run(undoStanding), [run, undoStanding]);
   if (sheet === null) return null;
   switch (sheet.kind) {
     case 'details':
@@ -132,7 +151,8 @@ const PadSheet = memo(function PadSheet({
           undo={undo}
           more={more}
           onChoose={actions.choose}
-          onUndo={actions.undoStanding}
+          wait={cooldown.seconds}
+          onUndo={pressStanding}
           onPlayers={actions.openPlayers}
           onMore={actions.openMore}
         />

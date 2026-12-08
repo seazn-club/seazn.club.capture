@@ -234,6 +234,7 @@ describe('Card (in More)', () => {
     act(() => fireEvent.click(screen.getByRole('button', { name: en['scoring.pad.undo'] })));
     await flush(400);
     expect(cardFills('first')).toEqual([fillOf(colour.cardCaution)]);
+    await flush(3000);
     aSecondOn(app);
     act(() => fireEvent.click(screen.getByRole('button', { name: en['scoring.pad.undo'] })));
     await flush(400);

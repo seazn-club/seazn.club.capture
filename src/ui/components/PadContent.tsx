@@ -1,4 +1,4 @@
-import { memo, useMemo, type ReactNode } from 'react';
+import { memo, useCallback, useMemo, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import {
   cardPlacement,
@@ -16,6 +16,7 @@ import { flashCue, type HalfFlash } from '@/domain/scoring/tapFlash';
 import type { PadActions, PadLineWords } from '@/hooks/padScreenModel';
 import { useT } from '@/hooks/useLanguage';
 import { usePadText } from '@/hooks/usePadText';
+import { useUndoCooldown, type UndoCooldown } from '@/hooks/useUndoCooldown';
 import { useBackLabel } from '@/hooks/useScoringOrigin';
 import type { MessageKey } from '@/i18n/messages';
 import { Button } from '@/ui/components/Button';
@@ -75,6 +76,11 @@ type PadContentProps = {
   readonly brightTools?: boolean;
   /** The id of the one tool that is a 3 s hold, not a tap (football's End of period, owner ruling 160); default none. */
   readonly holdTool?: string;
+  /**
+   * The wait after an Undo, from a screen that draws an Undo of its own besides the line's (cricket's key and over-end
+   * sheet), so all of them wait together; default, the pad's own.
+   */
+  readonly undoCooldown?: UndoCooldown;
 };
 
 /**
@@ -99,8 +105,11 @@ export const PadContent = memo(function PadContent({
   scrolls = false,
   brightTools = false,
   holdTool,
+  undoCooldown,
 }: PadContentProps) {
   const { view, line, cardNote, flash, toss, actions } = model;
+  const own = useUndoCooldown();
+  const cooldown = undoCooldown ?? own;
   const known = matchKnown(view.card);
   return (
     <View
@@ -130,6 +139,7 @@ export const PadContent = memo(function PadContent({
         lineUndo={lineUndo}
         brightTools={brightTools}
         holdTool={holdTool}
+        cooldown={cooldown}
       />
     </View>
   );
@@ -353,6 +363,7 @@ const PadControls = memo(function PadControls({
   lineUndo,
   brightTools,
   holdTool,
+  cooldown,
 }: {
   readonly view: PadView<MessageKey>;
   readonly line: PadLineWords;
@@ -361,6 +372,7 @@ const PadControls = memo(function PadControls({
   readonly lineUndo: boolean;
   readonly brightTools: boolean;
   readonly holdTool: string | undefined;
+  readonly cooldown: UndoCooldown;
 }) {
   const { t } = useT();
   const { card } = view;
@@ -377,7 +389,7 @@ const PadControls = memo(function PadControls({
   if (view.start !== null) return null;
   return (
     <>
-      <PadLine view={view} line={line} undo={lineUndo} onUndo={actions.undo} />
+      <PadLine view={view} line={line} undo={lineUndo} onUndo={actions.undo} cooldown={cooldown} />
       <ToolRow
         tools={view.tools}
         onTool={actions.tool}
@@ -398,21 +410,26 @@ const PadLine = memo(function PadLine({
   line,
   undo,
   onUndo,
+  cooldown,
 }: {
   readonly view: PadView<MessageKey>;
   readonly line: PadLineWords;
   readonly undo: boolean;
-  readonly onUndo: () => void;
+  readonly onUndo: () => boolean;
+  readonly cooldown: UndoCooldown;
 }) {
   const { t } = useT();
   const words = line === null ? null : t(line.key);
+  const { run } = cooldown;
+  const press = useCallback(() => run(onUndo), [run, onUndo]);
   return (
     <LastTapLine
       lastTap={view.lastTap}
       refusal={line?.kind === 'refusal' ? words : null}
       note={line?.kind === 'note' ? words : null}
       undoCell={undo && hasUndoCell(view.card)}
-      onUndo={onUndo}
+      wait={cooldown.seconds}
+      onUndo={press}
     />
   );
 });

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MatchEvent } from '@/domain/scoring/scoringMatchState';
 import { startLive, type LiveRunner } from '@/hooks/scoringLive';
+import type { RunnerSnapshot } from '@/hooks/scoringRunner';
 import type { ScoringLink } from '@/services/scoringPort';
 import { FAKE_SCORING_SECRET } from '../../test/fakeScoringLinkPort';
 import { createFakePorts, timerClock, type FakePorts } from '../../test/fakePorts';
@@ -345,5 +346,36 @@ describe('leaving', () => {
     answer();
     await flush();
     expect(fakes.realtime.subscriptions).toHaveLength(0);
+  });
+});
+
+describe('a match whose link moved', () => {
+  it('stops polling and asking for a grant', async () => {
+    const fakes = createFakePorts({ clock: timerClock });
+    vi.spyOn(fakes.scoring, 'realtimeToken').mockResolvedValue(null);
+    let dead: string | null = null;
+    const reads: MatchEvent[] = [];
+    const stop = startLive(fakes.ports, {
+      fixtureId: 'fake-singles',
+      link: () => LINK,
+      dispatch: (event) => {
+        reads.push(event);
+        return null;
+      },
+      snapshot: () =>
+        ({
+          kind: 'ready',
+          state: { closed: dead, sync: { queue: { dead: null } } },
+        }) as unknown as RunnerSnapshot,
+    });
+    await flush();
+    await vi.advanceTimersByTimeAsync(15 * SECOND);
+    expect(reads).toHaveLength(1);
+    dead = 'moved';
+    const asked = vi.mocked(fakes.scoring.realtimeToken).mock.calls.length;
+    await vi.advanceTimersByTimeAsync(600 * SECOND);
+    expect(reads).toHaveLength(1);
+    expect(fakes.scoring.realtimeToken).toHaveBeenCalledTimes(asked);
+    stop();
   });
 });

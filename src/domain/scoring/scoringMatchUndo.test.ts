@@ -33,7 +33,10 @@ import {
 // with a line, and the background sender sends the tap and then the void.
 
 const UNDO = { kind: 'undo', key: 'u1', at: AT } as const;
+/** The match's entrants, stamped on an Undo as on any tap. */
+const SIDES = { home: 'ent-home', away: 'ent-away' };
 const WAITING: QueuedEvent = {
+  sides: SIDES,
   key: 'u1',
   type: 'core.void',
   payload: { event_id: '' },
@@ -146,6 +149,7 @@ describe('the answer to the tap an Undo waits for', () => {
         rulesVersion: 1,
         createdAt: AT,
         attempts: 0,
+        sides: SIDES,
       },
     ]);
     expect(sendsOf(answered.effects)).toEqual([]);
@@ -237,6 +241,7 @@ describe('the answer to the tap an Undo waits for, when the match will not take 
   const droppedIn = (effects: readonly { kind: string }[]) =>
     effects.filter((effect) => effect.kind === 'dropped');
   const PLAIN = {
+    sides: SIDES,
     key: 'u1',
     type: 'core.void',
     payload: { event_id: 'ev-2' },

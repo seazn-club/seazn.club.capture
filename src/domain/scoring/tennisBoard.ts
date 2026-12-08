@@ -83,9 +83,9 @@ function setBoxes(display: TennisDisplay, side: PadSide): readonly PadFinalBox<T
   return [...over, ...underWay(display, side)];
 }
 
-/** The set the organiser ended the match in, when a point was played in it: its games (0 and 0 before a game is won), or the match tie-break's points. */
+/** The set the organiser ended the match in (or a Time did), when a point was played in it: its games (0 and 0 before a game is won), or the match tie-break's points. */
 function underWay(display: TennisDisplay, side: PadSide): readonly PadFinalBox<TennisPadKey>[] {
-  if (display.phase !== 'ended') return [];
+  if (display.phase !== 'ended' && !display.timed) return [];
   if (display.breaker === 'matchTiebreak')
     return display.call.first === '0' && display.call.second === '0'
       ? []
@@ -115,8 +115,12 @@ function totalBox(display: TennisDisplay, side: PadSide): PadFinalBox<TennisPadK
   };
 }
 
-/** The side that won the match on court; none while it is on or once the organiser ended it. */
+/**
+ * The side that won the match on court; none while it is on or once the organiser ended it. A Time's winner is the one
+ * with more games, whatever the sets say; level games are a draw, which nobody won.
+ */
 export function matchWinner(display: TennisDisplay): PadSide | null {
   if (display.phase !== 'decided') return null;
+  if (display.timed) return display.timed.winner;
   return display.setsWon.first > display.setsWon.second ? 'first' : 'second';
 }

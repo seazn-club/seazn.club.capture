@@ -140,7 +140,12 @@ export type AppendBody = {
   readonly idempotency_key: string;
   readonly engine_epoch: number;
   readonly rules_version: number;
+  /** The match's entrants as the tap was made, home then away: the server refuses a tap whose players moved. */
+  readonly sides?: TapSides;
 };
+
+/** The two entrant ids of a match, in the bootstrap's seats. */
+export type TapSides = { readonly home: string; readonly away: string };
 
 export type LinkDeadCode = 'LINK_INVALID' | 'LINK_REVOKED' | 'LINK_EXPIRED';
 

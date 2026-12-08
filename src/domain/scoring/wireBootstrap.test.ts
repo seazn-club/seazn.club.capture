@@ -83,7 +83,7 @@ describe('bootstrapToWire', () => {
       link_id: 'link-phone',
       sport_key: 'badminton',
       rules_version: 1,
-      engine_epoch_required: 2,
+      engine_epoch_required: 3,
       screen: 'pad',
       names: {
         competition: 'Spring Open 2026',

@@ -28,6 +28,7 @@ const COPY: Readonly<
   cancelled: { title: 'scoring.card.viewOnly.title', body: 'scoring.card.cancelled.body' },
   noOpponent: { title: 'scoring.card.viewOnly.title', body: 'scoring.card.noOpponent.body' },
   linkInvalid: { title: 'scoring.card.linkInvalid.title', body: 'scoring.card.linkInvalid.body' },
+  moved: { title: 'scoring.card.moved.title', body: 'scoring.card.moved.body' },
 };
 
 /**
@@ -112,4 +113,5 @@ const EDGE: Readonly<Record<TitledCard['kind'], Edge>> = {
   cancelled: 'quiet',
   noOpponent: 'quiet',
   linkInvalid: 'caution',
+  moved: 'caution',
 };

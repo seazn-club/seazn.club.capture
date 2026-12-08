@@ -31,11 +31,12 @@ export type SyncStatus = 'idle' | 'sending' | 'offline' | 'outdated' | 'dead' | 
 /**
  * Why nothing is sent although the queue is not empty: a fetch the last answer asked for has not merged yet
  * (`ledger`), the rules it asked for have not come (`rules`), the match's status it asked for has not come
- * (`status`), or the ledger or the rules moved and `revalidate` has not run over the queue yet (`revalidate`). A send
- * made before then would be made on a picture the answer just called stale. `onFetchFailed` lets go of the first
- * three, so a read that never lands cannot stop the queue for good.
+ * (`status`), the players changed and the match has not been read again (`players`), or the ledger or the rules moved
+ * and `revalidate` has not run over the queue yet (`revalidate`). A send made before then would be made on a picture
+ * the answer just called stale. `onFetchFailed` lets go of the first three, and `onPlayersUnread` of `players`, so a
+ * read that never lands cannot stop the queue for good.
  */
-export type SyncHold = 'ledger' | 'rules' | 'status' | 'revalidate';
+export type SyncHold = 'ledger' | 'rules' | 'status' | 'players' | 'revalidate';
 
 export type SyncState = {
   /** The server's seq as this phone knows it: the `expected_seq` of the next send. Always the ledger's last seq. */
@@ -226,6 +227,8 @@ export function nextSend(state: SyncState, now: number): AppendBody | null {
     idempotency_key: head.key,
     engine_epoch: state.engineEpoch,
     rules_version: state.rulesVersion,
+    // The players on screen at the tap, never the ones held now. A stored tap with none sends none.
+    ...(head.sides === undefined ? {} : { sides: head.sides }),
   };
 }
 
@@ -551,6 +554,13 @@ function refused(state: SyncState, sent: QueuedEvent, status: number, code: stri
   const dead = closes(status, code, sent.type);
   if (dead !== null) return died(state, sent, dead);
   const freed = landed(state, sent);
+  if (code === PLAYERS_CHANGED) {
+    const reads: SyncEffect[] = [
+      { kind: 'reloadBootstrap' },
+      { kind: 'fetchSince', seq: state.tip },
+    ];
+    return playersChanged({ ...freed, status: resting(freed) }, sent, reads);
+  }
   if (code === ALREADY_DECIDED) {
     const held: SyncState = {
       ...freed,
@@ -564,6 +574,73 @@ function refused(state: SyncState, sent: QueuedEvent, status: number, code: stri
   // The ledger asked for is still out: a revalidation owed waits for it ('ledger' becomes 'revalidate' when it lands).
   const held = owed ? 'ledger' : freed.hold;
   return dropped({ ...freed, status: resting(freed), revalidateOwed: owed }, sent.key, code, held);
+}
+
+/**
+ * The web's word for a match whose players are no longer the ones a tap was made under (409), and for any call on a
+ * match a scoring link has been moved off (a mexicano redraw).
+ */
+export const PLAYERS_CHANGED = 'FIXTURE_PLAYERS_CHANGED';
+
+/**
+ * Whether a queued tap is stale. The refused tap is; so is one made under the same pair as it. A read's 409 names no
+ * tap (`refused` null), so every tap that names a pair is. A tap that names none is never checked by the server and
+ * stays, unless it is the refused one.
+ */
+function isStale(tap: QueuedEvent, refused: QueuedEvent | null): boolean {
+  if (tap.key === refused?.key) return true;
+  if (tap.sides === undefined) return false;
+  if (refused === null) return true;
+  return tap.sides.home === refused.sides?.home && tap.sides.away === refused.sides?.away;
+}
+
+/**
+ * The stale taps leave the queue, each said as refused. An unresolved one may go too (a read's 409): if the server had
+ * taken it already (it replays an accepted key whatever the sides) it is in the ledger, which the next read brings.
+ */
+function withoutStale(state: SyncState, refused: QueuedEvent | null): SyncStep {
+  const stale = state.queue.pending.filter((tap) => isStale(tap, refused));
+  if (stale.length === 0) return step(state, []);
+  const lost = stale.map(({ key }): SyncEffect => ({
+    kind: 'refused',
+    key,
+    code: PLAYERS_CHANGED,
+  }));
+  const next: SyncState = {
+    ...state,
+    decidedProbe: null,
+    revalidateOwed: false,
+    conflictPasses: 0,
+    rulesPasses: 0,
+    queue: { ...state.queue, pending: state.queue.pending.filter((tap) => !stale.includes(tap)) },
+  };
+  return step(next, [...lost, PERSIST]);
+}
+
+/**
+ * The server says the players changed: the stale taps go, and nothing is sent until the match has been read again
+ * (hold `players`), so a tap made meanwhile under the old pair does not go at once.
+ */
+function playersChanged(
+  state: SyncState,
+  refused: QueuedEvent | null,
+  reads: readonly SyncEffect[],
+): SyncStep {
+  const swept = withoutStale(state, refused);
+  const lost = swept.effects.filter((effect) => effect.kind === 'refused');
+  const saved = swept.effects.filter((effect) => effect.kind === 'persist');
+  return step({ ...swept.state, hold: 'players' }, [...lost, ...reads, ...saved]);
+}
+
+/** A bootstrap that names another match: the stale taps go, with nothing to read and nothing to wait for. */
+export const dropStale = (state: SyncState): SyncStep =>
+  withoutStale({ ...state, hold: null, rulesRetryAt: null }, null);
+
+/** The read the `players` hold waits for did not land: let it go after a wait. The next send asks the server again. */
+export function onPlayersUnread(state: SyncState, now: number): SyncStep {
+  if (state.hold !== 'players') return step(state, []);
+  const notBefore = Math.max(state.notBefore, now + FETCH_RETRY_MS);
+  return step({ ...state, hold: null, notBefore }, [{ kind: 'retryIn', ms: FETCH_RETRY_MS }]);
 }
 
 /** A tap leaves the queue refused, said once as not counted; the ledger is fetched again, and the queue saved. */
@@ -610,7 +687,9 @@ function mergedWith(state: SyncState, events: readonly LedgerEvent[]): SyncState
  * each ends in a revalidation.
  */
 function heldAfter(state: SyncState, moved: boolean): SyncHold | null {
-  if (state.hold === 'rules' || state.hold === 'status') return state.hold;
+  if (state.hold === 'rules' || state.hold === 'status' || state.hold === 'players') {
+    return state.hold;
+  }
   // A dead queue is never looked at again: its taps are leftovers, and a revalidation would drop the ones the new events make illegal.
   if (state.queue.dead !== null) return null;
   if (moved || state.revalidateOwed) return 'revalidate';
@@ -635,7 +714,9 @@ export function onRules(state: SyncState, rules: { readonly rulesVersion: number
     ? rules.rulesVersion
     : Math.max(state.rulesVersion, rules.rulesVersion);
   const read = { ...state, rulesVersion, rulesSaid: null, rulesRetryAt: null };
-  if (state.hold === 'ledger' || state.hold === 'status') return { ...read, revalidateOwed: true };
+  if (state.hold === 'ledger' || state.hold === 'status' || state.hold === 'players') {
+    return { ...read, revalidateOwed: true };
+  }
   return { ...read, hold: 'revalidate' };
 }
 
@@ -647,11 +728,8 @@ export function onRules(state: SyncState, rules: { readonly rulesVersion: number
  */
 export function onBootstrapStatus(state: SyncState, status: string): SyncStep {
   const key = state.decidedProbe;
-  const cleared: SyncState = {
-    ...state,
-    decidedProbe: null,
-    hold: state.hold === 'status' ? null : state.hold,
-  };
+  const waited = state.hold === 'status' || state.hold === 'players';
+  const cleared: SyncState = { ...state, decidedProbe: null, hold: waited ? null : state.hold };
   const dead = status === 'finalized' || status === 'cancelled' ? status : null;
   if (dead !== null) {
     if (state.queue.pending.length === 0) return step(cleared, []);
@@ -664,7 +742,7 @@ export function onBootstrapStatus(state: SyncState, status: string): SyncStep {
     const behind = { ...cleared, revalidateOwed: cleared.queue.pending.length > 1 };
     return dropped(behind, held.key, ALREADY_DECIDED, 'ledger');
   }
-  const asked = state.hold === 'status' && cleared.queue.pending.length > 0;
+  const asked = waited && cleared.queue.pending.length > 0;
   return step(asked ? { ...cleared, hold: 'revalidate' } : cleared, []);
 }
 
@@ -725,6 +803,10 @@ export function onReadFailed(state: SyncState, failure: ReadFailure, now: number
     case 'linkDead':
       return closed(state, failure.code);
     case 'refused': {
+      // The ledger is not fetched again: on a link that moved, that read answers the same.
+      if (failure.code === PLAYERS_CHANGED) {
+        return playersChanged(state, null, [{ kind: 'reloadBootstrap' }]);
+      }
       const dead = closes(failure.status, failure.code, null);
       return dead === null ? onFetchFailed(state, now) : closed(state, dead);
     }

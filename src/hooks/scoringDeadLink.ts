@@ -9,8 +9,8 @@ import { forgetScoringLink } from '@/services/scoringLinkStore';
  * the saved match with it when it is this one, so Home has no card for a match that can never be opened again, and
  * the match's empty queue, ledger and boot cache go too (review fix 5). The pad stays on its bad-link card, which it
  * holds in memory. A queue with taps in it keeps the link and the code: the taps are Home's leftover, and the link is
- * how a fresh scan finds them. Only a dead LINK counts: a match that is over or cancelled keeps its link, which a new
- * one would not change.
+ * how a fresh scan finds them. Only a dead LINK counts, or one moved to another match (this match is gone, and Home
+ * must not offer it again): a match that is over or cancelled keeps its link, which a new one would not change.
  * Watches one focused runner; the returned function stops it.
  */
 export function watchDeadLink(ports: Ports, runner: ScoringRunner): () => void {
@@ -19,7 +19,8 @@ export function watchDeadLink(ports: Ports, runner: ScoringRunner): () => void {
     const snapshot = runner.snapshot();
     if (done || snapshot.kind !== 'ready') return;
     const { state } = snapshot;
-    if (!isLinkDead(deadOf(state)) || state.sync.queue.pending.length > 0) return;
+    const dead = deadOf(state);
+    if (!(isLinkDead(dead) || dead === 'moved') || state.sync.queue.pending.length > 0) return;
     done = true;
     forgetDeadMatch(ports, runner.fixtureId).catch(() => {
       ports.logger.warn('scoring.dead-link-forget-refused', {});

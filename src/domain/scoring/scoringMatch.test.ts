@@ -42,7 +42,7 @@ import {
   tapped,
 } from '../../../test/scoringMatchFixtures';
 
-// The match reducer (plan S2-1 Task 9). Every expectation is a literal: the engine's epoch is 2, a rally by the first
+// The match reducer (plan S2-1 Task 9). Every expectation is a literal: the engine's epoch is 3, a rally by the first
 // side is the home entrant's, the first send is at the ledger's last seq. Hooks and files are the runner's, not here.
 
 const RALLY_FIRST = { kind: 'rally', side: 'first' } as const;
@@ -54,8 +54,8 @@ function tappedOnce(from: MatchState = ready(), key = 'k1') {
 }
 
 describe('the engine epoch', () => {
-  it('is the badminton fold epoch this build sends, 2', () => {
-    expect(badmintonSport.epoch).toBe(2);
+  it('is the badminton fold epoch this build sends, 3', () => {
+    expect(badmintonSport.epoch).toBe(3);
   });
 });
 
@@ -111,7 +111,7 @@ describe('opening a match', () => {
 
   it('a queue reopened under a bootstrap that needs a newer app is not sent: the server would only refuse it', () => {
     const queue = [queuedOf('k1', rally('H'))];
-    const state = opened({ ...tapped(queue), bootstrap: { ...SINGLES, epochRequired: 3 } });
+    const state = opened({ ...tapped(queue), bootstrap: { ...SINGLES, epochRequired: 4 } });
     const read = step(state, { kind: 'fetched', events: [] }, NOW);
     expect(sendsOf(read.effects)).toEqual([]);
   });
@@ -126,7 +126,7 @@ describe('opening a match', () => {
       type: 'badminton.rally',
       payload: { wonBy: HOME },
       idempotency_key: 'k1',
-      engine_epoch: 2,
+      engine_epoch: 3,
       rules_version: 1,
     });
   });
@@ -145,6 +145,7 @@ describe('a tap', () => {
         rulesVersion: 1,
         createdAt: AT,
         attempts: 0,
+        sides: { home: 'ent-home', away: 'ent-away' },
       },
     ]);
     expect(sendsOf(first.effects)).toEqual([]);
@@ -198,7 +199,7 @@ describe('a tap', () => {
     ],
     [
       'a server that needs a newer app',
-      () => ready({ bootstrap: { ...SINGLES, epochRequired: 3 } }),
+      () => ready({ bootstrap: { ...SINGLES, epochRequired: 4 } }),
     ],
     [
       'a sport this build does not score',
@@ -508,7 +509,7 @@ describe('the answer to a send', () => {
     const { state, sent } = sentOnce();
     const old = step(
       state,
-      { kind: 'answered', sent, answer: { kind: 'outdated', required: 3 } },
+      { kind: 'answered', sent, answer: { kind: 'outdated', required: 4 } },
       NOW,
     );
     expect(old.state.sync.status).toBe('outdated');
@@ -857,6 +858,7 @@ describe('Undo', () => {
         rulesVersion: 1,
         createdAt: AT,
         attempts: 0,
+        sides: { home: 'ent-home', away: 'ent-away' },
       },
     ]);
     expect(savesOf(result.effects)[0].tap).toBe('u1');

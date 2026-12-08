@@ -1,6 +1,6 @@
 import type { PadSide } from '@/domain/scoring/padView';
 import type { PendingPicks } from '@/domain/scoring/pendingPicks';
-import type { Bootstrap } from '@/domain/scoring/wire';
+import type { Bootstrap, TapSides } from '@/domain/scoring/wire';
 
 /**
  * What a phone holds for a match it is scoring (design §6.3, plan S2-1 Task 5): the taps not yet accepted, which of
@@ -61,6 +61,11 @@ export type QueuedEvent = {
    * as it stands. Absent on every tap of a sport that holds none.
    */
   readonly holdUntil?: number;
+  /**
+   * The entrants the screen showed when the tap was made, sent with it (`AppendBody.sides`). Absent when a seat was empty,
+   * and on a queue file written before it existed: such a tap sends none, never the sides held now.
+   */
+  readonly sides?: TapSides;
 };
 
 /** Whether `tap` is held unsent at `now` (the runner's clock): it has a hold, and the hold has not run out. */
@@ -87,7 +92,9 @@ export type QueueDead =
   | 'gone'
   | 'payment'
   | 'cancelled'
-  | 'carriedForward';
+  | 'carriedForward'
+  /** The scoring link was moved to another match (a mexicano redraw): this one is gone. */
+  | 'moved';
 
 export const QUEUE_DEAD_WORDS: readonly QueueDead[] = [
   'LINK_INVALID',
@@ -99,6 +106,7 @@ export const QUEUE_DEAD_WORDS: readonly QueueDead[] = [
   'payment',
   'cancelled',
   'carriedForward',
+  'moved',
 ];
 
 /**

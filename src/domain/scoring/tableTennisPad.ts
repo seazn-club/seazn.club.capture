@@ -33,6 +33,12 @@ import { sideNames, type SetBasedSide } from '@/domain/scoring/setBasedSides';
 import { cardWord, doneSaid } from '@/domain/scoring/tableTennisHistory';
 import { isCardLevel } from '@/domain/scoring/tableTennisLedgerHistory';
 import { tableTennisRuleRows, type TableTennisRuleKey } from '@/domain/scoring/tableTennisRules';
+import {
+  timeCardOf,
+  type TimeCalledDone,
+  type TimeCalledKey,
+  type TimedEnd,
+} from '@/domain/scoring/timeCalled';
 
 /**
  * Table tennis on the pad: the types (plan S2-2 Task 3) and the view that draws them (Task 5). Whoever keeps the score
@@ -112,13 +118,20 @@ export type TableTennisLastTap =
       readonly person: string;
     }
   | { readonly kind: 'setScore'; readonly first: number; readonly second: number }
+  | TimeCalledDone
   | { readonly kind: 'undone'; readonly tap: TableTennisUndoneTap };
 
 /** What a tap did when it was recorded: the last-tap line's tap, never an Undo (History lists Undo on the tap it took). */
 export type TableTennisDone = Exclude<TableTennisLastTap, { readonly kind: 'undone' }>;
 
-/** A tap Undo took back, as the last-tap line names it: never the start, whose Undo returns to the Start screen. */
-export type TableTennisUndoneTap = Exclude<TableTennisDone, { readonly kind: 'start' }>;
+/**
+ * A tap Undo took back, as the last-tap line names it: never the start, whose Undo returns to the Start screen, nor a
+ * Time, which is the organiser's.
+ */
+export type TableTennisUndoneTap = Exclude<
+  TableTennisDone,
+  { readonly kind: 'start' | 'timeCalled' }
+>;
 
 /** A game over: each side's points when it ended, and the side that won it. */
 export type TableTennisGame = SetBasedGame;
@@ -169,6 +182,8 @@ export type TableTennisDisplay = {
   readonly game: number;
   readonly rules: TableTennisRules;
   readonly phase: TableTennisPhase;
+  /** The Time that ended the match, if one did (`timeCalled`). Optional: a display that names none was not timed. */
+  readonly timed?: TimedEnd | null;
   /**
    * The side due to serve, or null when the ledger does not say: the Start pick was lost (a co-scorer's point landed
    * first), the first game was set whole, or the engine found the ledger contradicts itself. Null draws no plate.
@@ -264,6 +279,7 @@ export type TableTennisPadKey =
   | 'scoring.tabletennis.expedite.body'
   | 'scoring.tabletennis.expedite.start'
   | 'scoring.tabletennis.held'
+  | TimeCalledKey
   | TableTennisRuleKey;
 
 /** Table tennis's pad types: what the match runtime is generic over (`SportTypes`). */
@@ -322,7 +338,10 @@ export function tableTennisPad(
     tools: tools(display),
     card: null,
   };
-  return withCard(view, resultCardOf(display.phase));
+  const card = display.timed
+    ? timeCardOf(display.timed, display.sides)
+    : resultCardOf(display.phase);
+  return withCard(view, card);
 }
 
 /** The match's context and its rules, for MatchCard: the Start screen, the Not started card and the Match details sheet. */

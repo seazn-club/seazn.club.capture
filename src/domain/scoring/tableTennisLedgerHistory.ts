@@ -1,7 +1,12 @@
 import type { EventEnvelope } from '@seazn/engine/core';
 import { tabletennisPadRules } from '@seazn/engine/pad';
 import type { PadSide } from '@/domain/scoring/padView';
-import { field, summaryDone, type EventFacts } from '@/domain/scoring/setBasedLedgerHistory';
+import {
+  field,
+  summaryDone,
+  timeDone,
+  type EventFacts,
+} from '@/domain/scoring/setBasedLedgerHistory';
 import { personName, sideOfEntrant, type SetBasedNames } from '@/domain/scoring/setBasedSides';
 import type { TableTennisDone, TableTennisSanctionLevel } from '@/domain/scoring/tableTennisPad';
 
@@ -40,6 +45,8 @@ export function doneOf(
       return sanctionDone(names, payload);
     case 'tabletennis.game.summary':
       return summaryDone(names, payload);
+    case 'core.time_called':
+      return timeDone(facts);
     default:
       return null;
   }

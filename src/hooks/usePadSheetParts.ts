@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { isBounce } from '@/domain/scoring/bounce';
 import type { PadOutcome } from '@/domain/scoring/padLine';
-import type { PadAsk, PadStateCard } from '@/domain/scoring/padView';
+import { matchKnown, type PadAsk, type PadStateCard } from '@/domain/scoring/padView';
 import { parseWholeNumber } from '@/domain/scoring/wholeNumber';
 import { usePorts } from '@/hooks/usePorts';
 
@@ -41,7 +41,7 @@ export type AskView =
  * moot there (the runner says so).
  */
 const asking = (facts: AskFacts): boolean =>
-  (facts.ask ?? null) !== null && facts.card?.kind !== 'linkInvalid';
+  (facts.ask ?? null) !== null && matchKnown(facts.card ?? null);
 
 /**
  * The question's sheet, or null when none is put. `open` is the kind of the sheet the scorer has open, if any: only

@@ -73,6 +73,8 @@ function entryOf(state: ScoringState): Entry {
       return state.offline
         ? caution('scoring.state.offline.title', 'scoring.state.offline.body')
         : LOADING;
+    case 'moved':
+      return caution('scoring.card.moved.title', 'scoring.card.moved.body', ONLY_DISMISS);
     case 'linkGone':
       return caution('scoring.state.linkGone.title', 'scoring.state.linkGone.body', ONLY_DISMISS);
     case 'unreadable':

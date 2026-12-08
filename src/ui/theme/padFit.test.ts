@@ -402,9 +402,9 @@ describe('the last-tap line', () => {
   // Fifteen since S2-1 Task 7 added the start with no named server ("Match started"); eighteen since Task 9 added three
   // refusals the hook says: the match moved on, this phone could not save the tap, and the save is being retried;
   // nineteen since S2-4 Batch 2 fix round 1 added the scorer's choice that could not be saved; twenty since S2-7 gave
-  // tennis its own Set score refusal (a set, not a game).
-  it('reads twenty sentences in each language (anti-vacuity)', () => {
-    for (const [, dictionary] of LANGUAGES) expect(sentences(dictionary)).toHaveLength(20);
+  // tennis its own Set score refusal (a set, not a game); twenty-one since the players-changed refusal (engine 12).
+  it('reads twenty-one sentences in each language (anti-vacuity)', () => {
+    for (const [, dictionary] of LANGUAGES) expect(sentences(dictionary)).toHaveLength(21);
   });
 
   it('holds every sentence and refusal whole at 360, in four languages', () => {
@@ -1163,6 +1163,26 @@ describe('the recorded result card at 320 and 360 in four languages (owner, 2026
     const closed = chrome + tallest('bodyClosed') * 22;
     expect([open, closed]).toEqual([160, 130]);
   });
+
+  // A match ended on time (engine 12) titles the card with the side and the score. A doubles pair is the longest side:
+  // the title has no line limit, so it must break between words only, and stays within four lines.
+  it.each(LANGUAGES)(
+    '%s: a doubles pair’s Time called title breaks no word and takes at most four lines',
+    (_lang, dictionary: Dictionary) => {
+      const text = dictionary['scoring.time.won'] ?? '';
+      expect(text).toContain('{side}');
+      const title = fill(text, {
+        side: 'Alejandra Fernández / Maximilien Delacroix',
+        score: '24–23',
+      });
+      for (const width of WIDTHS) {
+        expect(linesOf(title, room(width), titleWidth)).toBeLessThanOrEqual(4);
+        for (const word of words(title)) {
+          expect(titleWidth(word)).toBeLessThanOrEqual(room(width));
+        }
+      }
+    },
+  );
 
   // Anti-vacuity: the French sentence the card first had is four lines at 320, which is why it was cut.
   it('would be four lines in French at 320 with its first wording', () => {

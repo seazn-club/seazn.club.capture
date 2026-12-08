@@ -130,8 +130,10 @@ function scorerMayEnd(before: readonly EventEnvelope[], payload: unknown): boole
 function displayOf(folding: SetBasedFolding<BadmintonDone>): BadmintonDisplay {
   const { match, stream, folded, serve, picked } = folding;
   const { state } = folded;
-  const board = boardOf(match.names, state);
-  const phase = phaseOf(state, board.game, lastRallyGame(stream.envelopes, folded.facts, RALLY));
+  const { timed } = folded;
+  const board = boardOf(match.names, state, timed !== null);
+  const rallyGame = lastRallyGame(stream.envelopes, folded.facts, RALLY);
+  const phase = phaseOf(state, board.game, rallyGame, timed !== null);
   const server = serverOf(serve, picked);
   // At 29-29 the next point wins the game whoever takes it: BWF says "29 game point all", so both sides are game point.
   const { calls, fault } = pointCallsFrom(KIT, folding);
@@ -143,6 +145,7 @@ function displayOf(folding: SetBasedFolding<BadmintonDone>): BadmintonDisplay {
     court: server === null ? 'right' : R.serviceCourt(board.points[server]),
     rules: rulesOf(match, board.game),
     phase,
+    ...(timed === null ? {} : { timed }),
     sanctions: sanctionsOf(match.names, state),
     lastTap: lastTapOf(stream.envelopes, folding.recorded, undoneTap),
     undoable: folding.undoable,
@@ -157,9 +160,9 @@ function displayOf(folding: SetBasedFolding<BadmintonDone>): BadmintonDisplay {
  * The game under way and the games over: a game won on a rally boxed with its winner, and the game a disqualification
  * ended (owner ruling 18) boxed DQ at its points then. Once decided, the last game's points stay up.
  */
-function boardOf(names: SetBasedNames, state: SetBasedState): Board {
+function boardOf(names: SetBasedNames, state: SetBasedState, timed: boolean): Board {
   const disqualified = disqualifiedSide(names, state);
-  if (disqualified === null) return setBasedBoard(state);
+  if (disqualified === null) return setBasedBoard(state, timed);
   const open = openGameOf(state);
   const points = open === undefined ? ZERO : pointsOf(open);
   const closed = wonGames(state);
@@ -209,6 +212,7 @@ function awaitingEnding(envelopes: readonly EventEnvelope[], folded: SetBasedFol
 export function undoneTap(did: BadmintonDone): BadmintonUndoneTap | null {
   switch (did.kind) {
     case 'start':
+    case 'timeCalled':
       return null;
     case 'rally':
       return { kind: 'rally', side: did.side };

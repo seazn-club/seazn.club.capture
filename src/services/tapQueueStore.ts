@@ -16,6 +16,7 @@ import {
   readText,
   readWhole,
   type LedgerEvent,
+  type TapSides,
 } from '@/domain/scoring/wire';
 import type { Logger } from '@/services/logger';
 
@@ -559,6 +560,7 @@ function encodeQueue(queue: MatchQueue): string {
         voidsKey,
         base,
         reading,
+        sides,
       }): QueuedEvent => ({
         key,
         type,
@@ -570,6 +572,7 @@ function encodeQueue(queue: MatchQueue): string {
         ...(voidsKey === undefined ? {} : { voidsKey }),
         ...(base === undefined ? {} : { base }),
         ...(reading === undefined ? {} : { reading }),
+        ...(sides === undefined ? {} : { sides: { home: sides.home, away: sides.away } }),
       }),
     ),
     ownEventIds: queue.ownEventIds,
@@ -624,6 +627,7 @@ function readTap(raw: unknown): QueuedEvent | undefined {
   // A score count that is not a whole number reads as absent: the tap is the scorer's, and is kept without it.
   const base = readWhole(raw.base, 0);
   const reading = readReading(raw.reading);
+  const sides = readSides(raw.sides);
   const tap: QueuedEvent = {
     key,
     type,
@@ -634,6 +638,7 @@ function readTap(raw: unknown): QueuedEvent | undefined {
     attempts,
     ...(base === undefined ? {} : { base }),
     ...(reading === undefined ? {} : { reading }),
+    ...(sides === undefined ? {} : { sides }),
   };
   if (!('voidsKey' in raw)) return tap;
   const voidsKey = readText(raw.voidsKey);
@@ -649,6 +654,14 @@ function readReading(raw: unknown): TapReading | undefined {
   const period = readText(raw.period);
   const elapsed = readWhole(raw.elapsed, 0);
   return period === undefined || elapsed === undefined ? undefined : { period, elapsed };
+}
+
+/** A tap's two entrant ids (`QueuedEvent.sides`), both or none: a garbled pair is none, and the tap is kept. */
+function readSides(raw: unknown): TapSides | undefined {
+  if (!isRecord(raw)) return undefined;
+  const home = readText(raw.home);
+  const away = readText(raw.away);
+  return home === undefined || away === undefined ? undefined : { home, away };
 }
 
 /** `null` is alive; a word is why not; anything else is garbled (`undefined`). */

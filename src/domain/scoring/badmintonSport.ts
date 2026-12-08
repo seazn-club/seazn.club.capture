@@ -11,6 +11,7 @@ import {
 import { memoFold } from '@/domain/scoring/scoringMatchFold';
 import type { ScoringSport } from '@/domain/scoring/scoringSport';
 import { resultLineOf } from '@/domain/scoring/setBasedBoard';
+import { scoreText } from '@/domain/scoring/setBasedSides';
 
 /** Badminton's pad types: what the match runtime is generic over (`SportTypes`). */
 export type BadmintonTypes = {
@@ -37,8 +38,12 @@ export const badmintonSport: ScoringSport<BadmintonTypes> = {
   refusalFor: (tap) => (tap.kind === 'setScore' ? 'invalidScore' : 'notNow'),
   notStarted: (display) => display.phase === 'notStarted',
   decided: (display) => display.phase === 'decided',
-  /** Each game over as `first–second`, joined by a comma: a game a disqualification ended is there at its points. */
-  resultLine: (display) => resultLineOf(display.finished),
+  /**
+   * Each game over as `first–second`, joined by a comma: a game a disqualification ended is there at its points. A match
+   * a Time ended is the one score it counted.
+   */
+  resultLine: (display) =>
+    display.timed ? scoreText(display.timed) : resultLineOf(display.finished),
   awaitingEnding: (display) => display.awaitingEnding,
   /** The last tap, unless it is an Undo already; the start is never named (`undoneTap`). */
   undoneOf: (display) => {

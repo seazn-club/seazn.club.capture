@@ -22,7 +22,7 @@ const FRESH: FakeMatchSeed = {
   linkId: 'link-phone',
   cfg: { bestOf: 3, setTo: 21, finalSetTo: 21, winBy: 2, cap: 30 },
   rulesVersion: 2,
-  epochRequired: 2,
+  epochRequired: 3,
   screen: 'pad',
   context: { competition: 'Spring Open 2026', division: null, round: null, match: 'Match 4' },
   sides: {
@@ -52,7 +52,7 @@ const tap = (
   return {
     payload: {},
     idempotency_key: `key-${keys}`,
-    engine_epoch: 2,
+    engine_epoch: 3,
     rules_version: 2,
     ...overrides,
   };
@@ -80,7 +80,7 @@ describe('the fake reads like the server', () => {
         moduleVersion: '1.0.0',
         cfg: FRESH.cfg,
         rulesVersion: 2,
-        epochRequired: 2,
+        epochRequired: 3,
         screen: 'pad',
         viewOnlyReason: null,
         context: FRESH.context,
@@ -407,19 +407,19 @@ describe('append: rules and epoch', () => {
 
   it('an outdated engine: epoch below the floor is outdated with the floor; nothing written', async () => {
     const port = createFakeScoringPort(FRESH);
-    port.setEpochRequired(3);
+    port.setEpochRequired(4);
     expect(await port.append(LINK, 'fixture-1', start())).toEqual({
       kind: 'outdated',
-      required: 3,
+      required: 4,
     });
     expect(await ledgerOf(port)).toEqual([]);
-    expect(await port.bootstrap(LINK)).toMatchObject({ bootstrap: { epochRequired: 3 } });
+    expect(await port.bootstrap(LINK)).toMatchObject({ bootstrap: { epochRequired: 4 } });
   });
 
   it('an epoch at or above the floor is taken', async () => {
     const port = createFakeScoringPort(FRESH);
-    port.setEpochRequired(3);
-    expect(await port.append(LINK, 'fixture-1', { ...start(), engine_epoch: 3 })).toMatchObject({
+    port.setEpochRequired(4);
+    expect(await port.append(LINK, 'fixture-1', { ...start(), engine_epoch: 4 })).toMatchObject({
       kind: 'accepted',
     });
   });
@@ -428,11 +428,11 @@ describe('append: rules and epoch', () => {
     const port = createFakeScoringPort(FRESH);
     const first = start();
     const one = await port.append(LINK, 'fixture-1', first);
-    port.setEpochRequired(3);
+    port.setEpochRequired(4);
     expect(await port.append(LINK, 'fixture-1', first)).toEqual(one);
     const second = rally(1, HOME, { serving: HOME });
     expect(await port.append(LINK, 'fixture-1', second)).toMatchObject({ kind: 'outdated' });
-    port.setEpochRequired(2);
+    port.setEpochRequired(3);
     expect(await port.append(LINK, 'fixture-1', second)).toMatchObject({
       kind: 'accepted',
       seq: 2,

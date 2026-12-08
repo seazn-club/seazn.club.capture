@@ -1,6 +1,7 @@
 import { foldEpochOf } from '@seazn/engine/sport';
 import { memoFold } from '@/domain/scoring/scoringMatchFold';
 import type { ScoringSport } from '@/domain/scoring/scoringSport';
+import { scoreText } from '@/domain/scoring/setBasedSides';
 import { tennisEventFor, tennisPayloadForSend } from '@/domain/scoring/tennisEvents';
 import { foldTennis, undoneTap } from '@/domain/scoring/tennisFold';
 import { tennisPad } from '@/domain/scoring/tennisPad';
@@ -28,8 +29,12 @@ export const tennisSport: ScoringSport<TennisTypes> = {
   notStarted: (display) => display.phase === 'notStarted',
   /** Won on court or ended by the organiser: either way the match is over. */
   decided: (display) => display.phase === 'decided' || display.phase === 'ended',
-  /** Each set as it is written, joined by a space ("7–6(5) 3–6 6–4"; a match tie-break "[10–7]"). */
-  resultLine: (display) => display.finished.map((one) => one.text).join(' '),
+  /**
+   * Each set as it is written, joined by a space ("7–6(5) 3–6 6–4"; a match tie-break "[10–7]"); a match a Time ended,
+   * the games it counted.
+   */
+  resultLine: (display) =>
+    display.timed ? scoreText(display.timed) : display.finished.map((one) => one.text).join(' '),
   awaitingEnding: () => false,
   /** The last tap, unless it is an Undo already; the start is never named (`undoneTap`). */
   undoneOf: (display) => {

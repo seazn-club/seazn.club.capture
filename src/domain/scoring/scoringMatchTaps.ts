@@ -49,7 +49,15 @@ const queuedOf = (
   attempts: 0,
   ...(make.base === undefined ? {} : { base: make.base }),
   ...(make.reading === undefined ? {} : { reading: make.reading }),
+  ...sidesOf(state.bootstrap),
 });
+
+/** The entrants on screen now, home then away, or nothing while a seat has none. */
+function sidesOf(bootstrap: MatchState['bootstrap']): Pick<QueuedEvent, 'sides'> {
+  const home = bootstrap?.sides.home?.entrantId;
+  const away = bootstrap?.sides.away?.entrantId;
+  return home && away ? { sides: { home, away } } : {};
+}
 
 const withTap = <S extends SportTypes>(state: MatchState<S>, tap: QueuedEvent): MatchState<S> => ({
   ...state,

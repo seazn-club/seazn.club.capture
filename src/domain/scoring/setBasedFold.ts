@@ -31,6 +31,7 @@ import {
   type Seats,
   type SetBasedNames,
 } from '@/domain/scoring/setBasedSides';
+import { timedEndOf, type TimedEnd } from '@/domain/scoring/timeCalled';
 import { undoTarget } from '@/domain/scoring/undoTarget';
 import { matchContextOf, type Bootstrap, type BootstrapSide } from '@/domain/scoring/wire';
 
@@ -99,6 +100,9 @@ export type SetBasedStream = {
 export type SetBasedFolded = {
   readonly state: SetBasedState;
   readonly settlement: ReturnType<typeof foldMatchWithStoppage>['settlement'];
+  /** The engine's standing Time, and what it came to: the module's state never sees it. */
+  readonly timeCall: ReturnType<typeof foldMatchWithStoppage>['timeCall'];
+  readonly timed: TimedEnd | null;
   /** What the fold said of each event still standing, by envelope id. */
   readonly facts: ReadonlyMap<string, EventFacts>;
 };
@@ -213,7 +217,13 @@ export function foldOf(
     const folded = foldMatchWithStoppage(events.module, engine.cfg, engine.lineups, envelopes, {
       onFolded: (state, event) => facts.set(event.id, factsOf(events, state, event.type)),
     });
-    return { state: folded.state, settlement: folded.settlement, facts };
+    const { state, settlement, timeCall } = folded;
+    const timed = timedEndOf(events.module, folded);
+    const called = timeCall === null ? undefined : facts.get(timeCall.eventId);
+    if (timeCall !== null && timed !== null && called !== undefined) {
+      facts.set(timeCall.eventId, { ...called, timed });
+    }
+    return { state, settlement, timeCall, timed, facts };
   } catch (error) {
     if (EngineError.is(error)) return null;
     throw error;

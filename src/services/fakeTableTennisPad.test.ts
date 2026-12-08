@@ -22,7 +22,7 @@ const body = (
   expected_seq: number,
   type: string,
   payload: unknown = {},
-  engine_epoch = 2,
+  engine_epoch = 3,
 ): AppendBody => {
   keys += 1;
   return {
@@ -49,7 +49,7 @@ describe('the table tennis seeds', () => {
       bootstrap: {
         fixtureId: 'fake-tt-singles',
         sportKey: 'tabletennis',
-        epochRequired: 2,
+        epochRequired: 3,
         rulesVersion: 0,
         screen: 'pad',
         lastSeq: 0,

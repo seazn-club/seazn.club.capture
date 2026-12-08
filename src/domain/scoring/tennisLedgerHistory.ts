@@ -2,8 +2,9 @@ import type { AwardReason, EventEnvelope } from '@seazn/engine/core';
 import { tennisPadRules } from '@seazn/engine/pad';
 import { isRecord } from '@/domain/credentials/wire';
 import type { PadSide } from '@/domain/scoring/padView';
-import { field } from '@/domain/scoring/setBasedLedgerHistory';
+import { field, timeDone } from '@/domain/scoring/setBasedLedgerHistory';
 import { sideOfEntrant, type SetBasedNames } from '@/domain/scoring/setBasedSides';
+import type { TimedEnd } from '@/domain/scoring/timeCalled';
 import type {
   TennisBreakKind,
   TennisDone,
@@ -38,6 +39,8 @@ export type TennisFacts = {
   readonly server: PadSide | null;
   /** The side that won the game (a set's last game, a tie-break) this event closed, or null: a point, an award, a penalty. */
   readonly closed: PadSide | null;
+  /** On the `core.time_called` that stands: how it ended the match. */
+  readonly timed?: TimedEnd;
 };
 
 /**
@@ -126,6 +129,8 @@ export function tennisDoneOf(
     }
     case 'core.abandon':
       return { kind: 'ending', ending: 'abandoned', side: null };
+    case 'core.time_called':
+      return timeDone(facts);
     default:
       return null;
   }

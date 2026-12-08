@@ -306,7 +306,7 @@ describe('fake scoring server', () => {
       type: 'core.start',
       payload: {},
       idempotency_key: 'k-1',
-      engine_epoch: 2,
+      engine_epoch: 3,
       rules_version: 0,
     });
     const events = await scoring.events(LINK, 'fake-tt-singles', 0);

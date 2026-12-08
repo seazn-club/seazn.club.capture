@@ -25,20 +25,26 @@ ignoredBuiltDependencies:
 
 # Dependabot alerts on transitive packages: each held at or above the patched release
 # within the vulnerable version's own major. Left open on purpose (the fix is a
-# major bump or there is no patch): deepmerge, node-forge, decode-uri-component
-# (0.2 -> 0.5), uuid 7 and 8, zod 3.
+# major bump or there is no patch): deepmerge, decode-uri-component (0.2 -> 0.5),
+# glob 10 and 13, minimatch 9 and 10, tar 7 -> 8 (eas-cli only), uuid 7 and 8, zod 3.
 overrides:
   brace-expansion@1: ^1.1.21
   brace-expansion@2: ^2.1.7
   brace-expansion@5: ^5.0.12
   compression@1: ^1.8.2
+  cross-spawn@7: ^7.1.1
   handlebars@4: ^4.7.10
   joi@17: ^17.13.8
   minimatch@5: ^5.1.9
   moment@2: ^2.31.0
   nanoid@3: ^3.3.12
+  node-forge@1: ^1.4.4
   shell-quote@1: ^1.11.0
   source-map-js@1: ^1.2.2
+  tar@7: ^7.5.24
+  terser@5: ^5.51.3
   undici@8: ^8.12.2
   vite@8: ^8.3.3
+  ws@7: ^7.5.14
+  ws@8: ^8.23.0
   zod@4: ^4.6.6

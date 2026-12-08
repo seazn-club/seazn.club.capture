@@ -41,6 +41,8 @@ export type MatchView<S extends SportTypes = SportTypes> =
   | { readonly kind: 'loading'; readonly offline: boolean }
   /** The link is gone and nothing of the match is known: the bad-link state (the pad's card needs a bootstrap). */
   | { readonly kind: 'linkGone' }
+  /** The link moved to another match and nothing of this one is known: the moved card's words, with no pad. */
+  | { readonly kind: 'moved' }
   /** The match is a sport this build, or this screen, does not score. */
   | { readonly kind: 'unsupportedSport'; readonly sportKey: string }
   /** The ledger is over the read's size cap: the phone cannot know where the match stands. */
@@ -113,9 +115,9 @@ export function viewAs<S extends SportTypes>(
 }
 
 function withoutBootstrap<S extends SportTypes>(state: MatchState<S>): MatchView<S> {
-  return deadOf(state) === null
-    ? { kind: 'loading', offline: state.bootOffline }
-    : { kind: 'linkGone' };
+  const dead = deadOf(state);
+  if (dead === null) return { kind: 'loading', offline: state.bootOffline };
+  return dead === 'moved' ? { kind: 'moved' } : { kind: 'linkGone' };
 }
 
 function padOf<S extends SportTypes>(state: MatchState<S>, fold: Folded<S>): MatchPad<S> {
@@ -233,6 +235,7 @@ function whyClosed(state: MatchState): ViewOnlyWhy | null {
 function cardOf(state: MatchState): PadStateCard | null {
   const dead = deadOf(state);
   const screen = state.bootstrap?.screen ?? '';
+  if (dead === 'moved') return { kind: 'moved' };
   if (dead !== null && !MATCH_CLOSED.has(dead)) return { kind: 'linkInvalid' };
   const why = whyClosed(state);
   if (why !== null) return CARD_OF_WHY[why];
@@ -247,6 +250,8 @@ function cardOf(state: MatchState): PadStateCard | null {
  * A note stands as long as it is true.
  */
 function lineOf<S extends SportTypes>(state: MatchState<S>, fold: Folded<S>): PadLineWords {
+  // The moved card says it all: "check the names" under it would point at a match that is gone.
+  if (deadOf(state) === 'moved') return null;
   if (state.line !== null) return state.line;
   if (state.sync.queue.pending.some((tap) => tap.voidsKey !== undefined)) {
     return noteLine('scoring.pad.undoWaiting');

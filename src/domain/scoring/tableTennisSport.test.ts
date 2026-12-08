@@ -48,9 +48,9 @@ function displayOf(specs: readonly Spec[]) {
 const GAME_TWO_11_9: readonly Spec[] = [...rallies('HA'.repeat(9)), ...rallies('HH')];
 
 describe('tableTennisSport: which sport it is', () => {
-  it('is the bootstrap’s tabletennis, folded at epoch 2 (ruling 53), read from the engine', () => {
+  it('is the bootstrap’s tabletennis, folded at epoch 3 (ruling 53, engine 12.0.0), read from the engine', () => {
     expect(tableTennisSport.key).toBe('tabletennis');
-    expect(tableTennisSport.epoch).toBe(2);
+    expect(tableTennisSport.epoch).toBe(3);
     expect(tableTennisSport.epoch).toBe(foldEpochOf('tabletennis'));
   });
 

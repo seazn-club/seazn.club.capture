@@ -20,6 +20,7 @@ import { tennisCallPlate } from '@/domain/scoring/tennisPointCall';
 import { tennisRuleRows } from '@/domain/scoring/tennisRules';
 import { takesTaps, tennisToolSlots, tennisTools } from '@/domain/scoring/tennisTools';
 import type { TennisDisplay, TennisPadKey, TennisUndoneTap } from '@/domain/scoring/tennisTypes';
+import { timeResultText } from '@/domain/scoring/timeCalled';
 
 /**
  * Tennis on the pad (S2-7 Task 6; spec §5, rulings 219, 222, 223, 225, 228, 230): the view that draws a `TennisDisplay`.
@@ -198,6 +199,7 @@ function cardOf(display: TennisDisplay): PadStateCard<TennisPadKey> | null {
 /** The result in words: how the organiser ended it, or the winner and the sets; none while the match is on. */
 function resultText(display: TennisDisplay): Text | null {
   if (display.phase === 'ended') return endingText(display);
+  if (display.timed) return timeResultText(display.timed, display.sides);
   const winner = matchWinner(display);
   if (winner === null) return null;
   const sets = display.finished.map((one) => one.text).join(' ');

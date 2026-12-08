@@ -332,6 +332,8 @@ export type PadStateCard<K extends string = never> =
   /** A seat with no entrant in a match that is not to be played, a bye (the web's `device.scan.viewOnly.noOpponent`). */
   | { readonly kind: 'noOpponent' }
   | { readonly kind: 'linkInvalid' }
+  /** The link was moved to another match (a mexicano redraw): open it again. */
+  | { readonly kind: 'moved' }
   | { readonly kind: 'updateNeeded'; readonly unsent: number };
 
 /**
@@ -422,7 +424,7 @@ export type PadView<K extends string> = {
 export type CardPlacement = 'instead' | 'withScore' | 'forControls';
 
 export function cardPlacement(card: PadStateCard<string>): CardPlacement {
-  if (card.kind === 'notStarted' || card.kind === 'linkInvalid') return 'instead';
+  if (card.kind === 'notStarted' || !matchKnown(card)) return 'instead';
   return card.kind === 'updateNeeded' ? 'forControls' : 'withScore';
 }
 
@@ -431,7 +433,7 @@ export function cardPlacement(card: PadStateCard<string>): CardPlacement {
  * ruling 21): on the pad and under every card but a dead link's, which names none.
  */
 export function matchKnown(card: PadStateCard<string> | null): boolean {
-  return card?.kind !== 'linkInvalid';
+  return card?.kind !== 'linkInvalid' && card?.kind !== 'moved';
 }
 
 /**
@@ -450,6 +452,7 @@ const SCREEN_RELEASED: ReadonlySet<PadStateCard['kind']> = new Set([
   'cancelled',
   'noOpponent',
   'linkInvalid',
+  'moved',
   'updateNeeded',
 ]);
 

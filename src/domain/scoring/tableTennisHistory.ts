@@ -7,6 +7,7 @@ import type {
   TableTennisPadKey,
   TableTennisSanctionLevel,
 } from '@/domain/scoring/tableTennisPad';
+import { timeCalledSaid } from '@/domain/scoring/timeCalled';
 
 type Text = PadText<TableTennisPadKey>;
 
@@ -71,6 +72,8 @@ export function doneSaid(sides: TableTennisDisplay['sides'], tap: TableTennisDon
       };
     case 'setScore':
       return { key: 'scoring.tabletennis.last.setScore', vars: { score: scoreText(tap) } };
+    case 'timeCalled':
+      return timeCalledSaid(tap);
   }
 }
 

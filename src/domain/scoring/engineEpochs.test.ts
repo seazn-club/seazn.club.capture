@@ -9,12 +9,12 @@ import { tennisSport } from '@/domain/scoring/tennisSport';
 import { volleyballSport } from '@/domain/scoring/volleyballSport';
 
 // Every tap carries its sport's fold epoch, and the server's 426 gate refuses a write below its own (S2 ruling 8). The
-// numbers are literals copied by hand from the engine's `fold-epoch` at the release this build pins (7.0.0), never read
+// numbers are literals copied by hand from the engine's `fold-epoch` at the release this build pins (12.0.0), never read
 // back from the engine: an engine bump that moves an epoch fails here and is read on purpose.
 describe('the engine’s epochs are the ones each sport sends', () => {
-  it('badminton 2, table tennis 2 and chess (boardgame) 5, as at engine 2.0.0', () => {
-    expect(badmintonSport.epoch).toBe(2);
-    expect(tableTennisSport.epoch).toBe(2);
+  it('badminton 3 and table tennis 3 (12.0.0: Time), chess (boardgame) 5', () => {
+    expect(badmintonSport.epoch).toBe(3);
+    expect(tableTennisSport.epoch).toBe(3);
     expect(chessSport.epoch).toBe(5);
   });
 
@@ -34,9 +34,9 @@ describe('the engine’s epochs are the ones each sport sends', () => {
     expect(volleyballSport.epoch).toBe(1);
   });
 
-  // Literal 2, copied by hand from the release (W2e T4 raised it); Task 3's seeds read the engine's own number.
-  it('tennis 4, as at engine 9.0.0 (3 at 8.0.0: the toss; 4: a set summary hands the serve on)', () => {
-    expect(foldEpochOf('tennis')).toBe(4);
-    expect(tennisSport.epoch).toBe(4);
+  // Literal 5, copied by hand from the release; Task 3's seeds read the engine's own number.
+  it('tennis 5, as at engine 12.0.0 (Time; 4: a set summary hands the serve on)', () => {
+    expect(foldEpochOf('tennis')).toBe(5);
+    expect(tennisSport.epoch).toBe(5);
   });
 });

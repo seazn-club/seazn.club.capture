@@ -1,7 +1,12 @@
 import type { EventEnvelope } from '@seazn/engine/core';
 import { SANCTION_LEVELS, type BadmintonDone } from '@/domain/scoring/badmintonPad';
 import type { PadSide } from '@/domain/scoring/padView';
-import { field, summaryDone, type EventFacts } from '@/domain/scoring/setBasedLedgerHistory';
+import {
+  field,
+  summaryDone,
+  timeDone,
+  type EventFacts,
+} from '@/domain/scoring/setBasedLedgerHistory';
 import { personName, sideOfEntrant, type SetBasedNames } from '@/domain/scoring/setBasedSides';
 
 /**
@@ -33,6 +38,8 @@ export function doneOf(
       return summaryDone(names, payload);
     case 'core.forfeit':
       return endingDone(names, payload, facts);
+    case 'core.time_called':
+      return timeDone(facts);
     default:
       return null;
   }

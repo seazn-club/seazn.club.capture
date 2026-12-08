@@ -3,6 +3,7 @@ import type { PadSide } from '@/domain/scoring/padView';
 import type { SetBasedSide } from '@/domain/scoring/setBasedSides';
 import type { TennisCfg } from '@/domain/scoring/tennisEngine';
 import type { TennisCallKey, TennisPointCalls } from '@/domain/scoring/tennisPointCall';
+import type { TimeCalledDone, TimeCalledKey, TimedEnd } from '@/domain/scoring/timeCalled';
 
 /**
  * Tennis's types (S2-7 Task 4; rulings 215-229), volleyball's `volleyballTypes.ts` in a file of its own so the fold, the
@@ -83,6 +84,7 @@ export type TennisLastTap =
       readonly ending: TennisEnding['kind'];
       readonly side: PadSide | null;
     }
+  | TimeCalledDone
   | { readonly kind: 'undone'; readonly tap: TennisUndoneTap };
 
 /** What a tap did when it was recorded: never an Undo. */
@@ -92,7 +94,10 @@ export type TennisDone = Exclude<TennisLastTap, { readonly kind: 'undone' }>;
  * A tap Undo took back, as the last-tap line names it: never the start, whose Undo returns to the Start screen (taking its
  * toss with it), nor the toss itself, and never an ending, which is the organiser's and no phone's Undo takes.
  */
-export type TennisUndoneTap = Exclude<TennisDone, { readonly kind: 'start' | 'toss' | 'ending' }>;
+export type TennisUndoneTap = Exclude<
+  TennisDone,
+  { readonly kind: 'start' | 'toss' | 'ending' | 'timeCalled' }
+>;
 
 /**
  * A set over, as the engine banks it: the games each side won, the tie-break's points when it was a tie-break set, and
@@ -126,6 +131,8 @@ export type TennisDisplay = {
   readonly context: MatchContext;
   readonly cfg: TennisCfg;
   readonly phase: TennisPhase;
+  /** The Time that ended the match, if one did (`timeCalled`): its score is games. Optional: none was not timed. */
+  readonly timed?: TimedEnd | null;
   /** The set under way, or about to start; the last one once the match is decided. */
   readonly set: number;
   /** The games of that set. */
@@ -182,6 +189,7 @@ export type TennisDisplay = {
  * level words, the rules rows and the endings, the violation, award and break steps' (Task 7) and History's words (Task 8).
  */
 export type TennisPadKey =
+  | TimeCalledKey
   | 'scoring.tennis.hint'
   | 'scoring.tennis.start.ask'
   | 'scoring.tennis.setOf'

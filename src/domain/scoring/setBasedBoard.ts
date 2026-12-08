@@ -55,15 +55,18 @@ export function openGameOf(state: SetBasedState): SetState | undefined {
   return last !== undefined && !last.closed ? last : undefined;
 }
 
-/** The game under way and the games over. Once decided, the last game's points stay up. */
-export function boardOf(state: SetBasedState): SetBasedBoard {
+/**
+ * The game under way and the games over. Once decided, the last game's points stay up; `timed` is a match a Time ended,
+ * which the module's state still calls live.
+ */
+export function boardOf(state: SetBasedState, timed = false): SetBasedBoard {
   const closed = wonGames(state);
   const open = openGameOf(state);
   if (open !== undefined) {
     return { points: pointsOf(open), finished: closed, game: state.sets.length };
   }
   const lastWon = closed[closed.length - 1];
-  if (state.phase !== 'live' && lastWon !== undefined) {
+  if ((timed || state.phase !== 'live') && lastWon !== undefined) {
     return { points: lastWon.points, finished: closed, game: closed.length };
   }
   return { points: ZERO, finished: closed, game: closed.length + 1 };
@@ -82,9 +85,14 @@ export function lastRallyGame(
 }
 
 /** A game is under way once a rally of it stands; before that, the match's first or between games. */
-export function phaseOf(state: SetBasedState, game: number, rallyGame: number): SetBasedPhase {
+export function phaseOf(
+  state: SetBasedState,
+  game: number,
+  rallyGame: number,
+  timed = false,
+): SetBasedPhase {
   if (state.phase === 'pre') return 'notStarted';
-  if (state.phase !== 'live') return 'decided';
+  if (timed || state.phase !== 'live') return 'decided';
   if (rallyGame === game) return 'live';
   return game === 1 ? 'pre' : 'betweenGames';
 }

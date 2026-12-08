@@ -32,7 +32,7 @@ export const SINGLES: Bootstrap = {
   moduleVersion: '1.0.0',
   cfg: {},
   rulesVersion: 1,
-  epochRequired: 2,
+  epochRequired: 3,
   screen: 'pad',
   viewOnlyReason: null,
   context: {

@@ -50,6 +50,7 @@ import type {
   TennisTypes,
   TennisUndoneTap,
 } from '@/domain/scoring/tennisTypes';
+import { timedEndOf, type TimedEnd } from '@/domain/scoring/timeCalled';
 import { undoTarget } from '@/domain/scoring/undoTarget';
 import { matchContextOf } from '@/domain/scoring/wire';
 
@@ -88,6 +89,8 @@ type Folded = {
   readonly facts: ReadonlyMap<string, TennisFacts>;
   /** The winner of each game of the set under way, in play order (game number - 1): awarded games count; none after a set score. */
   readonly gameWins: readonly PadSide[];
+  /** How a standing Time ended the match, else null: the kernel's own state still reads live. */
+  readonly timed: TimedEnd | null;
 };
 
 export function foldTennis(input: SportFoldInput): SportFold<TennisTypes> {
@@ -153,7 +156,7 @@ function foldOf(
   let gameWins: readonly PadSide[] = [];
   let ours: { readonly error: unknown } | null = null;
   try {
-    const { state } = foldMatchWithStoppage(tennis, cfg, lineups, envelopes, {
+    const result = foldMatchWithStoppage(tennis, cfg, lineups, envelopes, {
       onFolded: (after, event) => {
         try {
           const now = snapOf(after);
@@ -167,7 +170,13 @@ function foldOf(
         }
       },
     });
-    return { state, facts, gameWins };
+    const { state, timeCall } = result;
+    const timed = timedEndOf(tennis, result);
+    const called = timeCall === null ? undefined : facts.get(timeCall.eventId);
+    if (timeCall !== null && timed !== null && called !== undefined) {
+      facts.set(timeCall.eventId, { ...called, timed });
+    }
+    return { state, facts, gameWins, timed };
   } catch (error) {
     if (ours !== null) throw (ours as { readonly error: unknown }).error;
     return EngineError.is(error) ? `engine:${error.code}` : `damaged:${nameOf(error)}`;
@@ -282,7 +291,15 @@ function prefixFacts(
 
 /** The tap Undo takes back, as the last-tap line names it, or null for the start (whose Undo shows no line) or an ending. */
 export function undoneTap(did: TennisDone): TennisUndoneTap | null {
-  return did.kind === 'start' || did.kind === 'toss' || did.kind === 'ending' ? null : did;
+  switch (did.kind) {
+    case 'start':
+    case 'toss':
+    case 'ending':
+    case 'timeCalled':
+      return null;
+    default:
+      return did;
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -301,13 +318,14 @@ function displayOf(
   match: Match,
   cfg: TennisCfg,
   stream: SetBasedStream,
-  { state, facts, gameWins }: Folded,
+  { state, facts, gameWins, timed }: Folded,
   recorded: ReadonlyMap<string, Recorded>,
   undoable: boolean,
 ): TennisDisplay {
   const ending = endingOf(state, match.names);
-  const phase = phaseOf(state, ending);
-  const decided = phase === 'decided';
+  const phase = phaseOf(state, ending, timed !== null);
+  // Won on its sets: the last set is the one on the board. A Time leaves the set under way there.
+  const decided = phase === 'decided' && timed === null;
   const { calls, fault } = pointCallsFor(match, stream, state);
   const last = state.sets[state.sets.length - 1];
   const set = decided ? state.sets.length : state.sets.length + 1;
@@ -317,6 +335,7 @@ function displayOf(
     context: match.context,
     cfg,
     phase,
+    timed,
     set,
     games: pairOf(decided && last !== undefined ? last : state.games),
     call: callsOf(state),
@@ -450,8 +469,13 @@ export function endingOf(state: Readonly<NestedState>, names: SetBasedNames): Te
   return { kind, side: outcome.loser === null ? null : sideOfEntrant(names, outcome.loser) };
 }
 
-function phaseOf(state: Readonly<NestedState>, ending: TennisEnding | null): TennisPhase {
+function phaseOf(
+  state: Readonly<NestedState>,
+  ending: TennisEnding | null,
+  timed: boolean,
+): TennisPhase {
   if (state.phase === 'pre') return 'notStarted';
+  if (timed) return 'decided';
   if (state.phase === 'live') return 'live';
   return ending === null ? 'decided' : 'ended';
 }

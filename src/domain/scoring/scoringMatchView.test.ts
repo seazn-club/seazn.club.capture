@@ -69,7 +69,7 @@ describe('the states that take the pad’s place', () => {
   it('an app too old, and a match that cannot be folded: the banner’s count of unsent taps', () => {
     const base = opened({
       ...tapped([queuedOf('k1', rally('H')), queuedOf('k2', rally('A'))]),
-      bootstrap: { ...SINGLES, cfg: { bestOf: 'many' }, epochRequired: 3 },
+      bootstrap: { ...SINGLES, cfg: { bestOf: 'many' }, epochRequired: 4 },
     });
     expect(viewOf(base)).toEqual({ kind: 'outdated', unsent: 2 });
   });
@@ -176,7 +176,7 @@ describe('the pad and its card', () => {
 
   it('a queue closed as carried forward is that card on the pad, and outranks the update card', () => {
     const state = ready({
-      bootstrap: { ...SINGLES, epochRequired: 3 },
+      bootstrap: { ...SINGLES, epochRequired: 4 },
       queue: queueOf({ dead: 'carriedForward' }),
     });
     expect(padOf(state).view.card).toEqual({ kind: 'carriedForward' });
@@ -198,7 +198,7 @@ describe('the pad and its card', () => {
   });
 
   it('a server that needs a newer app is the update card with the count of unsent taps, the pad still showing', () => {
-    const state = ready({ bootstrap: { ...SINGLES, epochRequired: 3 } });
+    const state = ready({ bootstrap: { ...SINGLES, epochRequired: 4 } });
     expect(padOf(state).view.card).toEqual({ kind: 'updateNeeded', unsent: 0 });
   });
 
@@ -211,14 +211,14 @@ describe('the pad and its card', () => {
     const send = read.effects.flatMap((effect) => (effect.kind === 'send' ? [effect] : []))[0];
     const old = step(
       read.state,
-      { kind: 'answered', sent: send.sent, answer: { kind: 'outdated', required: 3 } },
+      { kind: 'answered', sent: send.sent, answer: { kind: 'outdated', required: 4 } },
       NOW,
     ).state;
     expect(padOf(old).view.card).toEqual({ kind: 'updateNeeded', unsent: 1 });
   });
 
   it('a card of a dead link outranks the update card, and a closed match outranks it too', () => {
-    const base = { ...SINGLES, epochRequired: 3 };
+    const base = { ...SINGLES, epochRequired: 4 };
     expect(
       padOf(ready({ bootstrap: base, queue: queueOf({ dead: 'LINK_REVOKED' }) })).view.card,
     ).toEqual({ kind: 'linkInvalid' });

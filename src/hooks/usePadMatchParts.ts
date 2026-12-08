@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo } from 'react';
 import type { PadOutcome } from '@/domain/scoring/padLine';
-import type { PadSide, PadView } from '@/domain/scoring/padView';
+import { matchKnown, type PadSide, type PadView } from '@/domain/scoring/padView';
 import type { ScoringRunner } from '@/hooks/scoringRunner';
 import { START_TAP, type Opening } from '@/hooks/usePadTaps';
 
@@ -93,7 +93,7 @@ export function useClosedByDeadLink(
   open: boolean,
   cancel: () => void,
 ): void {
-  const dead = view?.card?.kind === 'linkInvalid';
+  const dead = !matchKnown(view?.card ?? null);
   useEffect(() => {
     if (dead && open) cancel();
   }, [dead, open, cancel]);

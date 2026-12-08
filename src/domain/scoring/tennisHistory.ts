@@ -8,6 +8,7 @@ import type {
   TennisPadKey,
   TennisPerson,
 } from '@/domain/scoring/tennisTypes';
+import { timeCalledSaid } from '@/domain/scoring/timeCalled';
 
 type Text = PadText<TennisPadKey>;
 
@@ -137,6 +138,8 @@ export function doneSaid(sides: TennisDisplay['sides'], tap: TennisDone): Text {
       return breakSaid(tap, tap.side === null ? null : side(tap.side));
     case 'ending':
       return endingSaid(tap.ending, sides, tap.side);
+    case 'timeCalled':
+      return timeCalledSaid(tap);
   }
 }
 

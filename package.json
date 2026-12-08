@@ -32,7 +32,7 @@
     "@expo-google-fonts/geist-mono": "^0.4.3",
     "@expo/metro-runtime": "~58.0.17",
     "@react-native-masked-view/masked-view": "0.3.2",
-    "@seazn/engine": "npm:@seazn-club/seazn-engine@9.0.0",
+    "@seazn/engine": "npm:@seazn-club/seazn-engine@12.0.0",
     "@supabase/realtime-js": "2.118.0",
     "expo": "~58.0.26",
     "expo-brightness": "~58.0.3",

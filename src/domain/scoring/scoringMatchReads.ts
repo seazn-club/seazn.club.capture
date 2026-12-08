@@ -1,9 +1,12 @@
 import {
   closedBy,
+  dropStale,
   onBootstrapStatus,
   onLedger,
+  onPlayersUnread,
   onReadFailed,
   onRules,
+  type SyncState,
 } from '@/domain/scoring/sync';
 import type { Bootstrap, LedgerEvent, ReadFailure, Rules } from '@/domain/scoring/wire';
 import type { SportTypes } from '@/domain/scoring/scoringSport';
@@ -134,6 +137,8 @@ export function onBootstrapRead<S extends SportTypes>(
   state: MatchState<S>,
   read: Bootstrap,
 ): Part<S> {
+  // The link moved to another match (a mexicano redraw): nothing of it is taken, whatever its seq.
+  if (read.fixtureId !== state.sync.queue.fixtureId) return linkMoved(state);
   const held = state.bootstrap;
   if (held !== null && read.lastSeq < held.lastSeq) return part(state);
   const status = onBootstrapStatus(state.sync, read.status);
@@ -154,6 +159,24 @@ export function onBootstrapRead<S extends SportTypes>(
   return withSync(next, { state: sync, effects: status.effects });
 }
 
+/**
+ * The match this one was is gone (the web deletes it when a redraw moves its link): it is closed as `moved`, on a card
+ * of its own, and nothing more is read or sent for it. The stale taps are let go; one that names no players is kept in
+ * the closed queue, since this phone never discards a tap it cannot call stale.
+ */
+function linkMoved<S extends SportTypes>(state: MatchState<S>): Part<S> {
+  const swept = dropStale(state.sync);
+  const { queue } = swept.state;
+  const sync: SyncState =
+    queue.pending.length === 0
+      ? swept.state
+      : { ...swept.state, status: 'dead', queue: { ...queue, dead: 'moved' } };
+  return withSync(
+    { ...state, closed: 'moved', bootOffline: false },
+    { state: sync, effects: swept.effects },
+  );
+}
+
 /** A read that did not come to its data: sync's word on it, and what it says of the link even with nothing queued. */
 export function onFailed<S extends SportTypes>(
   state: MatchState<S>,
@@ -161,9 +184,14 @@ export function onFailed<S extends SportTypes>(
   failure: ReadFailure,
   now: number,
 ): Part<S> {
+  // A moved match answers every late read the same way: nothing more to learn from one.
+  if (state.closed === 'moved') return part(state);
   const closed = closedBy(failure) ?? state.closed;
   const trouble =
     kind === 'bootstrapFailed' && state.bootstrap === null && closedBy(failure) === null;
   const next: MatchState<S> = { ...state, closed, bootOffline: trouble || state.bootOffline };
-  return withSync(next, onReadFailed(state.sync, failure, now));
+  const read = onReadFailed(state.sync, failure, now);
+  if (kind !== 'bootstrapFailed') return withSync(next, read);
+  const unheld = onPlayersUnread(read.state, now);
+  return withSync(next, { state: unheld.state, effects: [...read.effects, ...unheld.effects] });
 }

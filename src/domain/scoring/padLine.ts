@@ -25,6 +25,7 @@ export type PadLineKey =
   | 'scoring.tennis.refusal.invalidScore'
   | 'scoring.refusal.nothingToUndo'
   | 'scoring.refusal.notCounted'
+  | 'scoring.refusal.playersChanged'
   | 'scoring.refusal.notSaved'
   | 'scoring.refusal.savePending'
   | 'scoring.refusal.choiceNotSaved'

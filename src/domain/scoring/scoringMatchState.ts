@@ -321,7 +321,7 @@ export function foldQueue(state: MatchState): readonly QueuedEvent[] {
 
 /** An Undo that waited for its tap's answer, made a plain void of the event the answer names. */
 export function resolved(waiting: QueuedEvent, eventId: string): QueuedEvent {
-  const { key, rulesVersion, createdAt, stampedOn, attempts } = waiting;
+  const { key, rulesVersion, createdAt, stampedOn, attempts, sides } = waiting;
   return {
     key,
     ...undoEventFor(eventId),
@@ -329,6 +329,7 @@ export function resolved(waiting: QueuedEvent, eventId: string): QueuedEvent {
     createdAt,
     ...(stampedOn === undefined ? {} : { stampedOn }),
     attempts,
+    ...(sides === undefined ? {} : { sides }),
   };
 }
 

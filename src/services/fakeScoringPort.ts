@@ -205,6 +205,11 @@ export type FakeServerControls = {
    * dropped is still judged.
    */
   setSide(which: 'home' | 'away', side: BootstrapSide): void;
+  /**
+   * A mexicano redraw deletes this match and moves its link to `fixtureId`: every call on the old match answers 409
+   * `FIXTURE_PLAYERS_CHANGED`, and the bootstrap names the new one. The new match itself is not modelled.
+   */
+  moveLink(fixtureId: string): void;
   /** The next call, of any kind, is the door's 429 and waits this long; the call after it is answered as before. */
   rateLimit(retryAfterMs: number): void;
 };
@@ -218,6 +223,7 @@ const OFFLINE: Failure = { kind: 'offline' };
 const REVOKED: Failure = { kind: 'linkDead', code: 'LINK_REVOKED' };
 const NOT_FOUND: Failure = { kind: 'refused', status: 404, code: 'NOT_FOUND' };
 const CARRIED_FORWARD: Failure = { kind: 'refused', status: 403, code: 'RESULT_CARRIED_FORWARD' };
+const PLAYERS_MOVED: Failure = { kind: 'refused', status: 409, code: 'FIXTURE_PLAYERS_CHANGED' };
 /** `SETTLED_FIXTURE_STATUSES` (web fixture-status.ts): ended, not locked. */
 const SETTLED_OPEN: ReadonlySet<string> = new Set(['decided', 'forfeited', 'abandoned']);
 /** Events are stamped from here, a second apart, so a ledger is the same on every run. */
@@ -251,6 +257,8 @@ type Server = {
   forbidden: string | null;
   carried: boolean;
   limitMs: number | null;
+  /** The match the link was moved to (`moveLink`), else null. */
+  movedTo: string | null;
   /** Where an event's `recordedAt` comes from, in epoch ms; null: a second apart from `FIRST_EVENT_MS`. */
   readonly stamp: (() => number) | null;
 };
@@ -291,6 +299,7 @@ export function createFakeScoringPort(
     forbidden: null,
     carried: false,
     limitMs: null,
+    movedTo: null,
     stamp: options.stamp ?? null,
   };
   for (const event of seed.events) writeOther(server, event.type, event.payload);
@@ -362,6 +371,9 @@ function controls(server: Server): FakeServerControls {
       server.sides = { ...server.sides, [which]: side };
       server.lineups = server.sport.lineupsOf(server.sides);
     },
+    moveLink: (fixtureId) => {
+      server.movedTo = fixtureId;
+    },
     rateLimit: (retryAfterMs) => {
       server.limitMs = retryAfterMs;
     },
@@ -377,6 +389,7 @@ function blocked(server: Server, fixtureId: string | null): Failure | null {
     return { kind: 'rateLimited', retryAfterMs };
   }
   if (server.revoked) return REVOKED;
+  if (server.movedTo !== null && fixtureId === server.seed.fixtureId) return PLAYERS_MOVED;
   return fixtureId !== null && fixtureId !== server.seed.fixtureId ? NOT_FOUND : null;
 }
 
@@ -414,11 +427,19 @@ function locked(server: Server): Failure | null {
 const carriedForward = (server: Server): boolean =>
   server.carried && SETTLED_OPEN.has(statusOf(server));
 
-/** The epoch (the key is not consumed), the rules version (before the seq), then the seq. */
+/** Whether `body` names two entrants that are not the match's, home then away; a body that names none is not checked. */
+function sidesMoved(server: Server, { sides }: AppendBody): boolean {
+  if (sides === undefined) return false;
+  const { home, away } = server.sides;
+  return sides.home !== home.entrantId || sides.away !== away.entrantId;
+}
+
+/** The epoch (the key is not consumed), the sides, the rules version (before the seq), then the seq. */
 function preflight(server: Server, body: AppendBody): Failure | null {
   if (body.engine_epoch < server.epochRequired) {
     return { kind: 'outdated', required: server.epochRequired };
   }
+  if (sidesMoved(server, body)) return PLAYERS_MOVED;
   if (body.rules_version !== server.rulesVersion) {
     return { kind: 'rulesChanged', rulesVersion: server.rulesVersion };
   }
@@ -489,7 +510,7 @@ function bootstrapOf(server: Server): Bootstrap {
   const { seed } = server;
   const tip = server.ledger.length;
   return {
-    fixtureId: seed.fixtureId,
+    fixtureId: server.movedTo ?? seed.fixtureId,
     linkId: seed.linkId,
     sportKey: server.sportKey,
     moduleVersion: '1.0.0',
@@ -589,7 +610,7 @@ export function seedFromPadSample(
     linkId: ids.linkId ?? 'fake-link',
     cfg: badmintonCfg({}),
     rulesVersion: 0,
-    epochRequired: 2,
+    epochRequired: 3,
     screen: 'pad',
     context: sample.context,
     sides: { home: sideOf(sample, 'first'), away: sideOf(sample, 'second') },

@@ -2,6 +2,7 @@ import { foldEpochOf } from '@seazn/engine/sport';
 import { memoFold } from '@/domain/scoring/scoringMatchFold';
 import type { ScoringSport } from '@/domain/scoring/scoringSport';
 import { resultLineOf } from '@/domain/scoring/setBasedBoard';
+import { scoreText } from '@/domain/scoring/setBasedSides';
 import { foldTableTennis, undoneTap } from '@/domain/scoring/tableTennisFold';
 import { tableTennisEventFor, tableTennisPayloadForSend } from '@/domain/scoring/tableTennisEvents';
 import { tableTennisPad, type TableTennisTypes } from '@/domain/scoring/tableTennisPad';
@@ -24,8 +25,9 @@ export const tableTennisSport: ScoringSport<TableTennisTypes> = {
   refusalFor: (tap) => (tap.kind === 'setScore' ? 'invalidScore' : 'notNow'),
   notStarted: (display) => display.phase === 'notStarted',
   decided: (display) => display.phase === 'decided',
-  /** Each game over as `first–second`, joined by a comma ("11–7, 11–9, 0–11"). */
-  resultLine: (display) => resultLineOf(display.finished),
+  /** Each game over as `first–second`, joined by a comma ("11–7, 11–9, 0–11"); a match a Time ended, its one score. */
+  resultLine: (display) =>
+    display.timed ? scoreText(display.timed) : resultLineOf(display.finished),
   /** Table tennis declares no sanction ending: a red card is the umpire's to tap as a point. */
   awaitingEnding: () => false,
   /** The last tap, unless it is an Undo already; the start is never named (`undoneTap`). */

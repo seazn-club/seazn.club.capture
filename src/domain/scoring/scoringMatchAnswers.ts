@@ -1,7 +1,13 @@
-import { refusalLine } from '@/domain/scoring/padLine';
+import { refusalLine, type PadLineKey } from '@/domain/scoring/padLine';
 import type { QueuedEvent } from '@/domain/scoring/queue';
 import type { SportTypes } from '@/domain/scoring/scoringSport';
-import { NO_LONGER_LEGAL, type SyncEffect, type SyncState, onAnswer } from '@/domain/scoring/sync';
+import {
+  NO_LONGER_LEGAL,
+  PLAYERS_CHANGED,
+  type SyncEffect,
+  type SyncState,
+  onAnswer,
+} from '@/domain/scoring/sync';
 import { CODE_WORD, type AppendAnswer } from '@/domain/scoring/wire';
 import {
   LOAD_BOOTSTRAP,
@@ -32,7 +38,10 @@ const wordOf = (code: string): string => (CODE_WORD.test(code) ? code : OTHER);
  * the queue without counting: the pad says it once, whatever the number, so the number goes to the record as one
  * `dropped` per word.
  */
-function effectsOf(effects: readonly SyncEffect[]): { effects: MatchEffect[]; refused: boolean } {
+function effectsOf(effects: readonly SyncEffect[]): {
+  effects: MatchEffect[];
+  said: PadLineKey | null;
+} {
   const out: MatchEffect[] = [];
   const dropped = new Map<string, number>();
   for (const effect of effects) {
@@ -45,7 +54,13 @@ function effectsOf(effects: readonly SyncEffect[]): { effects: MatchEffect[]; re
     }
   }
   dropped.forEach((count, code) => out.push({ kind: 'dropped', code, count }));
-  return { effects: out, refused: dropped.size > 0 };
+  return { effects: out, said: saidOf(dropped) };
+}
+
+/** What the line says of the taps a step refused, by their words: the players moved, or the match did. None, nothing. */
+function saidOf(dropped: ReadonlyMap<string, number>): PadLineKey | null {
+  if (dropped.has(PLAYERS_CHANGED)) return 'scoring.refusal.playersChanged';
+  return dropped.size > 0 ? 'scoring.refusal.notCounted' : null;
 }
 
 /** The state after sync moved, and what it asked for; a tap that left the queue refused is said, once, on the line. */
@@ -54,7 +69,7 @@ export function withSync<S extends SportTypes>(
   step: { state: SyncState; effects: readonly SyncEffect[] },
 ): Part<S> {
   const mapped = effectsOf(step.effects);
-  const line = mapped.refused ? refusalLine('scoring.refusal.notCounted') : state.line;
+  const line = mapped.said === null ? state.line : refusalLine(mapped.said);
   return part({ ...state, sync: step.state, line }, mapped.effects);
 }
 

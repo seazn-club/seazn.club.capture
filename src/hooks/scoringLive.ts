@@ -1,4 +1,5 @@
 import { POLL_MS, resubscribeWaitMs } from '@/domain/scoring/liveBackoff';
+import { deadOf } from '@/domain/scoring/scoringMatchState';
 import type { ScoringRunner } from '@/hooks/scoringRunner';
 import type { Ports } from '@/hooks/usePorts';
 
@@ -12,11 +13,18 @@ import type { Ports } from '@/hooks/usePorts';
  *   after a wait that grows to five minutes (`resubscribeWaitMs`), so a grant refused every time cannot loop hot.
  * - A channel that comes back by itself (`onUp`) cancels the wait and the polling, and its failures are forgotten.
  * - In the background it is closed and nothing polls; the return joins again. Stopped, nothing it started runs again.
+ * - A match whose link moved is gone: at the next poll or join it closes, and nothing polls or joins for it again.
  *
  * Only a focused runner has one. A headless sender never calls this: a second subscription would close the first.
  */
 export type LivePorts = Pick<Ports, 'scoring' | 'realtime' | 'foreground'>;
-export type LiveRunner = Pick<ScoringRunner, 'fixtureId' | 'link' | 'dispatch'>;
+export type LiveRunner = Pick<ScoringRunner, 'fixtureId' | 'link' | 'dispatch'> &
+  Partial<Pick<ScoringRunner, 'snapshot'>>;
+
+function hasMoved(runner: LiveRunner): boolean {
+  const snapshot = runner.snapshot?.();
+  return snapshot?.kind === 'ready' && deadOf(snapshot.state) === 'moved';
+}
 
 function createPoll(read: () => void) {
   let timer: ReturnType<typeof setInterval> | null = null;
@@ -52,7 +60,10 @@ export function startLive(ports: LivePorts, runner: LiveRunner): () => void {
   let round = 0;
   let failures = 0;
   let leave: (() => void) | null = null;
-  const read = (): void => void runner.dispatch({ kind: 'read' });
+  const read = (): void => {
+    if (hasMoved(runner)) return away();
+    runner.dispatch({ kind: 'read' });
+  };
   const poll = createPoll(read);
   const wait = createWait(() => void join());
 
@@ -76,6 +87,7 @@ export function startLive(ports: LivePorts, runner: LiveRunner): () => void {
   const join = async (): Promise<void> => {
     const link = runner.link();
     if (link === null || !ports.foreground.isForeground()) return;
+    if (hasMoved(runner)) return away();
     const mine = (round += 1);
     close();
     const grant = await ports.scoring.realtimeToken(link, runner.fixtureId);
@@ -83,12 +95,12 @@ export function startLive(ports: LivePorts, runner: LiveRunner): () => void {
     if (grant === null) return down();
     leave = ports.realtime.subscribe(grant, { onPing: read, onUp: up, onDown: down });
   };
-  const away = (): void => {
+  function away(): void {
     round += 1;
     close();
     poll.off();
     wait.cancel();
-  };
+  }
 
   const listening = [
     ports.foreground.subscribe(() => void join()),

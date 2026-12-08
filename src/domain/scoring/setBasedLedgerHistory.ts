@@ -3,6 +3,7 @@ import { isRecord } from '@/domain/credentials/wire';
 import type { PadSide } from '@/domain/scoring/padView';
 import type { SetBasedHistoryEntry } from '@/domain/scoring/setBasedHistory';
 import { sideOfEntrant, type SetBasedNames } from '@/domain/scoring/setBasedSides';
+import type { TimeCalledDone, TimedEnd } from '@/domain/scoring/timeCalled';
 
 /**
  * History from the ledger for the set-based sports (design §6.4; plan S2-1 Task 7, lifted for S2-2 Task 3): every
@@ -23,6 +24,8 @@ export type EventFacts = {
   readonly won: 'none' | 'game' | 'match';
   /** The person of the latest sanction standing then, or null: a disqualification's ending names them. */
   readonly sanctionedPerson: string | null;
+  /** On the `core.time_called` that stands: how it ended the match. */
+  readonly timed?: TimedEnd;
 };
 
 /** One event of the match as History reads it: the ledger's in seq order, then this phone's legal queued taps. */
@@ -38,6 +41,10 @@ export type Recorded<D> = { readonly did: D; readonly facts: EventFacts };
 /** A payload's field, or undefined for a payload that is not an object. */
 export const field = (payload: unknown, name: string): unknown =>
   isRecord(payload) ? payload[name] : undefined;
+
+/** What a Time did, from the facts the fold put on it. */
+export const timeDone = (facts: { readonly timed?: TimedEnd }): TimeCalledDone | null =>
+  facts.timed === undefined ? null : { kind: 'timeCalled', ...facts.timed };
 
 /** A set score on the pad: the top side's points first. */
 export type SetScoreDone = {

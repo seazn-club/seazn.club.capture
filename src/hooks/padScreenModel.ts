@@ -64,6 +64,7 @@ export type ScoringMatch<Pad> =
   | Pad
   | { readonly kind: 'loading'; readonly offline: boolean }
   | { readonly kind: 'linkGone' }
+  | { readonly kind: 'moved' }
   | { readonly kind: 'unreadable'; readonly what: 'queue' | 'link' }
   | { readonly kind: 'unsupportedSport'; readonly sportKey: string }
   | { readonly kind: 'tooLarge' }

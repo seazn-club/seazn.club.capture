@@ -128,7 +128,7 @@ const TIEBREAK_EVENT = 'boardgame.tiebreak';
 function foldOf(engine: ChessEngineMatch, envelopes: readonly EventEnvelope[]): ChessFolded | null {
   let decidingId: string | null = null;
   try {
-    const { state, settlement, expunged, levelWithdrawal } = foldMatchWithStoppage(
+    const { state, settlement, expunged, levelWithdrawal, timeCall } = foldMatchWithStoppage(
       boardgame,
       engine.cfg,
       engine.lineups,
@@ -141,7 +141,7 @@ function foldOf(engine: ChessEngineMatch, envelopes: readonly EventEnvelope[]): 
         },
       },
     );
-    return { facts: { state, settlement, expunged, levelWithdrawal }, decidingId };
+    return { facts: { state, settlement, expunged, levelWithdrawal, timeCall }, decidingId };
   } catch (error) {
     if (EngineError.is(error)) return null;
     throw error;

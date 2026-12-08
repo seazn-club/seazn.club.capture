@@ -123,7 +123,7 @@ describe('before the pad', () => {
       ...seed,
       bootstrap: async () => ({
         kind: 'ok' as const,
-        bootstrap: { ...SINGLES, sportKey: 'padel' },
+        bootstrap: { ...SINGLES, fixtureId: FIXTURE, sportKey: 'padel' },
       }),
     };
     const fakes = await rig({ scoring });

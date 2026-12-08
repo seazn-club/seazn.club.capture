@@ -35,6 +35,13 @@ import {
   setBasedTally,
 } from '@/domain/scoring/setBasedPad';
 import { scoreText, sideNames, type SetBasedSide } from '@/domain/scoring/setBasedSides';
+import {
+  timeCalledSaid,
+  timeCardOf,
+  type TimeCalledDone,
+  type TimeCalledKey,
+  type TimedEnd,
+} from '@/domain/scoring/timeCalled';
 
 /** The web's four sanction levels (`sanction.*`), lightest first. */
 export type BadmintonSanctionLevel = 'warning' | 'penalty' | 'expulsion' | 'disqualification';
@@ -86,6 +93,7 @@ export type BadmintonLastTap =
   | ({ readonly kind: 'sanction' } & BadmintonSanction)
   | { readonly kind: 'setScore'; readonly first: number; readonly second: number }
   | { readonly kind: 'ending'; readonly side: PadSide; readonly person: string }
+  | TimeCalledDone
   | { readonly kind: 'undone'; readonly tap: BadmintonUndoneTap };
 
 /** What a tap did when it was recorded: the last-tap line's tap, never an Undo (History lists Undo on the tap it took). */
@@ -132,6 +140,8 @@ export type BadmintonDisplay = {
   /** The match's config: the strip's format and interval, and the Match details' rules table (`badmintonRuleRows`). */
   readonly rules: BadmintonRules;
   readonly phase: BadmintonPhase;
+  /** The Time that ended the match, if one did (`timeCalled`). Optional: a display that names none was not timed. */
+  readonly timed?: TimedEnd | null;
   readonly sanctions: readonly BadmintonSanction[];
   readonly lastTap: BadmintonLastTap | null;
   /** This phone has a tap of its own that Undo can take back (owner, 2026-10-31: one Undo, own taps only). */
@@ -183,6 +193,7 @@ export type BadmintonPadKey =
   | 'scoring.badminton.tool.setScore'
   | BadmintonRuleKey
   | PadCallKey
+  | TimeCalledKey
   | SanctionLevelKey;
 
 export type SanctionLevelKey = `scoring.sanction.${BadmintonSanctionLevel}`;
@@ -235,7 +246,8 @@ export function badmintonPad(
     tools: tools(state),
     card: null,
   };
-  return withCard(view, resultCardOf(state.phase));
+  const card = state.timed ? timeCardOf(state.timed, state.sides) : resultCardOf(state.phase);
+  return withCard(view, card);
 }
 
 /** The tool ids `badmintonPad` gives, read back; anything else is null. */
@@ -448,6 +460,8 @@ export function doneSaid(sides: BadmintonDisplay['sides'], tap: BadmintonDone): 
       return { key: 'scoring.badminton.last.setScore', vars: { score: scoreText(tap) } };
     case 'ending':
       return { key: 'scoring.badminton.last.ending', vars: { person: tap.person } };
+    case 'timeCalled':
+      return timeCalledSaid(tap);
   }
 }
 

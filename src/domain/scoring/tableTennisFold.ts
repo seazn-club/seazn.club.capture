@@ -142,7 +142,9 @@ function uncheckedReturnsWinner(names: SetBasedNames, next: EventEnvelope): 'hom
 function displayOf(folding: SetBasedFolding<TableTennisDone>): TableTennisDisplay {
   const { match, stream, folded } = folding;
   const { state } = folded;
-  const board = boardOf(state);
+  const { timed } = folded;
+  const board = boardOf(state, timed !== null);
+  const rallyGame = lastRallyGame(stream.envelopes, folded.facts, RALLY);
   const { calls, fault } = pointCallsFrom(EVENTS, folding);
   return {
     sides: match.names.sides,
@@ -150,7 +152,8 @@ function displayOf(folding: SetBasedFolding<TableTennisDone>): TableTennisDispla
     ...board,
     ...serveOf(match, folding),
     rules: rulesOf(match),
-    phase: phaseOf(state, board.game, lastRallyGame(stream.envelopes, folded.facts, RALLY)),
+    phase: phaseOf(state, board.game, rallyGame, timed !== null),
+    ...(timed === null ? {} : { timed }),
     expedite: expediteOf(match, state),
     scoreEvents: scoreEventsIn(stream.envelopes),
     deuce: R.deuceNote(state, match.rawCfg) !== null,
@@ -218,7 +221,12 @@ function serveOf(match: SetBasedMatch, folding: SetBasedFolding<TableTennisDone>
     serverPersonId: person.id,
     serveNumber: serveNumberOf(serve, picked),
     serverPicked: picked !== null,
-    anchorNeeded: needsAnchor(serve, folded.state.phase === 'live', picked !== null),
+    // A Time leaves the module's state live, with nobody left to serve.
+    anchorNeeded: needsAnchor(
+      serve,
+      folded.state.phase === 'live' && folded.timed === null,
+      picked !== null,
+    ),
   };
 }
 
@@ -296,5 +304,5 @@ function bothAtFloor(state: SetBasedState): boolean {
 
 /** The tap Undo takes back, as the last-tap line names it, or null for the start (whose Undo shows no line). */
 export function undoneTap(did: TableTennisDone): TableTennisUndoneTap | null {
-  return did.kind === 'start' ? null : did;
+  return did.kind === 'start' || did.kind === 'timeCalled' ? null : did;
 }

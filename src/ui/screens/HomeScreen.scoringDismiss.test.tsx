@@ -117,11 +117,8 @@ describe('Dismiss asks first', () => {
     await waitFor(() => expect(screen.queryByText('Dismiss Match 7?')).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss Match 7' }));
     await asking();
-    let handled = false;
-    act(() => {
-      handled = home.back.press();
-    });
-    expect(handled).toBe(true);
+    // The sheet can be on screen before the effect that listens for Back has run, so wait for Back to be taken.
+    await waitFor(() => expect(home.back.press()).toBe(true));
     await waitFor(() => expect(screen.queryByText('Dismiss Match 7?')).toBeNull());
     expect((await home.tapQueue.load('fx-old'))?.pending).toHaveLength(2);
   });

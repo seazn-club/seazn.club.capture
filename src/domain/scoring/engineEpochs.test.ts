@@ -9,7 +9,7 @@ import { tennisSport } from '@/domain/scoring/tennisSport';
 import { volleyballSport } from '@/domain/scoring/volleyballSport';
 
 // Every tap carries its sport's fold epoch, and the server's 426 gate refuses a write below its own (S2 ruling 8). The
-// numbers are literals copied by hand from the engine's `fold-epoch` at the release this build pins (12.0.0), never read
+// numbers are literals copied by hand from the engine's `fold-epoch` at the release this build pins (12.1.0), never read
 // back from the engine: an engine bump that moves an epoch fails here and is read on purpose.
 describe('the engine’s epochs are the ones each sport sends', () => {
   it('badminton 3 and table tennis 3 (12.0.0: Time), chess (boardgame) 5', () => {

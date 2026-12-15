@@ -72,8 +72,7 @@
             "compileSdkVersion": 37,
             "kotlinVersion": "2.3.0",
             "enableMinifyInReleaseBuilds": true,
-            "enableShrinkResourcesInReleaseBuilds": true,
-            "extraProguardRules": "-dontoptimize"
+            "enableShrinkResourcesInReleaseBuilds": true
           }
         }
       ],

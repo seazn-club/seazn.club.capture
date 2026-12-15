@@ -167,14 +167,16 @@ sets `enableMinifyInReleaseBuilds` and `enableShrinkResourcesInReleaseBuilds`,
 so every release build, the EAS `production` bundle and a local
 `assembleRelease` alike, runs R8 and drops unused resources. Debug builds do
 not. Measured on 2026-11-24 (arm64 release APK, dev twin): 95.7 MB with
-56.6 MB of DEX before, 60.8 MB with 21.9 MB of DEX after. R8 shrinks and
-renames but does not optimise. Through Expo 57 the generated
-`android/app/build.gradle` named `proguard-android.txt`, which says
-`-dontoptimize`; Expo 58's names `proguard-android-optimize.txt`, so
-`app.json`'s `expo-build-properties` adds `extraProguardRules: "-dontoptimize"`
-(written into `android/app/proguard-rules.pro` at prebuild) and the release
-build stays the one reviewed with R8: shrink and rename only. Turning
-optimisation on is a change of its own, checked on a phone. R8 8.12.14 (AGP
+56.6 MB of DEX before, 60.8 MB with 21.9 MB of DEX after. R8 shrinks, renames and
+optimises: the generated `android/app/build.gradle` names
+`proguard-android-optimize.txt` and the app adds no `-dontoptimize`. From
+2026-11-24 to 2026-12-15 `app.json` added it, to keep the build as reviewed
+when R8 was turned on. Play Console then scored 1.0.16 at 0% DEX optimisation
+(under 25% may affect the listing; fix by February 2027), so the line was
+removed. The optimiser can break reflection and JNI with no build error, so a
+release build with it is checked on a phone. A prebuild over an old `android/`
+folder can leave the line in `android/app/proguard-rules.pro`; prebuild with
+`--clean`. R8 8.12.14 (AGP
 8.12, Expo 57) warned "An error occurred when parsing kotlin metadata" for
 classes compiled by Kotlin 2.3 and 2.4 (ours, StreamPack's); the R8 in AGP
 9.2.1 (Expo 58) prints none. Only `kotlin-reflect` reads that metadata: in

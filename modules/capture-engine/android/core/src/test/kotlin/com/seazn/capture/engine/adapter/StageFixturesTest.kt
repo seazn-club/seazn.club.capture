@@ -15,7 +15,7 @@ import kotlin.test.assertNull
  * are the fixtures' own text, written out; stageFixtures.test.ts holds the TS parser to the same four.
  *
  * Plan D1's D-9 read them here, not through Bodies.code, because at web 8afdd8b42 valid-live-stage's RTMPS cred named
- * `live.stg.seazn.club`, a host native refuses (W26). Since web 5a02cc4a5 every fixture names `live.cloudflare.com`,
+ * `live.stg.seaznsports.com`, a host native refuses (W26). Since web 5a02cc4a5 every fixture names `live.cloudflare.com`,
  * so the live fixture also opens through Bodies.code, the reader a real answer goes through (the last test).
  */
 class StageFixturesTest {

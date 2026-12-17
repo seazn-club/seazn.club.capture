@@ -91,13 +91,13 @@ class ScriptedServer {
     when (path) {
       "beat" -> WAITING
       "code" -> session(CODE_URL.matchEntire(url)!!.groupValues[1])
-      "scoring-link" -> JSONObject().put("url", "https://stg.seazn.club/score/$SCORING_SECRET")
+      "scoring-link" -> JSONObject().put("url", "https://stg.seaznsports.com/score/$SCORING_SECRET")
       else -> JSONObject().put("sid", SID)
     }
 
   companion object {
     const val CODE = "h0stcde7k2qa"
-    private const val CODES = "https://stg.seazn.club/api/v1/capture/codes/"
+    private const val CODES = "https://stg.seaznsports.com/api/v1/capture/codes/"
 
     /**
      * The ingest host the server issues creds on, both transports (owner ruling A, 2026-10-05). The server's own

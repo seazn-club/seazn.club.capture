@@ -24,12 +24,12 @@ vi.mock('@/domain/scoring/tennisFold', async (importActual) => {
   };
 });
 
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 
 async function open() {
   const seed = TENNIS_TOUR_SEED;
   const fakes = createFakePorts({ clock: timerClock, scoringSeed: seed });
-  await saveScoringLink(fakes.kv, seed.fixtureId, LINK, 'stg.seazn.club', 'tennis');
+  await saveScoringLink(fakes.kv, seed.fixtureId, LINK, 'stg.seaznsports.com', 'tennis');
   const view = renderHook(() => useTennisMatch(seed.fixtureId), { wrapper: wrapperFor(fakes) });
   await act(async () => {
     for (let i = 0; i < 400; i += 1) await Promise.resolve();

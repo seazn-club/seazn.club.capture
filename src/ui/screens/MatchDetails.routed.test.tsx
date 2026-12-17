@@ -26,7 +26,7 @@ import { RAW } from '../../../test/scoringHomeFixtures';
 // What jsdom cannot see (the look of the rows, how a 30-character name wraps, scrolling under a thumb) is the device
 // check's; the widths are `cricketFit.test.ts`'s arithmetic.
 
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const START = { type: 'core.start', payload: {} } as const;
 const home = (n: number) => playerOf(HOME_ENTRANT, n);
 const away = (n: number) => playerOf(AWAY_ENTRANT, n);

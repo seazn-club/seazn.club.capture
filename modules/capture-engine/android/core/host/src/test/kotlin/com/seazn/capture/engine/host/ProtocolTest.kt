@@ -117,7 +117,7 @@ class ProtocolTest {
     executor.drain()
     await(out) { it.getString("ev") == "scoringLink" && it.getInt("call") == 1 }
     // After it, a line that names the secret under a public url key or inside a message is masked.
-    host.handle("""{"op":"log","level":"info","kind":"probe","fields":{"url":"https://stg.seazn.club/score/$secret","message":"x $secret y"}}""")
+    host.handle("""{"op":"log","level":"info","kind":"probe","fields":{"url":"https://stg.seaznsports.com/score/$secret","message":"x $secret y"}}""")
     executor.drain()
     await(out) { it.getString("ev") == "record" && JSONObject(it.getString("line")).has("url") }
     // A refusal, scripted, then asked again: the sequence, and a second call number.
@@ -128,7 +128,7 @@ class ProtocolTest {
     val all = synchronized(out) { out.toList() }
     val answers = all.map(::JSONObject).filter { it.getString("ev") == "scoringLink" }
     assertEquals(listOf("ok", "replaced"), answers.map { it.getJSONObject("answer").getString("outcome") })
-    assertEquals("https://stg.seazn.club/score/$secret", answers[0].getJSONObject("answer").getString("url"))
+    assertEquals("https://stg.seaznsports.com/score/$secret", answers[0].getJSONObject("answer").getString("url"))
     assertFalse(answers[1].getJSONObject("answer").has("url"))
     val probe = all.map(::JSONObject).filter { it.getString("ev") == "record" }.map { JSONObject(it.getString("line")) }.last { it.has("url") }
     assertEquals("probe", probe.getString("kind"))

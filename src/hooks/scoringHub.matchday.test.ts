@@ -29,8 +29,8 @@ const DAY_SEED = {
     scoring: null,
   }),
 };
-const HOST = 'stg.seazn.club';
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const HOST = 'stg.seaznsports.com';
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 
 beforeEach(() => {
   vi.useFakeTimers();

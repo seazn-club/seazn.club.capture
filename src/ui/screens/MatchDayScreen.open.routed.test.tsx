@@ -168,7 +168,7 @@ describe('opening a match from the list', () => {
     await app.kv.set(
       scoringLinkKey(NOW_ROW.fixtureId),
       JSON.stringify({
-        origin: 'https://stg.seazn.club',
+        origin: 'https://stg.seaznsports.com',
         token: 'dl_madeUpTokenForOpenTests01',
         sportKey: 'badminton',
       }),
@@ -187,7 +187,7 @@ describe('opening a match from the list', () => {
       ok: true,
       value: {
         kind: 'link',
-        url: 'https://stg.seazn.club/score/dl_Fake-Open_0123456789abcdefghijklmnopqrstuvw',
+        url: 'https://stg.seaznsports.com/score/dl_Fake-Open_0123456789abcdefghijklmnopqrstuvw',
         sportKey: 'badminton',
       },
     });
@@ -253,7 +253,7 @@ describe('after a kill, and the app leaving and coming back', () => {
     ...IN_MATCHDAY,
     'matchday.open': JSON.stringify({ fixtureId: NOW_ROW.fixtureId, courtName: 'Court 1' }),
     [scoringLinkKey(NOW_ROW.fixtureId)]: JSON.stringify({
-      origin: 'https://stg.seazn.club',
+      origin: 'https://stg.seaznsports.com',
       token: 'dl_madeUpTokenForOpenTests01',
       sportKey: 'badminton',
     }),

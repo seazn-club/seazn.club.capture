@@ -41,24 +41,26 @@ afterEach(() => vi.useRealTimers());
  */
 describe('which host the composition root’s scoring port trusts', () => {
   it('the build’s own host, and no other', async () => {
-    const { port, asked } = wiring(['stg.seazn.club']);
+    const { port, asked } = wiring(['stg.seaznsports.com']);
     const token = FAKE_SCORING_SECRET;
-    await port.events({ origin: 'https://stg.seazn.club', token }, FIXTURE, 0);
-    await port.events({ origin: 'https://seazn.club', token }, FIXTURE, 0);
-    expect(asked).toEqual([`https://stg.seazn.club/api/v1/fixtures/${FIXTURE}/events?since_seq=0`]);
+    await port.events({ origin: 'https://stg.seaznsports.com', token }, FIXTURE, 0);
+    await port.events({ origin: 'https://seaznsports.com', token }, FIXTURE, 0);
+    expect(asked).toEqual([
+      `https://stg.seaznsports.com/api/v1/fixtures/${FIXTURE}/events?since_seq=0`,
+    ]);
   });
 
   it('the production build’s host is production’s alone', async () => {
-    const { port, asked } = wiring(['seazn.club']);
+    const { port, asked } = wiring(['seaznsports.com']);
     const token = FAKE_SCORING_SECRET;
-    await port.rules({ origin: 'https://stg.seazn.club', token }, FIXTURE);
-    await port.rules({ origin: 'https://seazn.club', token }, FIXTURE);
-    expect(asked).toEqual([`https://seazn.club/api/v1/fixtures/${FIXTURE}/rules`]);
+    await port.rules({ origin: 'https://stg.seaznsports.com', token }, FIXTURE);
+    await port.rules({ origin: 'https://seaznsports.com', token }, FIXTURE);
+    expect(asked).toEqual([`https://seaznsports.com/api/v1/fixtures/${FIXTURE}/rules`]);
   });
 
   it('a build with no host sends nowhere', async () => {
     const { port, asked } = wiring([]);
-    const link = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+    const link = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
     expect(await port.bootstrap(link)).toEqual({ kind: 'offline' });
     expect(asked).toEqual([]);
   });
@@ -73,11 +75,14 @@ describe('which clock the composition root’s scoring port feeds', () => {
   it('the server clock it is given: each answer’s Date header moves its offset', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(Date.UTC(2026, 10, 7, 12, 0, 0));
-    const { port, serverClock } = wiring(['stg.seazn.club'], {
+    const { port, serverClock } = wiring(['stg.seaznsports.com'], {
       Date: 'Sat, 07 Nov 2026 12:01:00 GMT',
     });
     expect(serverClock.offsetMs()).toBe(0);
-    await port.rules({ origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET }, FIXTURE);
+    await port.rules(
+      { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET },
+      FIXTURE,
+    );
     expect(serverClock.offsetMs()).toBe(60_500);
   });
 
@@ -88,11 +93,14 @@ describe('which clock the composition root’s scoring port feeds', () => {
     vi.setSystemTime(Date.UTC(2026, 10, 7, 12, 0, 0));
     const steady = { nowMs: () => Date.UTC(2026, 10, 7, 11, 55, 0) };
     const { port, serverClock } = wiring(
-      ['stg.seazn.club'],
+      ['stg.seaznsports.com'],
       { Date: 'Sat, 07 Nov 2026 12:01:00 GMT' },
       steady,
     );
-    await port.rules({ origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET }, FIXTURE);
+    await port.rules(
+      { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET },
+      FIXTURE,
+    );
     expect(serverClock.offsetMs()).toBe(360_500);
   });
 });

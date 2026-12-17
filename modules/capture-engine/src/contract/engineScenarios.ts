@@ -41,7 +41,7 @@ export type Scenario = {
   run(kit: ScenarioKit): Promise<void>;
 };
 
-const ORIGIN = 'https://stg.seazn.club';
+const ORIGIN = 'https://stg.seaznsports.com';
 
 /** Schema-valid made-up codes (capture-qr.v2), with the D3 URLs a scan builds for them. */
 const pairIntent = (code: string, slot: number, token: string): PairIntent => {

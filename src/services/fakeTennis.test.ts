@@ -9,7 +9,7 @@ import { DOUBLES, SINGLES } from '../../test/tennisLedger';
 // The fake server serves tennis with the real engine (S2-7 Task 3): the team sheet's lineups judge a tap, and a point
 // after a default is refused with the engine's own word.
 
-const LINK: ScoringLink = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const LINK: ScoringLink = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 
 const seedOf = (b: Bootstrap): FakeMatchSeed => {
   if (b.sides.home === null || b.sides.away === null) throw new Error('both sides');

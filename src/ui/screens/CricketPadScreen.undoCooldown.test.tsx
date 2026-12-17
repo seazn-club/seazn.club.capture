@@ -13,7 +13,7 @@ import { RAW } from '../../../test/scoringHomeFixtures';
 // Owner, 2026-12-08: after one Undo, Undo waits 3 s. Cricket has two on one pad, the keys' and the over-end sheet's, and
 // they share the one wait. From the scan, on the fake server with the real runner, queue, sender and fold.
 
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const LIVE = liveCricketSeed();
 
 let elapsed = 0;

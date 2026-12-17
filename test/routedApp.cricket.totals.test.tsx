@@ -21,7 +21,7 @@ afterEach(() => vi.useRealTimers());
 // scorer reads comes from the ledger the seed states and the dictionary, never from the code under test. The thumb on the
 // steppers and the lime of the plate are the device check's.
 
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const NO_AWAY: BootstrapSide = { ...AWAY, lineup: [] };
 
 const seedOf = (

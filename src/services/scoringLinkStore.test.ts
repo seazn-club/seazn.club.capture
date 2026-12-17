@@ -10,11 +10,11 @@ import {
 // A scoring link's token, kept per match in the secure store (design §6.3, plan S2-1 Task 5 and 9). Made-up values.
 const FIXTURE = '6f0c5a52-3d1e-4a0b-8f55-0c2f6d7b9e10';
 const LINK = {
-  origin: 'https://stg.seazn.club',
+  origin: 'https://stg.seaznsports.com',
   token: 'dl_made-up-token-for-this-test-only-0001',
 };
 
-const HOST = 'stg.seazn.club';
+const HOST = 'stg.seaznsports.com';
 /** The sport a link is kept with (2026-11-02): the scan's bootstrap names it, and every runner reads it from here. */
 const SPORT = 'tabletennis';
 
@@ -84,7 +84,7 @@ describe('the scoring link store', () => {
     ['no origin', JSON.stringify({ token: LINK.token })],
     [
       'an origin that is no https origin',
-      JSON.stringify({ origin: 'http://stg.seazn.club', token: LINK.token }),
+      JSON.stringify({ origin: 'http://stg.seaznsports.com', token: LINK.token }),
     ],
     ['a token that is no string', JSON.stringify({ origin: LINK.origin, token: 7 })],
     // A link with no sport was only ever written by builds of the Remote Scoring branch before 2026-11-02 (never merged,
@@ -137,12 +137,12 @@ describe('the scoring link store', () => {
 
   it.each([
     ['another host', 'https://evil.example'],
-    ['a subdomain of the build’s host', 'https://a.stg.seazn.club'],
-    ['a suffix of it', 'https://stg.seazn.club.evil.example'],
-    ['another port', 'https://stg.seazn.club:8443'],
-    ['a path', 'https://stg.seazn.club/x'],
-    ['user information', 'https://stg.seazn.club@evil.example'],
-    ['the production host in a staging build', 'https://seazn.club'],
+    ['a subdomain of the build’s host', 'https://a.stg.seaznsports.com'],
+    ['a suffix of it', 'https://stg.seaznsports.com.evil.example'],
+    ['another port', 'https://stg.seaznsports.com:8443'],
+    ['a path', 'https://stg.seaznsports.com/x'],
+    ['user information', 'https://stg.seaznsports.com@evil.example'],
+    ['the production host in a staging build', 'https://seaznsports.com'],
   ])(
     'reads a link kept for %s as no link: the token goes only to the build’s own host',
     async (_name, origin) => {

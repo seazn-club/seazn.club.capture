@@ -9,8 +9,8 @@ import { wrapperFor } from '../../test/renderWithPorts';
 
 // The background sender's mount (plan S2-1 Task 9): taps left queued are looked for at launch and at every return.
 
-const HOST = 'stg.seazn.club';
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const HOST = 'stg.seaznsports.com';
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 
 async function flush(): Promise<void> {
   for (let i = 0; i < 400; i += 1) await Promise.resolve();

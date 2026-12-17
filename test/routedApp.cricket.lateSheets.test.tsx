@@ -16,7 +16,7 @@ afterEach(() => vi.useRealTimers());
 // both sides' players are entered, no ball has gone: the pad asks for the openers and the first bowler (spec §4.5) and does
 // not stand the keys, every tap of which the engine refuses. The seed is what the phone reads after the sheets are saved.
 
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const SEED: FakeMatchSeed = {
   ...cricketSeed({ events: OPENING.map(({ type, payload }) => ({ type, payload })) }),
   sides: { home: HOME, away: AWAY },

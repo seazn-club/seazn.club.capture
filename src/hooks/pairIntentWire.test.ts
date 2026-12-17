@@ -74,8 +74,8 @@ const INPUTS: Readonly<Record<string, Input>> = {
     answer: waiting(
       'fx42hmnp7k2q',
       'Europe/London',
-      'https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats',
-      'https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start',
+      'https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats',
+      'https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start',
       QF,
     ),
     facts: {
@@ -93,8 +93,8 @@ const INPUTS: Readonly<Record<string, Input>> = {
     answer: waiting(
       '0123456789ab',
       'Europe/Amsterdam',
-      'https://seazn.club/api/v1/capture/codes/0123456789ab/beats',
-      'https://seazn.club/api/v1/capture/codes/0123456789ab/start',
+      'https://seaznsports.com/api/v1/capture/codes/0123456789ab/beats',
+      'https://seaznsports.com/api/v1/capture/codes/0123456789ab/start',
     ),
     facts: {
       language: 'nl',
@@ -113,8 +113,8 @@ const INPUTS: Readonly<Record<string, Input>> = {
     answer: waiting(
       'c2rt4hmnp7kq',
       'Europe/London',
-      'https://stg.seazn.club/api/v1/capture/codes/c2rt4hmnp7kq/beats',
-      'https://stg.seazn.club/api/v1/capture/codes/c2rt4hmnp7kq/start',
+      'https://stg.seaznsports.com/api/v1/capture/codes/c2rt4hmnp7kq/beats',
+      'https://stg.seaznsports.com/api/v1/capture/codes/c2rt4hmnp7kq/start',
       undefined,
       COURT,
     ),

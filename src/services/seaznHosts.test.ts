@@ -3,22 +3,22 @@ import { seaznEnvironment, seaznHosts, seaznOrigin } from '@/services/seaznHosts
 
 describe('seaznHosts', () => {
   it('uses production only when the build says production', () => {
-    expect(seaznHosts('production')).toEqual(['seazn.club']);
+    expect(seaznHosts('production')).toEqual(['seaznsports.com']);
   });
 
   it.each([undefined, '', 'staging', 'PRODUCTION '])('uses staging for %j', (env) => {
-    expect(seaznHosts(env)).toEqual(['stg.seazn.club']);
+    expect(seaznHosts(env)).toEqual(['stg.seaznsports.com']);
   });
 });
 
 describe('seaznOrigin', () => {
   it('asks staging for codes unless explicitly production', () => {
-    expect(seaznOrigin(undefined)).toBe('https://stg.seazn.club');
-    expect(seaznOrigin('production')).toBe('https://seazn.club');
+    expect(seaznOrigin(undefined)).toBe('https://stg.seaznsports.com');
+    expect(seaznOrigin('production')).toBe('https://seaznsports.com');
   });
 
   it.each(['', 'staging', 'PRODUCTION '])('asks staging for %j', (env) => {
-    expect(seaznOrigin(env)).toBe('https://stg.seazn.club');
+    expect(seaznOrigin(env)).toBe('https://stg.seaznsports.com');
   });
 });
 

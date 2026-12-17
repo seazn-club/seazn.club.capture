@@ -9,7 +9,7 @@ import { createFakePorts, timerClock, type FakePorts } from '../../test/fakePort
 // The one owner of a focused match's Realtime channel (plan S2-1 Task 9) over the fake channel and the fake server. The
 // waits are the ones `liveBackoff.ts` pins: 15 s, 30 s, 60 s, 2 min, 5 min; polling is every 15 s.
 
-const LINK: ScoringLink = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const LINK: ScoringLink = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const SECOND = 1_000;
 
 type Rig = {

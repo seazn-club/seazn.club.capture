@@ -37,7 +37,7 @@ afterEach(() => vi.useRealTimers());
 // queue, sender and fold under it. Each test reads what the scorer sees. What jsdom cannot see (the sheets' colours, a
 // press's feedback, a screen reader reading them, the number pad over the Set score fields) is the device check's.
 
-const LINK = { origin: 'https://stg.seazn.club', token: 'dl_madeUpTokenForTableTennis01' };
+const LINK = { origin: 'https://stg.seaznsports.com', token: 'dl_madeUpTokenForTableTennis01' };
 
 /** A phone that scanned `seed`'s match earlier: the code saved, the link kept with the sport the bootstrap named. */
 function inMatch(seed: FakeMatchSeed): Record<string, string> {

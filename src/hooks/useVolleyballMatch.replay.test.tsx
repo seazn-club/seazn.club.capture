@@ -32,8 +32,8 @@ import { wrapperFor } from '../../test/renderWithPorts';
 // the minute they are placed at are made up for the test; no point-by-point record or team sheet was used. The expected
 // values are the published scores and the placements below, never computed by the code under test (AGENTS §10).
 
-const HOST = 'stg.seazn.club';
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const HOST = 'stg.seaznsports.com';
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const REPLAY_TIMEOUT = 180_000;
 
 const flush = () =>

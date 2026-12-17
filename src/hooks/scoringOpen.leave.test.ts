@@ -17,8 +17,8 @@ import { createFakePorts, readRecord, timerClock, type FakePorts } from '../../t
 
 const FIXTURE = SINGLES_SEED.fixtureId;
 const OTHER_COURT = 'fx-other-court';
-const HOST = 'stg.seazn.club';
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const HOST = 'stg.seaznsports.com';
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const AT = '2026-11-03T09:00:00.000Z';
 const HOUR = 3_600_000;
 /** The clock moves on without running the fake engine's every tick in between. */

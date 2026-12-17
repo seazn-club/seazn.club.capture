@@ -15,7 +15,7 @@ export const SAMPLE_CODE = 'fx42hmnp7k2q';
  */
 export function sampleWaiting(
   overrides: Partial<WaitingFields> = {},
-  origin = 'https://stg.seazn.club',
+  origin = 'https://stg.seaznsports.com',
 ): WaitingFields {
   const code = overrides.code ?? SAMPLE_CODE;
   return {
@@ -44,7 +44,7 @@ export type FakeCodePort = CodePort & {
 };
 
 /** The development build's code port too, behind EXPO_PUBLIC_FAKE_CODE. */
-export function createFakeCodePort(origin = 'https://stg.seazn.club'): FakeCodePort {
+export function createFakeCodePort(origin = 'https://stg.seaznsports.com'): FakeCodePort {
   const queue: Answer[] = [];
   const calls: { code: string; slot: number }[] = [];
   let gate: Promise<void> | null = null;

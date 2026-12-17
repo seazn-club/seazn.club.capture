@@ -12,7 +12,7 @@ import {
 import type { ScoringLink } from '@/services/scoringPort';
 import { FAKE_SCORING_SECRET } from '../../test/fakeScoringLinkPort';
 
-const LINK: ScoringLink = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const LINK: ScoringLink = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const HOME = 'ent-home';
 const AWAY = 'ent-away';
 

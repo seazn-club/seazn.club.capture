@@ -21,7 +21,7 @@ import { createRingRecord, parseRecordLine, toRecordLine } from '@/services/sess
 // Made up (AGENTS §13): a token of the QR's shape and a code URL that belong to nothing.
 const TOKEN = 'AAAAAAAAAAAAAAAAAAAAAA';
 const credential: UploadCredential = {
-  codeUrl: 'https://stg.seazn.club/api/v1/capture/codes/abcdefghjkmn',
+  codeUrl: 'https://stg.seaznsports.com/api/v1/capture/codes/abcdefghjkmn',
   token: TOKEN,
   expiresAtMs: null,
 };
@@ -87,7 +87,7 @@ function port(answer: () => Promise<Answer>) {
     upload: createRecordUploadPort({
       fetch,
       logger: createLogger({ record, now: () => 0 }),
-      host: 'stg.seazn.club',
+      host: 'stg.seaznsports.com',
     }),
     sendLines: () => record.lines().filter((l) => l.includes('"kind":"record.send"')),
   };
@@ -112,7 +112,7 @@ describe('Send record to Seazn (R3, R9)', () => {
     expect(p.fetch).toHaveBeenCalledTimes(1);
     const [url, init] = p.fetch.mock.calls[0] ?? [];
     expect(ROUTE).toBe('/api/v1/capture/codes/{code}/records');
-    expect(url).toBe(`https://stg.seazn.club${ROUTE.replace('{code}', 'abcdefghjkmn')}`);
+    expect(url).toBe(`https://stg.seaznsports.com${ROUTE.replace('{code}', 'abcdefghjkmn')}`);
     expect(init).toMatchObject({ method: 'POST', body: `${LINES.join('\n')}\n` });
     expect(init?.headers).toEqual({
       Authorization: `Bearer ${TOKEN}`,
@@ -451,7 +451,7 @@ describe('the upload fails closed (spec §7)', () => {
 // Important 2 of the Batch 6 review: the Bearer goes only to the code's URL on the build's Seazn host, as native holds
 // the same URL (`PairRequest`: "https://<host>/api/v1/capture/codes/<code>"). A stored URL is not trusted.
 describe('the upload goes only to the build’s Seazn host', () => {
-  const refusedFor = async (codeUrl: string, host = 'stg.seazn.club') => {
+  const refusedFor = async (codeUrl: string, host = 'stg.seaznsports.com') => {
     const record = createRingRecord();
     const fetch = vi.fn<PostFetch>(answered(201, { ref: 'R-1' }));
     const upload = createRecordUploadPort({
@@ -472,18 +472,21 @@ describe('the upload goes only to the build’s Seazn host', () => {
       'a foreign host as long as the build’s',
       'https://stg.seazn.evil/api/v1/capture/codes/abcdefghjkmn',
     ],
-    ['plain http', 'http://stg.seazn.club/api/v1/capture/codes/abcdefghjkmn'],
-    ['a lookalike host', 'https://stg.seazn.club.evil.example/api/v1/capture/codes/abcdefghjkmn'],
+    ['plain http', 'http://stg.seaznsports.com/api/v1/capture/codes/abcdefghjkmn'],
+    [
+      'a lookalike host',
+      'https://stg.seaznsports.com.evil.example/api/v1/capture/codes/abcdefghjkmn',
+    ],
     [
       'userinfo before another host',
-      'https://stg.seazn.club@evil.example/api/v1/capture/codes/abcdefghjkmn',
+      'https://stg.seaznsports.com@evil.example/api/v1/capture/codes/abcdefghjkmn',
     ],
-    ['the other environment’s host', 'https://seazn.club/api/v1/capture/codes/abcdefghjkmn'],
-    ['a port', 'https://stg.seazn.club:8443/api/v1/capture/codes/abcdefghjkmn'],
-    ['another path', 'https://stg.seazn.club/api/v1/other/abcdefghjkmn'],
-    ['a path past the code', 'https://stg.seazn.club/api/v1/capture/codes/abcdefghjkmn/x'],
-    ['a code that is not one', 'https://stg.seazn.club/api/v1/capture/codes/..%2F..%2Fother'],
-    ['no code', 'https://stg.seazn.club/api/v1/capture/codes/'],
+    ['the other environment’s host', 'https://seaznsports.com/api/v1/capture/codes/abcdefghjkmn'],
+    ['a port', 'https://stg.seaznsports.com:8443/api/v1/capture/codes/abcdefghjkmn'],
+    ['another path', 'https://stg.seaznsports.com/api/v1/other/abcdefghjkmn'],
+    ['a path past the code', 'https://stg.seaznsports.com/api/v1/capture/codes/abcdefghjkmn/x'],
+    ['a code that is not one', 'https://stg.seaznsports.com/api/v1/capture/codes/..%2F..%2Fother'],
+    ['no code', 'https://stg.seaznsports.com/api/v1/capture/codes/'],
   ])('refuses %s, sending nothing', async (_why, codeUrl) => {
     await refusedFor(codeUrl);
   });

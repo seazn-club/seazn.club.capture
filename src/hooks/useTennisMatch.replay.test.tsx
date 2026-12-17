@@ -34,8 +34,8 @@ import { wrapperFor } from '../../test/renderWithPorts';
 // server are made up or the engine's; no point-by-point record was used. The expected values are the published scores and
 // the rules' own words, never computed by the code under test (AGENTS §10).
 
-const HOST = 'stg.seazn.club';
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const HOST = 'stg.seaznsports.com';
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const REPLAY_TIMEOUT = 180_000;
 
 const flush = () =>

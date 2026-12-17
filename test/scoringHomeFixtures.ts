@@ -8,8 +8,8 @@ import { TEST_NOW, type FakePorts } from './fakePorts';
 
 /** A made-up scoring token: nothing real is ever a fixture (AGENTS: no real codes in tests). */
 export const TOKEN = 'dl_madeUpTokenForHomeTests01';
-export const RAW = `https://stg.seazn.club/score/${TOKEN}`;
-export const LINK: ScoringLink = { origin: 'https://stg.seazn.club', token: TOKEN };
+export const RAW = `https://stg.seaznsports.com/score/${TOKEN}`;
+export const LINK: ScoringLink = { origin: 'https://stg.seaznsports.com', token: TOKEN };
 /** A link as the secure store keeps it: with its match's sport (a link with none reads as no link). */
 export const STORED_LINK = JSON.stringify({ ...LINK, sportKey: 'badminton' });
 

@@ -15,8 +15,8 @@ import { createFakePorts, readRecord, timerClock, type FakePorts } from '../../t
 // off `foreground.returnListeners()`: a focused match is 2, a headless sender 1, a stopped match 0.
 
 const FIXTURE = SINGLES_SEED.fixtureId;
-const HOST = 'stg.seazn.club';
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const HOST = 'stg.seaznsports.com';
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const AT = '2026-11-02T09:00:00.000Z';
 const START: BadmintonTap = { kind: 'start', server: 'first' };
 

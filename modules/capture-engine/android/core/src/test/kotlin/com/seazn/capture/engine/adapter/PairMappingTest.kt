@@ -28,9 +28,9 @@ class PairMappingTest {
     assertEquals(1, request.slot)
     assertEquals(Configs.TOKEN, request.token)
     // Each URL from its own key: three of one host, so only the field says which went where.
-    assertEquals("https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q", request.codeUrl)
-    assertEquals("https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats", request.heartbeatUrl)
-    assertEquals("https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start", request.startUrl)
+    assertEquals("https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q", request.codeUrl)
+    assertEquals("https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats", request.heartbeatUrl)
+    assertEquals("https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start", request.startUrl)
     assertEquals("fr", request.language, "(P3) the notification's language")
     assertEquals(false, request.automatic)
     assertEquals(Claim.NEW, request.claim, "the scan's own word, which no default gives")
@@ -143,7 +143,7 @@ class PairMappingTest {
   @Test
   fun `an empty pair is never thrown, it is refused by name`() {
     val problems = PairMapping.request(mapOf("kind" to "pair")).problems()
-    for (named in listOf("code is blank", "token is blank", "slot is below 0", "codeUrl is not the code's URL on stg.seazn.club")) {
+    for (named in listOf("code is blank", "token is blank", "slot is below 0", "codeUrl is not the code's URL on stg.seaznsports.com")) {
       assertTrue(named in problems, "missing '$named' in $problems")
     }
   }
@@ -157,8 +157,8 @@ class PairMappingTest {
         "slot" to "1",
         "token" to true,
         "codeUrl" to null,
-        "heartbeatUrl" to listOf("https://stg.seazn.club/api/capture/codes/fx42hmnp7k2q/beat"),
-        "startUrl" to mapOf("url" to "https://stg.seazn.club/api/capture/codes/fx42hmnp7k2q/start"),
+        "heartbeatUrl" to listOf("https://stg.seaznsports.com/api/capture/codes/fx42hmnp7k2q/beat"),
+        "startUrl" to mapOf("url" to "https://stg.seaznsports.com/api/capture/codes/fx42hmnp7k2q/start"),
         "language" to 3.0,
         "automatic" to "false",
         "claim" to 1.0,
@@ -171,9 +171,9 @@ class PairMappingTest {
         "code is blank",
         "token is blank",
         "slot is below 0",
-        "codeUrl is not the code's URL on stg.seazn.club",
-        "heartbeatUrl is not on stg.seazn.club",
-        "startUrl is not on stg.seazn.club",
+        "codeUrl is not the code's URL on stg.seaznsports.com",
+        "heartbeatUrl is not on stg.seaznsports.com",
+        "startUrl is not on stg.seaznsports.com",
       )
     for (problem in named) assertTrue(problem in problems, "missing '$problem' in $problems")
     assertEquals("", request.language)
@@ -251,8 +251,8 @@ class PairMappingTest {
 
   @Test
   fun `a production code on a staging build is refused, by host`() {
-    val prod = wire().apply { put("heartbeatUrl", "https://seazn.club/api/capture/codes/fx42hmnp7k2q/beat") }
-    assertTrue("heartbeatUrl is not on stg.seazn.club" in PairMapping.request(prod).problems())
+    val prod = wire().apply { put("heartbeatUrl", "https://seaznsports.com/api/capture/codes/fx42hmnp7k2q/beat") }
+    assertTrue("heartbeatUrl is not on stg.seaznsports.com" in PairMapping.request(prod).problems())
   }
 
   @Test
@@ -260,9 +260,9 @@ class PairMappingTest {
     val prod =
       wire().apply {
         put("environment", "production")
-        put("codeUrl", "https://seazn.club/api/v1/capture/codes/fx42hmnp7k2q")
-        put("heartbeatUrl", "https://seazn.club/api/capture/codes/fx42hmnp7k2q/beat")
-        put("startUrl", "https://seazn.club/api/capture/codes/fx42hmnp7k2q/start")
+        put("codeUrl", "https://seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q")
+        put("heartbeatUrl", "https://seaznsports.com/api/capture/codes/fx42hmnp7k2q/beat")
+        put("startUrl", "https://seaznsports.com/api/capture/codes/fx42hmnp7k2q/start")
       }
     val request = PairMapping.request(prod)
     assertEquals(Environment.PRODUCTION, request.environment)

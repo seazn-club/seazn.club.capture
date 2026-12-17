@@ -15,8 +15,8 @@ vi.mock('expo-linking', () => ({
 
 import { createIncomingLink } from '@/services/incomingLink';
 
-const URL_A = 'https://stg.seazn.club/app/day#md_fake';
-const URL_B = 'https://stg.seazn.club/app/score#dl_fake';
+const URL_A = 'https://stg.seaznsports.com/app/day#md_fake';
+const URL_B = 'https://stg.seaznsports.com/app/score#dl_fake';
 const emit = (url: string) => linking.handlers.forEach((h) => h({ url }));
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 

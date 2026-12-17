@@ -247,7 +247,7 @@ class SessionRecordTest {
       fallback = null,
       holdWindowSeconds = mapOf(Transport.SRT to 183),
       playbackUrl = "https://customer-x.cloudflarestream.com/ffeeddccbbaa99887766554433221100/manifest/video.m3u8",
-      heartbeatUrl = "https://stg.seazn.club/api/capture/heartbeat",
+      heartbeatUrl = "https://stg.seaznsports.com/api/capture/heartbeat",
       appVersion = "1.0.0",
     )
     record.protectConfig(second)
@@ -566,7 +566,7 @@ class SessionRecordTest {
     assertTrue(record.wrote(link(1)).contains(link(1)), "the witness: not masked before it is known")
     record.protectLink(link(1))
     assertFalse(record.wrote(link(1)).contains(link(1)))
-    record.append(0, RecordEntry("probe", listOf("url" to "https://stg.seazn.club/score/${link(1)}")))
+    record.append(0, RecordEntry("probe", listOf("url" to "https://stg.seaznsports.com/score/${link(1)}")))
     assertTrue(record.lastLines().last().contains(""""url":"***""""))
   }
 

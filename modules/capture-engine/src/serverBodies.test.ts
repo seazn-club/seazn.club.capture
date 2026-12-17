@@ -164,9 +164,11 @@ describe('the probe script answers with the web contract shapes', () => {
   it('names the beats and start URLs of its own code, on the D3 path', () => {
     const body = probe.code[0]?.body;
     expect(body?.heartbeatUrl).toBe(
-      `https://stg.seazn.club/api/v1/capture/codes/${body?.code}/beats`,
+      `https://stg.seaznsports.com/api/v1/capture/codes/${body?.code}/beats`,
     );
-    expect(body?.startUrl).toBe(`https://stg.seazn.club/api/v1/capture/codes/${body?.code}/start`);
+    expect(body?.startUrl).toBe(
+      `https://stg.seaznsports.com/api/v1/capture/codes/${body?.code}/start`,
+    );
   });
 
   // The brief's draft bodies, each refused: a check that passes them is no check.

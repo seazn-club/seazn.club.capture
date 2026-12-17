@@ -73,55 +73,55 @@
     {
       "why": "an overlay URL is masked whole under its own name, however clean: it carries a credential from Stage A on",
       "key": "overlayUrl",
-      "value": "https://stg.seazn.club/overlay/fixtures/f1",
+      "value": "https://stg.seaznsports.com/overlay/fixtures/f1",
       "expected": "***"
     },
     {
       "why": "a URL with a query is masked whole",
       "key": "overlayUrl",
-      "value": "https://stg.seazn.club/overlay/fixtures/f1?tok=tok-9f3c2a7e5b1d4680ab",
+      "value": "https://stg.seaznsports.com/overlay/fixtures/f1?tok=tok-9f3c2a7e5b1d4680ab",
       "expected": "***"
     },
     {
       "why": "a URL with a harmless query is masked whole too",
       "key": "url",
-      "value": "https://stg.seazn.club/a?b=c",
+      "value": "https://stg.seaznsports.com/a?b=c",
       "expected": "***"
     },
     {
       "why": "a URL with a token in its path is masked whole",
       "key": "url",
-      "value": "https://stg.seazn.club/tok-9f3c2a7e5b1d4680ab/x",
+      "value": "https://stg.seaznsports.com/tok-9f3c2a7e5b1d4680ab/x",
       "expected": "***"
     },
     {
       "why": "an http URL is masked whole",
       "key": "url",
-      "value": "http://stg.seazn.club/a",
+      "value": "http://stg.seaznsports.com/a",
       "expected": "***"
     },
     {
       "why": "a URL with userinfo is masked whole",
       "key": "url",
-      "value": "https://u:p@stg.seazn.club/a",
+      "value": "https://u:p@stg.seaznsports.com/a",
       "expected": "***"
     },
     {
       "why": "a non-breaking space is not ASCII whitespace, so it does not break a public URL on either side",
       "key": "url",
-      "value": "https://stg.seazn.club/a\u00a0b",
-      "expected": "https://stg.seazn.club/a\u00a0b"
+      "value": "https://stg.seaznsports.com/a\u00a0b",
+      "expected": "https://stg.seaznsports.com/a\u00a0b"
     },
     {
       "why": "a line separator is not ASCII whitespace either (Java's \\v class holds it; JS's \\v does not)",
       "key": "url",
-      "value": "https://stg.seazn.club/a\u2028b",
-      "expected": "https://stg.seazn.club/a\u2028b"
+      "value": "https://stg.seaznsports.com/a\u2028b",
+      "expected": "https://stg.seaznsports.com/a\u2028b"
     },
     {
       "why": "a vertical tab is ASCII whitespace, so a URL holding one is masked whole",
       "key": "url",
-      "value": "https://stg.seazn.club/a\u000bb",
+      "value": "https://stg.seaznsports.com/a\u000bb",
       "expected": "***"
     },
     {
@@ -163,7 +163,7 @@
     {
       "why": "a public URL carrying a secret encoded twice is masked whole",
       "key": "url",
-      "value": "https://stg.seazn.club/pass%252Bphrase%252F6d1e8b0c",
+      "value": "https://stg.seaznsports.com/pass%252Bphrase%252F6d1e8b0c",
       "expected": "***"
     },
     {
@@ -205,37 +205,37 @@
     {
       "why": "a URL with a fragment in its path is masked whole",
       "key": "url",
-      "value": "https://stg.seazn.club/a#f",
+      "value": "https://stg.seaznsports.com/a#f",
       "expected": "***"
     },
     {
       "why": "a URL with a fragment straight after its host is masked whole",
       "key": "url",
-      "value": "https://stg.seazn.club#f",
+      "value": "https://stg.seaznsports.com#f",
       "expected": "***"
     },
     {
       "why": "a public URL with a port passes",
       "key": "url",
-      "value": "https://stg.seazn.club:8443/a",
-      "expected": "https://stg.seazn.club:8443/a"
+      "value": "https://stg.seaznsports.com:8443/a",
+      "expected": "https://stg.seaznsports.com:8443/a"
     },
     {
       "why": "a URL whose port is not a number is masked whole",
       "key": "url",
-      "value": "https://stg.seazn.club:x/a",
+      "value": "https://stg.seaznsports.com:x/a",
       "expected": "***"
     },
     {
       "why": "the scheme passes in any ASCII case",
       "key": "url",
-      "value": "HTTPS://stg.seazn.club/a",
-      "expected": "HTTPS://stg.seazn.club/a"
+      "value": "HTTPS://stg.seaznsports.com/a",
+      "expected": "HTTPS://stg.seaznsports.com/a"
     },
     {
       "why": "a long s is not an s: no Unicode case folding on either side, so this scheme is masked whole",
       "key": "url",
-      "value": "http\u017f://stg.seazn.club/a",
+      "value": "http\u017f://stg.seaznsports.com/a",
       "expected": "***"
     },
     {
@@ -247,8 +247,8 @@
     {
       "why": "text naming the code masks it in place: the code is masked in free text (M3)",
       "key": "message",
-      "value": "GET https://stg.seazn.club/api/capture/codes/fx42hmnp7k2q/beat failed",
-      "expected": "GET https://stg.seazn.club/api/capture/codes/***/beat failed"
+      "value": "GET https://stg.seaznsports.com/api/capture/codes/fx42hmnp7k2q/beat failed",
+      "expected": "GET https://stg.seaznsports.com/api/capture/codes/***/beat failed"
     },
     {
       "why": "text naming the code beside the token masks both in place",
@@ -289,8 +289,8 @@
     {
       "why": "S6: text masks an unheld key= query value in place, the score page's link (the web's $defs.secretS6, Stage A)",
       "key": "message",
-      "value": "score page https://seazn.club/overlay/fixtures/1?host=phone&key=made-up-page-key did not load",
-      "expected": "score page https://seazn.club/overlay/fixtures/1?host=phone&key=*** did not load"
+      "value": "score page https://seaznsports.com/overlay/fixtures/1?host=phone&key=made-up-page-key did not load",
+      "expected": "score page https://seaznsports.com/overlay/fixtures/1?host=phone&key=*** did not load"
     },
     {
       "why": "S6: the name is read in any ASCII case after ? and the value ends at a fragment, which is kept",

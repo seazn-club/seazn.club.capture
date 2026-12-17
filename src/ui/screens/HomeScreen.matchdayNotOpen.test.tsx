@@ -47,7 +47,7 @@ const tileOf = (lang: Lang) => () =>
 const matchDayTile = tileOf('en');
 const liveStreamTile = () => screen.getByRole('button', { name: new RegExp(en['mode.stream']) });
 
-const DAY_CODE = { origin: 'https://stg.seazn.club', token: FIXTURE_DAY_TOKEN };
+const DAY_CODE = { origin: 'https://stg.seaznsports.com', token: FIXTURE_DAY_TOKEN };
 /** Friday 13 November 2026, 00:00 in London (GMT), the fakes' phone zone (13 Nov 2026 is a Friday: checked). */
 const OPENS_AT = new Date('2026-11-13T00:00:00.000Z');
 const SHEET = 'This Match Day code opens Fri 13 Nov at 00:00';

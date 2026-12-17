@@ -11,10 +11,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start"
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start"
       },
       "expected": {
         "code": "fx42hmnp7k2q",
@@ -24,8 +24,8 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": null,
         "stageLabel": null
       }
@@ -41,8 +41,8 @@
         "destinationName": null,
         "overlayUrl": null,
         "pollSeconds": 10,
-        "heartbeatUrl": "https://stg.seazn.club/b",
-        "startUrl": "https://stg.seazn.club/s"
+        "heartbeatUrl": "https://stg.seaznsports.com/b",
+        "startUrl": "https://stg.seaznsports.com/s"
       },
       "expected": {
         "code": "c1c1c1c1c1c1",
@@ -52,8 +52,8 @@
         "autoAllowed": false,
         "destinationName": null,
         "pollSeconds": 10,
-        "heartbeatUrl": "https://stg.seazn.club/b",
-        "startUrl": "https://stg.seazn.club/s",
+        "heartbeatUrl": "https://stg.seaznsports.com/b",
+        "startUrl": "https://stg.seaznsports.com/s",
         "court": null,
         "stageLabel": null
       }
@@ -67,10 +67,10 @@
         "venueTimezone": "Europe/Amsterdam",
         "autoAllowed": true,
         "destinationName": null,
-        "overlayUrl": "https://seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 300,
-        "heartbeatUrl": "https://seazn.club/b",
-        "startUrl": "https://seazn.club/s"
+        "heartbeatUrl": "https://seaznsports.com/b",
+        "startUrl": "https://seaznsports.com/s"
       },
       "expected": {
         "code": "c1c1c1c1c1c1",
@@ -80,8 +80,8 @@
         "autoAllowed": true,
         "destinationName": null,
         "pollSeconds": 300,
-        "heartbeatUrl": "https://seazn.club/b",
-        "startUrl": "https://seazn.club/s",
+        "heartbeatUrl": "https://seaznsports.com/b",
+        "startUrl": "https://seaznsports.com/s",
         "court": null,
         "stageLabel": null
       }
@@ -96,8 +96,8 @@
         "destinationName": null,
         "overlayUrl": null,
         "pollSeconds": 10,
-        "heartbeatUrl": "https://stg.seazn.club/b",
-        "startUrl": "https://stg.seazn.club/s"
+        "heartbeatUrl": "https://stg.seaznsports.com/b",
+        "startUrl": "https://stg.seaznsports.com/s"
       },
       "expected": null
     },
@@ -112,8 +112,8 @@
         "destinationName": null,
         "overlayUrl": null,
         "pollSeconds": 7.5,
-        "heartbeatUrl": "https://stg.seazn.club/b",
-        "startUrl": "https://stg.seazn.club/s"
+        "heartbeatUrl": "https://stg.seaznsports.com/b",
+        "startUrl": "https://stg.seaznsports.com/s"
       },
       "expected": null
     },
@@ -128,8 +128,8 @@
         "destinationName": null,
         "overlayUrl": null,
         "pollSeconds": 10,
-        "heartbeatUrl": "https://stg.seazn.club/b",
-        "startUrl": "https://stg.seazn.club/s"
+        "heartbeatUrl": "https://stg.seaznsports.com/b",
+        "startUrl": "https://stg.seaznsports.com/s"
       },
       "expected": null
     },
@@ -144,8 +144,8 @@
         "destinationName": null,
         "overlayUrl": null,
         "pollSeconds": 10,
-        "heartbeatUrl": "https://stg.seazn.club/b",
-        "startUrl": "https://stg.seazn.club/s"
+        "heartbeatUrl": "https://stg.seaznsports.com/b",
+        "startUrl": "https://stg.seaznsports.com/s"
       },
       "expected": null
     },
@@ -161,8 +161,8 @@
         "destinationName": null,
         "overlayUrl": null,
         "pollSeconds": 10,
-        "heartbeatUrl": "https://stg.seazn.club/b",
-        "startUrl": "https://stg.seazn.club/s"
+        "heartbeatUrl": "https://stg.seaznsports.com/b",
+        "startUrl": "https://stg.seaznsports.com/s"
       },
       "expected": null
     },
@@ -177,8 +177,8 @@
         "destinationName": 7,
         "overlayUrl": null,
         "pollSeconds": 10,
-        "heartbeatUrl": "https://stg.seazn.club/b",
-        "startUrl": "https://stg.seazn.club/s"
+        "heartbeatUrl": "https://stg.seaznsports.com/b",
+        "startUrl": "https://stg.seaznsports.com/s"
       },
       "expected": null
     },
@@ -193,8 +193,8 @@
         "destinationName": null,
         "overlayUrl": false,
         "pollSeconds": 10,
-        "heartbeatUrl": "https://stg.seazn.club/b",
-        "startUrl": "https://stg.seazn.club/s"
+        "heartbeatUrl": "https://stg.seaznsports.com/b",
+        "startUrl": "https://stg.seaznsports.com/s"
       },
       "expected": {
         "code": "c1c1c1c1c1c1",
@@ -203,8 +203,8 @@
         "autoAllowed": true,
         "destinationName": null,
         "pollSeconds": 10,
-        "heartbeatUrl": "https://stg.seazn.club/b",
-        "startUrl": "https://stg.seazn.club/s",
+        "heartbeatUrl": "https://stg.seaznsports.com/b",
+        "startUrl": "https://stg.seaznsports.com/s",
         "scheduledStart": null,
         "court": null,
         "stageLabel": null
@@ -221,8 +221,8 @@
         "destinationName": null,
         "overlayUrl": null,
         "pollSeconds": 10,
-        "heartbeatUrl": "https://stg.seazn.club/b",
-        "startUrl": "https://stg.seazn.club/s"
+        "heartbeatUrl": "https://stg.seaznsports.com/b",
+        "startUrl": "https://stg.seaznsports.com/s"
       },
       "expected": null
     },
@@ -237,8 +237,8 @@
         "destinationName": null,
         "overlayUrl": null,
         "pollSeconds": 10,
-        "heartbeatUrl": "https://stg.seazn.club/b",
-        "startUrl": "https://stg.seazn.club/s"
+        "heartbeatUrl": "https://stg.seaznsports.com/b",
+        "startUrl": "https://stg.seaznsports.com/s"
       },
       "expected": null
     },
@@ -253,8 +253,8 @@
         "destinationName": null,
         "overlayUrl": null,
         "pollSeconds": 10,
-        "heartbeatUrl": "https://stg.seazn.club/b",
-        "startUrl": "https://stg.seazn.club/s"
+        "heartbeatUrl": "https://stg.seaznsports.com/b",
+        "startUrl": "https://stg.seaznsports.com/s"
       },
       "expected": {
         "code": "c1c1c1c1c1c1",
@@ -264,8 +264,8 @@
         "autoAllowed": false,
         "destinationName": null,
         "pollSeconds": 10,
-        "heartbeatUrl": "https://stg.seazn.club/b",
-        "startUrl": "https://stg.seazn.club/s",
+        "heartbeatUrl": "https://stg.seaznsports.com/b",
+        "startUrl": "https://stg.seaznsports.com/s",
         "court": null,
         "stageLabel": null
       }
@@ -281,8 +281,8 @@
         "destinationName": null,
         "overlayUrl": null,
         "pollSeconds": 10,
-        "heartbeatUrl": "https://stg.seazn.club/b",
-        "startUrl": "https://stg.seazn.club/s"
+        "heartbeatUrl": "https://stg.seaznsports.com/b",
+        "startUrl": "https://stg.seaznsports.com/s"
       },
       "expected": null
     },
@@ -297,8 +297,8 @@
         "destinationName": null,
         "overlayUrl": null,
         "pollSeconds": 10,
-        "heartbeatUrl": "https://stg.seazn.club/b",
-        "startUrl": "https://stg.seazn.club/s"
+        "heartbeatUrl": "https://stg.seaznsports.com/b",
+        "startUrl": "https://stg.seaznsports.com/s"
       },
       "expected": null
     },
@@ -313,8 +313,8 @@
         "destinationName": null,
         "overlayUrl": null,
         "pollSeconds": 10,
-        "heartbeatUrl": "https://stg.seazn.club/b",
-        "startUrl": "https://stg.seazn.club/s"
+        "heartbeatUrl": "https://stg.seaznsports.com/b",
+        "startUrl": "https://stg.seaznsports.com/s"
       },
       "expected": {
         "code": "c1c1c1c1c1c1",
@@ -324,8 +324,8 @@
         "autoAllowed": false,
         "destinationName": null,
         "pollSeconds": 10,
-        "heartbeatUrl": "https://stg.seazn.club/b",
-        "startUrl": "https://stg.seazn.club/s",
+        "heartbeatUrl": "https://stg.seaznsports.com/b",
+        "startUrl": "https://stg.seaznsports.com/s",
         "court": null,
         "stageLabel": null
       }
@@ -341,8 +341,8 @@
         "destinationName": null,
         "overlayUrl": null,
         "pollSeconds": 10,
-        "heartbeatUrl": "https://stg.seazn.club/b",
-        "startUrl": "https://stg.seazn.club/s",
+        "heartbeatUrl": "https://stg.seaznsports.com/b",
+        "startUrl": "https://stg.seaznsports.com/s",
         "scheduledStart": 0
       },
       "expected": null
@@ -358,8 +358,8 @@
         "destinationName": "",
         "overlayUrl": null,
         "pollSeconds": 10,
-        "heartbeatUrl": "https://stg.seazn.club/b",
-        "startUrl": "https://stg.seazn.club/s"
+        "heartbeatUrl": "https://stg.seaznsports.com/b",
+        "startUrl": "https://stg.seaznsports.com/s"
       },
       "expected": null
     },
@@ -374,8 +374,8 @@
         "destinationName": "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
         "overlayUrl": null,
         "pollSeconds": 10,
-        "heartbeatUrl": "https://stg.seazn.club/b",
-        "startUrl": "https://stg.seazn.club/s"
+        "heartbeatUrl": "https://stg.seaznsports.com/b",
+        "startUrl": "https://stg.seaznsports.com/s"
       },
       "expected": null
     },
@@ -390,8 +390,8 @@
         "destinationName": "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD…",
         "overlayUrl": null,
         "pollSeconds": 10,
-        "heartbeatUrl": "https://stg.seazn.club/b",
-        "startUrl": "https://stg.seazn.club/s"
+        "heartbeatUrl": "https://stg.seaznsports.com/b",
+        "startUrl": "https://stg.seaznsports.com/s"
       },
       "expected": {
         "code": "c1c1c1c1c1c1",
@@ -401,8 +401,8 @@
         "autoAllowed": false,
         "destinationName": "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD…",
         "pollSeconds": 10,
-        "heartbeatUrl": "https://stg.seazn.club/b",
-        "startUrl": "https://stg.seazn.club/s",
+        "heartbeatUrl": "https://stg.seaznsports.com/b",
+        "startUrl": "https://stg.seaznsports.com/s",
         "court": null,
         "stageLabel": null
       }
@@ -418,8 +418,8 @@
         "destinationName": null,
         "overlayUrl": null,
         "pollSeconds": 4,
-        "heartbeatUrl": "https://stg.seazn.club/b",
-        "startUrl": "https://stg.seazn.club/s"
+        "heartbeatUrl": "https://stg.seaznsports.com/b",
+        "startUrl": "https://stg.seaznsports.com/s"
       },
       "expected": null
     },
@@ -434,8 +434,8 @@
         "destinationName": null,
         "overlayUrl": null,
         "pollSeconds": 301,
-        "heartbeatUrl": "https://stg.seazn.club/b",
-        "startUrl": "https://stg.seazn.club/s"
+        "heartbeatUrl": "https://stg.seaznsports.com/b",
+        "startUrl": "https://stg.seaznsports.com/s"
       },
       "expected": null
     },
@@ -448,7 +448,7 @@
         "scheduledStart": null,
         "autoAllowed": false,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 5
       },
       "expected": {
@@ -497,8 +497,8 @@
         "destinationName": null,
         "overlayUrl": null,
         "pollSeconds": 10,
-        "heartbeatUrl": "https://seazn.club/b",
-        "startUrl": "https://stg.seazn.club/s"
+        "heartbeatUrl": "https://seaznsports.com/b",
+        "startUrl": "https://stg.seaznsports.com/s"
       },
       "expected": null
     },
@@ -514,7 +514,7 @@
         "destinationName": null,
         "overlayUrl": null,
         "pollSeconds": 10,
-        "heartbeatUrl": "https://stg.seazn.club/b"
+        "heartbeatUrl": "https://stg.seaznsports.com/b"
       },
       "expected": null
     },
@@ -529,8 +529,8 @@
         "destinationName": null,
         "overlayUrl": null,
         "pollSeconds": 10,
-        "heartbeatUrl": "https://stg.seazn.club/b",
-        "startUrl": "https://stg.seazn.club/s"
+        "heartbeatUrl": "https://stg.seaznsports.com/b",
+        "startUrl": "https://stg.seaznsports.com/s"
       },
       "expected": null
     },
@@ -544,10 +544,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "stage": {
           "code": "QF",
           "role": {
@@ -564,8 +564,8 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": null,
         "stageLabel": "Open · QF"
       }
@@ -580,10 +580,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "stage": {
           "code": "R2",
           "role": {
@@ -602,8 +602,8 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": null,
         "stageLabel": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
       }
@@ -618,10 +618,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "stage": {
           "code": "F",
           "role": {
@@ -638,8 +638,8 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": null,
         "stageLabel": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx🏏"
       }
@@ -654,10 +654,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "stage": {
           "code": "F",
           "role": {
@@ -674,8 +674,8 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": null,
         "stageLabel": null
       }
@@ -690,10 +690,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "stage": {
           "code": "QF",
           "role": {
@@ -710,8 +710,8 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": null,
         "stageLabel": null
       }
@@ -726,10 +726,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "stage": {
           "code": "QF",
           "role": {
@@ -745,8 +745,8 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": null,
         "stageLabel": null
       }
@@ -761,10 +761,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "stage": null
       },
       "expected": {
@@ -775,8 +775,8 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": null,
         "stageLabel": null
       }
@@ -791,10 +791,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "stage": "QF"
       },
       "expected": {
@@ -805,8 +805,8 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": null,
         "stageLabel": null
       }
@@ -821,10 +821,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "stage": {
           "code": "X1",
           "role": {
@@ -841,8 +841,8 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": null,
         "stageLabel": null
       }
@@ -857,10 +857,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "stage": {
           "code": "QF",
           "label": "Open · QF"
@@ -874,8 +874,8 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": null,
         "stageLabel": null
       }
@@ -890,10 +890,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "stage": {
           "code": "QF",
           "role": {
@@ -910,8 +910,8 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": null,
         "stageLabel": null
       }
@@ -926,10 +926,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "stage": []
       },
       "expected": {
@@ -940,8 +940,8 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": null,
         "stageLabel": null
       }
@@ -956,10 +956,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "stage": {
           "code": "QF",
           "role": {
@@ -976,8 +976,8 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": null,
         "stageLabel": null
       }
@@ -992,10 +992,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "stage": {
           "code": "QF",
           "role": null,
@@ -1010,8 +1010,8 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": null,
         "stageLabel": null
       }
@@ -1026,10 +1026,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "stage": {
           "code": "QF",
           "role": "x",
@@ -1044,8 +1044,8 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": null,
         "stageLabel": null
       }
@@ -1060,10 +1060,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start"
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start"
       },
       "expected": {
         "code": "fx42hmnp7k2q",
@@ -1073,8 +1073,8 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": null,
         "stageLabel": null
       }
@@ -1089,10 +1089,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": {
           "name": "Court 2"
         }
@@ -1105,8 +1105,8 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": "Court 2",
         "stageLabel": null
       }
@@ -1121,10 +1121,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start"
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start"
       },
       "expected": {
         "code": "fx42hmnp7k2q",
@@ -1134,8 +1134,8 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": null,
         "stageLabel": null
       }
@@ -1150,10 +1150,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": null
       },
       "expected": {
@@ -1164,8 +1164,8 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": null,
         "stageLabel": null
       }
@@ -1180,10 +1180,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": {
           "name": ""
         }
@@ -1200,10 +1200,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": {
           "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
         }
@@ -1220,10 +1220,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": "Court 2"
       },
       "expected": null
@@ -1238,10 +1238,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": {
           "name": "🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸"
         }
@@ -1254,8 +1254,8 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": "🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸🏸",
         "stageLabel": null
       }
@@ -1270,10 +1270,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": {
           "name": "Court 2",
           "id": "8f14e45f-ceea-467f-a8f5-4e1b8c2d9a03"
@@ -1287,8 +1287,8 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": "Court 2",
         "stageLabel": null
       }
@@ -1303,10 +1303,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "scoreSource": "phone"
       },
       "expected": {
@@ -1317,14 +1317,14 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": null,
         "stageLabel": null
       },
       "overlay": {
         "source": "phone",
-        "url": "https://stg.seazn.club/overlay/fixtures/f1"
+        "url": "https://stg.seaznsports.com/overlay/fixtures/f1"
       }
     },
     {
@@ -1337,10 +1337,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "scoreSource": "server"
       },
       "expected": {
@@ -1351,14 +1351,14 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": null,
         "stageLabel": null
       },
       "overlay": {
         "source": "server",
-        "url": "https://stg.seazn.club/overlay/fixtures/f1"
+        "url": "https://stg.seaznsports.com/overlay/fixtures/f1"
       }
     },
     {
@@ -1371,10 +1371,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "scoreSource": "camera"
       },
       "expected": {
@@ -1385,8 +1385,8 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": null,
         "stageLabel": null
       },
@@ -1403,8 +1403,8 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "scoreSource": "phone"
       },
       "expected": {
@@ -1415,8 +1415,8 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": null,
         "stageLabel": null
       },
@@ -1432,10 +1432,10 @@
         "scheduledStart": 1790003600,
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start"
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start"
       },
       "expected": {
         "code": "fx42hmnp7k2q",
@@ -1445,8 +1445,8 @@
         "autoAllowed": true,
         "destinationName": "YouTube · Example Town CC",
         "pollSeconds": 60,
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         "court": null,
         "stageLabel": null
       },
@@ -1461,7 +1461,7 @@
         "scheduledStart": null,
         "autoAllowed": false,
         "destinationName": null,
-        "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+        "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
         "scoreSource": "phone",
         "pollSeconds": 5
       },
@@ -1477,7 +1477,7 @@
       },
       "overlay": {
         "source": "phone",
-        "url": "https://stg.seazn.club/overlay/fixtures/f1"
+        "url": "https://stg.seaznsports.com/overlay/fixtures/f1"
       }
     }
   ]

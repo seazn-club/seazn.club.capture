@@ -980,7 +980,7 @@ android --no-install`, then `pnpm expo run:android --no-bundler` or
   exception (owner, 2026-10-28: "Full EAS cloud", "only for prod release",
   "like we can tag then trigger eas?"): a `v<version>` tag on main runs
   `.github/workflows/release.yml`, which builds the app bundle on EAS with
-  `eas.json`'s `production` profile (seazn.club). It submits to Play's
+  `eas.json`'s `production` profile (seaznsports.com). It submits to Play's
   internal track, the controller's choice; promoting it is done by hand. Nothing else runs `eas build` or
   `eas submit`, and nothing runs `eas update`. The steps are in
   `docs/release.md`.

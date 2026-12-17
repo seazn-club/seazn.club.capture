@@ -6,7 +6,7 @@
       "env": "staging",
       "status": 200,
       "body": {
-        "url": "https://stg.seazn.club/score/dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE"
+        "url": "https://stg.seaznsports.com/score/dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE"
       },
       "expected": "ok"
     },
@@ -15,7 +15,7 @@
       "env": "production",
       "status": 200,
       "body": {
-        "url": "https://seazn.club/score/dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE"
+        "url": "https://seaznsports.com/score/dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE"
       },
       "expected": "ok"
     },
@@ -24,7 +24,7 @@
       "env": "staging",
       "status": 200,
       "body": {
-        "url": "https://seazn.club/score/dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE"
+        "url": "https://seaznsports.com/score/dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE"
       },
       "expected": "unavailable",
       "contractValid": true
@@ -34,7 +34,7 @@
       "env": "staging",
       "status": 200,
       "body": {
-        "url": "https://stg.seazn.club@evil.example/score/dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE"
+        "url": "https://stg.seaznsports.com@evil.example/score/dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE"
       },
       "expected": "unavailable",
       "contractValid": true
@@ -44,7 +44,7 @@
       "env": "staging",
       "status": 200,
       "body": {
-        "url": "https://STG.seazn.club/score/dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE"
+        "url": "https://STG.seaznsports.com/score/dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE"
       },
       "expected": "ok",
       "contractValid": true
@@ -141,7 +141,7 @@
       "why": "200 with a short secret",
       "env": "staging",
       "status": 200,
-      "body": { "url": "https://stg.seazn.club/score/dl_short" },
+      "body": { "url": "https://stg.seaznsports.com/score/dl_short" },
       "expected": "unavailable",
       "contractValid": false
     },
@@ -150,7 +150,7 @@
       "env": "staging",
       "status": 200,
       "body": {
-        "url": "http://stg.seazn.club/score/dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE"
+        "url": "http://stg.seaznsports.com/score/dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE"
       },
       "expected": "unavailable",
       "contractValid": false
@@ -160,7 +160,7 @@
       "env": "staging",
       "status": 200,
       "body": {
-        "url": "https://stg.seazn.club/score/dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE",
+        "url": "https://stg.seaznsports.com/score/dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE",
         "label": "Example Town v Sample CC"
       },
       "expected": "ok",
@@ -171,7 +171,7 @@
       "env": "staging",
       "status": 200,
       "body": {
-        "url": "https://stg.seazn.club/score/dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE",
+        "url": "https://stg.seaznsports.com/score/dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE",
         "label": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx🏸"
       },
       "expected": "ok",
@@ -182,7 +182,7 @@
       "env": "staging",
       "status": 200,
       "body": {
-        "url": "https://stg.seazn.club/score/dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE",
+        "url": "https://stg.seaznsports.com/score/dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE",
         "label": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
       },
       "expected": "ok",
@@ -194,7 +194,7 @@
       "env": "staging",
       "status": 200,
       "body": {
-        "url": "https://stg.seazn.club/score/dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE",
+        "url": "https://stg.seaznsports.com/score/dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE",
         "label": ""
       },
       "expected": "ok",
@@ -206,7 +206,7 @@
       "env": "staging",
       "status": 200,
       "body": {
-        "url": "https://stg.seazn.club/score/dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE",
+        "url": "https://stg.seaznsports.com/score/dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE",
         "label": 3
       },
       "expected": "ok",

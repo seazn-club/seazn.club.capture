@@ -126,7 +126,7 @@ describe('a cricket match from the toss to the first ball', () => {
   }
   const typesOf = async (app: Awaited<ReturnType<typeof scanned>>) => {
     // The fake server reads no link off a read; the one the scan saved is the same.
-    const link = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+    const link = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
     const events = await app.scoring.events(link, FRESH.fixtureId, 0);
     return Array.isArray(events) ? events.map((event) => event.type) : [];
   };
@@ -176,7 +176,7 @@ describe('a cricket match from the toss to the first ball', () => {
 // 11"): the ball that ends an innings, the break's card over the next innings' setup, Start innings (nothing recorded),
 // More's follow-on at a two-innings break, and a super over's setup, which offers no More.
 describe('the innings break, from the last ball to Start innings', () => {
-  const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+  const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
   const seedOf = (specs: readonly Spec[], cfg?: unknown): FakeMatchSeed => ({
     ...cricketSeed({
       events: specs.map(({ type, payload }) => ({ type, payload })),

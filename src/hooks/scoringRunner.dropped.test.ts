@@ -13,8 +13,8 @@ import { createFakePorts, readRecord, timerClock, type FakePorts } from '../../t
 // `scoring.dropped {reason, count}`: `reason` and not `code`, since the scrub masks any field named `code`.
 
 const FIXTURE = SINGLES_SEED.fixtureId;
-const HOST = 'stg.seazn.club';
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const HOST = 'stg.seaznsports.com';
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const HOME = SINGLES_SEED.sides.home.entrantId;
 const HOME_PLAYER = `${HOME}-p1`;
 const START: BadmintonTap = { kind: 'start', server: 'first' };
@@ -142,7 +142,7 @@ describe('the record says a tap the phone dropped', () => {
     const [said] = lines(fakes, 'scoring.dropped');
     expect(Object.keys(said.fields).sort()).toEqual(['count', 'reason']);
     const written = JSON.stringify(said);
-    for (const secret of ['k-r2', 'k-r3', HOME_PLAYER, FAKE_SCORING_SECRET, 'seazn.club']) {
+    for (const secret of ['k-r2', 'k-r3', HOME_PLAYER, FAKE_SCORING_SECRET, 'seaznsports.com']) {
       expect(written).not.toContain(secret);
     }
     await runner.stop();

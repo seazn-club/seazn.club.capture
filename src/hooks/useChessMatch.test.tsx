@@ -13,8 +13,8 @@ import { wrapperFor } from '../../test/renderWithPorts';
 // reducer and fold, and a fake server that judges with the engine alone. Copy is keys here (the screen draws the words);
 // every expectation is a literal from the design (§4, §5) and the Batch A review's rulings.
 
-const HOST = 'stg.seazn.club';
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const HOST = 'stg.seaznsports.com';
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const START = { type: 'core.start', payload: {} } as const;
 
 async function flush(): Promise<void> {

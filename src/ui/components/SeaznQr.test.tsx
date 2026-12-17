@@ -33,8 +33,8 @@ const { SeaznQr } = actual;
 /** Made up: the contract's shape on each host (the same two the plan's decode uses). */
 const SECRET = 'dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE';
 const URLS = [
-  `https://stg.seazn.club/score/${SECRET}`,
-  `https://seazn.club/score/${SECRET}`,
+  `https://stg.seaznsports.com/score/${SECRET}`,
+  `https://seaznsports.com/score/${SECRET}`,
 ] as const;
 const SIZE = 171; // 3 dp a module on the 57-unit symbol
 const LABEL = 'Scoring link';

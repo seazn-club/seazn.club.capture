@@ -26,8 +26,8 @@ const versionFor = (bytes: number) => H_BYTES.findIndex((capacity) => capacity >
 /** Made up: the contract's shape on each host. */
 const SECRET = 'dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE';
 const URLS = [
-  `https://stg.seazn.club/score/${SECRET}`,
-  `https://seazn.club/score/${SECRET}`,
+  `https://stg.seaznsports.com/score/${SECRET}`,
+  `https://seaznsports.com/score/${SECRET}`,
 ] as const;
 
 /** [bytes] ASCII bytes of the made-up secret, repeated: a payload of exactly that many bytes. */

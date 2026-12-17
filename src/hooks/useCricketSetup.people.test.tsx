@@ -10,7 +10,7 @@ import { wrapperFor } from '../../test/renderWithPorts';
 // Cricket's setup lists people on two steps, the batting order and the first bowler: each asks the bootstrap again when
 // it appears, paced (S2-6 Task 3, ruling 181). The toss lists nobody.
 
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const FRESH = cricketSeed();
 
 async function flush(): Promise<void> {
@@ -25,7 +25,7 @@ const wait = (ms: number) =>
 
 async function opened() {
   const fakes = createFakePorts({ clock: timerClock, scoringSeed: FRESH });
-  await saveScoringLink(fakes.kv, FRESH.fixtureId, LINK, 'stg.seazn.club', 'cricket');
+  await saveScoringLink(fakes.kv, FRESH.fixtureId, LINK, 'stg.seaznsports.com', 'cricket');
   const view = renderHook(() => useCricketMatch(FRESH.fixtureId), { wrapper: wrapperFor(fakes) });
   await flush();
   await wait(1_000);

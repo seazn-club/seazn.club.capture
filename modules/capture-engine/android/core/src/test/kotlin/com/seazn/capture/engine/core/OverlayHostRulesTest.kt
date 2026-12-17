@@ -166,13 +166,13 @@ class OverlayHostRulesTest {
   // ---- OverlayPageRules: ruling 3 and spec §6.2.9 ----
 
   // Made-up page addresses: the build's staging Seazn host, and others.
-  private val page1 = "https://stg.seazn.club/overlay/fixtures/f1?k=ovl-made-up-1"
-  private val page2 = "https://stg.seazn.club/overlay/fixtures/f2?k=ovl-made-up-2"
-  private val moved = "https://stg.seazn.club/overlay/v2/fixtures/f1?k=ovl-made-up-1"
+  private val page1 = "https://stg.seaznsports.com/overlay/fixtures/f1?k=ovl-made-up-1"
+  private val page2 = "https://stg.seaznsports.com/overlay/fixtures/f2?k=ovl-made-up-2"
+  private val moved = "https://stg.seaznsports.com/overlay/v2/fixtures/f1?k=ovl-made-up-1"
   private val foreign = "https://evil.example/overlay"
-  private val plain = "http://stg.seazn.club/overlay/fixtures/f1"
-  private val lookalike = "https://stg.seazn.club.evil.example/overlay"
-  private val production = "https://seazn.club/overlay/fixtures/f1?k=ovl-made-up-3"
+  private val plain = "http://stg.seaznsports.com/overlay/fixtures/f1"
+  private val lookalike = "https://stg.seaznsports.com.evil.example/overlay"
+  private val production = "https://seaznsports.com/overlay/fixtures/f1?k=ovl-made-up-3"
 
   private fun loading(url: String = page1, env: Environment = Environment.STAGING) = OverlayPageRules().also { assertEquals(PageLoad.GO, it.load(url, env)) }
 
@@ -293,7 +293,7 @@ class OverlayHostRulesTest {
   fun `a production page's redirect to staging is refused`() {
     val page = loading(production, Environment.PRODUCTION)
     assertEquals(PageNavigation.FAIL, page.navigate(mainFrame = true, redirect = true, url = page1))
-    assertEquals(PageNavigation.FOLLOW, page.navigate(mainFrame = true, redirect = true, url = "https://seazn.club/overlay/v2"))
+    assertEquals(PageNavigation.FOLLOW, page.navigate(mainFrame = true, redirect = true, url = "https://seaznsports.com/overlay/v2"))
   }
 
   @Test

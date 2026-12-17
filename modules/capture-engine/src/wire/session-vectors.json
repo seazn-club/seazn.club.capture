@@ -19,7 +19,7 @@
     },
     "preferred": "srt",
     "playbackUrl": "https://customer-x.cloudflarestream.com/a1b2c3d4e5f60718293a4b5c6d7e8f90/manifest/video.m3u8",
-    "overlayUrl": "https://stg.seazn.club/overlay/fixtures/f1",
+    "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/f1",
     "scoreSource": "phone",
     "holdWindowSeconds": {
       "srt": 183,
@@ -34,8 +34,8 @@
     "scoreUpdates": "realtime",
     "autoAllowed": true,
     "pollSeconds": 10,
-    "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-    "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start"
+    "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+    "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start"
   },
   "cases": [
     {
@@ -165,7 +165,7 @@
       "override": {
         "cred": {
           "srt": {
-            "url": "srt://live.stg.seazn.club:778",
+            "url": "srt://live.stg.seaznsports.com:778",
             "streamId": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
             "passphrase": "pass+phrase/6d1e8b0c",
             "latencyMs": 2000
@@ -187,7 +187,7 @@
         "cred": {
           "srt": null,
           "rtmps": {
-            "url": "rtmps://live.seazn.club:443/live/",
+            "url": "rtmps://live.seaznsports.com:443/live/",
             "streamKey": "key-4c7a0e2b9d5f1386"
           }
         },
@@ -231,7 +231,7 @@
       "override": {
         "cred": {
           "srt": {
-            "url": "srt://live.stg.seazn.club:778",
+            "url": "srt://live.stg.seaznsports.com:778",
             "streamId": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
             "passphrase": "pass+phrase/6d1e8b0c",
             "latencyMs": 2000
@@ -258,7 +258,7 @@
             "latencyMs": 2000
           },
           "rtmps": {
-            "url": "rtmps://live.stg.seazn.club:443/live/",
+            "url": "rtmps://live.stg.seaznsports.com:443/live/",
             "streamKey": "key-4c7a0e2b9d5f1386"
           }
         }
@@ -280,7 +280,7 @@
             "latencyMs": 2000
           },
           "rtmps": {
-            "url": "rtmps://live.seazn.club:443/live/",
+            "url": "rtmps://live.seaznsports.com:443/live/",
             "streamKey": "key-4c7a0e2b9d5f1386"
           }
         }
@@ -296,7 +296,7 @@
       "override": {
         "cred": {
           "srt": {
-            "url": "srt://live.seazn.club:778",
+            "url": "srt://live.seaznsports.com:778",
             "streamId": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
             "passphrase": "pass+phrase/6d1e8b0c",
             "latencyMs": 2000

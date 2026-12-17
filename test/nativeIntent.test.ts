@@ -6,9 +6,9 @@ describe('redirectSystemPath (R22)', () => {
     'seazn-capture://stream',
     'seazn-capture:///stream?x=1',
     '/stream',
-    'https://stg.seazn.club/anything',
-    'https://seazn.club/app/stream#e30',
-    'https://stg.seazn.club/app/score#dl_x',
+    'https://stg.seaznsports.com/anything',
+    'https://seaznsports.com/app/stream#e30',
+    'https://stg.seaznsports.com/app/score#dl_x',
   ])('starts a cold launch from %s at Home', (path) => {
     expect(redirectSystemPath({ path, initial: true })).toBe('/');
   });
@@ -17,7 +17,7 @@ describe('redirectSystemPath (R22)', () => {
     expect(redirectSystemPath({ path: 'seazn-capture://stream', initial: false })).toBeNull();
     expect(redirectSystemPath({ path: '/', initial: false })).toBeNull();
     expect(
-      redirectSystemPath({ path: 'https://stg.seazn.club/app/day#md_x', initial: false }),
+      redirectSystemPath({ path: 'https://stg.seaznsports.com/app/day#md_x', initial: false }),
     ).toBeNull();
   });
 });

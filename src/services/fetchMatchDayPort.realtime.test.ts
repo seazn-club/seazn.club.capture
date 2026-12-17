@@ -9,7 +9,7 @@ import { FIXTURE_DAY_TOKEN } from '../../test/fixtures/dayCode';
 import { answered, contractAdmits, fixtureOf, refusedWith } from '../../test/matchDayContracts';
 
 /** Made up throughout. The `md_` bearer and the grant's JWT are both credentials the port must never say. */
-const ORIGIN = 'https://stg.seazn.club';
+const ORIGIN = 'https://stg.seaznsports.com';
 const CODE: SavedDayCode = { origin: ORIGIN, token: FIXTURE_DAY_TOKEN };
 const DOOR = `${ORIGIN}/api/v1/match-day-code/realtime-token`;
 const NOW = Date.parse('2026-10-03T13:00:00Z');
@@ -44,7 +44,7 @@ function portOver(fetch: ScoringFetch) {
       return fetch(url, init);
     },
     logger,
-    host: 'stg.seazn.club',
+    host: 'stg.seaznsports.com',
     now: () => NOW,
   });
   const entries = () => record.lines().map(parseRecordLine);

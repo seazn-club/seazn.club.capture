@@ -11,7 +11,7 @@ import { wrapperFor } from '../../test/renderWithPorts';
 // The day list's nudge (phone design 2026-11-24 §4): subscribed under the poll's own gate, a nudge reads the day, at most
 // one read per 4 s plus a trailing one, and the 15 s poll is unchanged.
 
-const DAY_CODE = { origin: 'https://stg.seazn.club', token: FIXTURE_DAY_TOKEN };
+const DAY_CODE = { origin: 'https://stg.seaznsports.com', token: FIXTURE_DAY_TOKEN };
 const SAVED_DAY: SavedCode = {
   mode: 'matchday',
   raw: dayLink(),

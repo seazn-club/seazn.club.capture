@@ -114,7 +114,7 @@ describe('parseOpen holds the link to the contract pattern', () => {
     ['a token one character short', LINK.url.slice(0, -1)],
     ['a token one character long', `${LINK.url}A`],
     ['a query string', `${LINK.url}?next=1`],
-    ['another path', `https://seazn.club/day/${token}`],
+    ['another path', `https://seaznsports.com/day/${token}`],
     ['no dl_ prefix', LINK.url.replace('/dl_', '/xx_')],
     ['a scheme in capitals', LINK.url.replace('https://', 'HTTPS://')],
     ['no host', `https:///score/${token}`],

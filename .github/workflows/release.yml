@@ -1,5 +1,5 @@
 # Production release: a `v<version>` tag on main builds the Android app bundle
-# on EAS with eas.json's `production` profile (seazn.club). The owner's ruling,
+# on EAS with eas.json's `production` profile (seaznsports.com). The owner's ruling,
 # 2026-10-28: "Full EAS cloud", "only for prod release", "like we can tag then
 # trigger eas?". EAS then submits it to Play's internal testing track, the
 # controller's choice: nothing reaches the public until a person promotes it.

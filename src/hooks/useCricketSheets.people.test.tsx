@@ -10,7 +10,7 @@ import { wrapperFor } from '../../test/renderWithPorts';
 // A cricket sheet that lists people (Players, Out, More) asks the bootstrap again, paced (S2-6 Task 3, ruling 181).
 // An extra's step lists nobody and asks nothing.
 
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const LIVE = liveCricketSeed();
 
 async function flush(): Promise<void> {
@@ -25,7 +25,7 @@ const wait = (ms: number) =>
 
 async function opened() {
   const fakes = createFakePorts({ clock: timerClock, scoringSeed: LIVE });
-  await saveScoringLink(fakes.kv, LIVE.fixtureId, LINK, 'stg.seazn.club', 'cricket');
+  await saveScoringLink(fakes.kv, LIVE.fixtureId, LINK, 'stg.seaznsports.com', 'cricket');
   const view = renderHook(() => useCricketMatch(LIVE.fixtureId), { wrapper: wrapperFor(fakes) });
   await flush();
   await wait(1_000);

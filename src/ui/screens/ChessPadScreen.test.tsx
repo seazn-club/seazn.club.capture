@@ -33,7 +33,7 @@ afterEach(() => vi.useRealTimers());
 // cannot see (the plates and the lime fill drawn, how the chips wrap at 320 dp, a screen reader reading the sheet, a
 // press's feedback) is the device check's.
 
-const LINK = { origin: 'https://stg.seazn.club', token: 'dl_madeUpTokenForChess0000001' };
+const LINK = { origin: 'https://stg.seaznsports.com', token: 'dl_madeUpTokenForChess0000001' };
 
 const START = { type: 'core.start', payload: {} } as const;
 const DRAW = { type: 'boardgame.result', payload: { winner: null } } as const;

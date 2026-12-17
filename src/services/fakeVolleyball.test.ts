@@ -9,7 +9,7 @@ import { BEACH, INDOOR } from '../../test/volleyballLedger';
 // The fake server serves volleyball with the real engine (S2-6 Task 2): the team sheet's lineups judge a tap, and beach's
 // missing substitutions are refused with the engine's own word.
 
-const LINK: ScoringLink = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const LINK: ScoringLink = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 
 const seedOf = (b: Bootstrap): FakeMatchSeed => {
   if (b.sides.home === null || b.sides.away === null) throw new Error('both sides');

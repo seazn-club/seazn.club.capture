@@ -14,8 +14,8 @@ import { createFakePorts, timerClock, type FakePorts } from '../../test/fakePort
 // Over the real runner, hub and fake server. Every expectation is a literal.
 
 const FIXTURE = SINGLES_SEED.fixtureId;
-const HOST = 'stg.seazn.club';
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const HOST = 'stg.seaznsports.com';
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 
 async function flush(): Promise<void> {
   await act(async () => {

@@ -13,7 +13,7 @@ import { createFakeScoringPort } from '@/services/fakeScoringPort';
 import type { ScoringLink } from '@/services/scoringPort';
 import { FAKE_SCORING_SECRET } from '../../test/fakeScoringLinkPort';
 
-const LINK: ScoringLink = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const LINK: ScoringLink = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const FIXTURE = TABLE_TENNIS_SINGLES_SEED.fixtureId;
 
 let keys = 0;

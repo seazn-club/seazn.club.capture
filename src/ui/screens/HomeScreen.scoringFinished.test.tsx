@@ -660,7 +660,7 @@ describe('a football match on Home', () => {
 });
 
 const LINK_RECORD = {
-  origin: 'https://stg.seazn.club',
+  origin: 'https://stg.seaznsports.com',
   token: 'dl_madeUpTokenForHomeTests01',
   sportKey: 'badminton',
 };

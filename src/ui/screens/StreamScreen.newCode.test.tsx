@@ -20,7 +20,7 @@ const codeB = (): SavedCode =>
     raw: captureRaw({ code: CODE_B }),
     stream: {
       waiting: sampleWaiting({ code: CODE_B, label: LABEL_B }),
-      codeUrl: codeUrl('https://stg.seazn.club', CODE_B),
+      codeUrl: codeUrl('https://stg.seaznsports.com', CODE_B),
       tapToPair: false,
     },
   });

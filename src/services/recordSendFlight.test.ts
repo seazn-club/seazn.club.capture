@@ -17,7 +17,7 @@ const settle = () => vi.advanceTimersByTimeAsync(10);
 
 /** Made up (AGENTS §13): belongs to no code. */
 const CREDENTIAL: UploadCredential = {
-  codeUrl: 'https://stg.seazn.club/api/v1/capture/codes/abcdefghjkmn',
+  codeUrl: 'https://stg.seaznsports.com/api/v1/capture/codes/abcdefghjkmn',
   token: 'made-up-token',
   expiresAtMs: null,
 };
@@ -173,7 +173,7 @@ describe('a failure says whether another try can help', () => {
 describe('an answer belongs to the code it was sent under (R1-1)', () => {
   /** Another code's credential (made up). */
   const OTHER: UploadCredential = {
-    codeUrl: 'https://stg.seazn.club/api/v1/capture/codes/zzzzzzzzzzzz',
+    codeUrl: 'https://stg.seaznsports.com/api/v1/capture/codes/zzzzzzzzzzzz',
     token: 'made-up-token-other',
     expiresAtMs: null,
   };
@@ -332,7 +332,7 @@ describe('a token in the record file never leaves (N53)', () => {
     const upload = createRecordUploadPort({
       fetch,
       logger: createLogger({ record: createRingRecord(), now: () => 0 }),
-      host: 'stg.seazn.club',
+      host: 'stg.seaznsports.com',
     });
     const recordFile = createFakeRecordFile();
     const tag = tokenTag(CREDENTIAL.token);

@@ -15,7 +15,7 @@ afterEach(() => vi.useRealTimers());
 // bounce windows around them, through the match's hook over the fake server (the real runner and fold). The keys and
 // the sheet as drawn are `CricketKeys.test.tsx`'s and `CricketSheets.test.tsx`'s.
 
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const LIVE = liveCricketSeed();
 
 async function flush(): Promise<void> {
@@ -31,7 +31,7 @@ const wait = (ms = 1_000) =>
 
 async function opened(seed: FakeMatchSeed = LIVE) {
   const fakes = createFakePorts({ clock: timerClock, scoringSeed: seed });
-  await saveScoringLink(fakes.kv, LIVE.fixtureId, LINK, 'stg.seazn.club', 'cricket');
+  await saveScoringLink(fakes.kv, LIVE.fixtureId, LINK, 'stg.seaznsports.com', 'cricket');
   const view = renderHook(() => useCricketMatch(LIVE.fixtureId), { wrapper: wrapperFor(fakes) });
   await flush();
   await wait();

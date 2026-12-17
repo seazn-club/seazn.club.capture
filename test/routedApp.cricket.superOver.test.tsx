@@ -19,7 +19,7 @@ import { flush, launchApp } from './routedApp';
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 
 /** A knockout tied after two overs each, and the side that batted second three balls into its super over. */
 const SUPER: FakeMatchSeed = {

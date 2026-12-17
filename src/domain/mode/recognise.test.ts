@@ -4,7 +4,7 @@ import { dayLink, FIXTURE_DAY_TOKEN } from '../../../test/fixtures/dayCode';
 import { captureWire, FIXTURE_CODE, FIXTURE_TOKEN } from '../../../test/fixtures/wire';
 
 const NOW = new Date('2026-10-03T13:00:00Z');
-const HOSTS = ['stg.seazn.club'] as const;
+const HOSTS = ['stg.seaznsports.com'] as const;
 const IN_ONE_HOUR = Math.floor(NOW.getTime() / 1000) + 3600;
 
 /** Made-up code and token (test/fixtures/wire.ts). Never paste a real code into a test. */
@@ -106,7 +106,7 @@ describe('recognise — stream codes', () => {
 
 describe('recognise — links', () => {
   it('recognises a scoring link on a Seazn host', () => {
-    const raw = 'https://stg.seazn.club/score/abc_123-XYZ';
+    const raw = 'https://stg.seaznsports.com/score/abc_123-XYZ';
     expect(recognise(raw, NOW, HOSTS)).toEqual({
       outcome: 'code',
       code: { mode: 'scoring', raw, token: 'abc_123-XYZ' },
@@ -114,10 +114,10 @@ describe('recognise — links', () => {
   });
 
   it.each([
-    'https://stg.seazn.club/score/abc123/',
-    'https://stg.seazn.club/score/abc123?utm=print',
-    'https://stg.seazn.club/score/abc123#top',
-    'https://STG.Seazn.Club/score/abc123',
+    'https://stg.seaznsports.com/score/abc123/',
+    'https://stg.seaznsports.com/score/abc123?utm=print',
+    'https://stg.seaznsports.com/score/abc123#top',
+    'https://STG.SeaznSports.Com/score/abc123',
   ])('takes the token from %s', (raw) => {
     const result = recognise(raw, NOW, HOSTS);
     expect(result.outcome === 'code' && result.code.mode === 'scoring' && result.code.token).toBe(
@@ -126,21 +126,21 @@ describe('recognise — links', () => {
   });
 
   it.each([
-    'https://stg.seazn.club/fixtures/42',
-    'https://stg.seazn.club/score/',
-    'https://stg.seazn.club',
+    'https://stg.seaznsports.com/fixtures/42',
+    'https://stg.seaznsports.com/score/',
+    'https://stg.seaznsports.com',
   ])('calls another Seazn link a page, not a code: %s', (raw) => {
     expect(recognise(raw, NOW, HOSTS)).toEqual({ outcome: 'seaznPage' });
   });
 
   it.each([
-    ['lookalike suffix host', 'https://stg.seazn.club.evil.io/score/abc123'],
-    ['host ending in a Seazn host', 'https://evilstg.seazn.club/score/abc123'],
-    ['subdomain of a Seazn host', 'https://evil.stg.seazn.club/score/abc123'],
+    ['lookalike suffix host', 'https://stg.seaznsports.com.evil.io/score/abc123'],
+    ['host ending in a Seazn host', 'https://evilstg.seaznsports.com/score/abc123'],
+    ['subdomain of a Seazn host', 'https://evil.stg.seaznsports.com/score/abc123'],
     ['foreign host', 'https://evil.io/score/abc123'],
-    ['plain http', 'http://stg.seazn.club/score/abc123'],
-    ['userinfo trick', 'https://stg.seazn.club@evil.io/score/abc123'],
-    ['production host on a staging build', 'https://seazn.club/score/abc123'],
+    ['plain http', 'http://stg.seaznsports.com/score/abc123'],
+    ['userinfo trick', 'https://stg.seaznsports.com@evil.io/score/abc123'],
+    ['production host on a staging build', 'https://seaznsports.com/score/abc123'],
   ])('rejects a %s', (_label, raw) => {
     expect(recognise(raw, NOW, HOSTS)).toEqual({ outcome: 'foreign' });
   });
@@ -165,10 +165,10 @@ describe('recognise — Match Day links', () => {
   });
 
   it.each([
-    `https://stg.seazn.club/day/${FIXTURE_DAY_TOKEN}/`,
-    `https://stg.seazn.club/day/${FIXTURE_DAY_TOKEN}?utm=print`,
-    `https://stg.seazn.club/day/${FIXTURE_DAY_TOKEN}#top`,
-    `https://STG.Seazn.Club/day/${FIXTURE_DAY_TOKEN}`,
+    `https://stg.seaznsports.com/day/${FIXTURE_DAY_TOKEN}/`,
+    `https://stg.seaznsports.com/day/${FIXTURE_DAY_TOKEN}?utm=print`,
+    `https://stg.seaznsports.com/day/${FIXTURE_DAY_TOKEN}#top`,
+    `https://STG.SeaznSports.Com/day/${FIXTURE_DAY_TOKEN}`,
   ])('takes the token from %s', (raw) => {
     const result = recognise(raw, NOW, HOSTS);
     expect(result.outcome === 'code' && result.code.mode === 'matchday' && result.code.token).toBe(
@@ -184,27 +184,27 @@ describe('recognise — Match Day links', () => {
 
   it.each([
     ['foreign host', dayLink('evil.io')],
-    ['lookalike suffix host', dayLink('stg.seazn.club.evil.io')],
-    ['subdomain of a Seazn host', dayLink('evil.stg.seazn.club')],
-    ['production host on a staging build', dayLink('seazn.club')],
-    ['plain http', `http://stg.seazn.club/day/${FIXTURE_DAY_TOKEN}`],
-    ['userinfo trick', `https://stg.seazn.club@evil.io/day/${FIXTURE_DAY_TOKEN}`],
+    ['lookalike suffix host', dayLink('stg.seaznsports.com.evil.io')],
+    ['subdomain of a Seazn host', dayLink('evil.stg.seaznsports.com')],
+    ['production host on a staging build', dayLink('seaznsports.com')],
+    ['plain http', `http://stg.seaznsports.com/day/${FIXTURE_DAY_TOKEN}`],
+    ['userinfo trick', `https://stg.seaznsports.com@evil.io/day/${FIXTURE_DAY_TOKEN}`],
   ])('a /day/ link on a %s is foreign', (_label, raw) => {
     expect(recognise(raw, NOW, HOSTS)).toEqual({ outcome: 'foreign' });
   });
 
   it.each([
-    ['no token', 'https://stg.seazn.club/day/'],
-    ['no md_ prefix', `https://stg.seazn.club/day/${FIXTURE_DAY_TOKEN.slice(3)}`],
-    ['an uppercase prefix', `https://stg.seazn.club/day/MD_${FIXTURE_DAY_TOKEN.slice(3)}`],
-    ['a token one short', `https://stg.seazn.club/day/${FIXTURE_DAY_TOKEN.slice(0, -1)}`],
-    ['a token one long', `https://stg.seazn.club/day/${FIXTURE_DAY_TOKEN}x`],
-    ['base64 padding', `https://stg.seazn.club/day/${FIXTURE_DAY_TOKEN.slice(0, -1)}=`],
-    ['a plus sign', `https://stg.seazn.club/day/${FIXTURE_DAY_TOKEN.slice(0, -1)}+`],
-    ['a deeper path', `https://stg.seazn.club/day/${FIXTURE_DAY_TOKEN}/list`],
-    ['a path that only starts like it', `https://stg.seazn.club/days/${FIXTURE_DAY_TOKEN}`],
-    ['a path under another', `https://stg.seazn.club/x/day/${FIXTURE_DAY_TOKEN}`],
-    ['an uppercase path', `https://stg.seazn.club/DAY/${FIXTURE_DAY_TOKEN}`],
+    ['no token', 'https://stg.seaznsports.com/day/'],
+    ['no md_ prefix', `https://stg.seaznsports.com/day/${FIXTURE_DAY_TOKEN.slice(3)}`],
+    ['an uppercase prefix', `https://stg.seaznsports.com/day/MD_${FIXTURE_DAY_TOKEN.slice(3)}`],
+    ['a token one short', `https://stg.seaznsports.com/day/${FIXTURE_DAY_TOKEN.slice(0, -1)}`],
+    ['a token one long', `https://stg.seaznsports.com/day/${FIXTURE_DAY_TOKEN}x`],
+    ['base64 padding', `https://stg.seaznsports.com/day/${FIXTURE_DAY_TOKEN.slice(0, -1)}=`],
+    ['a plus sign', `https://stg.seaznsports.com/day/${FIXTURE_DAY_TOKEN.slice(0, -1)}+`],
+    ['a deeper path', `https://stg.seaznsports.com/day/${FIXTURE_DAY_TOKEN}/list`],
+    ['a path that only starts like it', `https://stg.seaznsports.com/days/${FIXTURE_DAY_TOKEN}`],
+    ['a path under another', `https://stg.seaznsports.com/x/day/${FIXTURE_DAY_TOKEN}`],
+    ['an uppercase path', `https://stg.seaznsports.com/DAY/${FIXTURE_DAY_TOKEN}`],
   ])('/day/ with %s is a Seazn page, not a code', (_label, raw) => {
     expect(recognise(raw, NOW, HOSTS)).toEqual({ outcome: 'seaznPage' });
   });
@@ -212,9 +212,9 @@ describe('recognise — Match Day links', () => {
   // The two paths never cross: a day token under /score/ is a scoring link's token, and a scoring token under /day/
   // is no code at all. The server's answer is what decides either (spec §8).
   it('reads the mode from the path, never from the token', () => {
-    const scoring = recognise(`https://stg.seazn.club/score/${FIXTURE_DAY_TOKEN}`, NOW, HOSTS);
+    const scoring = recognise(`https://stg.seaznsports.com/score/${FIXTURE_DAY_TOKEN}`, NOW, HOSTS);
     expect(scoring.outcome === 'code' && scoring.code.mode).toBe('scoring');
-    expect(recognise('https://stg.seazn.club/day/abc_123-XYZ', NOW, HOSTS)).toEqual({
+    expect(recognise('https://stg.seaznsports.com/day/abc_123-XYZ', NOW, HOSTS)).toEqual({
       outcome: 'seaznPage',
     });
   });

@@ -70,7 +70,7 @@ const SLACK = 4;
 const SMALLEST = 360;
 
 const URL_STG = FAKE_SCORING_URL;
-const URL_PRD = FAKE_SCORING_URL.replace('stg.seazn.club', 'seazn.club');
+const URL_PRD = FAKE_SCORING_URL.replace('stg.seaznsports.com', 'seaznsports.com');
 
 let geometriesChecked = 0;
 

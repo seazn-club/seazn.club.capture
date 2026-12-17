@@ -181,7 +181,7 @@ describe('a match the phone cannot score', () => {
     expect(buttons()).toEqual([en['scoring.card.updateNeeded.browser']]);
     act(() => within(card()).getByRole('button').click());
     await flush(100);
-    expect(app.link.opened).toEqual([`https://stg.seazn.club/score/${LINK.token}`]);
+    expect(app.link.opened).toEqual([`https://stg.seaznsports.com/score/${LINK.token}`]);
   });
 
   it('a ledger over the cap: told, with the browser', async () => {

@@ -314,7 +314,7 @@ describe('a scoring link opened twice, or over another match', () => {
   it('the same match scanned again keeps its queue and replaces its link', async () => {
     const fakes = createFakePorts();
     await leave(fakes, queueHolding(FAKE_MATCH, 2, { label: FAKE_LABEL }), {
-      origin: 'https://stg.seazn.club',
+      origin: 'https://stg.seaznsports.com',
       token: 'dl_theOldTokenForHomeTests',
     });
     const hook = renderHook(() => useHome(), { wrapper: wrapperFor(fakes) });
@@ -386,7 +386,7 @@ describe('which match is let go when another is scanned', () => {
   it('the same match scanned again with nothing unsent is not "another match": its fresh link stays', async () => {
     const { fakes, letGo } = await openOver('fake-doubles', (f) =>
       leave(f, queueHolding('fake-doubles', 0), {
-        origin: 'https://stg.seazn.club',
+        origin: 'https://stg.seaznsports.com',
         token: 'dl_theOldTokenForHomeTests',
       }),
     );
@@ -442,7 +442,7 @@ describe('a dead link scanned again', () => {
   it('offers no Dismiss for a dead link no queue is stuck on', async () => {
     const home = await renderHome();
     await leave(home, queueHolding(FAKE_MATCH, 3, { dead: 'LINK_REVOKED' }), {
-      origin: 'https://stg.seazn.club',
+      origin: 'https://stg.seaznsports.com',
       token: 'dl_someOtherTokenForTests',
     });
     home.scoring.revoke();

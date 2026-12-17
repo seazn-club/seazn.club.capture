@@ -388,7 +388,7 @@ class BodiesTest {
   @Test
   fun `an open answer carries the session shape's waiting fields too`() {
     val open = assertIs<CodeAnswer.Open>(Bodies.code(200, base, null, Environment.STAGING))
-    assertEquals(WaitingFields("Example Town v Sample CC", "Europe/London", 1_790_003_600, true, "YouTube · Example Town CC", 10, scoreOverlay = ScoreOverlay(ScoreSource.PHONE, "https://stg.seazn.club/overlay/fixtures/f1")), open.waiting)
+    assertEquals(WaitingFields("Example Town v Sample CC", "Europe/London", 1_790_003_600, true, "YouTube · Example Town CC", 10, scoreOverlay = ScoreOverlay(ScoreSource.PHONE, "https://stg.seaznsports.com/overlay/fixtures/f1")), open.waiting)
     assertEquals("warming", open.state)
     val d = open.descriptor
     assertEquals(mapOf(Transport.SRT to 183, Transport.RTMPS to 180), d.holdWindowSeconds)
@@ -402,7 +402,7 @@ class BodiesTest {
     assertIs<CodeAnswer.Open>(Bodies.code(200, base, null, Environment.PRODUCTION))
   }
 
-  private val overlayUrl = "https://stg.seazn.club/overlay/fixtures/f1?t=made-up-secret"
+  private val overlayUrl = "https://stg.seaznsports.com/overlay/fixtures/f1?t=made-up-secret"
 
   private fun descriptor(source: Any?, url: Any?): CodeAnswer.Open {
     val body = JSONObject(base).apply { remove("scoreSource"); remove("overlayUrl") }
@@ -917,7 +917,7 @@ class BodiesTest {
       rig.answerBeat(Bodies.beat(200, beat("go-live", "sid" to SID, "startedBy" to "organiser"), null, env))
       return rig
     }
-    val retired = mapOf(Environment.STAGING to "live.stg.seazn.club", Environment.PRODUCTION to "live.seazn.club")
+    val retired = mapOf(Environment.STAGING to "live.stg.seaznsports.com", Environment.PRODUCTION to "live.seaznsports.com")
     var checked = 0
     for (env in Environment.entries) {
       val rig = armed(env, Configs.srt.url, Configs.rtmps.url)
@@ -1278,7 +1278,7 @@ class BodiesTest {
   fun `the body never holds the tok`() {
     val tok = "tok-9c4e2a7f1b"
     val body = Bodies.sponsorProofBody(PROOF)
-    val request = HttpRequests.sponsorProof("https://stg.seazn.club/api/v1/capture/codes/c-1/sponsor-proofs", tok, body)
+    val request = HttpRequests.sponsorProof("https://stg.seaznsports.com/api/v1/capture/codes/c-1/sponsor-proofs", tok, body)
     assertFalse(tok in body)
     assertEquals("POST", request.method)
     assertEquals(body, request.body)

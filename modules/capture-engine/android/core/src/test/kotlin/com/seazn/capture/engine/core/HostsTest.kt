@@ -34,21 +34,21 @@ class HostsTest {
 
   @Test
   fun `a URL with userinfo has no host at all - it is refused, not read past the at sign`() {
-    // The vector rows cannot see this: with or without the `@` exclusion, `stg.seazn.club@evil.io`
+    // The vector rows cannot see this: with or without the `@` exclusion, `stg.seaznsports.com@evil.io`
     // is never a Seazn host, so their verdict is the same. Only hostOf's own answer differs (review M1).
-    assertEquals(null, Hosts.hostOf("https://stg.seazn.club@evil.io/x", "https"))
+    assertEquals(null, Hosts.hostOf("https://stg.seaznsports.com@evil.io/x", "https"))
     assertEquals(null, Hosts.hostOf("srt://user@live.cloudflare.com:778", "srt"))
-    assertEquals("stg.seazn.club", Hosts.hostOf("https://STG.seazn.club:8443/x", "https"))
+    assertEquals("stg.seaznsports.com", Hosts.hostOf("https://STG.seaznsports.com:8443/x", "https"))
   }
 
   @Test
   fun `hostOf stops where the JS rule stops - a final line break, a non-ASCII scheme letter, a Unicode space`() {
     // Each is null in wire.ts's httpsHost too (review C0a, M1). The vector rows pin the first two
     // verdicts; a host ending in a Unicode space never equals a Seazn host, so only hostOf can see it.
-    assertEquals(null, Hosts.hostOf("https://stg.seazn.club\n", "https"))
-    assertEquals(null, Hosts.hostOf("http\u017f://stg.seazn.club/x", "https"))
-    assertEquals(null, Hosts.hostOf("https://stg.seazn.club\u00a0/x", "https"))
+    assertEquals(null, Hosts.hostOf("https://stg.seaznsports.com\n", "https"))
+    assertEquals(null, Hosts.hostOf("http\u017f://stg.seaznsports.com/x", "https"))
+    assertEquals(null, Hosts.hostOf("https://stg.seaznsports.com\u00a0/x", "https"))
     assertEquals(null, Hosts.hostOf("srt://live.cloudflare.com:778\n", "srt"))
-    assertEquals("stg.seazn.club", Hosts.hostOf("https://stg.seazn.club/x\n", "https"))
+    assertEquals("stg.seaznsports.com", Hosts.hostOf("https://stg.seaznsports.com/x\n", "https"))
   }
 }

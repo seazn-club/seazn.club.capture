@@ -23,8 +23,8 @@ import kotlin.test.assertTrue
  */
 class BridgeCoreOverlayTest : BridgeCoreTestKit() {
   // Made-up page addresses on the staging Seazn host, the pairing's (PairWire.valid's environment).
-  private val page1 = "https://stg.seazn.club/overlay/fixtures/f1?host=phone&k=ovl-made-up-1"
-  private val page2 = "https://stg.seazn.club/overlay/fixtures/f2?host=phone&k=ovl-made-up-2"
+  private val page1 = "https://stg.seaznsports.com/overlay/fixtures/f1?host=phone&k=ovl-made-up-1"
+  private val page2 = "https://stg.seaznsports.com/overlay/fixtures/f2?host=phone&k=ovl-made-up-2"
   private val foreign = "https://evil.example/overlay?k=ovl-made-up-3"
 
   private val drawsBoth = OverlayTargets(preview = true, encoder = true)

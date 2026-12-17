@@ -13,7 +13,7 @@ import { savedStreamCode } from '../../../test/fixtures/savedStream';
 import { FIXTURE_NOW, FIXTURE_TOKEN } from '../../../test/fixtures/wire';
 
 const LATER = new Date('2026-10-03T15:00:00Z');
-const CODE_URL = `https://stg.seazn.club/api/v1/capture/codes/${SAMPLE_CODE}`;
+const CODE_URL = `https://stg.seaznsports.com/api/v1/capture/codes/${SAMPLE_CODE}`;
 
 /** The waiting fields as the server and the store write them: epoch seconds, by hand. */
 const waitingWire = (overrides: Record<string, unknown> = {}) => ({
@@ -72,7 +72,7 @@ describe('saved codes, v3 (amendment §3)', () => {
         ...old.stream,
         waiting: {
           ...old.stream.waiting,
-          overlayUrl: 'https://stg.seazn.club/overlay/fixtures/fake-fixture',
+          overlayUrl: 'https://stg.seaznsports.com/overlay/fixtures/fake-fixture',
         },
       },
     });
@@ -217,7 +217,7 @@ describe('saved codes, v3 (amendment §3)', () => {
     ['no waiting fields', { codeUrl: CODE_URL, tapToPair: false }],
     [
       'an http codeUrl',
-      { waiting: waitingWire(), codeUrl: 'http://stg.seazn.club/x', tapToPair: false },
+      { waiting: waitingWire(), codeUrl: 'http://stg.seaznsports.com/x', tapToPair: false },
     ],
     ['a stream part that is not an object', 'waiting'],
   ])('drops a stream part with %s', (_label, stream) => {
@@ -261,7 +261,7 @@ describe('saved codes, v3 (amendment §3)', () => {
 
   // Plan S2-1 Task 10: the saved scoring code names its match (the key of its link and its queue) and what Home calls it.
   it('saves a scoring code with its match, and never its link: the token is the secure store’s own entry', () => {
-    const link = 'https://stg.seazn.club/score/dl_madeUpTokenMadeUpToken1';
+    const link = 'https://stg.seaznsports.com/score/dl_madeUpTokenMadeUpToken1';
     const code = savedCodeFrom(
       { mode: 'scoring', raw: link, token: 'dl_madeUpTokenMadeUpToken1' },
       FIXTURE_NOW,

@@ -50,22 +50,22 @@ class CodeVectorsTest {
   @Test
   fun `T16 m1 the code's URL is exactly the code's own on the build's host`() {
     val code = "fx42hmnp7k2q"
-    val own = "https://stg.seazn.club/api/v1/capture/codes/$code"
-    val refused = "codeUrl is not the code's URL on stg.seazn.club"
+    val own = "https://stg.seaznsports.com/api/v1/capture/codes/$code"
+    val refused = "codeUrl is not the code's URL on stg.seaznsports.com"
     assertEquals(emptyList(), Configs.pairRequest(codeUrl = own).problems())
     // Each is a URL native would append `?slot=` to (Http.kt) and send the Bearer to.
     val rows =
       listOf(
         "a fragment" to "$own#x",
         "a query" to "$own?slot=9",
-        "another code" to "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2r",
-        "the pre-D3 path" to "https://stg.seazn.club/api/capture/codes/$code",
+        "another code" to "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2r",
+        "the pre-D3 path" to "https://stg.seaznsports.com/api/capture/codes/$code",
         "a trailing slash" to "$own/",
-        "plain http" to "http://stg.seazn.club/api/v1/capture/codes/$code",
-        "a port" to "https://stg.seazn.club:8443/api/v1/capture/codes/$code",
-        "the production host on staging" to "https://seazn.club/api/v1/capture/codes/$code",
+        "plain http" to "http://stg.seaznsports.com/api/v1/capture/codes/$code",
+        "a port" to "https://stg.seaznsports.com:8443/api/v1/capture/codes/$code",
+        "the production host on staging" to "https://seaznsports.com/api/v1/capture/codes/$code",
         "a foreign host" to "https://evil.io/api/v1/capture/codes/$code",
-        "upper case" to "https://STG.seazn.club/api/v1/capture/codes/$code",
+        "upper case" to "https://STG.seaznsports.com/api/v1/capture/codes/$code",
       )
     for ((why, url) in rows) assertEquals(listOf(refused), Configs.pairRequest(codeUrl = url).problems(), why)
   }
@@ -77,9 +77,9 @@ class CodeVectorsTest {
         code = "fx42hmnp7k2q",
         slot = 1,
         token = Configs.TOKEN,
-        codeUrl = "https://seazn.club/api/v1/capture/codes/fx42hmnp7k2q",
-        heartbeatUrl = "https://seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        startUrl = "https://seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+        codeUrl = "https://seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q",
+        heartbeatUrl = "https://seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        startUrl = "https://seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
         language = "en",
         automatic = true,
         claim = Claim.NEW,

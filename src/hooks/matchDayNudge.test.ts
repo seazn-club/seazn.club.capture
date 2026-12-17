@@ -6,7 +6,7 @@ import { parseRecordLine } from '@/services/sessionRecord';
 import { createFakePorts, TEST_NOW, timerClock } from '../../test/fakePorts';
 import { FIXTURE_DAY_TOKEN } from '../../test/fixtures/dayCode';
 
-const CODE: SavedDayCode = { origin: 'https://stg.seazn.club', token: FIXTURE_DAY_TOKEN };
+const CODE: SavedDayCode = { origin: 'https://stg.seaznsports.com', token: FIXTURE_DAY_TOKEN };
 const MIN = 60_000;
 
 /** Made up. Each grant's token is told apart by `n`. */

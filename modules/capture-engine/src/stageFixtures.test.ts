@@ -10,6 +10,7 @@ import { parseWaitingFields } from '@/domain/credentials/waitingFields';
 const FIXTURES = new URL('../../../contracts/fixtures/capture-descriptor.v1/', import.meta.url);
 const fixture = (name: string): Record<string, unknown> =>
   JSON.parse(readFileSync(new URL(`${name}.json`, FIXTURES), 'utf8')) as Record<string, unknown>;
+// The vendored fixtures are the web's bytes, and their example URLs keep the old host (opaque data, web migration spec §2).
 const STAGING = 'stg.seazn.club';
 
 describe("the web's round-line fixtures, through parseWaitingFields (plan D §3.2)", () => {

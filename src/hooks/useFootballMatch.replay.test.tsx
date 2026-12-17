@@ -42,8 +42,8 @@ import { wrapperFor } from '../../test/renderWithPorts';
 // (F-R1 …); the full findings are in the replay report (`.superpowers/sdd/2026-11-08-s2-5-p-phone/replay-wc2022-report.md`
 // in the s2-5 worktree). The match is replayed ONCE (`replayed()`), as plain observations, and every test reads them.
 
-const HOST = 'stg.seazn.club';
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const HOST = 'stg.seaznsports.com';
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 /** Kick-off, 2022-12-18 16:00 Doha time. */
 const KICK_OFF_MS = Date.parse('2022-12-18T15:00:00.000Z');
 const SEED = wc2022Seed();

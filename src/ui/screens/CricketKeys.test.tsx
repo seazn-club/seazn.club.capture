@@ -29,7 +29,7 @@ afterEach(() => vi.useRealTimers());
 // scorer reads and what the ledger holds, from the seed and the dictionary. The colours (the lime 4 and 6, the caution
 // extras and Out), a press's feedback and the keys standing still on a phone are the device check's (Task 19).
 
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const LIVE = liveCricketSeed();
 
 let seconds = 0;

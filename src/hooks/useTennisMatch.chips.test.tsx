@@ -25,8 +25,8 @@ import { wrapperFor } from '../../test/renderWithPorts';
 // out from the engine's schema and the seed's ids (home serves first: no toss in the seed). The four questions: a second
 // chip tap, a chip after the hold ran out, process death while held, another scorer's point while held.
 
-const HOST = 'stg.seazn.club';
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const HOST = 'stg.seaznsports.com';
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const SEED = TENNIS_STARTED_SEED;
 const HOME_PLAYER = 'ent-home-p1';
 const KEY = `scoring.switch.pointDetails.${SEED.fixtureId}`;

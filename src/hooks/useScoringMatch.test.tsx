@@ -14,8 +14,8 @@ import { createFakePorts, readRecord, timerClock, type FakePorts } from '../../t
 // reducer, and the fake server. Copy is keys here (Task 11 draws the words); every expectation is a literal.
 
 const FIXTURE = SINGLES_SEED.fixtureId;
-const HOST = 'stg.seazn.club';
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const HOST = 'stg.seaznsports.com';
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 async function flush(): Promise<void> {
@@ -871,7 +871,7 @@ describe('the update banner', () => {
     });
     expect(fakes.link.opened).toEqual([
       'https://play.google.com/store/apps/details?id=com.seazn.capture',
-      `https://stg.seazn.club/score/${FAKE_SCORING_SECRET}`,
+      `https://stg.seaznsports.com/score/${FAKE_SCORING_SECRET}`,
     ]);
     expect(pad(view.result.current).cardNote).toBeNull();
   });

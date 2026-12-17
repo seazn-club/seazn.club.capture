@@ -72,7 +72,7 @@ class PairIntentVectorsTest {
       if (rows.getJSONObject(index).optBoolean("nativeOnly")) continue
       val sent = wire(index)
       val url = sent["codeUrl"] as String
-      val host = if (sent["environment"] == "production") "seazn.club" else "stg.seazn.club"
+      val host = if (sent["environment"] == "production") "seaznsports.com" else "stg.seaznsports.com"
       // An origin read with its trailing slash kept: either after the code, or doubled before the path.
       for (bad in listOf("$url/", url.replace("/api/", "//api/"))) {
         val problems = PairMapping.request(sent + ("codeUrl" to bad)).problems()

@@ -17,8 +17,8 @@ import { createFakePorts, readRecord, timerClock, type FakePorts } from '../../t
 // is the fake port's.
 
 const FIXTURE = SINGLES_SEED.fixtureId;
-const HOST = 'stg.seazn.club';
-const ORIGIN = 'https://stg.seazn.club';
+const HOST = 'stg.seaznsports.com';
+const ORIGIN = 'https://stg.seaznsports.com';
 const LINK = { origin: ORIGIN, token: FAKE_SCORING_SECRET };
 const HOME = SINGLES_SEED.sides.home.entrantId;
 const RALLY: BadmintonTap = { kind: 'rally', side: 'first' };

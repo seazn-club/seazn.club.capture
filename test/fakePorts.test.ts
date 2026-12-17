@@ -28,7 +28,7 @@ describe('fake back', () => {
 });
 
 describe('fake Match Day', () => {
-  const CODE = { origin: 'https://stg.seazn.club', token: 'md_made-up' };
+  const CODE = { origin: 'https://stg.seaznsports.com', token: 'md_made-up' };
 
   it('answers the made-up day by default, lists each call, and review and approve are offline', async () => {
     const { matchDay } = createFakePorts();
@@ -105,7 +105,7 @@ describe('fake Match Day', () => {
       ok: true,
       value: { kind: 'link', url: FAKE_OPEN_URL, sportKey: 'badminton' },
     });
-    const scanned = recognise(FAKE_OPEN_URL, new Date(0), ['stg.seazn.club']);
+    const scanned = recognise(FAKE_OPEN_URL, new Date(0), ['stg.seaznsports.com']);
     expect(scanned.outcome === 'code' && scanned.code.mode).toBe('scoring');
   });
 
@@ -181,7 +181,7 @@ describe('fake scoring link', () => {
 });
 
 describe('fake scoring', () => {
-  const link = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+  const link = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 
   it('is on the ports the screens read, the same object as the fake', () => {
     const fakes = createFakePorts();
@@ -281,7 +281,7 @@ describe('fake foreground', () => {
 });
 
 describe('fake scoring server', () => {
-  const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+  const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 
   it('is the preview’s badminton singles match unless a seed is given', async () => {
     const { scoring } = createFakePorts();

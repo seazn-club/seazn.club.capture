@@ -43,7 +43,7 @@ function streamRaw(exp: Date, slot = 1): string {
 /** The stream part Home saves after a 200: the waiting fields and the code's URL. */
 const streamPart = (waiting: Partial<WaitingFields> = {}): SavedStream => ({
   waiting: sampleWaiting({ code: FIXTURE_CODE, ...waiting }),
-  codeUrl: codeUrl('https://stg.seazn.club', FIXTURE_CODE),
+  codeUrl: codeUrl('https://stg.seaznsports.com', FIXTURE_CODE),
   tapToPair: false,
 });
 
@@ -137,7 +137,7 @@ describe('Home', () => {
 
   it('names a scoring code scanned from another tile and offers to open it, then scans again', async () => {
     const home = await renderHome();
-    home.scanner.queue({ outcome: 'scanned', raw: 'https://stg.seazn.club/score/abc123' });
+    home.scanner.queue({ outcome: 'scanned', raw: 'https://stg.seaznsports.com/score/abc123' });
     fireEvent.click(liveStreamTile());
     await screen.findByText('This is a Remote Scoring code');
     expect(screen.getByRole('button', { name: 'Open Remote Scoring' })).toBeTruthy();
@@ -955,7 +955,9 @@ describe('Home: checking a stream code with the server (spec §1)', () => {
     await waitFor(() => expect(home.navigation.current()).toBe('stream'));
     const saved = decodeSavedCode(home.kv.entries.get(STORE_KEYS.code('stream')) ?? '');
     expect(saved?.stream?.waiting.label).toBe('Seazn XI v Fake CC');
-    expect(saved?.stream?.codeUrl).toBe('https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q');
+    expect(saved?.stream?.codeUrl).toBe(
+      'https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q',
+    );
     expect(home.code.calls).toEqual([{ code: FIXTURE_CODE, slot: 1 }]);
     // Amendment §2's outcome table: saved, then /stream, then pair.
     expect(home.engine.intents).toEqual([pairedWith(1, 'new')]);
@@ -1306,7 +1308,7 @@ describe('Home: checking a stream code with the server (spec §1)', () => {
       },
     ],
   ])('calls a code port that %s "no connection" (missing module)', async (_label, check) => {
-    const throwing = { check, codeUrl: () => 'https://stg.seazn.club/x' };
+    const throwing = { check, codeUrl: () => 'https://stg.seaznsports.com/x' };
     const home = await renderHome({ code: throwing as never });
     await scanStream(home);
     await screen.findByText('No connection');
@@ -1323,7 +1325,7 @@ describe('Home: checking a stream code with the server (spec §1)', () => {
     vi.useFakeTimers();
     const fakes = createFakePorts();
     const code = createFetchCodePort({
-      origin: 'https://stg.seazn.club',
+      origin: 'https://stg.seaznsports.com',
       fetch: () => new Promise(() => undefined),
       logger: fakes.ports.logger,
     });
@@ -1353,7 +1355,7 @@ describe('Home: checking a stream code with the server (spec §1)', () => {
 
   it('never asks the stream code check about a scoring code', async () => {
     const home = await renderHome();
-    home.scanner.queue({ outcome: 'scanned', raw: 'https://stg.seazn.club/score/abc123' });
+    home.scanner.queue({ outcome: 'scanned', raw: 'https://stg.seaznsports.com/score/abc123' });
     fireEvent.click(liveStreamTile());
     await screen.findByText('This is a Remote Scoring code');
     expect(home.code.calls).toHaveLength(0);
@@ -1401,7 +1403,11 @@ describe('useHome: every open goes through the check', () => {
     expect(home.code.calls).toEqual([{ code: 'fx42hmnp7k2q', slot: 0 }]);
   });
 
-  const scoring = { mode: 'scoring', raw: 'https://stg.seazn.club/score/t', token: 't' } as const;
+  const scoring = {
+    mode: 'scoring',
+    raw: 'https://stg.seaznsports.com/score/t',
+    token: 't',
+  } as const;
 
   it('saves a scoring code opened from the panel after reading it from the scoring server, not the stream code check', async () => {
     const home = await homeHook();

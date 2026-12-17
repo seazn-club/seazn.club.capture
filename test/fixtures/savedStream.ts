@@ -13,7 +13,7 @@ export function savedStreamCode(overrides: Partial<SavedCode> = {}): SavedCode {
     expiresAt: new Date(FIXTURE_NOW.getTime() + 4 * 3600_000),
     stream: {
       waiting: sampleWaiting({ code: FIXTURE_CODE }),
-      codeUrl: codeUrl('https://stg.seazn.club', FIXTURE_CODE),
+      codeUrl: codeUrl('https://stg.seaznsports.com', FIXTURE_CODE),
       tapToPair: false,
     },
     scoring: null,

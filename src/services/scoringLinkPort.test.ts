@@ -14,7 +14,7 @@ import {
 
 /** Made up: the contract's shape (`dl_` and 43 base64url characters). Never a real link. */
 const SECRET = 'dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE';
-const HOST = 'stg.seazn.club';
+const HOST = 'stg.seaznsports.com';
 const URL_OK = `https://${HOST}/score/${SECRET}`;
 const UNAVAILABLE: ScoringLinkOutcome = { kind: 'refused', word: 'unavailable', retryAfterS: null };
 const refused = (word: ScoringWord, retryAfterS: number | null): ScoringLinkOutcome => ({
@@ -102,7 +102,7 @@ describe('readAnswer, the pure reading of what native resolved', () => {
     ['ok with a url that is not a string', { outcome: 'ok', url: 7 }, UNAVAILABLE],
     [
       'ok with a url off the build’s host',
-      { outcome: 'ok', url: `https://seazn.club/score/${SECRET}` },
+      { outcome: 'ok', url: `https://seaznsports.com/score/${SECRET}` },
       UNAVAILABLE,
     ],
     ['ok with http', { outcome: 'ok', url: `http://${HOST}/score/${SECRET}` }, UNAVAILABLE],
@@ -118,8 +118,8 @@ describe('readAnswer, the pure reading of what native resolved', () => {
     ],
     [
       'ok with an upper-case host, which is the build’s host',
-      { outcome: 'ok', url: `https://STG.seazn.club/score/${SECRET}` },
-      { kind: 'ok', url: `https://STG.seazn.club/score/${SECRET}`, label: null },
+      { outcome: 'ok', url: `https://STG.seaznsports.com/score/${SECRET}` },
+      { kind: 'ok', url: `https://STG.seaznsports.com/score/${SECRET}`, label: null },
     ],
     [
       'a refusal that carries a url (ignored)',
@@ -235,7 +235,7 @@ describe('the scoring-link port (spec §10, R-F3)', () => {
       { outcome: 'replaced' },
       { outcome: 'rate_limited', retryAfterS: 30 },
       { outcome: 'ok' },
-      { outcome: 'ok', url: `https://seazn.club/score/${SECRET}` },
+      { outcome: 'ok', url: `https://seaznsports.com/score/${SECRET}` },
       { outcome: 'unavailable' },
       'ok',
     ];

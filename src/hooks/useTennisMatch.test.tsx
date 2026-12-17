@@ -26,8 +26,8 @@ import { wrapperFor } from '../../test/renderWithPorts';
 // fold, and a fake server that judges with the engine alone. Copy is keys here (the screen draws the words); every
 // expectation is a literal from the spec (§4, rulings 216-221, 229).
 
-const HOST = 'stg.seazn.club';
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const HOST = 'stg.seaznsports.com';
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 
 async function flush(): Promise<void> {
   await act(async () => {

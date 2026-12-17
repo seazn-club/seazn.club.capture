@@ -12,7 +12,7 @@ import { createFakePorts, timerClock } from '../../test/fakePorts';
 vi.mock('@/hooks/scoringDeadLink', () => ({ watchDeadLink: vi.fn() }));
 
 const FIXTURE = SINGLES_SEED.fixtureId;
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 
 async function flush(): Promise<void> {
   for (let i = 0; i < 400; i += 1) await Promise.resolve();
@@ -29,7 +29,7 @@ afterEach(() => {
 
 async function rig() {
   const fakes = createFakePorts({ clock: timerClock });
-  await saveScoringLink(fakes.kv, FIXTURE, LINK, 'stg.seazn.club', 'badminton');
+  await saveScoringLink(fakes.kv, FIXTURE, LINK, 'stg.seaznsports.com', 'badminton');
   const stop = vi.fn();
   vi.mocked(watchDeadLink).mockReturnValue(stop);
   return { fakes, stop };

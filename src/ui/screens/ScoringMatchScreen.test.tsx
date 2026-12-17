@@ -17,7 +17,7 @@ afterEach(() => vi.useRealTimers());
 describe('ScoringMatchScreen: a sport with no screen of its own', () => {
   it('says the phone cannot score that sport yet, naming it, with the browser as the way out', async () => {
     const fakes = createFakePorts({ clock: timerClock });
-    await saveScoringLink(fakes.kv, FAKE_MATCH, LINK, 'stg.seazn.club', 'badminton');
+    await saveScoringLink(fakes.kv, FAKE_MATCH, LINK, 'stg.seaznsports.com', 'badminton');
     const view = renderWithPorts(<ScoringMatchScreen fixtureId={FAKE_MATCH} />, {
       clock: timerClock,
       kvSeed: Object.fromEntries(fakes.kv.entries),

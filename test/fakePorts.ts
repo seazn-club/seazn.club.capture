@@ -215,7 +215,7 @@ export function createFakePorts(overrides: FakePortsOverrides = {}): FakePorts {
     homeNews: createMailbox(),
     streamSettings: createStreamSettingsStore(kv, logger),
     clock: () => now,
-    hosts: ['stg.seazn.club'],
+    hosts: ['stg.seaznsports.com'],
     environment: 'staging',
     deviceLanguages: ['en'],
     phoneZone: 'Europe/London',

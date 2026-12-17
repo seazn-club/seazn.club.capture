@@ -14,7 +14,7 @@ import { answered, contractAdmits, fixtureOf, refusedWith } from '../../test/mat
 
 /** Made up: the shape the web mints, never a real code. The bearer the port sends and must never say. */
 const TOKEN = FIXTURE_DAY_TOKEN;
-const ORIGIN = 'https://stg.seazn.club';
+const ORIGIN = 'https://stg.seaznsports.com';
 const CODE: SavedDayCode = { origin: ORIGIN, token: TOKEN };
 const FIXTURE = '7b2c3d4e-5f6a-4b7c-9d8e-0f1a2b3c4d5e';
 /** A made-up scoring link's secret on the build's host: `dl_` and 43 base64url characters. */
@@ -67,7 +67,7 @@ function portOver(
       return fetch(url, init);
     },
     logger,
-    host: overrides.host ?? 'stg.seazn.club',
+    host: overrides.host ?? 'stg.seaznsports.com',
     ...(overrides.timeoutMs === undefined ? {} : { timeoutMs: overrides.timeoutMs }),
     now: () => Date.parse('2026-11-07T10:00:00Z'),
   });
@@ -255,11 +255,11 @@ describe('what each call asks', () => {
 
 describe('the token goes only to the build’s Seazn host', () => {
   it.each([
-    ['another Seazn host', 'https://seazn.club'],
-    ['http', 'http://stg.seazn.club'],
-    ['a port', 'https://stg.seazn.club:8443'],
-    ['userinfo', 'https://x@stg.seazn.club'],
-    ['a path', 'https://stg.seazn.club/x'],
+    ['another Seazn host', 'https://seaznsports.com'],
+    ['http', 'http://stg.seaznsports.com'],
+    ['a port', 'https://stg.seaznsports.com:8443'],
+    ['userinfo', 'https://x@stg.seaznsports.com'],
+    ['a path', 'https://stg.seaznsports.com/x'],
   ])('a code on %s is offline, and nothing is asked', async (_, origin) => {
     const { port, calls } = portOver(answering(respond(200, DAY)));
     expect(await port.day({ origin, token: TOKEN })).toEqual(OFFLINE);
@@ -389,10 +389,10 @@ describe('what an open answers', () => {
 
   // Ruling 3 of the dispatch: a link is handed on only if a scan of it would be (the recogniser's host rule).
   it.each([
-    ['a foreign host', `https://seazn.club/score/${LINK_SECRET}`],
-    ['userinfo', `https://stg.seazn.club@evil.example/score/${LINK_SECRET}`],
-    ['userinfo naming the build’s host', `https://evil@stg.seazn.club/score/${LINK_SECRET}`],
-    ['a port', `https://stg.seazn.club:8443/score/${LINK_SECRET}`],
+    ['a foreign host', `https://seaznsports.com/score/${LINK_SECRET}`],
+    ['userinfo', `https://stg.seaznsports.com@evil.example/score/${LINK_SECRET}`],
+    ['userinfo naming the build’s host', `https://evil@stg.seaznsports.com/score/${LINK_SECRET}`],
+    ['a port', `https://stg.seaznsports.com:8443/score/${LINK_SECRET}`],
   ])('a link on %s is offline, and the record names no link', async (_, url) => {
     const { logger, everything, spies } = spyLogger();
     const { port } = portOver(answering(respond(200, link(url))), { logger });
@@ -408,9 +408,11 @@ describe('what an open answers', () => {
   });
 
   it('the production build takes production’s links, and only them', async () => {
-    const production = `https://seazn.club/score/${LINK_SECRET}`;
-    const { port } = portOver(answering(respond(200, link(production))), { host: 'seazn.club' });
-    expect(await port.open({ origin: 'https://seazn.club', token: TOKEN }, FIXTURE)).toEqual({
+    const production = `https://seaznsports.com/score/${LINK_SECRET}`;
+    const { port } = portOver(answering(respond(200, link(production))), {
+      host: 'seaznsports.com',
+    });
+    expect(await port.open({ origin: 'https://seaznsports.com', token: TOKEN }, FIXTURE)).toEqual({
       ok: true,
       value: { kind: 'link', url: production, sportKey: 'badminton' },
     });
@@ -689,7 +691,7 @@ describe('the record', () => {
           200,
           answered({
             kind: 'link',
-            url: `https://seazn.club/score/${LINK_SECRET}`,
+            url: `https://seaznsports.com/score/${LINK_SECRET}`,
             sport_key: 'x',
           }),
         ),

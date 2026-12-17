@@ -11,7 +11,7 @@ import { FAKE_SCORING_SECRET, FAKE_SCORING_URL } from '../../test/fakeScoringLin
 type Native = Pick<CaptureEngineNative, 'scoringLink'>;
 
 /** The made-up link on production's host (FAKE_SCORING_URL is staging's). */
-const PRODUCTION_URL = FAKE_SCORING_URL.replace('stg.seazn.club', 'seazn.club');
+const PRODUCTION_URL = FAKE_SCORING_URL.replace('stg.seaznsports.com', 'seaznsports.com');
 const UNAVAILABLE = { kind: 'refused', word: 'unavailable', retryAfterS: null } as const;
 
 /** A logger that only records which secret it was asked to protect, in [order]. */
@@ -130,8 +130,8 @@ describe('which scoring-link port the composition root wires (spec §10, RP3)', 
       [seaznHosts('production'), PRODUCTION_URL, 'ok'],
       [seaznHosts('production'), FAKE_SCORING_URL, 'refused'],
       // The first of two, not the last and not any of them.
-      [['seazn.club', 'stg.seazn.club'], PRODUCTION_URL, 'ok'],
-      [['seazn.club', 'stg.seazn.club'], FAKE_SCORING_URL, 'refused'],
+      [['seaznsports.com', 'stg.seaznsports.com'], PRODUCTION_URL, 'ok'],
+      [['seaznsports.com', 'stg.seaznsports.com'], FAKE_SCORING_URL, 'refused'],
       // A build that names no host trusts none: neither build's link, so no fallback host is hiding behind `?? ''`.
       [[], FAKE_SCORING_URL, 'refused'],
       [[], PRODUCTION_URL, 'refused'],

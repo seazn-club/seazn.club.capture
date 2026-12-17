@@ -24,7 +24,7 @@ import kotlin.test.assertTrue
 class ScriptedCodeServerTest {
   private val dir = Files.createTempDirectory("scripted").toFile()
   private val file = File(dir, ScriptedCodeServer.FILE)
-  private val codes = "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q"
+  private val codes = "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q"
 
   /** The network's stand-in: every request it is handed, answered at once. */
   private val sent = CopyOnWriteArrayList<HttpRequest>()

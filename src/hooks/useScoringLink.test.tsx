@@ -156,7 +156,7 @@ describe('useScoringLink (spec §10, D7, D8)', () => {
 
   it('6: Hide, then open asks again, and the old ask’s answer arriving after that is dropped', async () => {
     const { fakes, hook, view, tap } = setup();
-    const other = `https://stg.seazn.club/score/dl_${'Z'.repeat(43)}`;
+    const other = `https://stg.seaznsports.com/score/dl_${'Z'.repeat(43)}`;
     fakes.scoringLink.hold();
     await tap(); // ask A
     act(() => hook.result.current.hide());

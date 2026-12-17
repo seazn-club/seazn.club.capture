@@ -11,7 +11,7 @@ import { wrapperFor } from '../../test/renderWithPorts';
 // A football step sheet that lists people asks the bootstrap again, paced (S2-6 Task 3, ruling 181): a player the
 // organiser added on the web after the pad opened is on the next list, and the list reads by what the match holds.
 
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const START: FakeSeedEvent = { type: 'core.start', payload: {} };
 const KICK_OFF: FakeSeedEvent = {
   type: 'football.clock',
@@ -32,7 +32,7 @@ const wait = (ms: number) =>
 
 async function opened() {
   const fakes = createFakePorts({ clock: timerClock, scoringSeed: LIVE });
-  await saveScoringLink(fakes.kv, LIVE.fixtureId, LINK, 'stg.seazn.club', 'football');
+  await saveScoringLink(fakes.kv, LIVE.fixtureId, LINK, 'stg.seaznsports.com', 'football');
   const view = renderHook(() => useFootballMatch(LIVE.fixtureId), { wrapper: wrapperFor(fakes) });
   await flush();
   await wait(1_000);
@@ -100,7 +100,7 @@ describe('a football sheet that lists people', () => {
   it('a column button that records at once (no team sheet) asks nothing', async () => {
     const seed = footballSeed({ events: [START, KICK_OFF], sheet: 'none' });
     const fakes = createFakePorts({ clock: timerClock, scoringSeed: seed });
-    await saveScoringLink(fakes.kv, seed.fixtureId, LINK, 'stg.seazn.club', 'football');
+    await saveScoringLink(fakes.kv, seed.fixtureId, LINK, 'stg.seaznsports.com', 'football');
     const view = renderHook(() => useFootballMatch(seed.fixtureId), { wrapper: wrapperFor(fakes) });
     await flush();
     await wait(1_000);
@@ -119,7 +119,7 @@ describe('a football sheet that lists people', () => {
     };
     const seed = footballSeed({ events: [START, KICK_OFF, goal] });
     const fakes = createFakePorts({ clock: timerClock, scoringSeed: seed });
-    await saveScoringLink(fakes.kv, seed.fixtureId, LINK, 'stg.seazn.club', 'football');
+    await saveScoringLink(fakes.kv, seed.fixtureId, LINK, 'stg.seaznsports.com', 'football');
     const view = renderHook(() => useFootballMatch(seed.fixtureId), { wrapper: wrapperFor(fakes) });
     await flush();
     await wait(1_000);

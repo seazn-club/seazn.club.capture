@@ -29,8 +29,8 @@ import { wrapperFor } from '../../test/renderWithPorts';
 
 const FIXTURE = SINGLES_SEED.fixtureId;
 const OTHER = 'fake-doubles';
-const HOST = 'stg.seazn.club';
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const HOST = 'stg.seaznsports.com';
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const SAVED_DAY: SavedCode = {
   mode: 'matchday',
   raw: dayLink(),
@@ -40,7 +40,7 @@ const SAVED_DAY: SavedCode = {
   stream: null,
   scoring: null,
 };
-const DAY_CODE = { origin: 'https://stg.seazn.club', token: FIXTURE_DAY_TOKEN };
+const DAY_CODE = { origin: 'https://stg.seaznsports.com', token: FIXTURE_DAY_TOKEN };
 
 /**
  * A made-up match with a real fixture id, Court 2's Now in `DAY`. The day's copy reads back through the day parser

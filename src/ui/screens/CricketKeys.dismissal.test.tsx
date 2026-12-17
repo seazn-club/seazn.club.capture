@@ -15,7 +15,7 @@ afterEach(() => vi.useRealTimers());
 // "Caught"). The words are written out here, literal, from the dictionary files; the sheet is the real one, from a cold
 // start on the pad. Whether the words are the ones each country's scorers use is a native cricket scorer's review.
 
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const SEED = liveCricketSeed();
 
 const SAVED = {

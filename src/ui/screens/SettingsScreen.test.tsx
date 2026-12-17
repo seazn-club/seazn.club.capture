@@ -388,7 +388,7 @@ describe('Settings (spec §4)', () => {
 describe('Send record to Seazn, behind its switch (R3, P10)', () => {
   /** Made up (AGENTS §13): belongs to no code. */
   const MADE_UP = {
-    codeUrl: 'https://stg.seazn.club/api/v1/capture/codes/abcdefghjkmn',
+    codeUrl: 'https://stg.seaznsports.com/api/v1/capture/codes/abcdefghjkmn',
     token: 'made-up-token',
     expiresAtMs: null,
   };

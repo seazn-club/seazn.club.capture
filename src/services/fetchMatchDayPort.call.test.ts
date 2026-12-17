@@ -14,7 +14,7 @@ import { answered, fixtureOf, refusedWith } from '../../test/matchDayContracts';
  */
 const CALL = 'capture-matchday-call.v1';
 const TOKEN = FIXTURE_DAY_TOKEN;
-const ORIGIN = 'https://stg.seazn.club';
+const ORIGIN = 'https://stg.seaznsports.com';
 const CODE: SavedDayCode = { origin: ORIGIN, token: TOKEN };
 const COURT = '7b1e4c2a-3d5f-4a6b-8c9d-0e1f2a3b4c5d';
 const FIXTURE = '0a1b2c3d-4e5f-4a6b-9c8d-7e6f5a4b3c2d';
@@ -32,7 +32,7 @@ const answering =
     response;
 type Call = Parameters<ScoringFetch>;
 
-function portOver(fetch: ScoringFetch, host = 'stg.seazn.club') {
+function portOver(fetch: ScoringFetch, host = 'stg.seaznsports.com') {
   const calls: Call[] = [];
   const record = createRingRecord();
   const logger = createLogger({ record, now: () => 0 });
@@ -134,7 +134,7 @@ describe('what each call route asks', () => {
   });
 
   it('a host that is not the build’s gets nothing: no request, offline', async () => {
-    const { port, calls } = portOver(answering(respond(200, null)), 'seazn.club');
+    const { port, calls } = portOver(answering(respond(200, null)), 'seaznsports.com');
     expect(await port.candidates(CODE, COURT)).toEqual(OFFLINE);
     expect(await port.previewCall(CODE, FIXTURE, COURT)).toEqual(OFFLINE);
     expect(await port.call(CODE, FIXTURE, COURT)).toEqual(OFFLINE);

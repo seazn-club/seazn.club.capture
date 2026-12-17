@@ -29,8 +29,8 @@ import { wrapperFor } from '../../test/renderWithPorts';
 // `Date` header (vitest's fake `Date` is the server's time). Only the HTTP server behind the fetch is the fake one.
 // The phone's wall clock is that time plus `skew`, which the test moves alone; the monotonic source is real time.
 
-const HOST = 'stg.seazn.club';
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const HOST = 'stg.seaznsports.com';
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const T0 = Date.parse('2026-11-11T09:27:30.000Z');
 /** The device run's hand-set jump: about +4:05. */
 const JUMP_MS = 245_000;

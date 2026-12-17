@@ -46,7 +46,7 @@ object Hosts {
 
   /**
    * A `cred` URL: [scheme] on exactly [INGEST], whatever the environment. Owner ruling A, 2026-10-05: stg
-   * dropped its custom ingest host (live.stg.seaznsports.com) and prd never had one (live.seaznsports.com), so the pin
+   * dropped its custom ingest host (live.stg.seazn.club) and prd never had one (live.seazn.club), so the pin
    * trusts Cloudflare's host alone, for srt and rtmps both. The scheme stays each transport's own; the port is
    * not part of the pin.
    */

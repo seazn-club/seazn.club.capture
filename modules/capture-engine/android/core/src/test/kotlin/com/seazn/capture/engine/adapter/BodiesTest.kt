@@ -917,7 +917,7 @@ class BodiesTest {
       rig.answerBeat(Bodies.beat(200, beat("go-live", "sid" to SID, "startedBy" to "organiser"), null, env))
       return rig
     }
-    val retired = mapOf(Environment.STAGING to "live.stg.seaznsports.com", Environment.PRODUCTION to "live.seaznsports.com")
+    val retired = mapOf(Environment.STAGING to "live.stg.seazn.club", Environment.PRODUCTION to "live.seazn.club")
     var checked = 0
     for (env in Environment.entries) {
       val rig = armed(env, Configs.srt.url, Configs.rtmps.url)

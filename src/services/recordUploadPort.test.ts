@@ -470,7 +470,7 @@ describe('the upload goes only to the build’s Seazn host', () => {
     // As long as the build's, so what follows the code path's length is a code: only the whole URL tells.
     [
       'a foreign host as long as the build’s',
-      'https://stg.seazn.evil/api/v1/capture/codes/abcdefghjkmn',
+      'https://stg.seaznsports.evl/api/v1/capture/codes/abcdefghjkmn',
     ],
     ['plain http', 'http://stg.seaznsports.com/api/v1/capture/codes/abcdefghjkmn'],
     [

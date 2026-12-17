@@ -41,7 +41,7 @@ describe('resolved config', () => {
     }
     try {
       return config({
-        config: { name: 'Seazn Club', slug: 'capture' },
+        config: { name: 'Seazn Sports', slug: 'capture' },
         projectRoot: process.cwd(),
         staticConfigPath: null,
         packageJsonPath: null,

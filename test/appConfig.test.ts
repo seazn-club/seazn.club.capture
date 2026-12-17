@@ -25,7 +25,7 @@ const count = Number(
 );
 
 const base: ExpoConfig = {
-  name: 'Seazn Club',
+  name: 'Seazn Sports',
   slug: 'capture',
   scheme: 'seazn-capture',
   version: '1.0.0',
@@ -82,7 +82,7 @@ describe('the app variant (app.config.ts)', () => {
     const config = appConfig(context(root));
     expect(config.android?.package).toBe('com.seazn.capture');
     expect(config.ios?.bundleIdentifier).toBe('com.seazn.capture');
-    expect(config.name).toBe('Seazn Club');
+    expect(config.name).toBe('Seazn Sports');
     expect(config.scheme).toBe('seazn-capture');
   });
 
@@ -91,7 +91,7 @@ describe('the app variant (app.config.ts)', () => {
     const config = appConfig(context(root));
     expect(config.android?.package).toBe('com.seazn.capture.dev');
     expect(config.ios?.bundleIdentifier).toBe('com.seazn.capture.dev');
-    expect(config.name).toBe('Seazn Club (dev)');
+    expect(config.name).toBe('Seazn Sports (dev)');
     expect(config.scheme).toBe('seazn-capture-dev');
   });
 

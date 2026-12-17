@@ -237,7 +237,7 @@ const base = {
    * least this tall, and taller only for a helper line or a label that wraps. The Continue plate's height, 8 over `touch`.
    */
   settingsRow: 56,
-  /** Spec §7: Home's title is the Seazn Club night logo, 200 × 70 (its 800 × 280 file's own 20:7). */
+  /** Spec §7: Home's title is the night logo (still the old Seazn Club artwork), 200 × 70 (its 800 × 280 file's own 20:7). */
   logo: { width: 200, height: 70 },
   /** Q2 (owner, 2026-10-06): the logo is 160 × 56 in landscape, the board's "Home, landscape". */
   logoLandscape: { width: 160, height: 56 },

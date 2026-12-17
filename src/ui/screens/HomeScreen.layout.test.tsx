@@ -49,7 +49,7 @@ async function renderHome({ ended = false, saved = false, devTools = false }: Ca
 
 const homeRoot = () => screen.getByTestId('home');
 const layoutOf = () => homeRoot().dataset.layout;
-const logo = () => screen.getByLabelText('Seazn Club');
+const logo = () => screen.getByLabelText('Seazn Sports');
 const status = () => screen.getByText('Tap a mode, then scan its code.');
 const ended = () => screen.getByRole('region', { name: 'Stream ended' });
 const continueCard = () => screen.getByTestId('continue-card');
@@ -126,7 +126,7 @@ describe('Home turns with the phone (spec §7)', () => {
       expect(style(logo()).marginLeft).toBe('-16px');
       // The title is the logo now: the word is not drawn twice.
       expect(screen.queryByText('Seazn')).toBeNull();
-      expect(screen.queryByText('Seazn Club')).toBeNull();
+      expect(screen.queryByText('Seazn Sports')).toBeNull();
     });
 
     it('stacks the ended card and Continue as cards, never as rows', async () => {

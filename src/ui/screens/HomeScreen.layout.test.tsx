@@ -117,10 +117,10 @@ describe('Home turns with the phone (spec §7)', () => {
       expect([style(gear()).width, style(gear()).height]).toEqual(['48px', '48px']);
     });
 
-    it('draws the logo at spec §7’s 200 × 70, its own aspect, named for a screen reader', async () => {
+    it('draws the logo at spec §7’s 204 × 70, its own aspect, named for a screen reader', async () => {
       setWindowSize(...PORTRAIT);
       await renderHome();
-      expect([style(logo()).width, style(logo()).height]).toEqual(['200px', '70px']);
+      expect([style(logo()).width, style(logo()).height]).toEqual(['204px', '70px']);
       expect(logo().getAttribute('role')).toBe('img');
       // The board hangs the file's own 16 dp of empty left edge outside the column (Main.dc.html).
       expect(style(logo()).marginLeft).toBe('-16px');
@@ -170,10 +170,10 @@ describe('Home turns with the phone (spec §7)', () => {
       expect(comesBefore(tiles(), version())).toBe(false);
     });
 
-    it('draws the logo at Q2’s 160 × 56', async () => {
+    it('draws the logo at Q2’s 163 × 56', async () => {
       setWindowSize(...LANDSCAPE);
       await renderHome();
-      expect([style(logo()).width, style(logo()).height]).toEqual(['160px', '56px']);
+      expect([style(logo()).width, style(logo()).height]).toEqual(['163px', '56px']);
       expect(style(logo()).marginLeft).toBe('-12px');
     });
 

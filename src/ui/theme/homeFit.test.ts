@@ -527,7 +527,7 @@ describe('the top row’s status holds its three lines, in four languages (spec 
         word(lang, 'home.footer.version').replace('{version}', app.expo.version),
         typeScale.metricUnit.fontSize,
       );
-      // The logo hangs its empty left edge outside the column, so it takes 160 less 12. Four children (the logo, the
+      // The logo hangs its empty left edge outside the column, so it takes 163 less 12. Four children (the logo, the
       // status, the version, the gear), so three gaps of 16, and the pads.
       const logo = layout.logoLandscape.width - layout.logoInsetLandscape;
       const status = width - 2 * space.md - logo - version - GEAR - 3 * space.md;

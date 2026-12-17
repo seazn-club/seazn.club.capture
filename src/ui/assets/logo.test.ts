@@ -10,22 +10,22 @@ import { layout } from '@/ui/theme/tokens';
 
 const png = readFileSync(new URL('./logo-wide-night.png', import.meta.url));
 
-describe('the night logo (still the old Seazn Club artwork) (spec §7)', () => {
+describe('the Seazn Sports night logo (spec §7)', () => {
   it("is the web repo's file, byte for byte", () => {
-    // sha256 of seazn.club apps/web/public/logo-wide-night.png, read 2026-10-06 (800 × 280, 19.9 KB)
+    // sha256 of seazn.club apps/web/public/logo-wide-night.png at web 6aeb40adf2 (817 × 280, 13.7 KB)
     expect(createHash('sha256').update(png).digest('hex')).toBe(
-      'bee2648f76fa2590ac81d2c1e14050fe4c62687b8630437b0d6e6b080c2f90e8',
+      '4619f864cfbd74cb317d603c603147dae64e4bf6b250939a137437d6888898f2',
     );
   });
 
-  it("is drawn at spec §7's 200 × 70 in portrait and Q2's 160 × 56 in landscape, its own aspect", () => {
+  it("is drawn at spec §7's 70 high in portrait and Q2's 56 in landscape, as wide as its own aspect makes it", () => {
     const width = png.readUInt32BE(16);
     const height = png.readUInt32BE(20); // the PNG IHDR
-    expect([width, height]).toEqual([800, 280]);
-    expect(layout.logo).toEqual({ width: 200, height: 70 });
-    expect(layout.logoLandscape).toEqual({ width: 160, height: 56 });
+    expect([width, height]).toEqual([817, 280]);
+    expect(layout.logo).toEqual({ width: 204, height: 70 });
+    expect(layout.logoLandscape).toEqual({ width: 163, height: 56 });
     for (const drawn of [layout.logo, layout.logoLandscape]) {
-      expect(width / height).toBeCloseTo(drawn.width / drawn.height, 6);
+      expect(Math.round((drawn.height * width) / height)).toBe(drawn.width);
     }
   });
 

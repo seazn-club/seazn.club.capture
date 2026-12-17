@@ -237,13 +237,13 @@ const base = {
    * least this tall, and taller only for a helper line or a label that wraps. The Continue plate's height, 8 over `touch`.
    */
   settingsRow: 56,
-  /** Spec §7: Home's title is the night logo (still the old Seazn Club artwork), 200 × 70 (its 800 × 280 file's own 20:7). */
-  logo: { width: 200, height: 70 },
-  /** Q2 (owner, 2026-10-06): the logo is 160 × 56 in landscape, the board's "Home, landscape". */
-  logoLandscape: { width: 160, height: 56 },
+  /** Spec §7: Home's title is the night logo, 70 high and as wide as its 817 × 280 file makes that. */
+  logo: { width: 204, height: 70 },
+  /** Q2 (owner, 2026-10-06): the logo is 56 high in landscape, the board's "Home, landscape". */
+  logoLandscape: { width: 163, height: 56 },
   /**
-   * The PNG's own empty left edge (63 of its 800 px), which the board hangs outside the column so the wordmark
-   * sits on the screen's margin: 16 at 200 wide, 12 at 160 (Main.dc.html, Home-landscape.dc.html).
+   * The PNG's own empty left edge (63 of its 817 px), which the board hangs outside the column so the wordmark
+   * sits on the screen's margin: 16 at 70 high, 12 at 56 (Main.dc.html, Home-landscape.dc.html).
    */
   logoInset: 16,
   logoInsetLandscape: 12,

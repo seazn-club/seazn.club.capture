@@ -2,7 +2,7 @@ import type { ScoringLinkOutcome, ScoringLinkPort } from '@/services/scoringLink
 
 /** Made up: the contract's shape (`dl_` and 43 base64url characters). Never a real link. */
 export const FAKE_SCORING_SECRET = 'dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE';
-export const FAKE_SCORING_URL = `https://stg.seazn.club/score/${FAKE_SCORING_SECRET}`;
+export const FAKE_SCORING_URL = `https://stg.seaznsports.com/score/${FAKE_SCORING_SECRET}`;
 
 export type FakeScoringLinkPort = ScoringLinkPort & {
   readonly calls: number;

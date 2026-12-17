@@ -146,7 +146,7 @@ describe('reopening Remote Scoring', () => {
 
 const dayCode: SavedCode = {
   mode: 'matchday',
-  raw: 'https://stg.seazn.club/day/md_Fake-Day_0123456789abcdefghijklmnopqrstuvwx',
+  raw: 'https://stg.seaznsports.com/day/md_Fake-Day_0123456789abcdefghijklmnopqrstuvwx',
   slot: null,
   savedAt: NOW,
   expiresAt: null,
@@ -319,7 +319,7 @@ describe('reopenTarget', () => {
       expiresAt: EXPIRY,
       stream: {
         waiting: sampleWaiting({ venueTimezone: 'Europe/Madrid' }),
-        codeUrl: 'https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q',
+        codeUrl: 'https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q',
         tapToPair: false,
       },
     });

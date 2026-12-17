@@ -16,8 +16,8 @@ import { createMemoryQueueFiles } from '../../test/memoryQueueFiles';
 // No message, path or queue text may reach the line.
 
 const FIXTURE = SINGLES_SEED.fixtureId;
-const HOST = 'stg.seazn.club';
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const HOST = 'stg.seaznsports.com';
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const START: BadmintonTap = { kind: 'start', server: 'first' };
 const FIRST: BadmintonTap = { kind: 'rally', side: 'first' };
 const ONE_TAP: QueuedEvent = {

@@ -32,7 +32,7 @@ object Configs {
       fallback = fallback,
       holdWindowSeconds = holdWindowSeconds,
       playbackUrl = PLAYBACK_URL,
-      heartbeatUrl = "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
+      heartbeatUrl = "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
       appVersion = "1.0.0",
     )
 
@@ -61,11 +61,11 @@ object Configs {
     code: String = "fx42hmnp7k2q",
     slot: Int = 1,
     token: String = TOKEN,
-    heartbeatUrl: String = "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
+    heartbeatUrl: String = "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
     claim: Claim = Claim.NEW,
     automatic: Boolean = true,
     // The code's own URL on the staging host (D3), as JS builds it: native refuses any other (T16 m1).
-    codeUrl: String = "https://stg.seazn.club/api/v1/capture/codes/$code",
+    codeUrl: String = "https://stg.seaznsports.com/api/v1/capture/codes/$code",
   ) =
     PairRequest(
       code = code,
@@ -73,7 +73,7 @@ object Configs {
       token = token,
       codeUrl = codeUrl,
       heartbeatUrl = heartbeatUrl,
-      startUrl = "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start",
+      startUrl = "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start",
       language = "en",
       automatic = automatic,
       claim = claim,

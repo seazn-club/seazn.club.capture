@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
  */
 class OverlayTargetsTest {
   private val env = Environment.STAGING
-  private val url = "https://stg.seazn.club/overlay/fixtures/f1?k=ovl-5a0c2e9d7b"
+  private val url = "https://stg.seaznsports.com/overlay/fixtures/f1?k=ovl-5a0c2e9d7b"
   private val waiting = OverlayFrom.Waiting(heldSid = null)
 
   private fun readyOut(source: ScoreSource): Pair<OverlayState, OverlayOut> {

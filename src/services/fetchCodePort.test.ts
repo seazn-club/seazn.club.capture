@@ -17,8 +17,8 @@ const waiting = (overrides: Record<string, unknown> = {}) => ({
   autoAllowed: true,
   destinationName: null,
   pollSeconds: 60,
-  heartbeatUrl: 'https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats',
-  startUrl: 'https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start',
+  heartbeatUrl: 'https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats',
+  startUrl: 'https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start',
   ...overrides,
 });
 
@@ -50,7 +50,7 @@ const html = (status: number): FetchResponse => ({
   text: async () => '<!doctype html><title>Sign in to the venue Wi-Fi</title>',
 });
 
-function portOver(fetch: FetchLike, origin = 'https://stg.seazn.club') {
+function portOver(fetch: FetchLike, origin = 'https://stg.seaznsports.com') {
   const record = createRingRecord();
   const calls: Parameters<FetchLike>[] = [];
   const port = createFetchCodePort({
@@ -79,7 +79,7 @@ describe('the code port (amendment §2, the Home outcome table)', () => {
     await ask();
     expect(calls).toHaveLength(1);
     const [url, init] = calls[0] ?? [];
-    expect(url).toBe('https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q?slot=1');
+    expect(url).toBe('https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q?slot=1');
     expect(url).not.toContain('phone');
     expect(url).not.toContain(TOKEN);
     expect(init).toMatchObject({
@@ -185,10 +185,10 @@ describe('the code port (amendment §2, the Home outcome table)', () => {
 
   it('reads production answers on the production host only', async () => {
     const prod = waiting({
-      heartbeatUrl: 'https://seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats',
-      startUrl: 'https://seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start',
+      heartbeatUrl: 'https://seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats',
+      startUrl: 'https://seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start',
     });
-    const read = await portOver(answering(respond(200, prod)), 'https://seazn.club').ask();
+    const read = await portOver(answering(respond(200, prod)), 'https://seaznsports.com').ask();
     expect(read).toMatchObject({ ok: true });
     expect(await portOver(answering(respond(200, prod))).ask()).toEqual({
       ok: false,
@@ -240,7 +240,7 @@ describe('the code port (amendment §2, the Home outcome table)', () => {
   // Final review M7: native never follows a redirect and reads at most 64 KiB
   // (HttpAdapter.MAX_BODY_BYTES); the scan's check holds to the same two rules.
   it('asks never to follow a redirect, and refuses an answer reached by one anyway', async () => {
-    const asked = 'https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q?slot=1';
+    const asked = 'https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q?slot=1';
     const view = portOver(answering(raw(200, JSON.stringify(waiting()), asked)));
     expect(await view.ask()).toMatchObject({ ok: true });
     expect(view.calls[0]?.[1]).toMatchObject({ redirect: 'error' });
@@ -257,7 +257,7 @@ describe('the code port (amendment §2, the Home outcome table)', () => {
       }),
     ]);
     const sameHost = portOver(
-      answering(raw(200, JSON.stringify(waiting()), 'https://stg.seazn.club/login')),
+      answering(raw(200, JSON.stringify(waiting()), 'https://stg.seaznsports.com/login')),
     );
     expect(await sameHost.ask()).toEqual({ ok: false, error: { kind: 'offline' } });
     expect(await portOver(answering(raw(200, JSON.stringify(waiting()), ''))).ask()).toMatchObject({
@@ -310,11 +310,11 @@ describe('the code port (amendment §2, the Home outcome table)', () => {
   });
 
   it("builds the code's URL for the saved code (D3), encoding the code", () => {
-    expect(codeUrl('https://seazn.club', 'a b/c')).toBe(
-      'https://seazn.club/api/v1/capture/codes/a%20b%2Fc',
+    expect(codeUrl('https://seaznsports.com', 'a b/c')).toBe(
+      'https://seaznsports.com/api/v1/capture/codes/a%20b%2Fc',
     );
     expect(portOver(answering(respond(200))).port.codeUrl('fx42hmnp7k2q')).toBe(
-      'https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q',
+      'https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q',
     );
   });
 });

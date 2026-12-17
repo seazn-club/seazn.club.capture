@@ -11,7 +11,7 @@ const FOREIGN: Recognition = { outcome: 'foreign' };
 
 /**
  * `https://<host><path>`. The host group excludes `@` and `:`, so userinfo
- * tricks (`https://seazn.club@evil.io/…`) and ports never match. Regex rather
+ * tricks (`https://seaznsports.com@evil.io/…`) and ports never match. Regex rather
  * than `URL`: React Native's URL polyfill has historically lacked `hostname`
  * and `pathname`, and this runs on Hermes.
  */

@@ -15,7 +15,7 @@ import com.seazn.capture.engine.core.JsonObject
  */
 object PairWire {
   const val CODE = "fx42hmnp7k2q"
-  const val ORIGIN = "https://stg.seazn.club/api/v1/capture/codes/$CODE"
+  const val ORIGIN = "https://stg.seaznsports.com/api/v1/capture/codes/$CODE"
 
   /** A made-up broadcast sid in the schemas' uuid pattern (version 4, variant 8). */
   const val SID = "6f1c2b7a-3d4e-4f50-8a9b-0c1d2e3f4a5b"

@@ -131,7 +131,7 @@ describe('the link bucket (F15)', () => {
     expect(wrote(link(1))).toBe(`x ${link(1)} y`);
     logger.protectLink(link(1));
     expect(wrote(link(1))).toBe(`x ${SCRUBBED} y`);
-    logger.info('probe', { url: `https://stg.seazn.club/score/${link(1)}` });
+    logger.info('probe', { url: `https://stg.seaznsports.com/score/${link(1)}` });
     expect(parsed(record.lines()).at(-1)?.fields.url).toBe(SCRUBBED);
   });
 

@@ -15,7 +15,7 @@ import { createFakePorts, timerClock, type FakePorts } from '../../test/fakePort
 // queue, a late one is ignored, and a re-read in play never turns the pad into a card.
 
 const FIXTURE = SINGLES_SEED.fixtureId;
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const AT = '2026-11-02T09:00:00.000Z';
 const PACE = 15_000;
 const START: BadmintonTap = { kind: 'start', server: 'first' };
@@ -34,7 +34,7 @@ async function flush(): Promise<void> {
 
 async function rig(): Promise<{ fakes: FakePorts; runner: ScoringRunner }> {
   const fakes = createFakePorts({ clock: timerClock });
-  await saveScoringLink(fakes.kv, FIXTURE, LINK, 'stg.seazn.club', 'badminton');
+  await saveScoringLink(fakes.kv, FIXTURE, LINK, 'stg.seaznsports.com', 'badminton');
   const runner = createScoringRunner(fakes.ports, { fixtureId: FIXTURE, mode: 'focused' });
   await runner.start();
   await flush();
@@ -119,7 +119,7 @@ describe('a lineup changed on the web', () => {
       ],
     });
     const fakes = createFakePorts({ clock: timerClock, scoringSeed: seed });
-    await saveScoringLink(fakes.kv, seed.fixtureId, LINK, 'stg.seazn.club', 'football');
+    await saveScoringLink(fakes.kv, seed.fixtureId, LINK, 'stg.seaznsports.com', 'football');
     const runner = createScoringRunner(fakes.ports, { fixtureId: seed.fixtureId, mode: 'focused' });
     await runner.start();
     await flush();

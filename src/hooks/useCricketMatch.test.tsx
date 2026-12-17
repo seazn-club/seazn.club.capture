@@ -41,8 +41,8 @@ afterEach(() => vi.useRealTimers());
 // sender and fold under it (the real engine judges every event). Read only but for the three actions later tasks build
 // on: record, setPicks and undo. Expected values come from the seed's ledger and the dictionary, never from the fold.
 
-const HOST = 'stg.seazn.club';
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const HOST = 'stg.seaznsports.com';
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 
 async function flush(): Promise<void> {
   await act(async () => {

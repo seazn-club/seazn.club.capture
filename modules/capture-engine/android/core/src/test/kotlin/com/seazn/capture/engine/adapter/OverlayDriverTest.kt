@@ -31,7 +31,7 @@ class OverlayDriverTest {
   private val driver = OverlayDriver(platform, { lines += it }) { protected += it }
 
   /** Made up (AGENTS §13): a staging page that belongs to nothing. */
-  private val page = "https://stg.seazn.club/overlay/fixtures/f1?host=phone&k=ovl-made-up-1"
+  private val page = "https://stg.seaznsports.com/overlay/fixtures/f1?host=phone&k=ovl-made-up-1"
 
   private val withPage: Phase =
     assertIs<Phase.Paired>(MachineRig().paired().phase).let { paired ->

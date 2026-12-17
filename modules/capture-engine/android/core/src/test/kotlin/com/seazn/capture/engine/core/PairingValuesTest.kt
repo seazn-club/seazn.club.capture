@@ -16,7 +16,7 @@ class PairingValuesTest {
   @Test
   fun `a pair request off the Seazn host, or with a blank code or token, has problems`() {
     val foreign = Configs.pairRequest(heartbeatUrl = "https://evil.io/beat", token = "")
-    assertEquals(listOf("token is blank", "heartbeatUrl is not on stg.seazn.club"), foreign.problems())
+    assertEquals(listOf("token is blank", "heartbeatUrl is not on stg.seaznsports.com"), foreign.problems())
     assertEquals(emptyList(), Configs.pairRequest().problems())
   }
 
@@ -29,14 +29,14 @@ class PairingValuesTest {
         slot = -1,
         token = Configs.TOKEN,
         codeUrl = "https://evil.io/api/capture/codes/fx42hmnp7k2q",
-        heartbeatUrl = "https://stg.seazn.club/api/capture/codes/fx42hmnp7k2q/beat",
-        startUrl = "https://stg.seazn.club.evil.io/api/capture/codes/fx42hmnp7k2q/start",
+        heartbeatUrl = "https://stg.seaznsports.com/api/capture/codes/fx42hmnp7k2q/beat",
+        startUrl = "https://stg.seaznsports.com.evil.io/api/capture/codes/fx42hmnp7k2q/start",
         language = "en",
         automatic = false,
         claim = Claim.RESUME,
         environment = Environment.STAGING,
       )
-    assertEquals(listOf("code is blank", "slot is below 0", "codeUrl is not the code's URL on stg.seazn.club", "startUrl is not on stg.seazn.club"), bad.problems())
+    assertEquals(listOf("code is blank", "slot is below 0", "codeUrl is not the code's URL on stg.seaznsports.com", "startUrl is not on stg.seaznsports.com"), bad.problems())
     assertEquals(emptyList(), Configs.pairRequest(slot = 0).problems())
   }
 

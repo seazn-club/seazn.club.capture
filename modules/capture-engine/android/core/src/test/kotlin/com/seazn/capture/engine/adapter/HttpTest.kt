@@ -71,7 +71,7 @@ class HttpTest {
   fun `the heartbeat carries the bearer and its body, no-store`() {
     val request = HttpRequests.heartbeat(beat)
     assertEquals("POST", request.method)
-    assertEquals("https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats", request.url)
+    assertEquals("https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats", request.url)
     assertEquals(listOf("Authorization" to "Bearer ${Configs.TOKEN}", "Content-Type" to "application/json", "Cache-Control" to "no-store"), request.headers)
     assertEquals(BEAT_BODY, request.body)
   }
@@ -114,15 +114,15 @@ class HttpTest {
   fun `D3 and G0-d the code is fetched at its path with its slot and the phone's id, with the bearer, never cached`() {
     val request = HttpRequests.code(fetch)
     assertEquals("GET", request.method)
-    assertEquals("https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q?slot=1&phone=phone-7f1e0c2a9b3d", request.url)
+    assertEquals("https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q?slot=1&phone=phone-7f1e0c2a9b3d", request.url)
     assertEquals(listOf("Authorization" to "Bearer ${Configs.TOKEN}", "Accept" to "application/json", "Cache-Control" to "no-store"), request.headers)
     assertNull(request.body)
   }
 
   @Test
   fun `G0-d slot 0 is sent, never left to the server's default`() {
-    assertEquals("https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q?slot=0&phone=phone-7f1e0c2a9b3d", HttpRequests.code(fetch.copy(slot = 0)).url)
-    assertEquals("https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q?slot=3&phone=phone-7f1e0c2a9b3d", HttpRequests.code(fetch.copy(slot = 3)).url)
+    assertEquals("https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q?slot=0&phone=phone-7f1e0c2a9b3d", HttpRequests.code(fetch.copy(slot = 0)).url)
+    assertEquals("https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q?slot=3&phone=phone-7f1e0c2a9b3d", HttpRequests.code(fetch.copy(slot = 3)).url)
   }
 
   @Test
@@ -177,7 +177,7 @@ class HttpTest {
   fun `POST start carries the bearer and the phone, no-store, and its answer its id`() {
     val request = HttpRequests.start(post)
     assertEquals("POST", request.method)
-    assertEquals("https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start", request.url)
+    assertEquals("https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start", request.url)
     assertEquals(listOf("Authorization" to "Bearer ${Configs.TOKEN}", "Content-Type" to "application/json", "Cache-Control" to "no-store"), request.headers)
     assertEquals("""{"phone":"phone-7f1e0c2a9b3d"}""", request.body)
     assertEquals(Input.StartAnswered(4, StartAnswer.Started(SID)), HttpAnswers.start(4, HttpOutcome.Answered(200, """{"sid":"$SID"}""")))
@@ -237,7 +237,7 @@ class HttpTest {
         SocketTimeoutException("timeout") to "SocketTimeoutException",
         InterruptedIOException("timeout") to "InterruptedIOException",
         IOException("unexpected end of stream") to "IOException",
-        UnknownHostException("stg.seazn.club") to "UnknownHostException",
+        UnknownHostException("stg.seaznsports.com") to "UnknownHostException",
         IllegalStateException("closed") to "IllegalStateException",
         // Review 16 m3: an anonymous class has no simple name; its nearest named class stands in, never "".
         object : IOException("cut") {} to "IOException",
@@ -533,7 +533,7 @@ class HttpTest {
     val NOT_REFUSALS = listOf(PORTAL, "", """{"message":"m"}""", refusal("invalid"))
 
     // D3: the schema's paths.
-    const val CODE_URL = "https://stg.seazn.club/api/v1/capture/codes/$CODE"
+    const val CODE_URL = "https://stg.seaznsports.com/api/v1/capture/codes/$CODE"
     const val BEATS_URL = "$CODE_URL/beats"
     const val START_URL = "$CODE_URL/start"
 

@@ -25,7 +25,7 @@ function HomeWithLinks() {
   return <HomeScreen />;
 }
 
-const B = 'https://stg.seazn.club';
+const B = 'https://stg.seaznsports.com';
 const IN_TWO_HOURS = new Date(TEST_NOW.getTime() + 2 * 3600_000);
 const b64url = (text: string): string => Buffer.from(text, 'utf8').toString('base64url');
 const streamLink = (): string =>
@@ -150,7 +150,7 @@ describe('Home with an Open in app link it cannot read', () => {
 
   it('shows a link for the other build’s host as foreign, and calls no server', async () => {
     const home = await renderHome();
-    await arrive(home, `https://seazn.club/app/day#${FIXTURE_DAY_TOKEN}`);
+    await arrive(home, `https://seaznsports.com/app/day#${FIXTURE_DAY_TOKEN}`);
     await screen.findByText(en['panel.foreign.title']);
     expect(home.matchDay.calls).toEqual([]);
   });

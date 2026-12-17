@@ -21,8 +21,8 @@ describe('useTableTennisMatch: a fault in the point calls', () => {
     await saveScoringLink(
       fakes.kv,
       seed.fixtureId,
-      { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET },
-      'stg.seazn.club',
+      { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET },
+      'stg.seaznsports.com',
       'tabletennis',
     );
     const view = renderHook(() => useTableTennisMatch(seed.fixtureId), {

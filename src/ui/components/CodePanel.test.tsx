@@ -194,7 +194,7 @@ describe('CodePanel', () => {
     const DICTIONARIES = { en, es, fr, nl } as const;
     const scoringCode = {
       mode: 'scoring',
-      raw: 'https://stg.seazn.club/score/dl_madeUpTokenForPanelTests01',
+      raw: 'https://stg.seaznsports.com/score/dl_madeUpTokenForPanelTests01',
       token: 'dl_madeUpTokenForPanelTests01',
     } as const satisfies ModeCode;
 

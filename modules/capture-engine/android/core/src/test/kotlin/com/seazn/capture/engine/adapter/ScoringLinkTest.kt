@@ -16,7 +16,7 @@ class ScoringLinkTest {
 
   /** Made up: `dl_` and 43 base64url characters, the contract's shape. Never a real link. */
   private val secret = "dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE"
-  private val url = "https://stg.seazn.club/score/$secret"
+  private val url = "https://stg.seaznsports.com/score/$secret"
 
   /** What each tap's callback was handed, in order. */
   private val got = mutableListOf<Map<String, Any?>>()
@@ -291,7 +291,7 @@ class ScoringLinkTest {
     assertEquals(6, printed.size)
     for (text in printed) {
       assertFalse(text.contains(secret), "the secret is in: $text")
-      assertFalse(text.contains("seazn.club"), "the host is in: $text")
+      assertFalse(text.contains("seaznsports.com"), "the host is in: $text")
       assertTrue(text.contains("${url.length}"), "no length in: $text")
     }
     // The refusal holds no url, and prints the word only: a Retry-After is not part of what it says.

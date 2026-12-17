@@ -255,7 +255,7 @@ describe('chessSport: the fake server’s game', () => {
   it('folds a match from chessSeed() to not started, with the sport’s own key', async () => {
     const port = createFakeScoringPort(chessSeed());
     const answer = await port.bootstrap({
-      origin: 'https://stg.seazn.club',
+      origin: 'https://stg.seaznsports.com',
       token: FAKE_SCORING_SECRET,
     });
     if (answer.kind !== 'ok') throw new Error('the fake did not answer');

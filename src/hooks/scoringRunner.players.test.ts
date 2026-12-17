@@ -13,8 +13,8 @@ import { linkKey } from '../../test/scoringHomeFixtures';
 // answers the same for every call on a match its scoring link was moved off. Driven over the runner and the fake server.
 
 const FIXTURE = SINGLES_SEED.fixtureId;
-const HOST = 'stg.seazn.club';
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const HOST = 'stg.seaznsports.com';
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const START: BadmintonTap = { kind: 'start', server: 'first' };
 const RALLY: BadmintonTap = { kind: 'rally', side: 'first' };
 const NEWCOMER = {

@@ -168,7 +168,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const home = (n: number) => playerOf(HOME_ENTRANT, n);
 const away = (n: number) => playerOf(AWAY_ENTRANT, n);
 

@@ -4,7 +4,7 @@ import org.json.JSONObject
 
 /**
  * Final review I-2b: the staging beat the web lane captured on 2026-10-05 (`POST …/beats`, 200, the phone
- * armed), its overlay key redacted and nothing else changed. [body] is its `body` alone; `_meta` says how it
+ * armed), its overlay key redacted and, since the web moved to seaznsports.com, its host rewritten; nothing else changed. [body] is its `body` alone; `_meta` says how it
  * was taken. A fresh copy each read, so no test can change another's.
  */
 object StgBeat {

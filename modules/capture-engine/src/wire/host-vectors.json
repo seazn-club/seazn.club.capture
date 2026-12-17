@@ -4,36 +4,46 @@
     {
       "env": "staging",
       "role": "seazn",
-      "url": "https://stg.seazn.club/api/capture/beat",
+      "url": "https://stg.seaznsports.com/api/capture/beat",
       "ok": true
     },
-    { "env": "staging", "role": "seazn", "url": "https://STG.seazn.club/x", "ok": true },
-    { "env": "staging", "role": "seazn", "url": "HTTPS://stg.seazn.club/x", "ok": true },
-    { "env": "staging", "role": "seazn", "url": "https://stg.seazn.club:8443/x", "ok": true },
-    { "env": "staging", "role": "seazn", "url": "https://seazn.club/x", "ok": false },
-    { "env": "staging", "role": "seazn", "url": "https://evil.stg.seazn.club/x", "ok": false },
-    { "env": "staging", "role": "seazn", "url": "https://stg.seazn.club.evil.io/x", "ok": false },
-    { "env": "staging", "role": "seazn", "url": "https://stg.seazn.club@evil.io/x", "ok": false },
-    { "env": "staging", "role": "seazn", "url": "http://stg.seazn.club/x", "ok": false },
-    { "env": "staging", "role": "seazn", "url": "https://stg.seazn.club\n", "ok": false },
-    { "env": "staging", "role": "seazn", "url": "httpſ://stg.seazn.club/x", "ok": false },
+    { "env": "staging", "role": "seazn", "url": "https://STG.seaznsports.com/x", "ok": true },
+    { "env": "staging", "role": "seazn", "url": "HTTPS://stg.seaznsports.com/x", "ok": true },
+    { "env": "staging", "role": "seazn", "url": "https://stg.seaznsports.com:8443/x", "ok": true },
+    { "env": "staging", "role": "seazn", "url": "https://seaznsports.com/x", "ok": false },
+    { "env": "staging", "role": "seazn", "url": "https://evil.stg.seaznsports.com/x", "ok": false },
+    {
+      "env": "staging",
+      "role": "seazn",
+      "url": "https://stg.seaznsports.com.evil.io/x",
+      "ok": false
+    },
+    {
+      "env": "staging",
+      "role": "seazn",
+      "url": "https://stg.seaznsports.com@evil.io/x",
+      "ok": false
+    },
+    { "env": "staging", "role": "seazn", "url": "http://stg.seaznsports.com/x", "ok": false },
+    { "env": "staging", "role": "seazn", "url": "https://stg.seaznsports.com\n", "ok": false },
+    { "env": "staging", "role": "seazn", "url": "httpſ://stg.seaznsports.com/x", "ok": false },
     {
       "env": "production",
       "role": "seazn",
-      "url": "https://seazn.club/api/capture/start",
+      "url": "https://seaznsports.com/api/capture/start",
       "ok": true
     },
-    { "env": "production", "role": "seazn", "url": "https://stg.seazn.club/x", "ok": false },
+    { "env": "production", "role": "seazn", "url": "https://stg.seaznsports.com/x", "ok": false },
     {
       "env": "staging",
       "role": "seazn",
-      "url": "https://stg.seazn.club/score/dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE",
+      "url": "https://stg.seaznsports.com/score/dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE",
       "ok": true
     },
     {
       "env": "staging",
       "role": "seazn",
-      "url": "https://seazn.club/score/dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE",
+      "url": "https://seaznsports.com/score/dl_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE",
       "ok": false
     },
     { "role": "ingest", "scheme": "srt", "url": "srt://live.cloudflare.com:778", "ok": true },
@@ -50,24 +60,24 @@
       "url": "RTMPS://Live.Cloudflare.COM:443/live/",
       "ok": true
     },
-    { "role": "ingest", "scheme": "srt", "url": "srt://live.stg.seazn.club:778", "ok": false },
+    { "role": "ingest", "scheme": "srt", "url": "srt://live.stg.seaznsports.com:778", "ok": false },
     {
       "role": "ingest",
       "scheme": "rtmps",
-      "url": "rtmps://live.stg.seazn.club:443/live/",
+      "url": "rtmps://live.stg.seaznsports.com:443/live/",
       "ok": false
     },
-    { "role": "ingest", "scheme": "srt", "url": "srt://live.seazn.club:778", "ok": false },
+    { "role": "ingest", "scheme": "srt", "url": "srt://live.seaznsports.com:778", "ok": false },
     {
       "role": "ingest",
       "scheme": "rtmps",
-      "url": "rtmps://live.seazn.club:443/live/",
+      "url": "rtmps://live.seaznsports.com:443/live/",
       "ok": false
     },
     {
       "role": "ingest",
       "scheme": "rtmps",
-      "url": "rtmps://x.live.seazn.club:443/live/",
+      "url": "rtmps://x.live.seaznsports.com:443/live/",
       "ok": false
     },
     { "role": "ingest", "scheme": "srt", "url": "srt://live.cloudflare.com.evil:778", "ok": false },

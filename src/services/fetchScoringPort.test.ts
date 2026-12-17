@@ -16,7 +16,7 @@ import { FAKE_SCORING_SECRET } from '../../test/fakeScoringLinkPort';
 
 /** Made up: the contract's shape, never a real link. The bearer the port sends and must never say. */
 const TOKEN = FAKE_SCORING_SECRET;
-const ORIGIN = 'https://stg.seazn.club';
+const ORIGIN = 'https://stg.seaznsports.com';
 const LINK: ScoringLink = { origin: ORIGIN, token: TOKEN };
 const FIXTURE = '6f0c5a52-3d1e-4a0b-8f55-0c2f6d7b9e10';
 const NOW = Date.parse('2026-11-02T10:00:00Z');
@@ -117,7 +117,7 @@ function portOver(
       return fetch(url, init);
     },
     logger,
-    host: overrides.host ?? 'stg.seazn.club',
+    host: overrides.host ?? 'stg.seaznsports.com',
     ...(overrides.timeoutMs === undefined ? {} : { timeoutMs: overrides.timeoutMs }),
     now: overrides.now ?? (() => NOW),
     ...(overrides.serverTime === undefined ? {} : { serverTime: overrides.serverTime }),
@@ -139,7 +139,7 @@ describe('what each call asks', () => {
     await port.bootstrap(LINK);
     expect(calls).toHaveLength(1);
     const [url, init] = calls[0];
-    expect(url).toBe('https://stg.seazn.club/api/v1/device-link');
+    expect(url).toBe('https://stg.seaznsports.com/api/v1/device-link');
     expect(init.method).toBe('GET');
     expect(init.headers).toMatchObject({
       Authorization: `Bearer ${TOKEN}`,
@@ -156,7 +156,7 @@ describe('what each call asks', () => {
     const { port, calls } = portOver(answering(respond(200, ok([EVENT]))));
     await port.events(LINK, FIXTURE, 3);
     expect(calls[0][0]).toBe(
-      `https://stg.seazn.club/api/v1/fixtures/${FIXTURE}/events?since_seq=3`,
+      `https://stg.seaznsports.com/api/v1/fixtures/${FIXTURE}/events?since_seq=3`,
     );
     expect(calls[0][1].method).toBe('GET');
     expect(calls[0][1].headers.Authorization).toBe(`Bearer ${TOKEN}`);
@@ -167,14 +167,14 @@ describe('what each call asks', () => {
       answering(respond(200, ok({ cfg: { bestOf: 3 }, rules_version: 3, format_line: null }))),
     );
     await port.rules(LINK, FIXTURE);
-    expect(calls[0][0]).toBe(`https://stg.seazn.club/api/v1/fixtures/${FIXTURE}/rules`);
+    expect(calls[0][0]).toBe(`https://stg.seaznsports.com/api/v1/fixtures/${FIXTURE}/rules`);
   });
 
   it('append: POST the fixture’s events, the body exactly as the server reads it, as JSON', async () => {
     const { port, calls } = portOver(answering(respond(201, CREATED)));
     await port.append(LINK, FIXTURE, BODY);
     const [url, init] = calls[0];
-    expect(url).toBe(`https://stg.seazn.club/api/v1/fixtures/${FIXTURE}/events`);
+    expect(url).toBe(`https://stg.seaznsports.com/api/v1/fixtures/${FIXTURE}/events`);
     expect(init.method).toBe('POST');
     expect(init.headers).toMatchObject({
       Authorization: `Bearer ${TOKEN}`,
@@ -201,7 +201,7 @@ describe('what each call asks', () => {
     const { port, calls } = portOver(answering(respond(200, grant)));
     await port.realtimeToken(LINK, FIXTURE);
     expect(calls[0][0]).toBe(
-      `https://stg.seazn.club/api/v1/public/fixtures/${FIXTURE}/realtime-token`,
+      `https://stg.seaznsports.com/api/v1/public/fixtures/${FIXTURE}/realtime-token`,
     );
     expect(calls[0][1].headers.Authorization).toBe(`Bearer ${TOKEN}`);
   });
@@ -210,7 +210,7 @@ describe('what each call asks', () => {
     const { port, calls } = portOver(answering(respond(200, ok([]))));
     await port.events(LINK, 'a/b?c#d', 0);
     expect(calls[0][0]).toBe(
-      'https://stg.seazn.club/api/v1/fixtures/a%2Fb%3Fc%23d/events?since_seq=0',
+      'https://stg.seaznsports.com/api/v1/fixtures/a%2Fb%3Fc%23d/events?since_seq=0',
     );
   });
 });
@@ -220,7 +220,7 @@ describe('a fixture id in a path', () => {
     const { port, calls } = portOver(answering(respond(200, ok(null))));
     await port.realtimeToken(LINK, 'a/b?c#d');
     expect(calls[0][0]).toBe(
-      'https://stg.seazn.club/api/v1/public/fixtures/a%2Fb%3Fc%23d/realtime-token',
+      'https://stg.seaznsports.com/api/v1/public/fixtures/a%2Fb%3Fc%23d/realtime-token',
     );
   });
 });
@@ -724,7 +724,7 @@ describe('what is no answer from the server: offline, so a tap stays queued', ()
   });
 
   it('an answer whose URL is the one asked, or that says none, is read', async () => {
-    const url = `https://stg.seazn.club/api/v1/fixtures/${FIXTURE}/events`;
+    const url = `https://stg.seaznsports.com/api/v1/fixtures/${FIXTURE}/events`;
     const same = portOver(answering(raw(201, JSON.stringify(CREATED), url)));
     expect(await same.port.append(LINK, FIXTURE, BODY)).toMatchObject({ kind: 'accepted' });
     const blank = portOver(answering(raw(201, JSON.stringify(CREATED), '')));
@@ -776,13 +776,13 @@ describe('the token goes only to the build’s Seazn host', () => {
 
   it.each([
     ['another host', 'https://evil.example'],
-    ['a longer host that starts like it', 'https://stg.seazn.club.evil.example'],
-    ['the production host on a staging build', 'https://seazn.club'],
-    ['userinfo that names it', 'https://stg.seazn.club@evil.example'],
-    ['plain http', 'http://stg.seazn.club'],
-    ['a port', 'https://stg.seazn.club:8443'],
-    ['a path', 'https://stg.seazn.club/x'],
-    ['a trailing slash', 'https://stg.seazn.club/'],
+    ['a longer host that starts like it', 'https://stg.seaznsports.com.evil.example'],
+    ['the production host on a staging build', 'https://seaznsports.com'],
+    ['userinfo that names it', 'https://stg.seaznsports.com@evil.example'],
+    ['plain http', 'http://stg.seaznsports.com'],
+    ['a port', 'https://stg.seaznsports.com:8443'],
+    ['a path', 'https://stg.seaznsports.com/x'],
+    ['a trailing slash', 'https://stg.seaznsports.com/'],
     ['nothing', ''],
   ])('%s: no call is made, whichever it is', async (_name, origin) => {
     const { port, calls } = portOver(never);
@@ -803,9 +803,11 @@ describe('the token goes only to the build’s Seazn host', () => {
   });
 
   it('the production build’s own host is the host it sends to', async () => {
-    const { port, calls } = portOver(answering(respond(200, ok([]))), { host: 'seazn.club' });
-    await port.events({ origin: 'https://seazn.club', token: TOKEN }, FIXTURE, 0);
-    expect(calls[0][0]).toBe(`https://seazn.club/api/v1/fixtures/${FIXTURE}/events?since_seq=0`);
+    const { port, calls } = portOver(answering(respond(200, ok([]))), { host: 'seaznsports.com' });
+    await port.events({ origin: 'https://seaznsports.com', token: TOKEN }, FIXTURE, 0);
+    expect(calls[0][0]).toBe(
+      `https://seaznsports.com/api/v1/fixtures/${FIXTURE}/events?since_seq=0`,
+    );
   });
 });
 

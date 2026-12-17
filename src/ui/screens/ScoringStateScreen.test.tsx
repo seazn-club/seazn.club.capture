@@ -243,7 +243,7 @@ describe('Update and the browser', () => {
   it('Score in the browser opens this match’s scoring page on the build’s host, with the link’s token', async () => {
     const view = await show({ kind: 'tooLarge' });
     await tap(en['scoring.card.updateNeeded.browser']);
-    expect(view.link.opened).toEqual([`https://stg.seazn.club/score/${LINK.token}`]);
+    expect(view.link.opened).toEqual([`https://stg.seaznsports.com/score/${LINK.token}`]);
   });
 
   it('says it could not open the browser when the match has no link to open', async () => {

@@ -36,7 +36,7 @@ const word = (lang: Lang, key: string): string => {
 /** What a screen reader hears on a court's head: what its tap does, then the state word (the dictionaries' words). */
 const headLabel = (name: string, state: string, lang: Lang = 'en'): string =>
   `${word(lang, 'matchday.court.openDay').replace('{court}', name)}, ${state}`;
-const DAY_CODE = { origin: 'https://stg.seazn.club', token: FIXTURE_DAY_TOKEN };
+const DAY_CODE = { origin: 'https://stg.seaznsports.com', token: FIXTURE_DAY_TOKEN };
 const SAVED_DAY: SavedCode = {
   mode: 'matchday',
   raw: dayLink(),

@@ -79,7 +79,7 @@ describe('scrubFields (allow-list, spec §3)', () => {
   });
 
   it.each([
-    ['https://stg.seazn.club/overlay/fixtures/f1', true],
+    ['https://stg.seaznsports.com/overlay/fixtures/f1', true],
     ['https://video.example:8443/a/b.m3u8', true],
     ['https://video.example/a.m3u8?token=abc', false],
     ['https://video.example/a#frag', false],

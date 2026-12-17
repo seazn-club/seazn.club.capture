@@ -32,7 +32,7 @@ const SAVED_DAY: SavedCode = {
 };
 const NOW_ROW = FAKE_DAY.courts[0]?.now as Row;
 const NEXT_ROW = FAKE_DAY.courts[0]?.next[0] as Row;
-const HOST = 'stg.seazn.club';
+const HOST = 'stg.seaznsports.com';
 /** The secret of the fake's link: the last path segment of `FAKE_OPEN_URL`. Compared against, never printed. */
 const SECRET = FAKE_OPEN_URL.slice(FAKE_OPEN_URL.lastIndexOf('/') + 1);
 

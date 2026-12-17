@@ -141,12 +141,12 @@ export function appLinkFilters(env: string | undefined): IntentFilter[] {
 export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
   const number = buildNumber(projectRoot);
   const pinned = pinnedBuildNumber(projectRoot);
-  const variant = appVariant({ ...config, name: config.name ?? 'Seazn Club' });
+  const variant = appVariant({ ...config, name: config.name ?? 'Seazn Sports' });
   return withAppBuildGradle(
     {
       ...config,
       ...variant,
-      name: variant.name ?? 'Seazn Club',
+      name: variant.name ?? 'Seazn Sports',
       slug: config.slug ?? 'capture',
       android: {
         ...variant.android,

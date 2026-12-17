@@ -13,8 +13,8 @@ import kotlin.test.assertTrue
  */
 class OverlayPolicyTest {
   private val env = Environment.STAGING
-  private val url = "https://stg.seazn.club/overlay/fixtures/f1?k=ovl-7c1e9a2b4d"
-  private val other = "https://stg.seazn.club/overlay/fixtures/f2?k=ovl-3f8d6b0a1e"
+  private val url = "https://stg.seaznsports.com/overlay/fixtures/f1?k=ovl-7c1e9a2b4d"
+  private val other = "https://stg.seaznsports.com/overlay/fixtures/f2?k=ovl-3f8d6b0a1e"
   private val phone = ScoreOverlay(ScoreSource.PHONE, url)
   private val server = ScoreOverlay(ScoreSource.SERVER, url)
 
@@ -103,11 +103,11 @@ class OverlayPolicyTest {
   fun `url off the Seazn host is refused`() {
     val refused =
       listOf(
-        "http://stg.seazn.club/overlay/fixtures/f1",
+        "http://stg.seaznsports.com/overlay/fixtures/f1",
         "https://evil.example/overlay/fixtures/f1",
-        "https://stg.seazn.club.evil.example/overlay",
+        "https://stg.seaznsports.com.evil.example/overlay",
         // The production host on a staging build: the build's own host only.
-        "https://seazn.club/overlay/fixtures/f1",
+        "https://seaznsports.com/overlay/fixtures/f1",
         "   ",
       )
     for (bad in refused) {
@@ -128,7 +128,7 @@ class OverlayPolicyTest {
 
   @Test
   fun `a refused url is said once while it repeats`() {
-    val bad = ScoreOverlay(ScoreSource.PHONE, "http://stg.seazn.club/overlay/fixtures/f1")
+    val bad = ScoreOverlay(ScoreSource.PHONE, "http://stg.seaznsports.com/overlay/fixtures/f1")
     val (refused, _) = OverlayPolicy.initial().config(bad, 0)
     val (_, again) = refused.config(bad, 5_000)
     assertEquals(OverlayWord.REFUSED, again.word)

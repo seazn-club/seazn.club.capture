@@ -14,8 +14,8 @@ import { createFakePorts, readRecord, timerClock, type FakePorts } from '../../t
 // started, so its first tap is a start, then a rally by the first side; the server writes them as seq 1 and 2.
 
 const FIXTURE = SINGLES_SEED.fixtureId;
-const HOST = 'stg.seazn.club';
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const HOST = 'stg.seaznsports.com';
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const AT = '2026-11-02T09:00:00.000Z';
 const START: BadmintonTap = { kind: 'start', server: 'first' };
 const RALLY: BadmintonTap = { kind: 'rally', side: 'first' };
@@ -184,24 +184,27 @@ describe('opening a match', () => {
 
 describe('the link a build reads', () => {
   it('is the one kept for its own host, whichever it is: a production build reads a production link', async () => {
-    const fakes = createFakePorts({ clock: timerClock, hosts: ['seazn.club'] });
+    const fakes = createFakePorts({ clock: timerClock, hosts: ['seaznsports.com'] });
     await saveScoringLink(
       fakes.kv,
       FIXTURE,
-      { origin: 'https://seazn.club', token: FAKE_SCORING_SECRET },
-      'seazn.club',
+      { origin: 'https://seaznsports.com', token: FAKE_SCORING_SECRET },
+      'seaznsports.com',
       'badminton',
     );
     const runner = createScoringRunner(fakes.ports, { fixtureId: FIXTURE, mode: 'focused' });
     await runner.start();
     await flush();
     expect(runner.snapshot().kind).toBe('ready');
-    expect(runner.link()).toEqual({ origin: 'https://seazn.club', token: FAKE_SCORING_SECRET });
+    expect(runner.link()).toEqual({
+      origin: 'https://seaznsports.com',
+      token: FAKE_SCORING_SECRET,
+    });
   });
 
   it('is none for a link kept for another host: a production build never sends a staging token', async () => {
-    const fakes = createFakePorts({ clock: timerClock, hosts: ['seazn.club'] });
-    await saveScoringLink(fakes.kv, FIXTURE, LINK, 'stg.seazn.club', 'badminton');
+    const fakes = createFakePorts({ clock: timerClock, hosts: ['seaznsports.com'] });
+    await saveScoringLink(fakes.kv, FIXTURE, LINK, 'stg.seaznsports.com', 'badminton');
     const events = vi.spyOn(fakes.scoring, 'events');
     const runner = createScoringRunner(fakes.ports, { fixtureId: FIXTURE, mode: 'focused' });
     await runner.start();

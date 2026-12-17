@@ -50,7 +50,7 @@ const IN_MATCH = {
   [STORE_KEYS.active]: 'scoring',
   [STORE_KEYS.code('scoring')]: encodeSavedCode(SAVED),
   [linkKey(SEED.fixtureId)]: JSON.stringify({
-    origin: 'https://stg.seazn.club',
+    origin: 'https://stg.seaznsports.com',
     token: 'dl_madeUpTokenForTableTennis01',
     sportKey: 'tabletennis',
   }),
@@ -250,7 +250,7 @@ describe('More', () => {
     expect(sheet()).toBeNull();
     expect(lastTap()).toBe(fill(en['scoring.tabletennis.last.timeout'], { side: 'A. Sharma' }));
     const ledger = await app.scoring.events(
-      { origin: 'https://stg.seazn.club', token: 'x' },
+      { origin: 'https://stg.seaznsports.com', token: 'x' },
       SEED.fixtureId,
       0,
     );

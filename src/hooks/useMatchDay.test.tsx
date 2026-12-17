@@ -20,7 +20,7 @@ import { queueHolding } from '../../test/scoringHomeFixtures';
 // MD-2 Task 4: the list's hook (S4 design §5): the last copy first, then the server every 15 s while the list is on
 // screen and the app in the foreground; an answer that lands after the list or its code has gone changes nothing.
 
-const DAY_CODE = { origin: 'https://stg.seazn.club', token: FIXTURE_DAY_TOKEN };
+const DAY_CODE = { origin: 'https://stg.seaznsports.com', token: FIXTURE_DAY_TOKEN };
 const SAVED_DAY: SavedCode = {
   mode: 'matchday',
   raw: dayLink(),

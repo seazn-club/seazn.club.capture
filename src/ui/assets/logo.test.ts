@@ -10,7 +10,7 @@ import { layout } from '@/ui/theme/tokens';
 
 const png = readFileSync(new URL('./logo-wide-night.png', import.meta.url));
 
-describe('the Seazn Club night logo (spec §7)', () => {
+describe('the night logo (still the old Seazn Club artwork) (spec §7)', () => {
   it("is the web repo's file, byte for byte", () => {
     // sha256 of seazn.club apps/web/public/logo-wide-night.png, read 2026-10-06 (800 × 280, 19.9 KB)
     expect(createHash('sha256').update(png).digest('hex')).toBe(
@@ -29,10 +29,10 @@ describe('the Seazn Club night logo (spec §7)', () => {
     }
   });
 
-  it('is named "Seazn Club" in all four languages: a brand is never translated', () => {
+  it('is named "Seazn Sports" in all four languages: a brand is never translated', () => {
     const brands = { en, es, fr, nl };
     expect(LANGS).toHaveLength(4);
     for (const lang of LANGS)
-      expect({ lang, brand: brands[lang].brand }).toEqual({ lang, brand: 'Seazn Club' });
+      expect({ lang, brand: brands[lang].brand }).toEqual({ lang, brand: 'Seazn Sports' });
   });
 });

@@ -6,8 +6,8 @@ package com.seazn.capture.engine.core
  * refuses a club's real codes rather than trusting a staging one.
  */
 enum class Environment(override val wire: String, val seaznHost: String) : Wire {
-  PRODUCTION("production", "seazn.club"),
-  STAGING("staging", "stg.seazn.club");
+  PRODUCTION("production", "seaznsports.com"),
+  STAGING("staging", "stg.seaznsports.com");
 
   companion object {
     fun of(wire: String?): Environment = if (wire == PRODUCTION.wire) PRODUCTION else STAGING

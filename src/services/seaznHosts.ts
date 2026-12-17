@@ -8,7 +8,7 @@ import type { Environment } from '@/domain/session/Pairing';
  * than a staging code being trusted in a release.
  */
 export function seaznHosts(env: string | undefined): readonly string[] {
-  return env === 'production' ? ['seazn.club'] : ['stg.seazn.club'];
+  return env === 'production' ? ['seaznsports.com'] : ['stg.seaznsports.com'];
 }
 
 /**
@@ -21,7 +21,7 @@ export const isBuildOrigin = (origin: string, host: string): boolean =>
 
 /** Where the phone API lives (D2, D3): the same production/staging split as the hosts, and the same safe default. */
 export function seaznOrigin(env: string | undefined): string {
-  return env === 'production' ? 'https://seazn.club' : 'https://stg.seazn.club';
+  return env === 'production' ? 'https://seaznsports.com' : 'https://stg.seaznsports.com';
 }
 
 /** CD36: the environment a pair names, which native holds its hosts to. The same safe default. */

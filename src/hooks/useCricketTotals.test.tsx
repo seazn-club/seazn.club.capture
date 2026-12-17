@@ -16,7 +16,7 @@ afterEach(() => vi.useRealTimers());
 // scored over by over. The real runner, queue, sender and fold under it, on the fake server whose engine judges every
 // event. Expected values come from the ledger the test states and the spec, never from the fold.
 
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const NO_AWAY = { ...AWAY, lineup: [] };
 
 const seedOf = (specs: readonly Spec[]): FakeMatchSeed => ({
@@ -38,7 +38,7 @@ const wait = (ms = 1_000) =>
 
 async function opened(seed: FakeMatchSeed) {
   const fakes = createFakePorts({ clock: timerClock, scoringSeed: seed });
-  await saveScoringLink(fakes.kv, seed.fixtureId, LINK, 'stg.seazn.club', 'cricket');
+  await saveScoringLink(fakes.kv, seed.fixtureId, LINK, 'stg.seaznsports.com', 'cricket');
   const view = renderHook(() => useCricketMatch(seed.fixtureId), { wrapper: wrapperFor(fakes) });
   await flush();
   await wait();

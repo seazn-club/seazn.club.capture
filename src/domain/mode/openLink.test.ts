@@ -3,8 +3,8 @@ import { unwrapLink } from '@/domain/mode/openLink';
 import { dayLink, FIXTURE_DAY_TOKEN } from '../../../test/fixtures/dayCode';
 import { captureRaw } from '../../../test/fixtures/wire';
 
-const HOSTS = ['stg.seazn.club'] as const;
-const B = 'https://stg.seazn.club';
+const HOSTS = ['stg.seaznsports.com'] as const;
+const B = 'https://stg.seaznsports.com';
 const SCORE_TOKEN = 'dl_Fake-Score_0123456789abcdefghijklmnopqrstuvwx';
 
 /** Independent of the code under test: Node's own encoder. */
@@ -48,7 +48,7 @@ describe('unwrapLink', () => {
   it('unwraps a Match Day link to the /day/ link a scan reads', () => {
     expect(unwrapLink(`${B}/app/day#${FIXTURE_DAY_TOKEN}`, HOSTS)).toEqual({
       mode: 'matchday',
-      raw: dayLink('stg.seazn.club'),
+      raw: dayLink('stg.seaznsports.com'),
     });
   });
 
@@ -62,7 +62,7 @@ describe('unwrapLink', () => {
   });
 
   it('matches the host case-insensitively', () => {
-    expect(unwrapLink(`https://STG.Seazn.Club/app/day#${FIXTURE_DAY_TOKEN}`, HOSTS).mode).toBe(
+    expect(unwrapLink(`https://STG.SeaznSports.Com/app/day#${FIXTURE_DAY_TOKEN}`, HOSTS).mode).toBe(
       'matchday',
     );
   });
@@ -75,10 +75,10 @@ describe('unwrapLink', () => {
     ['an extra path segment', `${B}/app/stream/extra#${good}`, null],
     ['a trailing slash', `${B}/app/stream/#${good}`, null],
     ['a query string', `${B}/app/stream?x=1#${good}`, null],
-    ['the other build host', `https://seazn.club/app/stream#${good}`, null],
-    ['http', `http://stg.seazn.club/app/stream#${good}`, null],
-    ['userinfo', `https://a@stg.seazn.club/app/stream#${good}`, null],
-    ['a port', `https://stg.seazn.club:8443/app/stream#${good}`, null],
+    ['the other build host', `https://seaznsports.com/app/stream#${good}`, null],
+    ['http', `http://stg.seaznsports.com/app/stream#${good}`, null],
+    ['userinfo', `https://a@stg.seaznsports.com/app/stream#${good}`, null],
+    ['a port', `https://stg.seaznsports.com:8443/app/stream#${good}`, null],
     ['base64 that is not JSON', `${B}/app/stream#${b64url('hello there')}`, 'stream'],
     [
       'base64 that is not JSON but starts with a brace',

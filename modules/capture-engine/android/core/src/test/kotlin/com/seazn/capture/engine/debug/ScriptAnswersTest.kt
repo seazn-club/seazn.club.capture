@@ -16,7 +16,7 @@ import kotlin.test.assertIs
  * made up.
  */
 class ScriptAnswersTest {
-  private val codes = "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q"
+  private val codes = "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q"
   private val sid = "0d9e8f7a-6b5c-4d3e-9f1a-2b3c4d5e6f70"
 
   private val script =
@@ -42,7 +42,7 @@ class ScriptAnswersTest {
         "POST" to "$codes/beats/extra",
         "GET" to "$codes/beats",
         "POST" to codes,
-        "GET" to "https://stg.seazn.club/api/capture/codes/fx42hmnp7k2q",
+        "GET" to "https://stg.seaznsports.com/api/capture/codes/fx42hmnp7k2q",
       )
     for ((method, url) in passes) assertEquals(Result.Pass, answers.answer(method, url, script), "$method $url")
     assertEquals("code", (answers.answer("GET", "$codes?slot=1&phone=p", script) as Result.Answer).route)
@@ -127,7 +127,7 @@ class ScriptAnswersTest {
     val answers = ScriptAnswers()
     val asked =
       listOf(
-        Triple("GET", "https://stg.seazn.club/api/v1/capture/codes/${code["code"]}?slot=1&phone=p", "code"),
+        Triple("GET", "https://stg.seaznsports.com/api/v1/capture/codes/${code["code"]}?slot=1&phone=p", "code"),
         Triple("POST", code["heartbeatUrl"] as String, "beat"),
         Triple("POST", code["startUrl"] as String, "start"),
       )

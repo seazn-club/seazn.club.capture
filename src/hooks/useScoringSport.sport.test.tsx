@@ -23,7 +23,7 @@ vi.mock('@/domain/scoring/sports', async (importOriginal) => {
 });
 
 const FIXTURE = SINGLES_SEED.fixtureId;
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -34,7 +34,7 @@ afterEach(() => vi.useRealTimers());
 describe('useScoringSport with a second sport in the table', () => {
   it('names the sport the match was kept as', async () => {
     const fakes = createFakePorts({ clock: timerClock });
-    await saveScoringLink(fakes.kv, FIXTURE, LINK, 'stg.seazn.club', 'first3');
+    await saveScoringLink(fakes.kv, FIXTURE, LINK, 'stg.seaznsports.com', 'first3');
     fakes.scoring.goOffline(true);
     const view = renderHook(() => useScoringSport(FIXTURE), {
       wrapper: ({ children }: { children: ReactNode }) => (

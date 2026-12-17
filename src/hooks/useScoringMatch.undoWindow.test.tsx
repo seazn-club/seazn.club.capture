@@ -16,7 +16,7 @@ import { createFakePorts, timerClock, type FakePorts } from '../../test/fakePort
 // the same server: the launch's memory goes, the phone's disk stays.
 
 const FIXTURE = SINGLES_SEED.fixtureId;
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 
 async function flush(): Promise<void> {
   await act(async () => {
@@ -51,7 +51,7 @@ const undoOn = (match: Match) => pad(match).view.lastTap?.undo;
 
 async function rig(): Promise<FakePorts> {
   const fakes = createFakePorts({ clock: timerClock });
-  await saveScoringLink(fakes.kv, FIXTURE, LINK, 'stg.seazn.club', 'badminton');
+  await saveScoringLink(fakes.kv, FIXTURE, LINK, 'stg.seaznsports.com', 'badminton');
   return fakes;
 }
 
@@ -98,7 +98,7 @@ async function jumpingRig(): Promise<{
     serverClock: fakes.serverClock,
   });
   Object.assign(fakes.ports, { steadyClock });
-  await saveScoringLink(fakes.kv, FIXTURE, LINK, 'stg.seazn.club', 'badminton');
+  await saveScoringLink(fakes.kv, FIXTURE, LINK, 'stg.seaznsports.com', 'badminton');
   return {
     fakes,
     jump: (ms) => (skew += ms),

@@ -85,7 +85,7 @@ describe('the scoring link over the real Kotlin core (JVM host)', () => {
     const protectedSecrets: string[] = [];
     const port = createScoringLinkPort(() => h.scoringLink(), {
       protect: (secret) => protectedSecrets.push(secret),
-      host: 'stg.seazn.club',
+      host: 'stg.seaznsports.com',
     });
     await expect(port.request()).resolves.toEqual({ kind: 'ok', url: HOST_LINK, label: null });
     await h.settle!();

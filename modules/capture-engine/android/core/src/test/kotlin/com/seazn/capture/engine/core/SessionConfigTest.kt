@@ -62,7 +62,7 @@ class SessionConfigTest {
   @Test
   fun `the watch URL and the score page's URL are the descriptor's secrets, and print nowhere`() {
     val watch = "https://customer-x.cloudflarestream.com/eyJhbGciOiJSUzI1NiJ9.e30.c2ln/manifest/video.m3u8"
-    val page = "https://stg.seazn.club/overlay/fixtures/f1?k=ovl-made-up-1"
+    val page = "https://stg.seaznsports.com/overlay/fixtures/f1?k=ovl-made-up-1"
     val descriptor =
       BroadcastDescriptor(Configs.srt, Configs.rtmps, mapOf(Transport.SRT to 183, Transport.RTMPS to 180), watch, "A v B", 300, "realtime", ScoreOverlay(ScoreSource.PHONE, page))
     assertTrue(watch in descriptor.secrets() && page in descriptor.secrets(), "protected with the answer, before any line")
@@ -118,7 +118,7 @@ class SessionConfigTest {
         fallback = Configs.rtmps,
         holdWindowSeconds = mapOf(Transport.SRT to 183, Transport.RTMPS to 180),
         playbackUrl = "http://customer-x.cloudflarestream.com/${Configs.STREAM_ID}/manifest/video.m3u8",
-        heartbeatUrl = "http://stg.seazn.club/api/capture/heartbeat",
+        heartbeatUrl = "http://stg.seaznsports.com/api/capture/heartbeat",
         appVersion = "1.0.0",
       )
     assertEquals(listOf("playbackUrl is not https", "heartbeatUrl is not https"), plain.problems())

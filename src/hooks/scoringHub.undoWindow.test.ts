@@ -12,8 +12,8 @@ import { createFakePorts, timerClock, type FakePorts } from '../../test/fakePort
 // the real runner, queue store and fake server. A restart is a new `Ports` over the same files and the same server.
 
 const FIXTURE = SINGLES_SEED.fixtureId;
-const HOST = 'stg.seazn.club';
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const HOST = 'stg.seaznsports.com';
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const AT = '2026-11-03T09:00:00.000Z';
 const START: BadmintonTap = { kind: 'start', server: 'first' };
 const RALLY: BadmintonTap = { kind: 'rally', side: 'first' };

@@ -21,9 +21,9 @@ describe('the native link port', () => {
 
   it('rejects when nothing can open it, and the error does not carry the URL', async () => {
     Linking.openURL.mockRejectedValue(
-      new Error('Could not open URL https://stg.seazn.club/score/dl_SECRET'),
+      new Error('Could not open URL https://stg.seaznsports.com/score/dl_SECRET'),
     );
-    const opened = createNativeLink().openUrl('https://stg.seazn.club/score/dl_SECRET');
+    const opened = createNativeLink().openUrl('https://stg.seaznsports.com/score/dl_SECRET');
     await expect(opened).rejects.toThrow('no app can open this link');
     await opened.catch((error: Error) => expect(error.message).not.toContain('dl_SECRET'));
   });
@@ -38,15 +38,15 @@ describe('the native link port', () => {
   });
 
   it.each([
-    ['plain http', 'http://stg.seazn.club/score/dl_SECRET'],
+    ['plain http', 'http://stg.seaznsports.com/score/dl_SECRET'],
     ['a script', 'javascript:alert(1)'],
     ['an intent', 'intent://scan/#Intent;scheme=zxing;end'],
     ['a store scheme', 'market://details?id=com.seazn.capture'],
     ['a file', 'file:///data/data/com.seazn.capture/x'],
-    ['no scheme', 'stg.seazn.club/score/dl_SECRET'],
+    ['no scheme', 'stg.seaznsports.com/score/dl_SECRET'],
     ['https with no host', 'https://'],
     ['https with a path only', 'https:///dl_SECRET'],
-    ['https without its slashes', 'https:stg.seazn.club/dl_SECRET'],
+    ['https without its slashes', 'https:stg.seaznsports.com/dl_SECRET'],
     ['an empty string', ''],
   ])(
     'refuses %s without handing it to the phone, and the error does not carry it',

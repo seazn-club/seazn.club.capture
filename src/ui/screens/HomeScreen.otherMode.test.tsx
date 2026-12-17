@@ -30,7 +30,7 @@ const inStream = {
 /** A made-up Remote Scoring code, as `recognise` reads one (recognise.test.ts). */
 const scoring = {
   mode: 'scoring',
-  raw: 'https://stg.seazn.club/score/abc_123-XYZ',
+  raw: 'https://stg.seaznsports.com/score/abc_123-XYZ',
   token: 'abc_123-XYZ',
 } as const satisfies ModeCode;
 /** The match the fake server names for any link (`SINGLES_SEED`): what the scan's check hands the sheet to open. */

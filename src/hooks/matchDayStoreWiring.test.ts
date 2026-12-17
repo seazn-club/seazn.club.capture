@@ -57,7 +57,7 @@ import { createLogger } from '@/services/logger';
 import { createRingRecord } from '@/services/sessionRecord';
 import { FIXTURE_DAY_TOKEN } from '../../test/fixtures/dayCode';
 
-const CODE = { origin: 'https://stg.seazn.club', token: FIXTURE_DAY_TOKEN };
+const CODE = { origin: 'https://stg.seaznsports.com', token: FIXTURE_DAY_TOKEN };
 
 /**
  * The inert seam (AGENTS §13, class 1): `createNativePorts` is not run by any test, so the store it wires is built by

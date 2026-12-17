@@ -51,7 +51,7 @@ const tileUnderPanel = (name: string) =>
   screen.getByRole('button', { name: new RegExp(name), hidden: true });
 
 /** The code as the port is handed it: the build's origin and the made-up token. */
-const DAY_CODE = { origin: 'https://stg.seazn.club', token: FIXTURE_DAY_TOKEN };
+const DAY_CODE = { origin: 'https://stg.seaznsports.com', token: FIXTURE_DAY_TOKEN };
 /** Saturday 7 November 2026, 00:00 in London (GMT), the fakes' phone zone. */
 const OPENS_AT = new Date('2026-11-07T00:00:00.000Z');
 
@@ -346,7 +346,7 @@ describe('Home: the Match Day tile, with no code saved', () => {
 
   it('a scoring code scanned from it offers to switch', async () => {
     const home = await renderHome();
-    home.scanner.queue({ outcome: 'scanned', raw: 'https://stg.seazn.club/score/abc123' });
+    home.scanner.queue({ outcome: 'scanned', raw: 'https://stg.seaznsports.com/score/abc123' });
     fireEvent.click(matchDayTile());
     await screen.findByText('This is a Remote Scoring code');
     expect(screen.getByRole('button', { name: 'Open Remote Scoring' })).toBeTruthy();
@@ -634,7 +634,7 @@ describe('Home: a second day code while one is saved', () => {
     const day = await savedDay({ active: false });
     const home = await renderHome({ ...day, kvSeed: { ...day.kvSeed, ...seed } });
     pairCode(home.engine, stream);
-    home.scanner.queue({ outcome: 'scanned', raw: dayLink('stg.seazn.club', OTHER_TOKEN) });
+    home.scanner.queue({ outcome: 'scanned', raw: dayLink('stg.seaznsports.com', OTHER_TOKEN) });
     fireEvent.click(liveStreamTile());
     fireEvent.click(await screen.findByRole('button', { name: 'Open Match Day' }));
     await screen.findByRole('button', { name: 'Unpair & open' });
@@ -651,7 +651,7 @@ describe('Home: a second day code while one is saved', () => {
   // Review M3: the button says Scan again, so it scans, even with another day code saved.
   it('Scan again on a refused code B scans, and never opens saved code A’s day', async () => {
     const home = await renderHome(await savedDay());
-    home.scanner.queue({ outcome: 'scanned', raw: dayLink('stg.seazn.club', OTHER_TOKEN) });
+    home.scanner.queue({ outcome: 'scanned', raw: dayLink('stg.seaznsports.com', OTHER_TOKEN) });
     home.matchDay.answerDay({ ok: false, refusal: 'MD_WITHDRAWN' });
     fireEvent.click(liveStreamTile());
     fireEvent.click(await screen.findByRole('button', { name: 'Open Match Day' }));
@@ -672,8 +672,8 @@ describe('Home: a second day code while one is saved', () => {
 describe('Home: a different day code lets go of the first one’s opened matches (final review M2)', () => {
   const VIEWED = SINGLES_SEED.fixtureId;
   const TAPPED = 'fake-doubles';
-  const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
-  const HOST = 'stg.seazn.club';
+  const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
+  const HOST = 'stg.seaznsports.com';
 
   /** Saved code A, which opened VIEWED (link and boot cache, never tapped) and TAPPED (a tap held back). */
   async function openedUnderA(): Promise<Home> {
@@ -695,7 +695,7 @@ describe('Home: a different day code lets go of the first one’s opened matches
   const linkOf = async (home: FakePorts, id: string) =>
     (await readScoringLink(home.kv, id, HOST)).kind;
   const scanFromStream = async (home: Home, token: string) => {
-    home.scanner.queue({ outcome: 'scanned', raw: dayLink('stg.seazn.club', token) });
+    home.scanner.queue({ outcome: 'scanned', raw: dayLink('stg.seaznsports.com', token) });
     fireEvent.click(liveStreamTile());
     fireEvent.click(await screen.findByRole('button', { name: 'Open Match Day' }));
   };
@@ -779,7 +779,7 @@ describe('Home: a different day code lets go of the first one’s opened matches
     await waitFor(() =>
       expect(readRecord(home.record).some((l) => l.event === 'matchday.let-go-refused')).toBe(true),
     );
-    expect(savedCodeIn(home)?.raw).toBe(dayLink('stg.seazn.club', OTHER_TOKEN));
+    expect(savedCodeIn(home)?.raw).toBe(dayLink('stg.seaznsports.com', OTHER_TOKEN));
     refuse.mockRestore();
   });
 });

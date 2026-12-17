@@ -68,7 +68,7 @@ export const FAKE_DAY: MatchDay = {
 
 /** A made-up scoring link on the staging host: `dl_` and 43 base64url characters, never a real one. */
 export const FAKE_OPEN_URL =
-  'https://stg.seazn.club/score/dl_Fake-Open_0123456789abcdefghijklmnopqrstuvw';
+  'https://stg.seaznsports.com/score/dl_Fake-Open_0123456789abcdefghijklmnopqrstuvw';
 
 /** A made-up Swiss stage and the proposal the fake's tests read: Round 4, the server's rows in its order, a bye last. */
 export const FAKE_STAGE = '6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';

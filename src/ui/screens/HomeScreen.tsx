@@ -140,7 +140,7 @@ function HomeContent({
 }
 
 /**
- * Home's title is the Seazn Club night logo (spec §7): 200 × 70 upright, 160 × 56 sideways (Q2), named for a
+ * Home's title is the night logo (still the old Seazn Club artwork) (spec §7): 200 × 70 upright, 160 × 56 sideways (Q2), named for a
  * screen reader. A brand is not translated, but it stays a dictionary entry (`brand`) with the rest of the copy.
  * The board hangs the file's own empty left edge outside the column, so the wordmark sits on the margin.
  */

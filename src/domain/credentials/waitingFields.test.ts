@@ -8,7 +8,7 @@ import {
 
 // Made up, inside capture-descriptor.v1's waiting branch (web 5bb72e8a2): a 12-character code and
 // the D3 paths. The fixtures ruling replaces the plan's `fx-42`.
-const HOST = 'stg.seazn.club';
+const HOST = 'stg.seaznsports.com';
 const fields = (overrides: Record<string, unknown> = {}) => ({
   code: 'fx42hmnp7k2q',
   label: 'Example Town v Sample CC',
@@ -17,8 +17,8 @@ const fields = (overrides: Record<string, unknown> = {}) => ({
   autoAllowed: true,
   destinationName: 'YouTube · Example Town CC',
   pollSeconds: 60,
-  heartbeatUrl: 'https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats',
-  startUrl: 'https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start',
+  heartbeatUrl: 'https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats',
+  startUrl: 'https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start',
   ...overrides,
 });
 
@@ -67,7 +67,9 @@ describe('the waiting fields at the scan', () => {
 
   it('refuses a start URL off the build host whole, as the beat URL is (its Bearer would go there)', () => {
     expect(parseWaitingFields(fields({ startUrl: 'https://evil.example/s' }), HOST)).toBeNull();
-    expect(parseWaitingFields(fields({ startUrl: 'http://stg.seazn.club/s' }), HOST)).toBeNull();
+    expect(
+      parseWaitingFields(fields({ startUrl: 'http://stg.seaznsports.com/s' }), HOST),
+    ).toBeNull();
   });
 
   it('refuses a scheduled start a date cannot hold, never an Invalid Date', () => {

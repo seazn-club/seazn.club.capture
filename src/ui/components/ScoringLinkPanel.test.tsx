@@ -255,7 +255,7 @@ describe('ScoringLinkPanel (spec §10, Q-C2)', () => {
     }
     expect(plan).toHaveBeenCalledTimes(1);
     // The positive pair: another link is another plan.
-    const other = `https://stg.seazn.club/score/dl_${'Z'.repeat(43)}`;
+    const other = `https://stg.seaznsports.com/score/dl_${'Z'.repeat(43)}`;
     view.rerender(
       <ScoringLinkPanel
         view={{ kind: 'shown', url: other, label: null }}
@@ -270,7 +270,7 @@ describe('ScoringLinkPanel (spec §10, Q-C2)', () => {
 describe('ScoringLinkPanel draws the code of the link it was handed', () => {
   it('the plan is made for the answered url, the drawn code is that plan’s, and the next answer is the next code', () => {
     // Two links of one length: the version and the module count match, only the painted path tells them apart.
-    const other = `https://stg.seazn.club/score/dl_${'Z'.repeat(43)}`;
+    const other = `https://stg.seaznsports.com/score/dl_${'Z'.repeat(43)}`;
     expect(other).toHaveLength(FAKE_SCORING_URL.length);
     // The expected codes come from the real encoder, before the spy is looked at.
     const wantFirst = pathDigest(seaznQrPlan(FAKE_SCORING_URL).path);

@@ -14,7 +14,7 @@ import { FAKE_SCORING_SECRET } from '../../test/fakeScoringLinkPort';
 // `buildLineup`, the phone's `teamSheetOf`), not the set-based sports' all-starting lineup: the 12th of each side is on
 // the bench, so the engine refuses them a ball. Literal ids and codes; made-up names and token.
 
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const FIXTURE = 'fake-cricket';
 
 let keys = 0;

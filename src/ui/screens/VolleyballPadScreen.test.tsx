@@ -44,7 +44,7 @@ afterEach(() => vi.useRealTimers());
 
 const DICTIONARIES = { en, fr, nl } as const;
 type Lang = keyof typeof DICTIONARIES;
-const LINK = { origin: 'https://stg.seazn.club', token: 'dl_madeUpTokenForVolleyball01' };
+const LINK = { origin: 'https://stg.seaznsports.com', token: 'dl_madeUpTokenForVolleyball01' };
 
 function inMatch(seed: FakeMatchSeed): Record<string, string> {
   return {

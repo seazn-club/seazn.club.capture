@@ -5,7 +5,7 @@ owner, 2026-10-28: "Full EAS cloud", "only for prod release", "like we can tag t
 trigger eas?"). A `v<version>` tag on main runs `.github/workflows/release.yml`.
 The workflow checks the tag, runs the same checks as a pull request, and starts
 an EAS build with `eas.json`'s `production` profile: an Android app bundle for
-seazn.club, signed with the upload key EAS holds. EAS submits it to Play's
+seaznsports.com, signed with the upload key EAS holds. EAS submits it to Play's
 **internal testing** track when it is built, released to its testers
 (`releaseStatus: completed`, which is also eas-cli's default). The track and
 the status are the controller's choices, not the owner's: nothing reaches the
@@ -115,10 +115,10 @@ seazn-club/seazn.club.capture`).
    read -rs TOKEN   # paste the scoring link's token, then Enter
    curl -s -o /dev/null -w 'device-link %{http_code}\n' \
      -H "Authorization: Bearer $TOKEN" \
-     https://seazn.club/api/v1/device-link
+     https://seaznsports.com/api/v1/device-link
    curl -s -o /dev/null -w 'realtime-token %{http_code}\n' \
      -H "Authorization: Bearer $TOKEN" \
-     "https://seazn.club/api/v1/public/fixtures/<fixture id>/realtime-token"
+     "https://seaznsports.com/api/v1/public/fixtures/<fixture id>/realtime-token"
    unset TOKEN
    ```
 
@@ -145,7 +145,7 @@ seazn-club/seazn.club.capture`).
    submission run on expo.dev (`@onryde/capture`, under Builds and
    Submissions).
 5. **Test from Play.** Install it on a phone through the internal testing link.
-   It talks to seazn.club, so pair it with a production stream code, go live
+   It talks to seaznsports.com, so pair it with a production stream code, go live
    once, and tap Send record to Seazn once, which has only been run against
    staging. Open one production scoring link too (Remote scoring on Home) and
    score a rally: Remote Scoring has only been run against staging as well.

@@ -59,8 +59,8 @@ class AttemptPollersTest {
         Command.Slate(false),
         Command.ReopenCamera,
         Command.FetchPlaylist(1, Configs.PLAYBACK_URL),
-        Command.PostHeartbeat(1, "https://stg.seazn.club/api/capture/codes/fx42hmnp7k2q/beat", Configs.TOKEN, "{}"),
-        Command.FetchCode(1, "https://stg.seazn.club/api/capture/codes/fx42hmnp7k2q", Configs.TOKEN, Configs.PHONE_ID, 1, Environment.STAGING),
+        Command.PostHeartbeat(1, "https://stg.seaznsports.com/api/capture/codes/fx42hmnp7k2q/beat", Configs.TOKEN, "{}"),
+        Command.FetchCode(1, "https://stg.seaznsports.com/api/capture/codes/fx42hmnp7k2q", Configs.TOKEN, Configs.PHONE_ID, 1, Environment.STAGING),
         Command.Record(RecordEntry("bitrate")),
       )
     var checked = 0

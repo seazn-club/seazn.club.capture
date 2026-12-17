@@ -65,8 +65,8 @@
         "scoreSource": "server",
         "pollSeconds": 10,
         "venueTimezone": "Europe/London",
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q/start"
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q/start"
       }
     },
     {
@@ -125,8 +125,8 @@
         "scoreSource": "server",
         "pollSeconds": 5,
         "venueTimezone": "Europe/London",
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/h0stcde7k2qa/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/h0stcde7k2qa/start"
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/h0stcde7k2qa/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/h0stcde7k2qa/start"
       }
     },
     {
@@ -140,7 +140,7 @@
       "name": "host/scoring-link-ok",
       "schema": "capture-scoring-link.v1.json#/$defs/ok",
       "body": {
-        "url": "https://stg.seazn.club/score/dl_HostLinkAbCdEfGhIjKlMnOpQrStUvWxYz012345678"
+        "url": "https://stg.seaznsports.com/score/dl_HostLinkAbCdEfGhIjKlMnOpQrStUvWxYz012345678"
       }
     },
     {
@@ -157,8 +157,8 @@
         "destinationName": "YouTube · Example Town CC",
         "overlayUrl": null,
         "scoreSource": "server",
-        "heartbeatUrl": "https://stg.seazn.club/api/v1/capture/codes/c2rt4hmnp7kq/beats",
-        "startUrl": "https://stg.seazn.club/api/v1/capture/codes/c2rt4hmnp7kq/start",
+        "heartbeatUrl": "https://stg.seaznsports.com/api/v1/capture/codes/c2rt4hmnp7kq/beats",
+        "startUrl": "https://stg.seaznsports.com/api/v1/capture/codes/c2rt4hmnp7kq/start",
         "court": {
           "name": "Court 2"
         }
@@ -205,7 +205,7 @@
       "name": "court/scoring-ok-label",
       "schema": "capture-scoring-link.v1.json#/$defs/ok",
       "body": {
-        "url": "https://stg.seazn.club/score/dl_CourtLinkAbCdEfGhIjKlMnOpQrStUvWxYz01234567",
+        "url": "https://stg.seaznsports.com/score/dl_CourtLinkAbCdEfGhIjKlMnOpQrStUvWxYz01234567",
         "label": "Northside v Riverside"
       }
     },

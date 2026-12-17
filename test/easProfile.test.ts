@@ -35,10 +35,10 @@ const eas = JSON.parse(
 const production = eas.build.production;
 
 describe('the production profile (eas.json)', () => {
-  it('builds the app for seazn.club, not staging', () => {
+  it('builds the app for seaznsports.com, not staging', () => {
     const env = production.env?.EXPO_PUBLIC_SEAZN_ENV;
-    expect(seaznHosts(env)).toEqual(['seazn.club']);
-    expect(seaznOrigin(env)).toBe('https://seazn.club');
+    expect(seaznHosts(env)).toEqual(['seaznsports.com']);
+    expect(seaznOrigin(env)).toBe('https://seaznsports.com');
     expect(seaznEnvironment(env)).toBe('production');
   });
 

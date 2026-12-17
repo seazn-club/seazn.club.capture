@@ -5,5 +5,5 @@
 export const FIXTURE_DAY_TOKEN = 'md_Fake-Day_0123456789abcdefghijklmnopqrstuvwx';
 
 /** The day's QR: `https://<build host>/day/md_…` (S4 design §9 item 2). */
-export const dayLink = (host = 'stg.seazn.club', token: string = FIXTURE_DAY_TOKEN): string =>
+export const dayLink = (host = 'stg.seaznsports.com', token: string = FIXTURE_DAY_TOKEN): string =>
   `https://${host}/day/${token}`;

@@ -10,7 +10,7 @@ import { captureRaw, FIXTURE_CODE, FIXTURE_TOKEN } from '../../test/fixtures/wir
 import { pairCode } from '../../test/pairCode';
 import { wrapperFor } from '../../test/renderWithPorts';
 
-const CODE_URL = 'https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k2q';
+const CODE_URL = 'https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k2q';
 const kinds = (fakes: FakePorts) => fakes.engine.intents.map((intent) => intent.kind);
 const pairLines = (fakes: FakePorts) =>
   readRecord(fakes.record)

@@ -152,7 +152,7 @@ describe('parseCandidates reads the root fixtures', () => {
     const read = parseCandidates(answered(data));
     expect(read).toEqual(parseCandidates(answered(stripped)));
     expect(read.ok).toBe(true);
-    expect(JSON.stringify(read)).not.toContain('seazn.club/x');
+    expect(JSON.stringify(read)).not.toContain('seaznsports.com/x');
   });
 
   it.each([

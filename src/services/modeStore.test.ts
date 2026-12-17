@@ -108,7 +108,7 @@ describe('modeStore', () => {
     const day: SavedCode = {
       ...code,
       mode: 'matchday',
-      raw: 'https://stg.seazn.club/day/md_made-up',
+      raw: 'https://stg.seaznsports.com/day/md_made-up',
       slot: null,
       expiresAt: null,
       stream: null,

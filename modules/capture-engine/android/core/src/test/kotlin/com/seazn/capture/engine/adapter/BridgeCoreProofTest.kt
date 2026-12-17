@@ -23,7 +23,7 @@ import org.json.JSONObject
  */
 class BridgeCoreProofTest : BridgeCoreTestKit() {
   // A made-up page address on the staging Seazn host, and made-up moment ids in the title contract's alphabet.
-  private val page = "https://stg.seazn.club/overlay/fixtures/f1?host=phone&k=ovl-made-up-1"
+  private val page = "https://stg.seaznsports.com/overlay/fixtures/f1?host=phone&k=ovl-made-up-1"
   private val moment = "moment:made-up-1"
   private val moment2 = "moment:made-up-2"
   private val proofUrl = "${PairWire.ORIGIN}/sponsor-proofs"

@@ -13,8 +13,8 @@ import { createFakePorts, readRecord, timerClock, type FakePorts } from '../../t
 // taps on top. The record says it began and how it ended (`scoring.ask {foreign, queued}`, `scoring.asked {answer}`).
 
 const FIXTURE = SINGLES_SEED.fixtureId;
-const HOST = 'stg.seazn.club';
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const HOST = 'stg.seaznsports.com';
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const AT = '2026-11-02T20:34:10.000Z';
 const HOME = SINGLES_SEED.sides.home.entrantId;
 const AWAY = SINGLES_SEED.sides.away.entrantId;

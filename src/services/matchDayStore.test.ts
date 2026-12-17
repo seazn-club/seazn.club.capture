@@ -14,10 +14,10 @@ import { readRecord } from '../../test/fakePorts';
 import { FIXTURE_DAY_TOKEN } from '../../test/fixtures/dayCode';
 import { createMemoryQueueFiles, type MemoryQueueFiles } from '../../test/memoryQueueFiles';
 
-const CODE: SavedDayCode = { origin: 'https://stg.seazn.club', token: FIXTURE_DAY_TOKEN };
+const CODE: SavedDayCode = { origin: 'https://stg.seaznsports.com', token: FIXTURE_DAY_TOKEN };
 /** Another code of the same shape: made up. */
 const OTHER: SavedDayCode = {
-  origin: 'https://stg.seazn.club',
+  origin: 'https://stg.seaznsports.com',
   token: 'md_Other-Day_0123456789abcdefghijklmnopqrstuv',
 };
 /** The copy's file and its temp, as the controller's ruling names the pattern (write `.tmp`, then move). */

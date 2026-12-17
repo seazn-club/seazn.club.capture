@@ -483,7 +483,7 @@ const NEW_CODE = { sessions: [SID_2], tag: '0d15ea5e' };
 
 /** Made up (AGENTS §13): a code URL of the QR's shape on the staging host, and a token, that belong to nothing. */
 const CREDENTIAL: UploadCredential = {
-  codeUrl: 'https://stg.seazn.club/api/v1/capture/codes/abcdefghjkmn',
+  codeUrl: 'https://stg.seaznsports.com/api/v1/capture/codes/abcdefghjkmn',
   token: 'AAAAAAAAAAAAAAAAAAAAAA',
   expiresAtMs: null,
 };
@@ -510,7 +510,7 @@ describe('N38: the body posted is the contract’s, and files under its pairing'
     const upload = createRecordUploadPort({
       fetch,
       logger: createLogger({ record: createRingRecord(), now: () => 0 }),
-      host: 'stg.seazn.club',
+      host: 'stg.seaznsports.com',
     });
     const credentials = createFakeUploadCredential(CREDENTIAL);
     const flight = createRecordSendFlight({

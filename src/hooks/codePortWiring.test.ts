@@ -5,7 +5,7 @@ import { createLogger } from '@/services/logger';
 import { createRingRecord } from '@/services/sessionRecord';
 
 const CODE = { code: 'fx42hmnp7k2q', slot: 1, token: 'tok-9f3c2a7e5b1d4680ab', expiresAt: null };
-const ORIGIN = 'https://seazn.club';
+const ORIGIN = 'https://seaznsports.com';
 
 /** A server that answers every ask offline, so a real check is told from the fake's sample. */
 function wiring(input: { dev: boolean; fakeFlag: string | undefined }) {

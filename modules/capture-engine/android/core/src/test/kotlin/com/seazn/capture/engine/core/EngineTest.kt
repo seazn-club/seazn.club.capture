@@ -435,7 +435,7 @@ class EngineTest {
   @Test
   fun `carry 12 a machine failure on the pair itself is masked - the token and the code are protected before the machine runs`() {
     val engine = engine { phase, input, now ->
-      if (input is Input.Pair) throw IllegalStateException("cannot read https://stg.seazn.club/api/capture/codes/fx42hmnp7k2q?tok=${Configs.TOKEN}")
+      if (input is Input.Pair) throw IllegalStateException("cannot read https://stg.seaznsports.com/api/capture/codes/fx42hmnp7k2q?tok=${Configs.TOKEN}")
       SessionMachine.reduce(phase, input, now)
     }
     engine.send(Configs.pairInputs().first())
@@ -448,10 +448,10 @@ class EngineTest {
 
   /** Final review M2: a page link in a waiting answer, at the input that carries it, before any Hold. */
   private fun waitingWithPage(key: String) =
-    WaitingFields.UNKNOWN.copy(scoreOverlay = ScoreOverlay(ScoreSource.PHONE, "https://stg.seazn.club/overlay/fixtures/f9?host=phone&k=$key"))
+    WaitingFields.UNKNOWN.copy(scoreOverlay = ScoreOverlay(ScoreSource.PHONE, "https://stg.seaznsports.com/overlay/fixtures/f9?host=phone&k=$key"))
 
   private fun throwsQuoting(secret: String, at: (Input) -> Boolean) = engine { phase, input, now ->
-    if (at(input)) throw IllegalStateException("cannot read https://stg.seazn.club/overlay/fixtures/f9?host=phone&k=$secret")
+    if (at(input)) throw IllegalStateException("cannot read https://stg.seaznsports.com/overlay/fixtures/f9?host=phone&k=$secret")
     SessionMachine.reduce(phase, input, now)
   }
 
@@ -547,7 +547,7 @@ class EngineTest {
   @Test
   fun `carry 12 an unreachable descriptor that quotes a secret is masked in the record`() {
     val engine = engine().apply { start() }
-    refusedIngest(CodeAnswer.Unreachable("GET https://stg.seazn.club/c?tok=${Configs.TOKEN} timed out"))
+    refusedIngest(CodeAnswer.Unreachable("GET https://stg.seaznsports.com/c?tok=${Configs.TOKEN} timed out"))
     engine.sendAll(Configs.pairInputs())
     // The code was fetched at Arming (0 s): a refused connect asks again 10 s on (B6 ruling C1's spacing).
     scheduler.advanceBy(10_000)
@@ -560,7 +560,7 @@ class EngineTest {
   fun `carry 12 a pair the machine ignores still protects its secrets`() {
     val otherToken = "tok-0a1b2c3d4e5f6789"
     val engine = engine().apply { start() }
-    refusedIngest(CodeAnswer.Unreachable("GET https://stg.seazn.club/c?tok=$otherToken timed out"))
+    refusedIngest(CodeAnswer.Unreachable("GET https://stg.seaznsports.com/c?tok=$otherToken timed out"))
     engine.sendAll(Configs.pairInputs())
     engine.send(Input.Pair(Configs.pairRequest(slot = 2, token = otherToken), Configs.PHONE, null))
     scheduler.advanceBy(10_000)

@@ -19,8 +19,8 @@ import { wrapperFor } from '../../test/renderWithPorts';
 // store, reducer and fold, and a fake server that judges with the engine alone. Copy is keys here (the screen draws the
 // words); every expectation is a literal from the design (§6, §7) and the controller's Batch C rulings.
 
-const HOST = 'stg.seazn.club';
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const HOST = 'stg.seaznsports.com';
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const T0 = Date.parse('2026-11-08T14:00:00.000Z');
 
 const START: FakeSeedEvent = { type: 'core.start', payload: {} };

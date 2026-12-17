@@ -12,13 +12,16 @@ const filterFor = (host: string) => [
 ];
 
 describe('appLinkFilters', () => {
-  it('declares /app/ on seazn.club in production', () => {
-    expect(appLinkFilters('production')).toEqual(filterFor('seazn.club'));
+  it('declares /app/ on seaznsports.com in production', () => {
+    expect(appLinkFilters('production')).toEqual(filterFor('seaznsports.com'));
   });
 
-  it.each([undefined, 'staging', '', 'Production'])('declares stg.seazn.club for %s', (env) => {
-    expect(appLinkFilters(env)).toEqual(filterFor('stg.seazn.club'));
-  });
+  it.each([undefined, 'staging', '', 'Production'])(
+    'declares stg.seaznsports.com for %s',
+    (env) => {
+      expect(appLinkFilters(env)).toEqual(filterFor('stg.seaznsports.com'));
+    },
+  );
 
   it.each(['production', 'staging', undefined])(
     'uses exactly the hosts seaznHosts lists (%s)',
@@ -38,7 +41,7 @@ describe('resolved config', () => {
     }
     try {
       return config({
-        config: { name: 'Seazn Club', slug: 'capture' },
+        config: { name: 'Seazn Sports', slug: 'capture' },
         projectRoot: process.cwd(),
         staticConfigPath: null,
         packageJsonPath: null,
@@ -50,11 +53,11 @@ describe('resolved config', () => {
 
   it('carries the production filter on a production build', () => {
     const c = resolve({ APP_VARIANT: 'production', EXPO_PUBLIC_SEAZN_ENV: 'production' });
-    expect(c.android?.intentFilters).toEqual(filterFor('seazn.club'));
+    expect(c.android?.intentFilters).toEqual(filterFor('seaznsports.com'));
   });
 
   it('carries the staging filter with neither variable', () => {
     const c = resolve({ APP_VARIANT: undefined, EXPO_PUBLIC_SEAZN_ENV: undefined });
-    expect(c.android?.intentFilters).toEqual(filterFor('stg.seazn.club'));
+    expect(c.android?.intentFilters).toEqual(filterFor('stg.seaznsports.com'));
   });
 });

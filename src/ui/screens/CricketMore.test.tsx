@@ -19,7 +19,7 @@ afterEach(() => vi.useRealTimers());
 // domain's tests (`cricketMore.test.ts`); here, what the scorer does and what the ledger then holds. Whether the number
 // pad leaves the typed fields in sight is the device check's (Task 19).
 
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const LIVE = liveCricketSeed();
 
 let seconds = 0;

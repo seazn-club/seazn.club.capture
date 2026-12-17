@@ -162,10 +162,10 @@ class SrtOptionsTest {
         "srt://xlive.cloudflare.com:778",
         "srt://live-cloudflare.com:778",
         "srt://live.cloudflare.com.:778",
-        "srt://live.stg.seazn.club.evil.example:778",
+        "srt://live.stg.seaznsports.com.evil.example:778",
         // The retired custom hosts (owner ruling A, 2026-10-05): no environment's ingest host any more.
-        "srt://live.stg.seazn.club:778",
-        "srt://live.seazn.club:778",
+        "srt://live.stg.seaznsports.com:778",
+        "srt://live.seaznsports.com:778",
         "srt://evil.example:778",
         "srt://127.0.0.1:778",
         "srt://[::1]:778",

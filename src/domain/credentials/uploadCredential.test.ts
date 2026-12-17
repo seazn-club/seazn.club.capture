@@ -11,7 +11,7 @@ import {
 
 // Made-up values (AGENTS §13): a code URL and a token of the QR's shape, belonging to nothing.
 const saved = {
-  codeUrl: 'https://stg.seazn.club/api/v1/capture/codes/abcdefghjkmn',
+  codeUrl: 'https://stg.seaznsports.com/api/v1/capture/codes/abcdefghjkmn',
   token: 'AAAAAAAAAAAAAAAAAAAAAA',
 };
 const kept: UploadCredential = { ...saved, expiresAtMs: null };
@@ -35,7 +35,10 @@ describe('the upload credential (R4)', () => {
   });
 
   it('is renewed by a code at another URL with the same token', () => {
-    const next = { ...saved, codeUrl: 'https://stg.seazn.club/api/v1/capture/codes/zzzzzzzzzzzz' };
+    const next = {
+      ...saved,
+      codeUrl: 'https://stg.seaznsports.com/api/v1/capture/codes/zzzzzzzzzzzz',
+    };
     expect(nextCredential(kept, next, NOW)).toEqual({
       kind: 'write',
       credential: { ...next, expiresAtMs: null },

@@ -12,7 +12,7 @@
   "scheduledStart": 1790222700,
   "autoAllowed": false,
   "destinationName": "B_YoutubeTest",
-  "overlayUrl": "https://stg.seazn.club/overlay/fixtures/fb9bb9c7-1668-4da5-9a34-1c80c5b4efe8?style=bug&key=REDACTED",
+  "overlayUrl": "https://stg.seaznsports.com/overlay/fixtures/fb9bb9c7-1668-4da5-9a34-1c80c5b4efe8?style=bug&key=REDACTED",
   "pollSeconds": 10
  }
 }

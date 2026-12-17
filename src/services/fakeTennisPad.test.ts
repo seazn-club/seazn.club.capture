@@ -17,7 +17,7 @@ import { FAKE_SCORING_SECRET } from '../../test/fakeScoringLinkPort';
 // The tennis seeds for the fake scoring server (S2-7 Task 9): each is a match the real engine takes, with the sides the
 // pad's sheets list. Every expected number is written out from the seed's own literals.
 
-const LINK: ScoringLink = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const LINK: ScoringLink = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 
 let n = 0;
 const body = (expected_seq: number, type: string, payload: unknown = {}): AppendBody => {

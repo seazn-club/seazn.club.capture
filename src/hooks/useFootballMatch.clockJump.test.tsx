@@ -21,8 +21,8 @@ import { wrapperFor } from '../../test/renderWithPorts';
 // moves alone; the monotonic source is real time less the time the CPU slept. The offset is the real server clock's,
 // formed from samples; no new sample arrives after the jump.
 
-const HOST = 'stg.seazn.club';
-const LINK = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const HOST = 'stg.seaznsports.com';
+const LINK = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 const T0 = Date.parse('2026-11-08T14:00:00.000Z');
 /** The jump the device run made by hand: 4:58. */
 const JUMP_MS = 298_000;

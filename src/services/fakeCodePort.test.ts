@@ -33,29 +33,33 @@ describe('the fake code port', () => {
 
   it("serves sample fields the real reader accepts, on the code's own D3 paths", () => {
     const sample = sampleWaiting({ code: 'fx42hmnp7k77' });
-    expect(parseWaitingFields(waitingToWire(sample), 'stg.seazn.club')).toEqual(sample);
+    expect(parseWaitingFields(waitingToWire(sample), 'stg.seaznsports.com')).toEqual(sample);
     expect(sample.heartbeatUrl).toBe(
-      'https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k77/beats',
+      'https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k77/beats',
     );
-    expect(sample.startUrl).toBe('https://stg.seazn.club/api/v1/capture/codes/fx42hmnp7k77/start');
+    expect(sample.startUrl).toBe(
+      'https://stg.seaznsports.com/api/v1/capture/codes/fx42hmnp7k77/start',
+    );
     expect(createFakeCodePort().codeUrl(SAMPLE_CODE)).toBe(
-      `https://stg.seazn.club/api/v1/capture/codes/${SAMPLE_CODE}`,
+      `https://stg.seaznsports.com/api/v1/capture/codes/${SAMPLE_CODE}`,
     );
   });
 
   // Final review M2: the fake answers on the origin it was built for, so a
   // production development build's fake names the production host throughout.
   it('answers on its own origin, which the real reader accepts for that host', async () => {
-    const port = createFakeCodePort('https://seazn.club');
+    const port = createFakeCodePort('https://seaznsports.com');
     const answer = await port.check(CODE);
     if (!answer.ok) throw new Error('the fake answered an error');
     expect(answer.value).toMatchObject({
-      heartbeatUrl: `https://seazn.club/api/v1/capture/codes/${SAMPLE_CODE}/beats`,
-      startUrl: `https://seazn.club/api/v1/capture/codes/${SAMPLE_CODE}/start`,
+      heartbeatUrl: `https://seaznsports.com/api/v1/capture/codes/${SAMPLE_CODE}/beats`,
+      startUrl: `https://seaznsports.com/api/v1/capture/codes/${SAMPLE_CODE}/start`,
     });
-    expect(parseWaitingFields(waitingToWire(answer.value), 'seazn.club')).toEqual(answer.value);
+    expect(parseWaitingFields(waitingToWire(answer.value), 'seaznsports.com')).toEqual(
+      answer.value,
+    );
     expect(port.codeUrl(SAMPLE_CODE)).toBe(
-      `https://seazn.club/api/v1/capture/codes/${SAMPLE_CODE}`,
+      `https://seaznsports.com/api/v1/capture/codes/${SAMPLE_CODE}`,
     );
   });
 });

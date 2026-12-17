@@ -286,7 +286,7 @@ describe('the drawn code is the answered link’s', () => {
 
   it('a tap draws the answered link, and a different answer after Hide draws that one', async () => {
     const view = await renderViewfinder();
-    const other = `https://stg.seazn.club/score/dl_${'Z'.repeat(43)}`;
+    const other = `https://stg.seaznsports.com/score/dl_${'Z'.repeat(43)}`;
     expect(other).toHaveLength(FAKE_SCORING_URL.length); // same version, same modules: only the path differs
     const first = digestOf(FAKE_SCORING_URL);
     const second = digestOf(other);

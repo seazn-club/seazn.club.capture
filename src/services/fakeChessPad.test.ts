@@ -5,7 +5,7 @@ import { createFakeScoringPort } from '@/services/fakeScoringPort';
 import type { ScoringLink } from '@/services/scoringPort';
 import { FAKE_SCORING_SECRET } from '../../test/fakeScoringLinkPort';
 
-const LINK: ScoringLink = { origin: 'https://stg.seazn.club', token: FAKE_SCORING_SECRET };
+const LINK: ScoringLink = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
 
 let keys = 0;
 /** A body for the next tap: a key never seen before, the epoch the seed requires and its rules. */

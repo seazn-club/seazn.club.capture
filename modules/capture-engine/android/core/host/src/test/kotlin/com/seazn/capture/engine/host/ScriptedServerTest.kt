@@ -73,7 +73,7 @@ class ScriptedServerTest {
   fun `a scoring-link request is its own path, scriptable, and the default link is the host's on the staging host`() {
     val request = HttpRequest("POST", "${ScriptedServer.ORIGIN}/scoring-link", emptyList(), "{}")
     assertEquals("scoring-link", server.path(request))
-    assertEquals("https://stg.seazn.club/score/${ScriptedServer.SCORING_SECRET}", JSONObject(ask("${ScriptedServer.ORIGIN}/scoring-link").body).getString("url"))
+    assertEquals("https://stg.seaznsports.com/score/${ScriptedServer.SCORING_SECRET}", JSONObject(ask("${ScriptedServer.ORIGIN}/scoring-link").body).getString("url"))
     server.script("scoring-link", 409, JSONObject("""{"code":"replaced","message":"m"}"""))
     assertEquals(409, ask("${ScriptedServer.ORIGIN}/scoring-link").status)
     assertEquals(200, ask("${ScriptedServer.ORIGIN}/beats").status, "other paths keep theirs")
@@ -82,7 +82,7 @@ class ScriptedServerTest {
 
   @Test
   fun `any code's URL with a query reads as code, and its answer names that code`() {
-    val url = "https://stg.seazn.club/api/v1/capture/codes/ka0000000001"
+    val url = "https://stg.seaznsports.com/api/v1/capture/codes/ka0000000001"
     val answered = ask("$url?slot=1&phone=p")
     assertEquals(200, answered.status)
     val body = JSONObject(answered.body)

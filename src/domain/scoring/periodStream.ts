@@ -1,12 +1,11 @@
 import { EngineError, foldMatch, type EventEnvelope } from '@seazn/engine/core';
+import { newestStamp, overtaken, stampBase } from '@/domain/scoring/matchClock';
 import {
-  anchorBase,
-  newestStamp,
-  overtaken,
-  stampBase,
-  type AnchorEvent,
-  type ClockBase,
-} from '@/domain/scoring/matchClock';
+  ledgerStreamOf,
+  nextSeq,
+  standing,
+  type LedgerStream,
+} from '@/domain/scoring/ledgerStream';
 import type { MatchContext } from '@/domain/scoring/matchContext';
 import type { PadSide } from '@/domain/scoring/padView';
 import type { PeriodPeople } from '@/domain/scoring/periodDone';
@@ -15,9 +14,8 @@ import { periodRestamp } from '@/domain/scoring/periodRestamp';
 import type { PeriodPlayer, PeriodSport } from '@/domain/scoring/periodTypes';
 import type { QueuedEvent } from '@/domain/scoring/queue';
 import type { SportFoldInput, Unfoldable } from '@/domain/scoring/scoringSport';
-import { envelopeOf, queuedEnvelopeOf } from '@/domain/scoring/setBasedEngine';
-import { voidedIn, voidsAgain } from '@/domain/scoring/setBasedFold';
-import type { LedgerEntry } from '@/domain/scoring/setBasedLedgerHistory';
+import { queuedEnvelopeOf } from '@/domain/scoring/setBasedEngine';
+import { voidsAgain } from '@/domain/scoring/setBasedFold';
 import { seatsOf, type Seats } from '@/domain/scoring/setBasedSides';
 import { teamSheetOf } from '@/domain/scoring/teamSheet';
 import { matchContextOf, type Bootstrap, type BootstrapSide } from '@/domain/scoring/wire';
@@ -43,18 +41,6 @@ export type PeriodMatch = {
   >;
   readonly people: PeriodPeople;
   readonly context: MatchContext;
-};
-
-/** A queued tap's payload as tapped, and the clock its stamp is on: what the clock's anchor reads. */
-type Tapped = { readonly payload: unknown; readonly base: ClockBase };
-
-export type PeriodStream = {
-  readonly envelopes: EventEnvelope[];
-  readonly entries: LedgerEntry[];
-  /** The queued taps the match still takes, by key, in order. */
-  readonly legal: string[];
-  /** By the queued tap's envelope id. */
-  readonly tapped: Map<string, Tapped>;
 };
 
 /** The match a bootstrap names, or why it is none: a seat with no entrant, a config the engine refuses. */
@@ -125,15 +111,8 @@ export function streamOf(
   sport: PeriodSport,
   match: PeriodMatch,
   input: SportFoldInput,
-): PeriodStream {
-  const own = new Set(input.ownEventIds);
-  const envelopes = input.ledger.map((event) => envelopeOf(match.engine.fixtureId, event));
-  const entries: LedgerEntry[] = envelopes.map((envelope) => ({
-    envelope,
-    own: own.has(envelope.id),
-    sending: false,
-  }));
-  const stream: PeriodStream = { envelopes, entries, legal: [], tapped: new Map() };
+): LedgerStream {
+  const stream = ledgerStreamOf(match.engine.fixtureId, input);
   for (const tap of input.queued) queuedOnto(sport, match, input, stream, tap);
   return stream;
 }
@@ -147,7 +126,7 @@ function queuedOnto(
   sport: PeriodSport,
   match: PeriodMatch,
   input: SportFoldInput,
-  stream: PeriodStream,
+  stream: LedgerStream,
   tap: QueuedEvent,
 ): void {
   const { envelopes } = stream;
@@ -155,23 +134,20 @@ function queuedOnto(
     stream.legal.push(tap.key);
     return;
   }
-  const floor = newestStamp(standingOf(envelopes));
+  const floor = newestStamp(standing(envelopes));
   const phase = phaseAfter(sport, match, envelopes);
   const payload = periodRestamp(sport, tap.type, tap.payload, floor, phase, match.phases);
-  const seq = (envelopes[envelopes.length - 1]?.seq ?? 0) + 1;
-  const envelope = queuedEnvelopeOf(match.engine.fixtureId, { ...tap, payload }, seq);
+  const envelope = queuedEnvelopeOf(
+    match.engine.fixtureId,
+    { ...tap, payload },
+    nextSeq(envelopes),
+  );
   if (voidsAgain(envelopes, envelope)) return;
   if (periodRefusalOf(sport, match.engine, [...envelopes, envelope]) !== null) return;
   stream.legal.push(tap.key);
   envelopes.push(envelope);
   stream.entries.push({ envelope, own: true, sending: true });
   stream.tapped.set(envelope.id, { payload: tap.payload, base: stampBase(tap) });
-}
-
-/** The events still in the match: no void, and nothing a void takes back. */
-export function standingOf(envelopes: readonly EventEnvelope[]): readonly EventEnvelope[] {
-  const voided = voidedIn(envelopes);
-  return envelopes.filter((envelope) => envelope.voids === undefined && !voided.has(envelope.id));
 }
 
 /** The engine's phase after `envelopes`; before the start for a stream it will not replay (the fold then says so). */
@@ -186,26 +162,4 @@ function phaseAfter(
     if (EngineError.is(error)) return 'pre';
     throw error;
   }
-}
-
-/**
- * The stream's events as the clock reads them, in order: the ledger's at its `recorded_at`, on the clock `anchorBase`
- * names; a queued tap's on its own stamp's clock, with its payload as tapped.
- */
-export function anchorEventsOf(
-  input: SportFoldInput,
-  stream: PeriodStream,
-): readonly AnchorEvent[] {
-  const voided = voidedIn(stream.envelopes);
-  return stream.entries.map(({ envelope }, index) => {
-    const event = input.ledger[index];
-    const tapped = stream.tapped.get(envelope.id);
-    return {
-      type: envelope.type,
-      payload: tapped?.payload ?? envelope.payload,
-      atMs: Date.parse(envelope.recordedAt),
-      base: event === undefined ? (tapped?.base ?? 'device') : anchorBase(event, input.ownEventIds),
-      standing: !voided.has(envelope.id),
-    };
-  });
 }

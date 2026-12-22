@@ -11,6 +11,13 @@ import {
   periodStarted,
   type AnchorEvent,
 } from '@/domain/scoring/matchClock';
+import {
+  anchorEventsOf,
+  kickedOffOf,
+  standing,
+  undoableOf,
+  type LedgerStream,
+} from '@/domain/scoring/ledgerStream';
 import type { PadSide } from '@/domain/scoring/padView';
 import {
   periodDoneOf,
@@ -30,14 +37,7 @@ import type {
   PeriodTeam,
   PeriodTypes,
 } from '@/domain/scoring/periodPadTypes';
-import {
-  anchorEventsOf,
-  matchOf,
-  standingOf,
-  streamOf,
-  type PeriodMatch,
-  type PeriodStream,
-} from '@/domain/scoring/periodStream';
+import { matchOf, streamOf, type PeriodMatch } from '@/domain/scoring/periodStream';
 import { timeLeft } from '@/domain/scoring/periodTime';
 import type { PeriodEngineSide, PeriodSport, PeriodState } from '@/domain/scoring/periodTypes';
 import type { SportFold, SportFoldInput } from '@/domain/scoring/scoringSport';
@@ -45,7 +45,6 @@ import { lastTapOf } from '@/domain/scoring/setBasedBoard';
 import { envelopeOf } from '@/domain/scoring/setBasedEngine';
 import { voidedIn } from '@/domain/scoring/setBasedFold';
 import { field } from '@/domain/scoring/setBasedLedgerHistory';
-import { undoTarget } from '@/domain/scoring/undoTarget';
 import type { Bootstrap, LedgerEvent } from '@/domain/scoring/wire';
 
 /**
@@ -67,7 +66,7 @@ type Folded = { readonly state: PeriodState; readonly facts: ReadonlyMap<string,
 
 /** What the fold read of the stream, for the display. */
 type Read = {
-  readonly stream: PeriodStream;
+  readonly stream: LedgerStream;
   readonly folded: Folded;
   readonly recorded: ReadonlyMap<string, Recorded>;
   readonly anchors: readonly AnchorEvent[];
@@ -178,7 +177,7 @@ function recordedOf(
  * sending where it is this phone's queued tap.
  */
 function entriesOf(
-  stream: PeriodStream,
+  stream: LedgerStream,
   recorded: ReadonlyMap<string, Recorded>,
 ): readonly PeriodHistoryEntry[] {
   const voided = voidedIn(stream.envelopes);
@@ -202,8 +201,6 @@ function displayOf(
 ): PeriodDisplay {
   const { perSide, detail } = sport.module.summary(state);
   const nextAdvance = field(detail, 'nextAdvance');
-  const standing = standingOf(stream.envelopes);
-  const started = standing.findIndex((envelope) => envelope.type === 'core.start');
   return {
     phase: PAD_PHASE[state.phase] ?? 'play',
     enginePhase: state.phase,
@@ -221,12 +218,12 @@ function displayOf(
       started: periodStarted(anchors, state.phase, sport.clock),
       asOf: state.asOf ?? null,
     },
-    untouched: untouchedIn(sport, standing, state.phase),
+    untouched: untouchedIn(sport, standing(stream.envelopes), state.phase),
     nextAdvance: typeof nextAdvance === 'string' ? nextAdvance : null,
     strengthAt: strengthOf(sport, match, state),
     lastTap: lastTapOf(stream.envelopes, recorded, (did) => (did.kind === 'start' ? null : did)),
     undoable: undoableOf(input, stream),
-    kickedOff: started >= 0 && started < standing.length - 1,
+    kickedOff: kickedOffOf(stream.envelopes),
     ledgerTip: input.ledger.reduce((tip, event) => Math.max(tip, event.seq), 0),
   };
 }
@@ -315,26 +312,16 @@ function strengthOf(
  * phase's events are those after the last period's end, or after the start. A clock event is one that stands, so a clock
  * started in the phase says no by itself.
  */
-function untouchedIn(
-  sport: PeriodSport,
-  standing: readonly EventEnvelope[],
-  phase: string,
-): boolean {
-  const opened = standing.findLastIndex(
+function untouchedIn(sport: PeriodSport, live: readonly EventEnvelope[], phase: string): boolean {
+  const opened = live.findLastIndex(
     ({ type }) => type === sport.clock.periodType || type === 'core.start',
   );
   const suspensions = [
     periodEventType(sport, 'suspension.start'),
     periodEventType(sport, 'suspension.end'),
   ];
-  return standing.slice(opened + 1).every(({ type, payload }) => {
+  return live.slice(opened + 1).every(({ type, payload }) => {
     const at = gameTimeOf(payload);
     return suspensions.includes(type) && at?.period === phase && at.elapsed === 0;
   });
-}
-
-/** Whether this phone's Undo has something to take back: its latest standing event, the legal queued taps included. */
-function undoableOf(input: SportFoldInput, stream: PeriodStream): boolean {
-  const legalTaps = input.queued.filter((tap) => stream.legal.includes(tap.key));
-  return undoTarget(input.ledger, legalTaps, input.ownEventIds, () => true).kind !== 'blocked';
 }

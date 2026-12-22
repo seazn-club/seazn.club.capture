@@ -15,7 +15,6 @@ import {
 } from '@seazn/engine/sports/football';
 import { isRecord } from '@/domain/credentials/wire';
 import {
-  anchorBase,
   anchorOf,
   newestStamp,
   overtaken,
@@ -25,7 +24,6 @@ import {
   stampBase,
   subStoppageOf,
   type AnchorEvent,
-  type ClockBase,
 } from '@/domain/scoring/footballClock';
 import {
   footballCfg,
@@ -51,6 +49,15 @@ import {
   type FootballSide,
   type FootballTypes,
 } from '@/domain/scoring/footballTypes';
+import {
+  anchorEventsOf,
+  kickedOffOf,
+  ledgerStreamOf,
+  nextSeq,
+  standing,
+  undoableOf,
+  type LedgerStream,
+} from '@/domain/scoring/ledgerStream';
 import type { MatchContext } from '@/domain/scoring/matchContext';
 import type { PadSide } from '@/domain/scoring/padView';
 import type { QueuedEvent } from '@/domain/scoring/queue';
@@ -58,10 +65,8 @@ import type { SportFold, SportFoldInput, Unfoldable } from '@/domain/scoring/sco
 import { lastTapOf } from '@/domain/scoring/setBasedBoard';
 import { envelopeOf, queuedEnvelopeOf } from '@/domain/scoring/setBasedEngine';
 import { voidedIn, voidsAgain } from '@/domain/scoring/setBasedFold';
-import type { LedgerEntry } from '@/domain/scoring/setBasedLedgerHistory';
 import { seatsOf, type Seats } from '@/domain/scoring/setBasedSides';
 import { teamSheetOf } from '@/domain/scoring/teamSheet';
-import { undoTarget } from '@/domain/scoring/undoTarget';
 import {
   matchContextOf,
   type Bootstrap,
@@ -86,17 +91,6 @@ type FootballMatch = {
   readonly sheets: Readonly<Record<PadSide, boolean>>;
   readonly players: Readonly<Record<PadSide, ReadonlyMap<string, FootballPlayer>>>;
   readonly context: MatchContext;
-};
-
-type FootballStream = {
-  readonly envelopes: EventEnvelope[];
-  readonly entries: LedgerEntry[];
-  readonly legal: string[];
-  /**
-   * A queued tap's payload as tapped and the clock its stamp is on (ruling 149), by its envelope's id: what the clock's
-   * anchor reads (`queuedOnto`).
-   */
-  readonly tapped: Map<string, { readonly payload: unknown; readonly base: ClockBase }>;
 };
 
 /** What the fold says of one event: the period it was recorded in, and the goals after it, top side first. */
@@ -141,7 +135,7 @@ export function foldFootball(input: SportFoldInput): SportFold<FootballTypes> {
  */
 function historyOf(
   match: FootballMatch,
-  stream: FootballStream,
+  stream: LedgerStream,
   recorded: ReadonlyMap<string, FootballRecorded>,
 ): readonly FootballHistoryEntry[] {
   const voided = voidedIn(stream.envelopes);
@@ -214,15 +208,8 @@ function playersOf(seat: BootstrapSide): ReadonlyMap<string, FootballPlayer> {
 // ---------------------------------------------------------------------------------------------------------------
 
 /** The ledger, then this phone's queued taps on top, as the server would hold them (`queuedOnto`). */
-function streamOf(match: FootballMatch, input: SportFoldInput): FootballStream {
-  const own = new Set(input.ownEventIds);
-  const envelopes = input.ledger.map((event) => envelopeOf(match.engine.fixtureId, event));
-  const entries: LedgerEntry[] = envelopes.map((envelope) => ({
-    envelope,
-    own: own.has(envelope.id),
-    sending: false,
-  }));
-  const stream: FootballStream = { envelopes, entries, legal: [], tapped: new Map() };
+function streamOf(match: FootballMatch, input: SportFoldInput): LedgerStream {
+  const stream = ledgerStreamOf(match.engine.fixtureId, input);
   for (const tap of input.queued) queuedOnto(match, input, stream, tap);
   return stream;
 }
@@ -237,7 +224,7 @@ function streamOf(match: FootballMatch, input: SportFoldInput): FootballStream {
 function queuedOnto(
   match: FootballMatch,
   input: SportFoldInput,
-  stream: FootballStream,
+  stream: LedgerStream,
   tap: QueuedEvent,
 ): void {
   const { envelopes } = stream;
@@ -260,15 +247,6 @@ function queuedOnto(
   envelopes.push(envelope);
   stream.entries.push({ envelope, own: true, sending: true });
   stream.tapped.set(envelope.id, { payload: tap.payload, base: stampBase(tap) });
-}
-
-const nextSeq = (envelopes: readonly EventEnvelope[]) =>
-  (envelopes[envelopes.length - 1]?.seq ?? 0) + 1;
-
-/** The events still in the match: no void, and nothing a void takes back. */
-function standing(envelopes: readonly EventEnvelope[]): readonly EventEnvelope[] {
-  const voided = voidedIn(envelopes);
-  return envelopes.filter((envelope) => envelope.voids === undefined && !voided.has(envelope.id));
 }
 
 /** The engine's phase after `envelopes`; before the start for a stream it will not replay (the fold then says so). */
@@ -351,7 +329,7 @@ function recordedOf(
  * the time and nothing else as a correction, whoever sent it (`correctionsIn`). Undo takes one back alone, as any tap.
  */
 function correctionIdsOf(
-  stream: FootballStream,
+  stream: LedgerStream,
   anchors: readonly AnchorEvent[],
 ): ReadonlySet<string> {
   return new Set([...correctionsIn(anchors)].map((at) => stream.entries[at]!.envelope.id));
@@ -491,7 +469,7 @@ const playerOf = (match: FootballMatch, side: PadSide, personId: unknown): Footb
 
 /** What the fold read of the stream, for the display: the engine's state, what each event did, and the clock's events. */
 type Read = {
-  readonly stream: FootballStream;
+  readonly stream: LedgerStream;
   readonly folded: FootballFolded;
   readonly recorded: ReadonlyMap<string, FootballRecorded>;
   readonly anchors: readonly AnchorEvent[];
@@ -699,7 +677,7 @@ type FootballEnvelope = Parameters<typeof football.apply>[1];
 /** The shared clock (design §7.2): its anchor in the current phase, the engine's `asOf` and the break word's period. */
 function clockOf(
   anchors: readonly AnchorEvent[],
-  stream: FootballStream,
+  stream: LedgerStream,
   folded: FootballFolded,
 ): FootballDisplay['clock'] {
   return {
@@ -708,35 +686,6 @@ function clockOf(
     asOf: folded.state.asOf ?? null,
     justEnded: justEndedOf(stream.envelopes, voidedIn(stream.envelopes), folded.facts),
     stoppage: subStoppageOf(standing(stream.envelopes), folded.state.phase),
-  };
-}
-
-/** The stream's events as the clock reads them, in order. */
-function anchorEventsOf(input: SportFoldInput, stream: FootballStream): readonly AnchorEvent[] {
-  const voided = voidedIn(stream.envelopes);
-  return stream.entries.map((entry, i) => anchorEventOf(input, entry, i, voided, stream.tapped));
-}
-
-/**
- * One event as the anchor reads it: the ledger's at its `recorded_at`, on the clock `anchorBase` names; a queued tap's on
- * its own stamp's clock, with its payload as tapped (`tapped`).
- */
-function anchorEventOf(
-  input: SportFoldInput,
-  entry: LedgerEntry,
-  index: number,
-  voided: ReadonlySet<string>,
-  tapped: ReadonlyMap<string, { readonly payload: unknown; readonly base: ClockBase }>,
-): AnchorEvent {
-  const { envelope } = entry;
-  const event = entry.sending ? undefined : input.ledger[index];
-  const queued = tapped.get(envelope.id);
-  return {
-    type: envelope.type,
-    payload: queued?.payload ?? envelope.payload,
-    atMs: Date.parse(envelope.recordedAt),
-    base: event === undefined ? (queued?.base ?? 'device') : anchorBase(event, input.ownEventIds),
-    standing: !voided.has(envelope.id),
   };
 }
 
@@ -752,17 +701,4 @@ function justEndedOf(
   if (ended === undefined) return null;
   const restarted = live.slice(0, since).some((envelope) => envelope.type === 'football.clock');
   return restarted ? null : (facts.get(ended.id)?.period ?? null);
-}
-
-/** Whether this phone's Undo has something to take back: its latest standing event, the legal queued taps included. */
-function undoableOf(input: SportFoldInput, stream: FootballStream): boolean {
-  const legalTaps = input.queued.filter((tap) => stream.legal.includes(tap.key));
-  return undoTarget(input.ledger, legalTaps, input.ownEventIds, () => true).kind !== 'blocked';
-}
-
-/** Anything stands after the start. */
-function kickedOffOf(envelopes: readonly EventEnvelope[]): boolean {
-  const live = standing(envelopes);
-  const started = live.findIndex((envelope) => envelope.type === 'core.start');
-  return started >= 0 && started < live.length - 1;
 }

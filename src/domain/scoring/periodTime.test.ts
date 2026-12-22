@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { elapsedFromFace, faceSeconds, periodLengths, timeLeft } from '@/domain/scoring/periodTime';
+import {
+  elapsedFromFace,
+  faceSeconds,
+  periodLengths,
+  stepOnFace,
+  timeLeft,
+} from '@/domain/scoring/periodTime';
 import type { PeriodCfg } from '@/domain/scoring/periodTypes';
 
 /**
@@ -76,6 +82,34 @@ describe('the clock’s face (ruling 287)', () => {
   it('with no length to count from, the face is the time elapsed', () => {
     expect(faceSeconds(75, undefined, 'down')).toBe(75);
     expect(elapsedFromFace(75, undefined, 'down')).toBe(75);
+  });
+});
+
+describe('a step on the face (Correct)', () => {
+  it('counting up, it is a step in the time played, never under the start', () => {
+    expect(stepOnFace(100, 10, 900, 'up')).toBe(110);
+    expect(stepOnFace(100, -60, 900, 'up')).toBe(40);
+    expect(stepOnFace(30, -60, 900, 'up')).toBe(0);
+    expect(stepOnFace(950, 60, 900, 'up')).toBe(1010);
+  });
+
+  it('counting down, more time left is less time played', () => {
+    // 10:00 left of 20:00.
+    expect(stepOnFace(600, 60, 1200, 'down')).toBe(540);
+    expect(stepOnFace(600, -10, 1200, 'down')).toBe(610);
+    // 0:30 left, a minute off it: the face stops at 0:00.
+    expect(stepOnFace(1170, -60, 1200, 'down')).toBe(1200);
+    // More than the period has.
+    expect(stepOnFace(20, 60, 1200, 'down')).toBe(0);
+  });
+
+  it('counting down past 0:00, a step up is counted from the 0:00 on screen, and one down moves nothing', () => {
+    expect(stepOnFace(1260, 10, 1200, 'down')).toBe(1190);
+    expect(stepOnFace(1260, -10, 1200, 'down')).toBe(1260);
+  });
+
+  it('with no length to count from, it steps the time played', () => {
+    expect(stepOnFace(75, 10, undefined, 'down')).toBe(85);
   });
 });
 

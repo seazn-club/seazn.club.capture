@@ -93,3 +93,19 @@ export function elapsedFromFace(
 ): number {
   return direction === 'up' || length === undefined ? face : Math.max(0, length - face);
 }
+
+/**
+ * The seconds played after one of Correct's steppers moved the time on screen by `delta`: on a face counting down a step
+ * up is time given back, so fewer seconds played. It moves what the scorer sees: past 0:00 a step up counts from the 0:00
+ * shown, and a step that cannot move the face leaves the seconds as they are.
+ */
+export function stepOnFace(
+  elapsed: number,
+  delta: number,
+  length: number | undefined,
+  direction: 'up' | 'down',
+): number {
+  const face = faceSeconds(elapsed, length, direction);
+  const next = Math.max(0, face + delta);
+  return next === face ? elapsed : elapsedFromFace(next, length, direction);
+}

@@ -116,6 +116,8 @@ const SPORT_MODULES = {
     '**/*football*',
     '**/*volleyball*',
     '**/*tennis*',
+    // Both hockeys: this rule's globs ignore case, so `iceHockey*` and the engine's own modules are in it too.
+    '**/*hockey*',
     '**/usePadSheets',
   ],
   message:
@@ -172,6 +174,8 @@ const SPORT_OWN_FILES = [
   '**/*Volleyball*',
   '**/*tennis*',
   '**/*Tennis*',
+  '**/*hockey*',
+  '**/*Hockey*',
   'src/hooks/usePadSheets.ts',
   'src/domain/scoring/sports.ts',
 ];

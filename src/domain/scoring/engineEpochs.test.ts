@@ -39,4 +39,9 @@ describe('the engine’s epochs are the ones each sport sends', () => {
     expect(foldEpochOf('tennis')).toBe(5);
     expect(tennisSport.epoch).toBe(5);
   });
+
+  // Literal 5, copied by hand from the release. The sport's own `epoch` joins it with `hockeySport` (S2-8 plan Task 6).
+  it('field hockey 5, as at engine 12.1.0', () => {
+    expect(foldEpochOf('hockey')).toBe(5);
+  });
 });

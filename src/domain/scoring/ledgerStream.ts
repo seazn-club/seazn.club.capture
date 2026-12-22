@@ -5,6 +5,7 @@ import { envelopeOf } from '@/domain/scoring/setBasedEngine';
 import { voidedIn } from '@/domain/scoring/setBasedFold';
 import type { LedgerEntry } from '@/domain/scoring/setBasedLedgerHistory';
 import { undoTarget } from '@/domain/scoring/undoTarget';
+import type { LedgerEvent } from '@/domain/scoring/wire';
 
 /**
  * The stream the server would hold for a match on the shared clock: its ledger, with this phone's legal queued taps on top
@@ -42,6 +43,12 @@ export const nextSeq = (envelopes: readonly EventEnvelope[]) =>
 export function standing(envelopes: readonly EventEnvelope[]): readonly EventEnvelope[] {
   const voided = voidedIn(envelopes);
   return envelopes.filter((envelope) => envelope.voids === undefined && !voided.has(envelope.id));
+}
+
+/** The same of the server's ledger as it is read, before it is made into envelopes. */
+export function standingEvents(ledger: readonly LedgerEvent[]): readonly LedgerEvent[] {
+  const voided = new Set(ledger.flatMap((event) => (event.voids === null ? [] : [event.voids])));
+  return ledger.filter((event) => event.voids === null && !voided.has(event.id));
 }
 
 /** The stream's events as the clock reads them, in order. */

@@ -88,6 +88,10 @@ export type PeriodState = {
 export type PeriodModuleDecl = FoldableModule<PeriodCfg, PeriodState> & {
   readonly configSchema: { parse(raw: unknown): PeriodCfg };
   summary(state: PeriodState): ScoreSummary;
+  /** Each event type's payload schema, as far as the pad asks it: whether it takes a payload. */
+  readonly eventSchemas?: Readonly<
+    Record<string, { safeParse(payload: unknown): { readonly success: boolean } }>
+  >;
 };
 
 /** The engine's module, as `periodEngine.ts` and the fold use it (`periodModule`). */

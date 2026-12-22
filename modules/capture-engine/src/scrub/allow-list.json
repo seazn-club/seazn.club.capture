@@ -97,7 +97,7 @@
     "ms": "JS: a duration; JS: scoring.clock.offset, the server's clock less the phone's; native: encoder-dump, the span of presentation time the dump covers; native: capture-rebuilt, how long the stop's encoder gate took to confirm on the GL thread, when it did (N64, review minor 5); native: audio-gap, the silence filled since its last line (N66)",
     "notReady": "native: NotReady wire (A11)",
     "op": "both: a store operation name (native: read, write, prune, delete); or srt-bind's step: shim, socket-id, library, symbol, socket, network, bind, acquire, unknown, or disabled after a failed acquire (N49)",
-    "phase": "native: a phase name; JS: scoring.football.clock / scoring.football.period / scoring.football.clockTapWithdrawn (the period a withdrawn clock tap was made in)",
+    "phase": "native: a phase name; JS: scoring.football.clock / scoring.football.period / scoring.football.clockTapWithdrawn, scoring.hockey.clockTapWithdrawn and scoring.iceHockey.clockTapWithdrawn (the period a withdrawn clock tap was made in)",
     "pickSource": "native: preview-size, which rule chose the preview's size: ours (16:9 first) or vendor (StreamPack's area rule); a preview-failed line with action sizes for the same camera overrides ours (see preview-failed)",
     "problem": "both: a parse problem word; JS: the scanned code's, native: the code answer's (code-unreadable)",
     "profile": "web only so far (T50): the encoder-format line's H.264 profile; the phone does not write it yet",

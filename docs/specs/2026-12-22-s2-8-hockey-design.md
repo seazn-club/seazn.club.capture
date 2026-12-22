@@ -1,6 +1,6 @@
 # S2-8 — Remote Scoring, field hockey and ice hockey: design
 
-Status: **draft, awaiting the owner's approval** (2026-12-22).
+Status: **approved by the owner, 2026-12-22** ("yes").
 
 The owner asked for the remaining sports' scoring pads (2026-12-22: "implement remaining scoring screen for sports in
 mobile app?"), confirmed the full set, put field hockey first ("Field hockey first") and added ice hockey to the same

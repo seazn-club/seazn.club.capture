@@ -836,6 +836,22 @@ and nl say _card_ or _penalty_ by gender, so `whoServes`, `endFirst` and `endAga
 | Retake                         | Repetición                                  | Reprise                                                                          | Herkansing                             | `retake`: as `last.attemptRetake`.                 |
 | Tripping                       | Zancadilla                                  | Croc-en-jambe                                                                    | Laten struikelen                       | `reason.tripping`                                  |
 
+### Hockey pad view words (S2-8 Task 6, 2026-12-22)
+
+The pad's own words, `clock.*`, `column.*`, `mark.*`, `more.*`, `rules.*`, `start.ask`, `tool.more`, `tallySaid` and `hint`,
+under both prefixes. Those football's pad also has are football's. A mark's short word is drawn where a class has no card
+colour; a screen reader hears the class's full name.
+
+| English                | Español                          | Français                     | Nederlands                  | Notes                                                                |
+| ---------------------- | -------------------------------- | ---------------------------- | --------------------------- | -------------------------------------------------------------------- |
+| Card / Penalty         | Tarjeta / Penalidad              | Carton / Pénalité            | Kaart / Straf               | `column.suspension`: field hockey's button, then ice hockey's.       |
+| Cards / Penalties      | Tarjetas / Penalidades           | Cartons / Pénalités          | Kaarten / Straffen          | `rules.suspensions`: the row of a match that tracks none.            |
+| Corner                 | Córner                           | Corner                       | Corner                      | `column.corner`; a screen reader hears Penalty corner.               |
+| Misc. / Game / Match   | M. cond. / M. c. part. / Partido | Incond. / Inc. match / Match | Wangedr. / Wang. w. / Match | `mark.*`: misconduct, game misconduct, match penalty, cut to a mark. |
+| 5 min, first goal wins | 5 min, gana el primer gol        | 5 min, le premier but gagne  | 5 min, eerste doelpunt wint | `rules.suddenDeath`: overtime.                                       |
+| 5 attempts each        | 5 intentos por equipo            | 5 tentatives par équipe      | 5 pogingen per team         | `rules.shootoutAttempts.*`                                           |
+| Rest of match          | Resto del partido                | Reste du match               | Rest van de wedstrijd       | `rules.restOfMatch`: a red card, a game misconduct.                  |
+
 ### Tennis pad words (S2-7, 2026-11-12)
 
 The words for the tennis pad, its sheets, History and the final board (`scoring.tennis.*`), read from the dictionaries.

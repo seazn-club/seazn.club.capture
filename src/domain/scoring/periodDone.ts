@@ -83,6 +83,9 @@ export type PeriodDone =
       readonly method: PeriodSettleMethod;
     };
 
+/** The organiser's settle. */
+export type PeriodSettled = Extract<PeriodDone, { readonly kind: 'settled' }>;
+
 /** Who an event can name: each side's entrant, and its people by id. */
 export type PeriodPeople = {
   readonly entrants: Readonly<Record<PadSide, string>>;
@@ -197,12 +200,12 @@ function forfeitDone(people: PeriodPeople, payload: Readonly<Record<string, unkn
 }
 
 /** A settle by the seat it sends through; a method this build does not know reads as the organiser's own decision. */
-function settleDone(
+export function settleDone(
   people: PeriodPeople,
-  payload: Readonly<Record<string, unknown>>,
-): PeriodDone | null {
-  const winner = sideOfEntrant(people, payload.winner);
-  const method = SETTLE_METHODS.find((known) => known === payload.method) ?? 'organiser';
+  settle: { readonly winner?: unknown; readonly method?: unknown },
+): PeriodSettled | null {
+  const winner = sideOfEntrant(people, settle.winner);
+  const method = SETTLE_METHODS.find((known) => known === settle.method) ?? 'organiser';
   return winner === null ? null : { kind: 'settled', winner, method };
 }
 

@@ -4,6 +4,7 @@ import { badmintonSport } from '@/domain/scoring/badmintonSport';
 import { chessSport } from '@/domain/scoring/chessSport';
 import { cricketSport } from '@/domain/scoring/cricketSport';
 import { footballSport } from '@/domain/scoring/footballSport';
+import { hockeySport } from '@/domain/scoring/hockeySport';
 import { tableTennisSport } from '@/domain/scoring/tableTennisSport';
 import { tennisSport } from '@/domain/scoring/tennisSport';
 import { volleyballSport } from '@/domain/scoring/volleyballSport';
@@ -40,8 +41,9 @@ describe('the engine’s epochs are the ones each sport sends', () => {
     expect(tennisSport.epoch).toBe(5);
   });
 
-  // Literal 5, copied by hand from the release. The sport's own `epoch` joins it with `hockeySport` (S2-8 plan Task 6).
+  // Literal 5, copied by hand from the release.
   it('field hockey 5, as at engine 12.1.0', () => {
     expect(foldEpochOf('hockey')).toBe(5);
+    expect(hockeySport.epoch).toBe(5);
   });
 });

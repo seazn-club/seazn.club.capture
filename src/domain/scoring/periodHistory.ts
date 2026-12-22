@@ -185,6 +185,10 @@ export const undoneSaid = (words: PeriodWords, did: PeriodDone): Text => ({
 export const playerLabel = ({ name, number }: PeriodPlayer): string =>
   number === null ? name : `#${number} ${name}`;
 
+/** A player where there is room for little: "#9", or the name with no shirt number. */
+export const playerMark = ({ name, number }: PeriodPlayer): string =>
+  number === null ? name : `#${number}`;
+
 const who = (person: PeriodPlayer | null): string =>
   person === null ? '' : ` · ${playerLabel(person)}`;
 

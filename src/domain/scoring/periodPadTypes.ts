@@ -2,7 +2,12 @@ import type { GameTime } from '@seazn/engine/core';
 import type { ClockAnchor, ClockTap } from '@/domain/scoring/matchClock';
 import type { MatchContext } from '@/domain/scoring/matchContext';
 import type { PadSide } from '@/domain/scoring/padView';
-import type { PeriodDone, PeriodEnding, PeriodSettleMethod } from '@/domain/scoring/periodDone';
+import type {
+  PeriodDone,
+  PeriodEnding,
+  PeriodSettleMethod,
+  PeriodSettled,
+} from '@/domain/scoring/periodDone';
 import type { PeriodCfg, PeriodPlayer, PeriodSport } from '@/domain/scoring/periodTypes';
 
 /**
@@ -84,6 +89,11 @@ export type PeriodDisplay = {
    * without the suspensions whose time is up by then, which the engine releases only at its next event (§6.1).
    */
   readonly strengthAt: (now: GameTime | null) => string | null;
+  /**
+   * The organiser's settle that stands, or null: the engine's own word, whatever the last tap is. The engine's phase
+   * stays `abandoned` after a settle, so nothing says the match was cancelled before asking this.
+   */
+  readonly settled: PeriodSettled | null;
   readonly lastTap: PeriodLastTap | null;
   /** This phone's Undo has something to take back. */
   readonly undoable: boolean;
@@ -278,6 +288,23 @@ export type PeriodLastWord =
   | 'attemptRetake'
   | 'undone';
 
+/** The columns' buttons, by what their ids call them (`goal.first`). */
+export type PeriodColumnWord = 'goal' | 'suspension' | 'corner' | 'scored' | 'missed';
+
+/** The rules rows' labels and values (Match details), but the one with a count. */
+export type PeriodRuleWord =
+  | 'format'
+  | 'periods'
+  | 'minutes'
+  | 'overtime'
+  | 'suddenDeath'
+  | 'shootout'
+  | 'suspensions'
+  /** A class's name as a row's label. */
+  | 'class'
+  | 'restOfMatch'
+  | 'none';
+
 /**
  * Every dictionary key the pad names, under the sport's own prefix (`PeriodSport.copy`). The kit translates them as
  * `MessageKey`, so each must exist under both prefixes in en.json.
@@ -293,7 +320,16 @@ export type PeriodPadKey = `scoring.${PeriodSport['copy']}.${
   | `settled.${PeriodSettleMethod | 'by'}`
   | `last.${PeriodLastWord}`
   | `sheet.${PeriodSheetWord}`
-  | `reason.${PeriodReasonWord}`}`;
+  | `reason.${PeriodReasonWord}`
+  | `clock.${'start' | 'pause' | 'resume' | 'paused' | 'said'}`
+  | `column.${PeriodColumnWord | `${PeriodColumnWord}Said`}`
+  | `mark.${'minutes' | 'misconduct' | 'game_misconduct' | 'match' | 'said' | 'saidLeft'}`
+  | `more.${'correct' | 'details'}`
+  | `rules.${PeriodRuleWord | 'shootoutAttempts.other'}`
+  | 'start.ask'
+  | 'tool.more'
+  | 'tallySaid'
+  | 'hint'}`;
 
 /** The pad types of a sport played in periods: what the match runtime is generic over (`SportTypes`). */
 export type PeriodTypes = {

@@ -101,11 +101,10 @@ export const sheetText = (
   ...(vars === undefined ? {} : { vars }),
 });
 
-export const row = (id: string, label: PadVar<PeriodPadKey>): PeriodStepOption => ({
-  id,
-  label,
-  tone: 'standard',
-});
+export const row = <L extends PadVar<PeriodPadKey>>(
+  id: string,
+  label: L,
+): PeriodStepOption & { readonly label: L } => ({ id, label, tone: 'standard' });
 
 /** A row that is one of the sheets' own words, its id the word. */
 export const wordRow = (sport: PeriodSport, word: PeriodSheetWord): PeriodStepOption =>

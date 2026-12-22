@@ -55,8 +55,9 @@ const SIDED = /^(goal|suspension|corner|scored|missed|piece|shot)\.(first|second
 const seat = (word: string | undefined): PadSide => (word === 'second' ? 'second' : 'first');
 
 /**
- * A column's button or a More item pressed (`goal.first`, `end.second.yellow.{person}`, `correct`): its first step, or its tap at once
- * where there is nothing to ask. Whether it is live now is the board's to say; one the match does not have does nothing.
+ * A column's button or a More item pressed (`goal.first`, `end.second.yellow.{person}`, `correct`): its first step, or
+ * its tap at once where there is nothing to ask. Whether it is live now is the board's to say; one the match does not
+ * have does nothing.
  */
 export function periodOpen(
   sport: PeriodSport,

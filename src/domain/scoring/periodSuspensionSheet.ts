@@ -1,8 +1,13 @@
 import type { GameTime } from '@seazn/engine/core';
-import type { PadSide } from '@/domain/scoring/padView';
+import type { PadSide, PadText } from '@/domain/scoring/padView';
 import { orderedClasses } from '@/domain/scoring/periodEngine';
-import { classText, playerLabel, reasonText } from '@/domain/scoring/periodHistory';
-import type { PeriodDisplay, PeriodRunning, PeriodTeam } from '@/domain/scoring/periodPadTypes';
+import { classText, playerLabel, playerMark, reasonText } from '@/domain/scoring/periodHistory';
+import type {
+  PeriodDisplay,
+  PeriodPadKey,
+  PeriodRunning,
+  PeriodTeam,
+} from '@/domain/scoring/periodPadTypes';
 import {
   STAY,
   flow,
@@ -280,13 +285,16 @@ export function endRows(
 const endId = (side: PadSide, suspension: PeriodRunning): string =>
   `end.${side}.${suspension.class}.${personOf(suspension) ?? ''}`;
 
+/** An End early row: its label is always words of the pad's, never a name alone. */
+export type PeriodEndOption = PeriodStepOption & { readonly label: PadText<PeriodPadKey> };
+
 /** The rows as More draws them at `now`: a blocked one is off, and says which to end first. */
 export function endOptions(
   sport: PeriodSport,
   display: PeriodDisplay,
   side: PadSide,
   now: GameTime | null,
-): readonly PeriodStepOption[] {
+): readonly PeriodEndOption[] {
   const team = display.sides[side];
   return endRows(team, now, display.phases).map(({ suspension, blockedBy, again }) => {
     const option = row(
@@ -304,12 +312,7 @@ export function endOptions(
 /** "End #7's first": the number, the name of a player with none, the class where nobody is named. */
 const endFirst = (sport: PeriodSport, { person, class: key }: PeriodRunning) =>
   sheetText(sport, 'endFirst', {
-    who:
-      person === null
-        ? classText(sport.copy, key)
-        : person.number === null
-          ? person.name
-          : `#${person.number}`,
+    who: person === null ? classText(sport.copy, key) : playerMark(person),
   });
 
 /**

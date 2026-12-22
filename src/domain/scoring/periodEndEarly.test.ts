@@ -6,7 +6,9 @@ import { periodOpen } from '@/domain/scoring/periodSheet';
 import { endOptions, endRows } from '@/domain/scoring/periodSuspensionSheet';
 import {
   MATCH,
+  advance,
   at,
+  clock,
   start,
   suspension,
   suspensionEnd,
@@ -198,6 +200,18 @@ describe('End suspension early (design §6.3)', () => {
       expect(drawn(specs, at('Q1', 219))).toEqual([['end.first.green.H-p7', false, null]]);
       expect(drawn(specs, at('Q1', 220))).toEqual([]);
       expect(afterEnding(specs, 'end.first.green.H-p7', NOW)).toBe('stay');
+    });
+
+    it('one carried into the next quarter is offered until what was left of it is played', () => {
+      // Green at 850 s of a 900 s quarter: 50 s served, 70 s left for Q2.
+      const carried = [
+        ...PUSH_BACK,
+        card('green', H(7), 850),
+        advance('Q2', at('Q1', 900)),
+        clock(true, at('Q2', 0)),
+      ];
+      expect(drawn(carried, at('Q2', 69))).toEqual([['end.first.green.H-p7', false, null]]);
+      expect(drawn(carried, at('Q2', 70))).toEqual([]);
     });
 
     it('a run-out one in front and a running #7 too: greyed for #7, who comes first of the two', () => {

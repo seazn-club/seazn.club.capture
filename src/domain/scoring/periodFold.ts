@@ -20,7 +20,13 @@ import {
   type LedgerStream,
 } from '@/domain/scoring/ledgerStream';
 import type { PadSide } from '@/domain/scoring/padView';
-import { periodDoneOf, playerIn, seatOf, type PeriodDone } from '@/domain/scoring/periodDone';
+import {
+  periodDoneOf,
+  playerIn,
+  seatOf,
+  settleDone,
+  type PeriodDone,
+} from '@/domain/scoring/periodDone';
 import {
   periodHistory,
   type PeriodHistoryEntry,
@@ -233,6 +239,7 @@ function displayOf(
     untouched: !started && untouchedIn(sport, standing(stream.envelopes), state.phase),
     nextAdvance: typeof nextAdvance === 'string' ? nextAdvance : null,
     strengthAt: strengthOf(sport, match, state),
+    settled: result.settlement === null ? null : settleDone(match.people, result.settlement),
     lastTap: lastTapOf(stream.envelopes, recorded, (did) => (did.kind === 'start' ? null : did)),
     undoable: undoableOf(input, stream),
     kickedOff: kickedOffOf(stream.envelopes),

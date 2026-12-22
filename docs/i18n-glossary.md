@@ -820,20 +820,21 @@ hold every key, since the pair's shared files name a key under either. The terms
 
 The step sheets' words, `sheet.*` and `reason.*`, under both prefixes. Those football's sheets also have are football's.
 The reasons are the web overlay's (`overlay.reason.*`), but for nl _tripping_: the web's _Struikelen_ is to stumble. es, fr
-and nl say _card_ or _penalty_ by gender, so `whoServes` and `endFirst` differ between the prefixes in fr.
+and nl say _card_ or _penalty_ by gender, so `whoServes`, `endFirst` and `endAgain` differ between the prefixes in fr.
 
-| English                        | Español                                     | Français                                             | Nederlands                      | Notes                                              |
-| ------------------------------ | ------------------------------------------- | ---------------------------------------------------- | ------------------------------- | -------------------------------------------------- |
-| Field goal                     | Gol de jugada                               | But de jeu                                           | Velddoelpunt                    | `fieldGoal`: from open play.                       |
-| Empty net                      | Portería vacía                              | But vide                                             | Leeg doel                       | `emptyNet`: a switch; the web pad's word.          |
-| First assist? / Second assist? | ¿Primera asistencia? / ¿Segunda asistencia? | Première passe décisive ? / Seconde passe décisive ? | Eerste assist? / Tweede assist? | `firstAssist`, `secondAssist`                      |
-| Which card? / Which penalty?   | ¿Qué tarjeta? / ¿Qué penalidad?             | Quel carton ? / Quelle pénalité ?                    | Welke kaart? / Welke straf?     | `whichClass`: field hockey's, then ice hockey's.   |
-| Who serves it?                 | ¿Quién la cumple?                           | Qui le purge ? / Qui la purge ?                      | Wie zit hem uit?                | `whoServes`                                        |
-| Already has a green card       | Ya tiene una tarjeta verde                  | A déjà un carton vert                                | Heeft al een groene kaart       | `escalated`                                        |
-| End early                      | Fin anticipado                              | Fin anticipée                                        | Eerder beëindigen               | `endEarly`: a suspension released before its time. |
-| End #7's first                 | Termina antes la de #7                      | Terminez d'abord celui de #7 / celle de #7           | Beëindig eerst die van #7       | `endFirst`                                         |
-| Retake                         | Repetición                                  | Reprise                                              | Herkansing                      | `retake`: as `last.attemptRetake`.                 |
-| Tripping                       | Zancadilla                                  | Croc-en-jambe                                        | Laten struikelen                | `reason.tripping`                                  |
+| English                        | Español                                     | Français                                                                         | Nederlands                             | Notes                                              |
+| ------------------------------ | ------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------- | -------------------------------------------------- |
+| Field goal                     | Gol de jugada                               | But de jeu                                                                       | Velddoelpunt                           | `fieldGoal`: from open play.                       |
+| Empty net                      | Portería vacía                              | But vide                                                                         | Leeg doel                              | `emptyNet`: a switch; the web pad's word.          |
+| First assist? / Second assist? | ¿Primera asistencia? / ¿Segunda asistencia? | Première passe décisive ? / Seconde passe décisive ?                             | Eerste assist? / Tweede assist?        | `firstAssist`, `secondAssist`                      |
+| Which card? / Which penalty?   | ¿Qué tarjeta? / ¿Qué penalidad?             | Quel carton ? / Quelle pénalité ?                                                | Welke kaart? / Welke straf?            | `whichClass`: field hockey's, then ice hockey's.   |
+| Who serves it?                 | ¿Quién la cumple?                           | Qui le purge ? / Qui la purge ?                                                  | Wie zit hem uit?                       | `whoServes`                                        |
+| Already has a green card       | Ya tiene una tarjeta verde                  | A déjà un carton vert                                                            | Heeft al een groene kaart              | `escalated`                                        |
+| End early                      | Fin anticipado                              | Fin anticipée                                                                    | Eerder beëindigen                      | `endEarly`: a suspension released before its time. |
+| End #7's first                 | Termina antes la de #7                      | Terminez d'abord celui de #7 / celle de #7                                       | Beëindig eerst die van #7              | `endFirst`                                         |
+| If it stays, end it again      | Si sigue ahí, termínala de nuevo            | S'il reste affiché, terminez-le / Si elle reste affichée, terminez-la de nouveau | Blijft hij staan, beëindig hem opnieuw | `endAgain`                                         |
+| Retake                         | Repetición                                  | Reprise                                                                          | Herkansing                             | `retake`: as `last.attemptRetake`.                 |
+| Tripping                       | Zancadilla                                  | Croc-en-jambe                                                                    | Laten struikelen                       | `reason.tripping`                                  |
 
 ### Tennis pad words (S2-7, 2026-11-12)
 

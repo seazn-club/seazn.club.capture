@@ -256,7 +256,8 @@ export type PeriodSheetWord =
   | 'minuteLess'
   | 'minuteMore'
   | 'endEarly'
-  | 'endFirst';
+  | 'endFirst'
+  | 'endAgain';
 
 /** The last-tap line's sentences, one per thing an event did, and the one that says it was undone. */
 export type PeriodLastWord =

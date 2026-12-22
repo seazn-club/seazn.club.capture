@@ -19,6 +19,7 @@ import {
   type PeriodStepSheet,
   type PeriodSuspensionFlow,
 } from '@/domain/scoring/periodSheetParts';
+import { timeLeft } from '@/domain/scoring/periodTime';
 import type { PeriodSport } from '@/domain/scoring/periodTypes';
 
 /**
@@ -227,49 +228,76 @@ function reasonChosen(current: Classed, id: string, display: PeriodDisplay): Per
 
 export type PeriodEndRow = {
   readonly suspension: PeriodRunning;
-  /** The one its event would end instead, which has to end first; null when it ends its own. */
+  /** The running one its event would end instead, which has to end first; null when no other is in front. */
   readonly blockedBy: PeriodRunning | null;
+  /** Its event would take one whose time is up and leave this one running, so it may need a second press. */
+  readonly again: boolean;
 };
 
 const personOf = ({ person }: PeriodRunning): string | null => person?.personId ?? null;
 
+/** One class, and one player or none: the engine cannot tell the two apart. */
+const same = (one: PeriodRunning, other: PeriodRunning) =>
+  one.class === other.class && personOf(one) === personOf(other);
+
+/** Whether the engine would take `other` for `row`'s event: one that names no player fits any of its class. */
+const fits = (row: PeriodRunning, other: PeriodRunning) =>
+  row.person === null ? row.class === other.class : same(row, other);
+
 /**
- * What End suspension early offers for a team, in the engine's order: the running ones that are not for the rest of the
- * match, identical ones (one class, one player or none) once. The engine ends the first that fits, and an end that names
- * no player fits any: a nameless one behind a named one of its class is blocked by it (design §6.3).
+ * What End suspension early offers for a team at `now`, in the engine's order: the running ones that are not for the rest
+ * of the match, identical ones once. The engine ends the first that fits, so a nameless one behind a named one of its
+ * class is blocked by it (design §6.3). It also still holds one whose time is up, until its next stamped event: that one
+ * is no row and blocks none, but an event it takes leaves the row's own running (ruling R15). With no reading nothing is
+ * known to be over.
  */
-export function endRows({ suspensions }: PeriodTeam): readonly PeriodEndRow[] {
-  const running = suspensions.filter(({ permanent }) => !permanent);
-  const same = (one: PeriodRunning, other: PeriodRunning) =>
-    one.class === other.class && personOf(one) === personOf(other);
-  const ends = (row: PeriodRunning, other: PeriodRunning) =>
-    row.person === null ? row.class === other.class : same(row, other);
+export function endRows(
+  { suspensions }: PeriodTeam,
+  now: GameTime | null,
+  phases: readonly string[],
+): readonly PeriodEndRow[] {
+  const isOver = ({ expiresAt }: PeriodRunning) =>
+    now !== null && timeLeft(expiresAt, now, phases) === 0;
+  const held = suspensions.filter(({ permanent }) => !permanent);
+  const running = held.filter((one) => !isOver(one));
   return running
     .filter((one, index) => running.findIndex((other) => same(one, other)) === index)
     .map((suspension) => {
-      const ended = running.find((other) => ends(suspension, other)) ?? suspension;
-      return { suspension, blockedBy: same(ended, suspension) ? null : ended };
+      const first = running.find((other) => fits(suspension, other)) ?? suspension;
+      const taken = held.find((other) => fits(suspension, other)) ?? suspension;
+      return {
+        suspension,
+        blockedBy: same(first, suspension) ? null : first,
+        again: isOver(taken),
+      };
     });
 }
 
-/** The rows as More draws them, `end.{side}.{index}`: a blocked one is off, and says which to end first. */
+/**
+ * A row's id names its suspension, never its place in the list, which can change under the finger (ruling R16). It holds a
+ * person's id, so it stays inside the app: never in a record or a log line.
+ */
+const endId = (side: PadSide, suspension: PeriodRunning): string =>
+  `end.${side}.${suspension.class}.${personOf(suspension) ?? ''}`;
+
+/** The rows as More draws them at `now`: a blocked one is off, and says which to end first. */
 export function endOptions(
   sport: PeriodSport,
   display: PeriodDisplay,
   side: PadSide,
+  now: GameTime | null,
 ): readonly PeriodStepOption[] {
   const team = display.sides[side];
-  return endRows(team).map(({ suspension, blockedBy }, index) => {
+  return endRows(team, now, display.phases).map(({ suspension, blockedBy, again }) => {
     const option = row(
-      `end.${side}.${index}`,
+      endId(side, suspension),
       sheetText(sport, 'endEarly', {
         class: classText(sport.copy, suspension.class),
         who: suspension.person === null ? team.name : playerLabel(suspension.person),
       }),
     );
-    return blockedBy === null
-      ? option
-      : { ...option, disabled: true, note: endFirst(sport, blockedBy) };
+    if (blockedBy !== null) return { ...option, disabled: true, note: endFirst(sport, blockedBy) };
+    return again ? { ...option, note: sheetText(sport, 'endAgain') } : option;
   });
 }
 
@@ -284,16 +312,19 @@ const endFirst = (sport: PeriodSport, { person, class: key }: PeriodRunning) =>
           : `#${person.number}`,
   });
 
-/** An End early row pressed: its tap at once, or nothing for one that is blocked or gone. */
-export function endChosen(
-  side: PadSide,
-  index: number,
-  display: PeriodDisplay,
-  stamp: GameTime | null,
-): PeriodMove {
-  const chosen = endRows(display.sides[side])[index];
-  if (chosen === undefined || chosen.blockedBy !== null) return STAY;
-  const { suspension } = chosen;
-  const person = personOf(suspension);
-  return tap({ kind: 'suspensionEnd', side, class: suspension.class, person, stamp });
+/**
+ * An End early row pressed at `stamp`: its tap at once, or nothing for one that is blocked, over or gone. The row is found
+ * by the id it was drawn with, which is never read apart: a class may have a dot in its key.
+ */
+export function endChosen(id: string, display: PeriodDisplay, stamp: GameTime | null): PeriodMove {
+  for (const side of ['first', 'second'] as const) {
+    const rows = endRows(display.sides[side], stamp, display.phases);
+    const chosen = rows.find(({ suspension }) => endId(side, suspension) === id);
+    if (chosen !== undefined && chosen.blockedBy === null) {
+      const { suspension } = chosen;
+      const person = personOf(suspension);
+      return tap({ kind: 'suspensionEnd', side, class: suspension.class, person, stamp });
+    }
+  }
+  return STAY;
 }

@@ -55,11 +55,11 @@ export type PeriodTryFlow = Opened & {
   readonly outcome: string;
 };
 
-/** An attempt of the shoot-out, scored or missed as its button said. */
+/** An attempt of the shoot-out, scored or missed as its button said; `missed` asks only whether it is retaken. */
 export type PeriodAttemptFlow = {
   readonly kind: 'attempt';
   readonly side: PadSide;
-  readonly step: 'taker';
+  readonly step: 'taker' | 'missed';
   readonly scored: boolean;
 };
 

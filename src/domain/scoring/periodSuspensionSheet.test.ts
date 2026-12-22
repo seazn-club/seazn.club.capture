@@ -4,28 +4,17 @@ import { HOCKEY } from '@/domain/scoring/hockeyFacts';
 import { REASON_WORDS, type PeriodDisplay } from '@/domain/scoring/periodPadTypes';
 import { periodChoose, periodOpen, periodStep, periodStepName } from '@/domain/scoring/periodSheet';
 import type { PeriodFlow, PeriodMove } from '@/domain/scoring/periodSheetParts';
-import { endOptions, endRows } from '@/domain/scoring/periodSuspensionSheet';
 import type { PeriodSport } from '@/domain/scoring/periodTypes';
 import { translatePad } from '@/i18n/padText';
 import { createTranslator } from '@/i18n/translate';
-import {
-  MATCH,
-  NO_SHEET,
-  at,
-  start,
-  suspension,
-  withCfg,
-  type Spec,
-} from '../../../test/hockeyLedger';
+import { MATCH, NO_SHEET, at, suspension, withCfg, type Spec } from '../../../test/hockeyLedger';
 import { A, H, PUSH_BACK, TO_SHOOTOUT, displayOf, made } from '../../../test/hockeyPadFixtures';
 
 /**
- * Card or Penalty, and End suspension early (S2-8 design §6.3, rulings 291 to 293; plan Task 5). Every option and tap is
- * written out from the design's table; what an end ends is the real engine's word.
+ * Card or Penalty (S2-8 design §6.3, rulings 291 to 293; plan Task 5). Every option and tap is written out from the
+ * design's table. Ending one early is `periodEndEarly.test.ts`'s.
  */
 const STAMP = at('Q1', 500);
-/** The clock's reading while a sheet stands open: a tap must never carry it. */
-const LATER = at('Q1', 530);
 
 /** An organiser's ladder as the database keeps it, red first, with a class of their own and a bench one. */
 const CLASSES = {
@@ -59,7 +48,7 @@ const walk = (
   sport: PeriodSport = HOCKEY,
 ): PeriodMove =>
   choices.reduce(
-    (move, choice) => periodChoose(sport, flowOf(move), choice, display, LATER),
+    (move, choice) => periodChoose(sport, flowOf(move), choice, display),
     periodOpen(sport, 'suspension.first', display, STAMP),
   );
 const stepAfter = (...args: Parameters<typeof walk>) =>
@@ -325,156 +314,5 @@ describe('the reasons', () => {
     expect(walk([...choices, 'reason.lateness'], LIVE, sport)).toMatchObject({
       tap: { reason: 'lateness' },
     });
-  });
-});
-
-describe('End suspension early (design §6.3)', () => {
-  const card = (suspensionClass: string, person?: string): Spec =>
-    suspension({
-      by: 'H',
-      class: suspensionClass,
-      at: at('Q1', 450),
-      ...(person === undefined ? {} : { person }),
-    });
-  const carded = (...cards: readonly Spec[]) => [...PUSH_BACK, ...cards];
-  const running = (specs: readonly Spec[]) =>
-    displayOf(specs).sides.first.suspensions.map((one) => [
-      one.class,
-      one.person?.personId ?? null,
-    ]);
-  const rows = (specs: readonly Spec[]) =>
-    endRows(displayOf(specs).sides.first).map(({ suspension: one, blockedBy }) => [
-      one.class,
-      one.person?.personId ?? null,
-      blockedBy === null ? null : (blockedBy.person?.personId ?? blockedBy.class),
-    ]);
-  /** What still runs after row `index` is chosen and the engine has taken its event. */
-  const afterEnding = (specs: readonly Spec[], index: number) => {
-    const move = periodOpen(HOCKEY, `end.first.${index}`, displayOf(specs), STAMP);
-    if (move.kind !== 'tap') return move.kind;
-    const event = made(move.tap, displayOf(specs));
-    return event === null ? 'no event' : running([...specs, event]);
-  };
-
-  it('green #7 then a nameless green: the nameless one waits for #7’s, and #7’s ends his own', () => {
-    const specs = carded(card('green', H(7)), card('green'));
-    expect(rows(specs)).toEqual([
-      ['green', 'H-p7', null],
-      ['green', null, 'H-p7'],
-    ]);
-    expect(endOptions(HOCKEY, displayOf(specs), 'first')).toEqual([
-      {
-        id: 'end.first.0',
-        label: {
-          key: 'scoring.hockey.sheet.endEarly',
-          vars: { class: { key: 'scoring.hockey.class.green' }, who: '#7 Home Player 7' },
-        },
-        tone: 'standard',
-      },
-      {
-        id: 'end.first.1',
-        label: {
-          key: 'scoring.hockey.sheet.endEarly',
-          vars: { class: { key: 'scoring.hockey.class.green' }, who: 'Home HC' },
-        },
-        tone: 'standard',
-        disabled: true,
-        note: { key: 'scoring.hockey.sheet.endFirst', vars: { who: '#7' } },
-      },
-    ]);
-    expect(afterEnding(specs, 1)).toBe('stay');
-    expect(afterEnding(specs, 0)).toEqual([['green', null]]);
-  });
-
-  it('the other way round neither waits: each row ends the one it names', () => {
-    const specs = carded(card('green'), card('green', H(7)));
-    expect(rows(specs)).toEqual([
-      ['green', null, null],
-      ['green', 'H-p7', null],
-    ]);
-    expect(afterEnding(specs, 0)).toEqual([['green', 'H-p7']]);
-    expect(afterEnding(specs, 1)).toEqual([['green', null]]);
-  });
-
-  it('identical ones are one row, and ending it leaves the other', () => {
-    expect(rows(carded(card('green'), card('green')))).toEqual([['green', null, null]]);
-    const twice = carded(card('green', H(7)), card('green', H(7)));
-    expect(rows(twice)).toEqual([['green', 'H-p7', null]]);
-    expect(afterEnding(twice, 0)).toEqual([['green', 'H-p7']]);
-  });
-
-  it('another class, another player or the other team is a row of its own, and blocks nothing', () => {
-    const specs = carded(
-      card('green', H(7)),
-      card('yellow'),
-      card('green', H(8)),
-      suspension({ by: 'A', class: 'yellow', person: A(5), at: at('Q1', 300) }),
-    );
-    expect(rows(specs)).toEqual([
-      ['green', 'H-p7', null],
-      ['yellow', null, null],
-      ['green', 'H-p8', null],
-    ]);
-    expect(afterEnding(specs, 1)).toEqual([
-      ['green', 'H-p7'],
-      ['green', 'H-p8'],
-    ]);
-    expect(afterEnding(specs, 2)).toEqual([
-      ['green', 'H-p7'],
-      ['yellow', null],
-    ]);
-  });
-
-  it('one player’s two classes are two rows, and each ends its own', () => {
-    const specs = carded(card('green', H(7)), card('yellow', H(7)));
-    expect(rows(specs)).toEqual([
-      ['green', 'H-p7', null],
-      ['yellow', 'H-p7', null],
-    ]);
-    expect(afterEnding(specs, 0)).toEqual([['yellow', 'H-p7']]);
-    expect(afterEnding(specs, 1)).toEqual([['green', 'H-p7']]);
-  });
-
-  it('a permanent one is no row and blocks none', () => {
-    const specs = carded(card('red', H(7)), card('green'));
-    expect(rows(specs)).toEqual([['green', null, null]]);
-    expect(afterEnding(specs, 0)).toEqual([['red', 'H-p7']]);
-    expect(afterEnding(specs, 1)).toBe('stay');
-  });
-
-  it('records at once, at the reading when it was pressed, for its own side', () => {
-    const specs = carded(suspension({ by: 'A', class: 'yellow', person: A(5), at: at('Q1', 300) }));
-    expect(periodOpen(HOCKEY, 'end.second.0', displayOf(specs), STAMP)).toEqual({
-      kind: 'tap',
-      tap: {
-        kind: 'suspensionEnd',
-        side: 'second',
-        class: 'yellow',
-        person: 'A-p5',
-        stamp: STAMP,
-      },
-    });
-    expect(periodOpen(HOCKEY, 'end.first.0', displayOf(specs), STAMP)).toEqual(STAY);
-  });
-
-  it('nothing runs: no rows', () => {
-    expect(endOptions(HOCKEY, displayOf([start()]), 'first')).toEqual([]);
-  });
-
-  it('a blocking one is named by its number, or its name with none; one with no player blocks nothing', () => {
-    const named = (person: { number: number | null } | null) => {
-      const display = displayOf(carded(card('green', H(7)), card('green')));
-      const [first, second] = display.sides.first.suspensions;
-      const player = first!.person!;
-      const blocker = { ...first!, person: person === null ? null : { ...player, ...person } };
-      const team = { ...display.sides.first, suspensions: [blocker, second!] };
-      return endOptions(HOCKEY, { ...display, sides: { ...display.sides, first: team } }, 'first');
-    };
-    expect(named({ number: null })[1]?.note).toEqual({
-      key: 'scoring.hockey.sheet.endFirst',
-      vars: { who: 'Home Player 7' },
-    });
-    // With no player the two are identical: one row, and nothing to wait for.
-    expect(named(null)).toHaveLength(1);
   });
 });

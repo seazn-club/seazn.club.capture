@@ -36,6 +36,7 @@ describe('the words', () => {
     minuteMore: true,
     endEarly: true,
     endFirst: true,
+    endAgain: true,
   };
   const REASON: Record<PeriodReasonWord, true> = {
     tripping: true,

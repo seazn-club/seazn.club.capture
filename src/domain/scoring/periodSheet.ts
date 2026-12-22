@@ -3,7 +3,7 @@ import type { PadSide, PadVar } from '@/domain/scoring/padView';
 import { OWN_GOAL, otherSide } from '@/domain/scoring/periodDone';
 import { outcomesOf } from '@/domain/scoring/periodEngine';
 import { FIELD_GOAL, kindText, outcomeText, pieceText } from '@/domain/scoring/periodHistory';
-import type { PeriodDisplay, PeriodPadKey } from '@/domain/scoring/periodPadTypes';
+import type { PeriodDisplay, PeriodPadKey, PeriodTeam } from '@/domain/scoring/periodPadTypes';
 import {
   STAY,
   flow,
@@ -51,12 +51,11 @@ export const periodStepName = ({ kind, step }: PeriodFlow): string => `${kind}.$
 // ---------------------------------------------------------------------------------------------------------------
 
 const SIDED = /^(goal|suspension|corner|scored|missed|piece|shot)\.(first|second)$/;
-const ENDING = /^end\.(first|second)\.(\d+)$/;
 
 const seat = (word: string | undefined): PadSide => (word === 'second' ? 'second' : 'first');
 
 /**
- * A column's button or a More item pressed (`goal.first`, `end.second.0`, `correct`): its first step, or its tap at once
+ * A column's button or a More item pressed (`goal.first`, `end.second.yellow.{person}`, `correct`): its first step, or its tap at once
  * where there is nothing to ask. Whether it is live now is the board's to say; one the match does not have does nothing.
  */
 export function periodOpen(
@@ -66,8 +65,7 @@ export function periodOpen(
   stamp: Stamp,
 ): PeriodMove {
   if (id === 'correct' || id === 'details') return { kind: 'other', id };
-  const ending = ENDING.exec(id);
-  if (ending !== null) return endChosen(seat(ending[1]), Number(ending[2]), display, stamp);
+  if (id.startsWith('end.')) return endChosen(id, display, stamp);
   const sided = SIDED.exec(id);
   const side = seat(sided?.[2]);
   switch (sided?.[1]) {
@@ -118,10 +116,12 @@ function openGoal(
   return step === 'kind' || display.sides[side].sheet ? flow(opened) : goalTap(opened, null, []);
 }
 
+/** Scored or Missed: who took it; with no team sheet a goal records, and a miss may still be a retake (ruling R14). */
 function openAttempt(side: PadSide, scored: boolean, display: PeriodDisplay): PeriodMove {
-  return display.sides[side].sheet
-    ? flow({ kind: 'attempt', side, step: 'taker', scored })
-    : tap({ kind: 'attempt', side, person: null, scored, retake: false });
+  if (display.sides[side].sheet) return flow({ kind: 'attempt', side, step: 'taker', scored });
+  return scored
+    ? tap({ kind: 'attempt', side, person: null, scored, retake: false })
+    : flow({ kind: 'attempt', side, step: 'missed', scored });
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -142,7 +142,9 @@ export function periodStep(
     case 'shot':
       return tryStep(sport, current, display);
     case 'attempt':
-      return takerStep(sport, current, display, null, [wordRow(sport, 'retake')]);
+      return current.step === 'missed'
+        ? missedStep(sport, current, display)
+        : takerStep(sport, current, display, null, [wordRow(sport, 'retake')]);
   }
 }
 
@@ -178,19 +180,28 @@ function goalStep(
         ],
       };
     case 'firstAssist':
-    case 'secondAssist': {
-      const first = current.step === 'firstAssist';
-      const named = [current.scorer, current.firstAssist];
-      return {
-        title: sheetText(sport, current.step),
-        body: labelOf(team, first ? current.scorer : current.firstAssist),
-        options: [
-          ...playerRows(team.players.filter(({ personId }) => !named.includes(personId))),
-          wordRow(sport, first ? 'noAssist' : 'noSecondAssist'),
-        ],
-      };
-    }
+    case 'secondAssist':
+      return assistStep(sport, current, display);
   }
+}
+
+/** The first assist, or the second: the team without the scorer and any assist already named. */
+function assistStep(
+  sport: PeriodSport,
+  current: PeriodGoalFlow,
+  display: PeriodDisplay,
+): PeriodStepSheet {
+  const team = display.sides[current.side];
+  const first = current.step === 'firstAssist';
+  const named = [current.scorer, current.firstAssist];
+  return {
+    title: sheetText(sport, first ? 'firstAssist' : 'secondAssist'),
+    body: labelOf(team, first ? current.scorer : current.firstAssist),
+    options: [
+      ...playerRows(team.players.filter(({ personId }) => !named.includes(personId))),
+      wordRow(sport, first ? 'noAssist' : 'noSecondAssist'),
+    ],
+  };
 }
 
 /** The kinds the match lists, in its own order; Own goal is a row of its own, after them. */
@@ -282,20 +293,33 @@ function takerStep(
   };
 }
 
+/** A miss with nobody to name: one, or one taken again (ruling R14). */
+function missedStep(
+  sport: PeriodSport,
+  { side }: PeriodAttemptFlow,
+  display: PeriodDisplay,
+): PeriodStepSheet {
+  const missed = outcomeText(sport.copy, 'missed');
+  return {
+    title: sheetText(sport, 'of', { what: missed, team: display.sides[side].name }),
+    body: null,
+    options: [row('missed', missed), wordRow(sport, 'retake')],
+  };
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // A choice
 // ---------------------------------------------------------------------------------------------------------------
 
 /**
  * A choice on the step on screen: the next step, or the one tap the sheet records. One the step does not offer, or offers
- * greyed, does nothing (`stay`). The tap carries the reading its button was pressed at, never `_stamp`, the reading now.
+ * greyed, does nothing (`stay`). The tap carries the reading its button was pressed at, never the reading now.
  */
 export function periodChoose(
   sport: PeriodSport,
   current: PeriodFlow,
   id: string,
   display: PeriodDisplay,
-  _stamp: Stamp,
 ): PeriodMove {
   const offered = periodStep(sport, current, display).options;
   if (!offered.some((option) => option.id === id && option.disabled !== true)) return STAY;
@@ -339,20 +363,9 @@ function chooseGoal(
       const striker = playerChosen(display.sides[otherSide(current.side)], id);
       return goalTap(current, striker?.personId ?? null, []);
     }
-    case 'firstAssist': {
-      const firstAssist = playerChosen(team, id)?.personId ?? null;
-      return firstAssist === null
-        ? goalTap(current, current.scorer, [])
-        : flow({ ...current, firstAssist, step: 'secondAssist' });
-    }
-    case 'secondAssist': {
-      const assists = [current.firstAssist, playerChosen(team, id)?.personId ?? null];
-      return goalTap(
-        current,
-        current.scorer,
-        assists.filter((person) => person !== null),
-      );
-    }
+    case 'firstAssist':
+    case 'secondAssist':
+      return assistChosen(current, id, team);
     default: {
       const scorer = playerChosen(team, id)?.personId ?? null;
       // Assists are asked where the player comes first and the competition records them (ruling 282, plan ruling P3).
@@ -361,6 +374,17 @@ function chooseGoal(
         : goalTap(current, scorer, []);
     }
   }
+}
+
+/** An assist, or none: the first leads to the second; the second, or none, records the goal. */
+function assistChosen(current: PeriodGoalFlow, id: string, team: PeriodTeam): PeriodMove {
+  const { scorer, firstAssist } = current;
+  const person = playerChosen(team, id)?.personId ?? null;
+  if (current.step === 'firstAssist' && person !== null) {
+    return flow({ ...current, firstAssist: person, step: 'secondAssist' });
+  }
+  const assists = [firstAssist, person].filter((one) => one !== null);
+  return goalTap(current, scorer, assists);
 }
 
 /** A kind on its own step leads to who scored; as a switch it is turned, taking over from another. */

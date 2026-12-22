@@ -16,8 +16,6 @@ import { A, H, PUSH_BACK, TO_SHOOTOUT, displayOf, made } from '../../../test/hoc
  * own sheet is `periodSuspensionSheet.test.ts`'s.
  */
 const STAMP = at('Q1', 500);
-/** The clock's reading while a sheet stands open: a tap must never carry it. */
-const LATER = at('Q1', 530);
 const LIVE = displayOf(PUSH_BACK);
 const SHOOTOUT = displayOf(TO_SHOOTOUT);
 const BARE = displayOf(PUSH_BACK, NO_SHEET);
@@ -40,7 +38,7 @@ const flowOf = (move: PeriodMove): PeriodFlow => {
   if (move.kind !== 'flow') throw new Error(`no step: ${move.kind}`);
   return move.flow;
 };
-/** Opens `id`, then makes `choices` one after another, the clock running on. */
+/** Opens `id`, then makes `choices` one after another. */
 const walk = (
   id: string,
   choices: readonly string[] = [],
@@ -48,7 +46,7 @@ const walk = (
   sport: PeriodSport = HOCKEY,
 ): PeriodMove =>
   choices.reduce(
-    (move, choice) => periodChoose(sport, flowOf(move), choice, display, LATER),
+    (move, choice) => periodChoose(sport, flowOf(move), choice, display),
     periodOpen(sport, id, display, STAMP),
   );
 const stepAfter = (...args: Parameters<typeof walk>) =>
@@ -420,12 +418,31 @@ describe('the shoot-out’s attempts (design §6.5)', () => {
     }
   });
 
-  it('with no team sheet the button records', () => {
+  it('with no team sheet Scored records, and Missed asks only whether it was a retake (ruling R14)', () => {
     const bare = displayOf(TO_SHOOTOUT, NO_SHEET);
-    expect(walk('missed.first', [], bare)).toEqual({
+    expect(walk('scored.first', [], bare)).toEqual({
       kind: 'tap',
-      tap: { ...attempt, scored: false },
+      tap: { ...attempt, scored: true },
     });
+    expect(stepAfter('missed.first', [], bare)).toEqual({
+      title: {
+        key: 'scoring.hockey.sheet.of',
+        vars: { what: { key: 'scoring.hockey.outcome.missed' }, team: 'Home HC' },
+      },
+      body: null,
+      options: [
+        { id: 'missed', label: { key: 'scoring.hockey.outcome.missed' }, tone: 'standard' },
+        { id: 'retake', label: { key: 'scoring.hockey.sheet.retake' }, tone: 'standard' },
+      ],
+    });
+    expect(periodStepName(flowOf(walk('missed.first', [], bare)))).toBe('attempt.missed');
+    const payloadOf = (choice: string) => {
+      const move = walk('missed.first', [choice], bare);
+      return move.kind === 'tap' ? made(move.tap, bare)?.payload : move.kind;
+    };
+    expect(payloadOf('missed')).toEqual({ by: 'ent-home', scored: false });
+    expect(payloadOf('retake')).toEqual({ by: 'ent-home', scored: false, void: true });
+    expect(walk('missed.first', ['dontKnow'], bare)).toEqual(STAY);
   });
 });
 
@@ -461,7 +478,7 @@ describe('every button and choice', () => {
     const flow = flowOf(walk('goal.first', ['kind.fg']));
     const sides = { ...MATCH.sides, home: { ...HOME, lineup: HOME.lineup.slice(0, 11) } };
     const shorter = displayOf(PUSH_BACK, { ...MATCH, sides });
-    expect(periodChoose(HOCKEY, flow, p(H(14)), shorter, LATER)).toEqual(STAY);
+    expect(periodChoose(HOCKEY, flow, p(H(14)), shorter)).toEqual(STAY);
   });
 
   it('each step has a name of its own, the two assists too; a switch stays on its step', () => {

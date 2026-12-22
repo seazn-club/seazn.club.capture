@@ -134,7 +134,9 @@ export type PeriodSport = {
   readonly goalFirst: 'kind' | 'player';
   /**
    * Whether the sheet asks who serves the suspension (ruling 292): `person` is who was picked, null for nobody, and
-   * `known` is false when the scorer answered Don't know.
+   * `known` is false when the scorer answered Don't know. `(class, null, true)`, nobody picked and nobody unknown, asks
+   * whether the class penalises no player at all: the player step itself is then Who serves it?. It must be true for bench
+   * classes only, or the sheet never asks who the penalised player is.
    */
   readonly asksServer: (
     suspensionClass: string,

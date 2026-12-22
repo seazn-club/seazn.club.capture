@@ -1,4 +1,5 @@
 import type { GameTime } from '@seazn/engine/core';
+import type { PeriodDisplay } from '@/domain/scoring/periodPadTypes';
 import type { PeriodCfg } from '@/domain/scoring/periodTypes';
 
 /**
@@ -38,6 +39,20 @@ function groupLengths(
   const first = given[group[0] ?? ''];
   const uniform = group.every((phase) => given[phase] === first);
   return group.map((phase) => [phase, (uniform ? undefined : given[phase]) ?? minutes * 60]);
+}
+
+/**
+ * The present moment, which suspension marks, the strength line and More are judged at (ruling R17). `reading` is the
+ * clock's, and counts only while the clock of the engine's own period has started, running or paused. The shoot-out has
+ * no clock: it is always its own 0, so a card served at once there is over as it is given. Null in a break, with a
+ * clock never started, before the start and once the match is over: nothing is then known to have run out.
+ */
+export function periodNow(
+  { phase, enginePhase, clock }: PeriodDisplay,
+  reading: GameTime | null,
+): GameTime | null {
+  if (phase === 'shootout') return { period: enginePhase, elapsed: 0 };
+  return clock.started && reading?.period === enginePhase ? reading : null;
 }
 
 /**

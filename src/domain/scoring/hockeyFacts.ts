@@ -21,6 +21,8 @@ export const HOCKEY: PeriodSport = {
   keeperPosition: 'GK',
   ladder: ['green', 'yellow', 'red'],
   markOf,
+  // Its cards have colours, so no class has a short word.
+  shortWordOf: () => null,
   direction: 'up',
   // A penalty corner has a button of its own, so More offers strokes only (ruling 289).
   corner: 'pc',

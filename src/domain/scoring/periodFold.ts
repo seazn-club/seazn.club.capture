@@ -39,7 +39,7 @@ import type {
   PeriodTypes,
 } from '@/domain/scoring/periodPadTypes';
 import { matchOf, streamOf, type PeriodMatch } from '@/domain/scoring/periodStream';
-import { timeLeft } from '@/domain/scoring/periodTime';
+import { periodLengths, timeLeft } from '@/domain/scoring/periodTime';
 import type {
   PeriodCfg,
   PeriodEngineSide,
@@ -76,6 +76,7 @@ type Folded = {
   readonly result: FoldResult;
   readonly state: PeriodState;
   readonly facts: ReadonlyMap<string, Facts>;
+  readonly stoppedAt: GameTime | null;
 };
 type FoldResult = ReturnType<typeof foldMatchWithStoppage<PeriodCfg, PeriodState>>;
 
@@ -130,9 +131,10 @@ export function periodLedgerPhase(
 // ---------------------------------------------------------------------------------------------------------------
 
 /**
- * The read path's tolerant fold, with each standing event's facts; null for a stream the engine will not replay. An event
- * is recorded in the phase before it (a period's end belongs to the period it ends), but the start, and a suspension
- * before it, are the first period's, and what comes once the match is over (a withdrawal, a settle) is the last one played's.
+ * The read path's tolerant fold, with each standing event's facts and where the last timed period stands; null for a
+ * stream the engine will not replay. An event is recorded in the phase before it (a period's end belongs to the period
+ * it ends), but the start, and a suspension before it, are the first period's, and what comes once the match is over (a
+ * withdrawal, a settle) is the last one played's.
  */
 function foldOf(
   sport: PeriodSport,
@@ -140,7 +142,10 @@ function foldOf(
   envelopes: readonly EventEnvelope[],
 ): Folded | null {
   const facts = new Map<string, Facts>();
+  const lengths = periodLengths(engine.cfg, phases);
   let period = phases[1] ?? '';
+  let inPlay = 'pre';
+  let stoppedAt: GameTime | null = null;
   try {
     const result = foldMatchWithStoppage(sport.module, engine.cfg, engine.lineups, envelopes, {
       onFolded: (after, event) => {
@@ -148,10 +153,17 @@ function foldOf(
           period,
           after: { first: after.goals.home, second: after.goals.away },
         });
+        const length = lengths[inPlay];
+        if (length !== undefined) {
+          const stamped = after.asOf?.period === inPlay ? after.asOf.elapsed : 0;
+          const ended = event.type === sport.clock.periodType;
+          stoppedAt = { period: inPlay, elapsed: ended ? Math.max(stamped, length) : stamped };
+        }
+        inPlay = after.phase;
         if (after.phase !== 'pre' && phases.includes(after.phase)) period = after.phase;
       },
     });
-    return { result, state: result.state, facts };
+    return { result, state: result.state, facts, stoppedAt };
   } catch (error) {
     if (EngineError.is(error)) return null;
     throw error;
@@ -214,7 +226,7 @@ function displayOf(
   sport: PeriodSport,
   match: PeriodMatch,
   input: SportFoldInput,
-  { stream, folded: { result, state }, recorded, anchors }: Read,
+  { stream, folded: { result, state, stoppedAt }, recorded, anchors }: Read,
 ): PeriodDisplay {
   const { perSide, detail } = summaryOf(sport.module, result);
   const nextAdvance = field(detail, 'nextAdvance');
@@ -235,6 +247,7 @@ function displayOf(
       anchor: anchorOf(anchors, state.phase, sport.clock),
       started,
       asOf: state.asOf ?? null,
+      stoppedAt,
     },
     untouched: !started && untouchedIn(sport, standing(stream.envelopes), state.phase),
     nextAdvance: typeof nextAdvance === 'string' ? nextAdvance : null,

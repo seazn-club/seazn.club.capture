@@ -5,12 +5,16 @@ import type { PeriodDisplay } from '@/domain/scoring/periodPadTypes';
 import type { PeriodSport } from '@/domain/scoring/periodTypes';
 import type { Bootstrap } from '@/domain/scoring/wire';
 import {
+  HOCKEY_SO,
   LEAGUE,
   MATCH,
   abandon,
   advance,
   at,
   clock,
+  forfeit,
+  goal,
+  settle,
   start,
   suspension,
   withCfg,
@@ -91,32 +95,92 @@ describe('the clock bar (design §6.1, rulings 287 and 288)', () => {
     });
   });
 
-  it('out of play the face stays where the last stamp left it, with no button', () => {
-    const played = [
-      ...PUSH_BACK,
-      advance('Q2'),
-      advance('Q3'),
-      advance('Q4'),
-      advance('FT', at('Q4', 905)),
-    ];
-    expect(periodClockBar(HOCKEY, displayOf(played), 0)).toMatchObject({
-      time: '15:05',
-      period: { key: 'scoring.hockey.period.SHOOTOUT' },
-      action: null,
-    });
-    const league = displayOf(played, withCfg(MATCH, LEAGUE));
-    expect(periodClockBar(HOCKEY, league, 0)).toMatchObject({
-      time: '15:05',
-      period: null,
-      paused: null,
-      action: null,
-    });
-    expect(timeOf(DOWN, league, 0)).toBe('0:00');
+  it('before the start it reads 0:00 with no period and no button', () => {
     expect(periodClockBar(HOCKEY, displayOf([]), 0)).toMatchObject({
       time: '0:00',
       period: null,
       action: null,
     });
+  });
+});
+
+describe('the clock bar once no period is in play (ruling R18)', () => {
+  const DOWN: PeriodSport = { ...HOCKEY, direction: 'down' };
+  const league = withCfg(MATCH, LEAGUE);
+  const upAndDown = (specs: readonly Spec[], bootstrap?: Bootstrap) =>
+    [HOCKEY, DOWN].map((sport) => periodClockBar(sport, displayOf(specs, bootstrap), 0).time);
+  /** Four quarters ended, the clock used in the first and the last, which ends at `end`. */
+  const played = (end: number): readonly Spec[] => [
+    ...PUSH_BACK,
+    advance('Q2', at('Q1', 900)),
+    advance('Q3'),
+    advance('Q4'),
+    clock(true, at('Q4', 0)),
+    advance('FT', at('Q4', end)),
+  ];
+  const card = suspension({ by: 'H', class: 'green', person: H(7), at: at('SHOOTOUT', 0) });
+
+  it.each<[string, Bootstrap]>([
+    ['the shoot-out', MATCH],
+    ['full time', league],
+  ])('at %s the last period reads finished, the clock used or not', (_when, bootstrap) => {
+    expect(upAndDown(played(905), bootstrap)).toEqual(['15:05', '0:00']);
+    expect(upAndDown(played(880), bootstrap)).toEqual(['15:00', '0:00']);
+    expect(upAndDown(TO_SHOOTOUT, bootstrap)).toEqual(['15:00', '0:00']);
+  });
+
+  it('names the shoot-out, and nothing at full time, with no button', () => {
+    expect(periodClockBar(HOCKEY, displayOf(played(905)), 0)).toMatchObject({
+      period: { key: 'scoring.hockey.period.SHOOTOUT' },
+      paused: null,
+      action: null,
+    });
+    expect(periodClockBar(HOCKEY, displayOf(played(905), league), 0)).toMatchObject({
+      period: null,
+      paused: null,
+      action: null,
+    });
+  });
+
+  it('a card in the shoot-out does not move it, nor does an abandon there', () => {
+    expect(upAndDown([...played(905), card])).toEqual(['15:05', '0:00']);
+    expect(upAndDown([...TO_SHOOTOUT, card])).toEqual(['15:00', '0:00']);
+    expect(upAndDown([...played(905), card, abandon('weather')])).toEqual(['15:05', '0:00']);
+  });
+
+  it('a sudden-death goal leaves overtime at its stamp, and with no stamp at its start', () => {
+    const overtime = withCfg(MATCH, { overtime: { kind: 'sudden_death', minutes: 5 } });
+    const winner = goal({ by: 'H', kind: 'fg', at: at('OT', 100) });
+    const timed = [...played(905), clock(true, at('OT', 0)), winner];
+    expect(displayOf(timed, overtime).phase).toBe('decided');
+    expect(upAndDown(timed, overtime)).toEqual(['1:40', '3:20']);
+    const untimed = [...TO_SHOOTOUT, goal({ by: 'H', kind: 'fg' })];
+    expect(upAndDown(untimed, overtime)).toEqual(['0:00', '5:00']);
+    // Q4's last stamp is not overtime's.
+    expect(upAndDown([...played(905), goal({ by: 'H', kind: 'fg' })], overtime)).toEqual([
+      '0:00',
+      '5:00',
+    ]);
+  });
+
+  it('overtime ended reads its own length', () => {
+    const overtime = withCfg(MATCH, {
+      ...HOCKEY_SO,
+      overtime: { kind: 'sudden_death', minutes: 5 },
+    });
+    expect(upAndDown([...TO_SHOOTOUT, advance('FT')], overtime)).toEqual(['5:00', '0:00']);
+  });
+
+  it('an abandon or a forfeit in mid-period leaves the period’s newest stamp', () => {
+    const paused = [...PUSH_BACK, clock(false, at('Q1', 90))];
+    expect(upAndDown([...paused, abandon('weather')])).toEqual(['1:30', '13:30']);
+    expect(upAndDown([...paused, forfeit('A', 'retired')])).toEqual(['1:30', '13:30']);
+    expect(upAndDown([start(), abandon('weather')])).toEqual(['0:00', '15:00']);
+  });
+
+  it('a settle after the end does not move it', () => {
+    const settled = [...played(905), settle('H', 'higher_seed')];
+    expect(upAndDown(settled, league)).toEqual(['15:05', '0:00']);
   });
 });
 

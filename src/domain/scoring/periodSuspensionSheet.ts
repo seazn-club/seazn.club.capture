@@ -24,7 +24,7 @@ import {
   type PeriodStepSheet,
   type PeriodSuspensionFlow,
 } from '@/domain/scoring/periodSheetParts';
-import { timeLeft } from '@/domain/scoring/periodTime';
+import { periodNow, timeLeft } from '@/domain/scoring/periodTime';
 import type { PeriodSport } from '@/domain/scoring/periodTypes';
 
 /**
@@ -288,7 +288,7 @@ const endId = (side: PadSide, suspension: PeriodRunning): string =>
 /** An End early row: its label is always words of the pad's, never a name alone. */
 export type PeriodEndOption = PeriodStepOption & { readonly label: PadText<PeriodPadKey> };
 
-/** The rows as More draws them at `now`: a blocked one is off, and says which to end first. */
+/** The rows as More draws them at `now` (`periodNow`'s): a blocked one is off, and says which to end first. */
 export function endOptions(
   sport: PeriodSport,
   display: PeriodDisplay,
@@ -316,12 +316,13 @@ const endFirst = (sport: PeriodSport, { person, class: key }: PeriodRunning) =>
   });
 
 /**
- * An End early row pressed at `stamp`: its tap at once, or nothing for one that is blocked, over or gone. The row is found
- * by the id it was drawn with, which is never read apart: a class may have a dot in its key.
+ * An End early row pressed at `stamp`: its tap at once, or nothing for one that is blocked, over or gone, judged at the
+ * moment it was drawn at (`periodNow`). The row is found by the id it was drawn with, which is never read apart: a
+ * class may have a dot in its key.
  */
 export function endChosen(id: string, display: PeriodDisplay, stamp: GameTime | null): PeriodMove {
   for (const side of ['first', 'second'] as const) {
-    const rows = endRows(display.sides[side], stamp, display.phases);
+    const rows = endRows(display.sides[side], periodNow(display, stamp), display.phases);
     const chosen = rows.find(({ suspension }) => endId(side, suspension) === id);
     if (chosen !== undefined && chosen.blockedBy === null) {
       const { suspension } = chosen;

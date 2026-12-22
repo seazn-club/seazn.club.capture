@@ -111,6 +111,9 @@ export type PeriodPlayer = {
 /** How a class is drawn: a card in one of the pads' three card colours, or its short word. */
 export type PeriodClassMark = 'advisory' | 'caution' | 'dismissal' | 'word';
 
+/** What a class with no card colour is drawn as: the minutes the config gives it, or a word of the pad's own. */
+export type PeriodShortWord = 'minutes' | 'misconduct' | 'game_misconduct' | 'match';
+
 /** One sport, as facts: everything the shared files need to know of it. */
 export type PeriodSport = {
   readonly key: 'hockey' | 'icehockey';
@@ -124,6 +127,8 @@ export type PeriodSport = {
   /** The classes in the order the sheet lists them, mildest first. */
   readonly ladder: readonly string[];
   readonly markOf: (suspensionClass: string) => PeriodClassMark;
+  /** How a class drawn as a word is shortened, or null for its own name (an organiser's class: its key). */
+  readonly shortWordOf: (suspensionClass: string) => PeriodShortWord | null;
   /** Whether the clock's face shows the time played or the time left (ruling 287). A stamp is always the time played. */
   readonly direction: 'up' | 'down';
   /** The set piece kind of the column's third button, or null for none. */

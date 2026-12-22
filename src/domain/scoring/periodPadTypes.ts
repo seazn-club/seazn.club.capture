@@ -75,6 +75,12 @@ export type PeriodDisplay = {
     readonly started: boolean;
     /** The newest stamp folded, the floor a new stamp in its period may not go below. */
     readonly asOf: GameTime | null;
+    /**
+     * Where the last timed period played stands once none is in play (ruling R18): at its length, or its newest stamp
+     * if later, when it was ended; at its newest stamp, 0 with none, when the match was decided inside it. No event of
+     * the shoot-out moves it. Null before the start. In play it is the past: the face is the clock's reading.
+     */
+    readonly stoppedAt: GameTime | null;
   };
   /**
    * No time has passed in the current phase (ruling 294, plan P2 as amended): its clock has not started, none of the

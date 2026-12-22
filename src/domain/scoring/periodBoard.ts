@@ -154,9 +154,9 @@ const markOf = (sport: PeriodSport, running: PeriodRunning): PeriodMark => ({
 const SHOWN_MARKS = 2;
 
 /**
- * A team's marks at `now`: the soonest to end first, with the seconds each has left (null where there is no time to
- * show), then how many more there are. One at 0 is gone. One with no time comes last. `order` is the match's phases as
- * they are played (`PeriodDisplay.phases`); with no reading nothing is known to be over.
+ * A team's marks at `now`, which is always `periodNow`'s: the soonest to end first, with the seconds each has left
+ * (null where there is no time to show), then how many more there are. One at 0 is gone. One with no time comes last.
+ * `order` is the match's phases as they are played (`PeriodDisplay.phases`); with no `now` nothing is known to be over.
  */
 export function marksNow(
   marks: readonly PeriodMark[],
@@ -188,26 +188,21 @@ function placeIn(expiresAt: GameTime | null, order: readonly string[]) {
   return expiresAt === null || period < 0 ? null : { period, elapsed: expiresAt.elapsed };
 }
 
-/** The classes whose short word is the penalty's length, as the match's config gives it. */
-const BY_MINUTES: readonly string[] = ['minor', 'bench_minor', 'double_minor', 'major'];
-/** Those said by a word: a match penalty's minutes would read as a major. */
-const SHORT_WORDS = ['misconduct', 'game_misconduct', 'match'] as const;
-
 /**
- * The short word a mark with no card colour is drawn as ("2 min", "Misc."), else the class's own name; an organiser's
- * class by its key.
+ * The short word a mark with no card colour is drawn as ("2 min", "Misc."), as the sport shortens it, else the class's
+ * own name; an organiser's class by its key.
  */
 export function markWord(
-  { copy }: PeriodSport,
+  { copy, shortWordOf }: PeriodSport,
   cfg: PeriodCfg,
   suspensionClass: string,
 ): PadVar<PeriodPadKey> {
-  const short = SHORT_WORDS.find((word) => word === suspensionClass);
-  if (short !== undefined) return { key: `scoring.${copy}.mark.${short}` };
+  const short = shortWordOf(suspensionClass);
+  const name = classText(copy, suspensionClass);
+  if (short === null) return name;
+  if (short !== 'minutes') return { key: `scoring.${copy}.mark.${short}` };
   const minutes = cfg.suspensions?.classes[suspensionClass]?.minutes ?? null;
-  return minutes !== null && BY_MINUTES.includes(suspensionClass)
-    ? { key: `scoring.${copy}.mark.minutes`, vars: { minutes } }
-    : classText(copy, suspensionClass);
+  return minutes === null ? name : { key: `scoring.${copy}.mark.minutes`, vars: { minutes } };
 }
 
 /** What a screen reader hears of a mark: its class, whose it is and the time left, where there is one. */
@@ -222,8 +217,8 @@ export function markSaid({ copy }: PeriodSport, mark: PeriodMark, left: number |
 }
 
 /**
- * The line under the clock: the players each team has at `now`, home first ("11 v 10"), the engine's own count. Null
- * while the teams are even, and once the match is decided.
+ * The line under the clock: the players each team has at `now`, which is always `periodNow`'s, home first ("11 v 10"),
+ * the engine's own count. Null while the teams are even, and once the match is decided.
  */
 export function strengthLine(display: PeriodDisplay, now: GameTime | null): string | null {
   if (display.phase === 'decided') return null;
@@ -236,9 +231,9 @@ export function strengthLine(display: PeriodDisplay, now: GameTime | null): stri
 
 /**
  * The clock bar: the face as the sport counts it at `readingNow`, the seconds played in the period (ruling 287). Out of
- * play the face stays where the last stamp left it. Between two periods it is the one to come, stopped at its start,
- * with no word for the break. Start, Pause or Resume only while a period is in play; the period unnamed before and
- * after the match.
+ * play the face is where the last period stopped (`stoppedAt`, ruling R18). Between two periods it is the one to come,
+ * stopped at its start, with no word for the break. Start, Pause or Resume only while a period is in play; the period
+ * unnamed before and after the match.
  */
 export function periodClockBar(
   sport: PeriodSport,
@@ -248,7 +243,7 @@ export function periodClockBar(
   const { enginePhase, phase, clock } = display;
   const { copy } = sport;
   const inPlay = phase === 'play';
-  const at = inPlay ? { period: enginePhase, elapsed: readingNow } : clock.asOf;
+  const at = inPlay ? { period: enginePhase, elapsed: readingNow } : clock.stoppedAt;
   const time = faceOf(sport, display, at);
   const running = clock.anchor?.running === true;
   // `started` is the current phase's, so it is false whenever no period is in play.
@@ -289,37 +284,52 @@ export type PeriodMoreItem = {
 };
 
 /**
- * The More sheet's items at the clock's reading `now` (ruling 286), each only while the engine takes its event: the
- * sport's set piece where the match records it and a shot, for each team; in the shoot-out, whose columns are Scored
- * and Missed, a suspension for each; End early for each one running; Correct once this period's clock has started;
- * Match details always.
+ * The More sheet's items at `now`, which is always `periodNow`'s (ruling 286), each only while the engine takes its
+ * event: the sport's set piece where the match records it and a shot, for each team; in the shoot-out, whose columns
+ * are Scored and Missed, a suspension for each; End early for each one running; Correct once this period's clock has
+ * started; Match details always.
  */
 export function periodMoreItems(
   sport: PeriodSport,
   display: PeriodDisplay,
   now: GameTime | null,
 ): readonly PeriodMoreItem[] {
-  const { cfg, phase, enginePhase } = display;
-  const { copy, morePiece } = sport;
-  const takes = (word: Parameters<typeof periodEventType>[1]) =>
-    sport.rules.eventAllowedInPhase(periodEventType(sport, word), enginePhase, cfg);
-  const perTeam = (word: string, label: (team: string) => Text): readonly PeriodMoreItem[] =>
-    SIDES.map((side) => ({ id: `${word}.${side}`, label: label(display.sides[side].name) }));
-  const of = (what: PadVar<PeriodPadKey>) => (team: string) =>
-    sheetText(sport, 'of', { what, team });
+  const { copy } = sport;
   return [
-    ...(takes('set_piece') && cfg.setPieceKinds.includes(morePiece)
-      ? perTeam('piece', of(pieceText(copy, morePiece)))
-      : []),
-    ...(takes('shot') ? perTeam('shot', (team) => sheetText(sport, 'shot', { team })) : []),
-    ...(phase === 'shootout' && offersSuspension(sport, cfg)
-      ? perTeam('suspension', of(classText(copy, null)))
-      : []),
-    ...(takes('suspension.end') ? endItems(sport, display, now) : []),
+    ...teamItems(sport, display),
+    ...(takes(sport, display, 'suspension.end') ? endItems(sport, display, now) : []),
     ...(display.clock.started
       ? [{ id: 'correct', label: { key: `scoring.${copy}.more.correct` } } as const]
       : []),
     { id: 'details', label: { key: `scoring.${copy}.more.details` } },
+  ];
+}
+
+/** Whether the engine takes this event of the sport's now. */
+const takes = (
+  sport: PeriodSport,
+  { cfg, enginePhase }: PeriodDisplay,
+  word: Parameters<typeof periodEventType>[1],
+): boolean => sport.rules.eventAllowedInPhase(periodEventType(sport, word), enginePhase, cfg);
+
+/** What is recorded for one team or the other: an item each, home first. */
+function teamItems(sport: PeriodSport, display: PeriodDisplay): readonly PeriodMoreItem[] {
+  const { cfg, phase, sides } = display;
+  const { copy, morePiece } = sport;
+  const perTeam = (word: string, label: (team: string) => Text): readonly PeriodMoreItem[] =>
+    SIDES.map((side) => ({ id: `${word}.${side}`, label: label(sides[side].name) }));
+  const of = (what: PadVar<PeriodPadKey>) => (team: string) =>
+    sheetText(sport, 'of', { what, team });
+  return [
+    ...(takes(sport, display, 'set_piece') && cfg.setPieceKinds.includes(morePiece)
+      ? perTeam('piece', of(pieceText(copy, morePiece)))
+      : []),
+    ...(takes(sport, display, 'shot')
+      ? perTeam('shot', (team) => sheetText(sport, 'shot', { team }))
+      : []),
+    ...(phase === 'shootout' && offersSuspension(sport, cfg)
+      ? perTeam('suspension', of(classText(copy, null)))
+      : []),
   ];
 }
 

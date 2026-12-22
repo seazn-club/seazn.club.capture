@@ -22,6 +22,7 @@ import {
   type Spec,
 } from '../../../test/hockeyLedger';
 import { A, BREAK, H, PUSH_BACK, TO_SHOOTOUT, displayOf } from '../../../test/hockeyPadFixtures';
+import { iceHockeyShortWordOf } from '../../../test/iceHockeyMarks';
 
 /**
  * The board of the sports played in periods, on field hockey's facts (S2-8 design §6; plan Task 6). Every expected
@@ -274,7 +275,8 @@ describe('the suspension marks (design §6.2)', () => {
     expect(shownOf(marks, at('Q1', 0))).toEqual([['a', 200], ['odd', null], 0]);
   });
 
-  it('a class’s short word: the minutes the config gives it, a misconduct’s own, else its name', () => {
+  it('a class’s short word is the sport’s: the minutes the config gives it, a word, else its name', () => {
+    const sport = { ...HOCKEY, shortWordOf: iceHockeyShortWordOf };
     const { cfg } = displayOf(
       PUSH_BACK,
       withCfg(MATCH, {
@@ -293,17 +295,24 @@ describe('the suspension marks (design §6.2)', () => {
       }),
     );
     const lengths = ['minor', 'bench_minor', 'double_minor', 'major'];
-    expect(lengths.map((word) => markWord(HOCKEY, cfg, word))).toEqual(
+    expect(lengths.map((word) => markWord(sport, cfg, word))).toEqual(
       [3, 2, 4, 5].map((minutes) => ({ key: 'scoring.hockey.mark.minutes', vars: { minutes } })),
     );
     const words = ['misconduct', 'game_misconduct', 'match', 'green', 'blue'];
-    expect(words.map((word) => markWord(HOCKEY, cfg, word))).toEqual([
+    expect(words.map((word) => markWord(sport, cfg, word))).toEqual([
       { key: 'scoring.hockey.mark.misconduct' },
       { key: 'scoring.hockey.mark.game_misconduct' },
       { key: 'scoring.hockey.mark.match' },
       { key: 'scoring.hockey.class.green' },
       'blue',
     ]);
+    // Field hockey's facts shorten none, and a class the config gives no minutes has no length to say.
+    expect(markWord(HOCKEY, cfg, 'minor')).toEqual({ key: 'scoring.hockey.class.minor' });
+    const open = {
+      ...cfg,
+      suspensions: { classes: { minor: { minutes: null, teamShort: true } } },
+    };
+    expect(markWord(sport, open, 'minor')).toEqual({ key: 'scoring.hockey.class.minor' });
   });
 
   it('a screen reader hears the class, the player and the time left', () => {

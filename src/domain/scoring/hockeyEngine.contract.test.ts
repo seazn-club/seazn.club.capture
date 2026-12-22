@@ -429,6 +429,7 @@ describe('field hockey’s facts', () => {
 
   it('counts up, asks a goal’s kind first, and never asks who serves', () => {
     expect([HOCKEY.direction, HOCKEY.goalFirst]).toEqual(['up', 'kind']);
+    expect(HOCKEY.keeperPosition).toBe('GK');
     expect([HOCKEY.corner, HOCKEY.morePiece]).toEqual(['pc', 'stroke']);
     const keeper = { personId: 'H-p1', name: 'Home Player 1', number: 1, keeper: true };
     expect(HOCKEY.asksServer('green', keeper, true)).toBe(false);

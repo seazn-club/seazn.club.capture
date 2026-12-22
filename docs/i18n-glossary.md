@@ -795,6 +795,26 @@ dp), one word with `rules.extraTimeSubs` in the row under it; nl `rules.shootout
 "Strafschoppenreeks", 142.8 dp). The fit test now holds every rules label, in all four languages, to 112 dp. Drafts, not
 yet reviewed.
 
+### Hockey pad words (S2-8 Task 3, 2026-12-22)
+
+The words for both hockeys' History and last-tap line, under `scoring.hockey.*` and `scoring.iceHockey.*`. Both prefixes
+hold every key, since the pair's shared files name a key under either. The terms follow the web's overlay and its table.
+
+| English                            | Español                                            | Français                                            | Nederlands                                      | Notes                                                 |
+| ---------------------------------- | -------------------------------------------------- | --------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------- |
+| Card / Penalty                     | Tarjeta / Penalidad                                | Carton / Pénalité                                   | Kaart / Straf                                   | `class.any`: field hockey's word, then ice hockey's.  |
+| Green card                         | Tarjeta verde                                      | Carton vert                                         | Groene kaart                                    | `class.green`; yellow and red as football's.          |
+| Minor / Bench minor / Double minor | Penalidad menor / Menor de banquillo / Doble menor | Pénalité mineure / Mineure de banc / Double mineure | Kleine straf / Bankstraf / Dubbele kleine straf | `class.*`                                             |
+| Major / Match penalty              | Penalidad mayor / Sanción de partido               | Pénalité majeure / Pénalité de match                | Grote straf / Matchstraf                        | `class.*`                                             |
+| Misconduct / Game misconduct       | Mala conducta / Mala conducta de partido           | Inconduite / Inconduite de match                    | Wangedrag / Wangedrag wedstrijd                 | `class.*`                                             |
+| Penalty corner                     | Córner corto                                       | Penalty corner                                      | Strafcorner                                     | `piece.pc`, `goalKind.pc`                             |
+| Penalty stroke / Penalty shot      | Penalti                                            | Penalty stroke / Tir de pénalité                    | Strafbal / Strafschot                           | `piece.stroke`, `piece.ps`                            |
+| Power play / Short-handed          | Superioridad / Inferioridad                        | Supériorité / Infériorité                           | Powerplay / Ondertal                            | `goalKind.pp`, `goalKind.sh`                          |
+| Shoot-out                          | Shoot-out / Tanda de penaltis                      | Shoot-out / Tirs au but                             | Shoot-out                                       | `period.SHOOTOUT`: field hockey's, then ice hockey's. |
+| Attempt / Retake                   | Intento / Repetición                               | Tentative / Reprise                                 | Poging / Herkansing                             | `last.attempt*`: the shoot-out's.                     |
+| Overtime                           | Prórroga                                           | Prolongation                                        | Verlenging                                      | `period.OT`                                           |
+| Match abandoned                    | Partido suspendido                                 | Match arrêté                                        | Wedstrijd gestaakt                              | `ending.abandoned`; fr "Abandon" is a retirement.     |
+
 ### Tennis pad words (S2-7, 2026-11-12)
 
 The words for the tennis pad, its sheets, History and the final board (`scoring.tennis.*`), read from the dictionaries.

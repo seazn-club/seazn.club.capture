@@ -178,6 +178,15 @@ export const attempt = (more: {
   payload: given({ ...more, by: entrant(more.by) }),
 });
 
+/** The organiser's forfeit: `by` is the side at fault, or both. The phone never sends one. */
+export const forfeit = (by: Seat | 'both', reason: string): Spec => ({
+  type: 'core.forfeit',
+  payload: { by: by === 'both' ? 'both' : entrant(by), reason },
+});
+
+/** The organiser's abandon. The phone never sends one. */
+export const abandon = (reason: string): Spec => ({ type: 'core.abandon', payload: { reason } });
+
 /** A void of the event `id`, as the web keeps it: the target in the payload and in `voids_event_id`. */
 export const voiding = (id: string): Spec => ({
   type: 'core.void',

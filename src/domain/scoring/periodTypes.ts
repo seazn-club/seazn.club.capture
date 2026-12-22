@@ -115,6 +115,8 @@ export type PeriodSport = {
   readonly module: PeriodModule;
   readonly rules: PeriodPadRules;
   readonly clock: MatchClockFacts;
+  /** The position the team sheet gives a goalkeeper. */
+  readonly keeperPosition: string;
   /** The classes in the order the sheet lists them, mildest first. */
   readonly ladder: readonly string[];
   readonly markOf: (suspensionClass: string) => PeriodClassMark;

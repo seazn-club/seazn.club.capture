@@ -18,6 +18,7 @@ export const HOCKEY: PeriodSport = {
   module: periodModule(hockey),
   rules: hockeyPadRules,
   clock: { clockType: 'hockey.clock', periodType: 'hockey.period.advance' },
+  keeperPosition: 'GK',
   ladder: ['green', 'yellow', 'red'],
   markOf,
   direction: 'up',

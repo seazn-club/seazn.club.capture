@@ -137,7 +137,7 @@ const SPORT_GENERIC_FILES = [
   'src/hooks/usePad*.{ts,tsx}',
   'src/hooks/padScreenModel.ts',
   // The clock every timed sport shares, and the hooks the two hockeys share (S2-8 design §7).
-  'src/hooks/useMatchClock.ts',
+  'src/hooks/useMatchClock*.{ts,tsx}',
   'src/hooks/usePeriod*.{ts,tsx}',
   // The ports and stores the match runtime reads and writes through: the server's, the link's, the queue's. A name does
   // not hold them (`tapQueueStore` has no "scoring" in it), so they are listed.

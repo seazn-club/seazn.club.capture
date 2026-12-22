@@ -94,6 +94,57 @@ describe('goals', () => {
   });
 });
 
+/**
+ * The state's optional fields the phone reads. The compiler cannot hold these to the engine (`periodTypes.ts`): one it
+ * renamed would read as absent, so each is set by an event and read back here.
+ */
+describe('the state’s optional fields', () => {
+  it('`asOf` holds the last stamp, and an unstamped event leaves it', () => {
+    expect(stateAfter([start()])).not.toHaveProperty('asOf');
+    const played = [
+      start(),
+      clock(true, at('Q1', 0)),
+      goal({ by: 'H', kind: 'fg', at: at('Q1', 65) }),
+    ];
+    expect(stateAfter(played).asOf).toEqual({ period: 'Q1', elapsed: 65 });
+    expect(stateAfter([...played, goal({ by: 'A', kind: 'fg' })]).asOf).toEqual({
+      period: 'Q1',
+      elapsed: 65,
+    });
+  });
+
+  it('a retake stays among the attempts, void', () => {
+    const { shootout } = stateAfter(
+      [
+        ...TO_SHOOTOUT,
+        attempt({ by: 'H', scored: true, person: 'H-p9' }),
+        attempt({ by: 'A', scored: false, void: true }),
+      ],
+      HOCKEY_SO,
+    );
+    expect(shootout?.kicks).toEqual([
+      { side: 'home', scored: true, person: 'H-p9' },
+      { side: 'away', scored: false, void: true },
+    ]);
+  });
+
+  it('a card keeps its player, its reason and the minutes the umpire gave', () => {
+    const state = stateAfter([
+      start(),
+      suspension({ by: 'A', class: 'yellow', person: 'A-p7', reason: 'dissent', minutes: 10 }),
+    ]);
+    const kept = {
+      side: 'away',
+      classKey: 'yellow',
+      person: 'A-p7',
+      reason: 'dissent',
+      minutes: 10,
+    };
+    expect(state.cardLog).toEqual([kept]);
+    expect(state.suspensions).toEqual([{ ...kept, teamShort: true, permanent: false }]);
+  });
+});
+
 describe('a suspension’s time', () => {
   it('a yellow at Q1 14:00 ends at Q2 4:00: what is left is carried', () => {
     const state = stateAfter([
@@ -110,6 +161,14 @@ describe('a suspension’s time', () => {
         expiresAt: { period: 'Q2', elapsed: 240 },
       },
     ]);
+  });
+
+  it('a yellow of 10 minutes at Q1 14:00 ends at Q2 9:00: the umpire’s minutes, not the class’s', () => {
+    const { suspensions } = stateAfter([
+      start(),
+      suspension({ by: 'H', class: 'yellow', minutes: 10, at: at('Q1', 840) }),
+    ]);
+    expect(suspensions[0]?.expiresAt).toEqual({ period: 'Q2', elapsed: 540 });
   });
 
   it('one given in the break, stamped at 0 of the next period, is served from its start', () => {
@@ -266,6 +325,8 @@ describe('the order of the phases', () => {
     const visited: string[] = [];
     for (let taken = 0; taken <= steps.length; taken += 1) {
       const before = steps.slice(0, taken);
+      // Each step as the server would take it, `to` and all: a replay takes any `to` for the next period.
+      expect(refusalAfter(before, raw)).toBeNull();
       const { phase } = stateAfter(before, raw);
       if (phase === 'done') continue;
       visited.push(phase);

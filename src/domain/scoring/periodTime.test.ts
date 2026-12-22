@@ -135,4 +135,9 @@ describe('periodLengths', () => {
     ]);
     expect(lengths.OT).toBe(300);
   });
+
+  it('a phase past the periods has no length in a match with no overtime, never 0', () => {
+    const lengths = periodLengths(cfgOf(), [...QUARTERS, 'OT']);
+    expect(lengths).toEqual({ Q1: 900, Q2: 900, Q3: 900, Q4: 900 });
+  });
 });

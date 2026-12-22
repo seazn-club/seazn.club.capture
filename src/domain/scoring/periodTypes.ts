@@ -6,8 +6,10 @@ import type { MatchClockFacts } from '@/domain/scoring/matchClock';
  * The types of the sports played in periods with timed suspensions (S2-8 design §7): what the phone reads of the engine's
  * period kernel, and the facts one such sport is. The kernel's own types cannot be imported (the package exports no
  * index for it), so these are readonly structural subsets of them, and each sport's module must be assignable to
- * `PeriodModuleDecl`: the compiler holds them to the engine. No `period*` file names a sport or has a condition on one; a
- * difference between two sports is a fact on `PeriodSport`.
+ * `PeriodModuleDecl`. The compiler holds only the required fields to the engine that way: an optional one the engine
+ * renamed would still be assignable, and read as absent. The contract tests (`hockeyEngine.contract.test.ts`) hold
+ * those, by folding an event that sets each. No `period*` file names a sport or has a condition on one; a difference
+ * between two sports is a fact on `PeriodSport`.
  */
 
 /** One class of suspension: its minutes (null: the rest of the match) and whether the team plays short while it runs. */

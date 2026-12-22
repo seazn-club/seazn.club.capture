@@ -13,7 +13,8 @@ const UNTIMED: readonly string[] = ['pre', 'SHOOTOUT'];
  * Each timed phase's length in seconds. The engine keeps its own table private (`phaseLengths`), so this mirrors it, and a
  * contract test holds the two together. `phases` is the engine's order (`playPhases`): the first `periods.count`
  * timed ones are the periods, the rest overtime. `periodSeconds` counts only where it says what the minutes cannot,
- * periods of unequal length: one that gives a whole group the same length is ignored.
+ * periods of unequal length: one that gives a whole group the same length is ignored. A phase past the periods in a match
+ * with no overtime has no length, never 0: a clock counting down from 0 would read over.
  */
 export function periodLengths(
   cfg: PeriodCfg,
@@ -23,7 +24,9 @@ export function periodLengths(
   const { count, minutes } = cfg.periods;
   return Object.fromEntries([
     ...groupLengths(timed.slice(0, count), minutes, cfg.periodSeconds),
-    ...groupLengths(timed.slice(count), cfg.overtime?.minutes ?? 0, cfg.periodSeconds),
+    ...(cfg.overtime === null
+      ? []
+      : groupLengths(timed.slice(count), cfg.overtime.minutes, cfg.periodSeconds)),
   ]);
 }
 

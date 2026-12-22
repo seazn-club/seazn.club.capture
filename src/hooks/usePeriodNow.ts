@@ -25,7 +25,7 @@ export type PeriodNow = {
   /** Whether any of these changes with time alone: a leaf ticks only while it does. */
   readonly running: boolean;
   readonly clockBar: () => ClockBarView<PeriodPadKey>;
-  /** "11 v 10" under the clock, or null while the teams are even. */
+  /** "11 v 10" under the clock, "10 v 10" with both teams short, or null while neither is. */
   readonly strength: () => string | null;
   /** A column's suspension marks, the soonest to end first, with the seconds each has left. */
   readonly marks: (side: PadSide) => ReturnType<typeof marksNow>;

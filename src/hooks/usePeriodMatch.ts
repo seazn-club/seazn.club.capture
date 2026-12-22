@@ -64,11 +64,18 @@ export type PeriodPadActions = PadActions & {
   readonly confirmDiscard: () => void;
 };
 
+type Board = ReturnType<typeof periodBoard>;
+type Column = Omit<Board['columns'][number], 'marks'>;
+/** The board as the screen has it (`periodBoard`), with no marks: only `now.marks` knows which are over. */
+export type PeriodPadBoard = Omit<Board, 'columns'> & {
+  readonly columns: readonly [Column, Column];
+};
+
 /** What the pad screen of a sport played in periods is drawn from. */
 export type PeriodPadModel = PadScreenModel<PeriodPadKey, PeriodSheetView> & {
   readonly display: PeriodDisplay;
-  /** The two columns' buttons and the shoot-out's attempts. A column's marks are drawn from `now.marks`. */
-  readonly board: ReturnType<typeof periodBoard>;
+  /** The two columns' buttons and the shoot-out's attempts. The marks move with the clock: `now.marks` alone has them. */
+  readonly board: PeriodPadBoard;
   /** The Start screen's pick of a side: there is none to make. */
   readonly toss: PadSide | null;
   /** What moves with the clock, ready to draw. */
@@ -122,11 +129,12 @@ function usePeriodPad(
   const sheets = useSheets(facts);
   const armed = usePeriodArm(endablePhase(pad));
   const actions = useActions({ ...facts, sheets, setCardNote, armed });
+  const board = useBoard(sport, pad);
   useBackCloses(sheets.open, sheets.cancel);
   useClosedInBackground(sheets.open, sheets.cancel);
   return useMemo(
     () =>
-      pad === null || now === null
+      pad === null || now === null || board === null
         ? null
         : {
             kind: 'pad',
@@ -136,14 +144,26 @@ function usePeriodPad(
             cardNote,
             flash: null,
             display: pad.display,
-            board: periodBoard(sport, pad.display, pad.view.card),
+            board,
             toss: pad.toss,
             now,
             readingNow: clock.readingNow,
             actions,
           },
-    [sport, pad, now, sheets.view, cardNote, clock, actions, armed],
+    [pad, now, board, sheets.view, cardNote, clock, actions, armed],
   );
+}
+
+/** The board with its marks left out, so that none can be drawn unjudged. The same object until the match changes. */
+function useBoard(sport: PeriodSport, pad: PadFacts | null): PeriodPadBoard | null {
+  const { display, view } = pad ?? {};
+  const card = view?.card;
+  return useMemo(() => {
+    if (display === undefined || card === undefined) return null;
+    const { columns, kicks } = periodBoard(sport, display, card);
+    const bare = ({ side, actions }: Column): Column => ({ side, actions });
+    return { columns: [bare(columns[0]), bare(columns[1])], kicks };
+  }, [sport, display, card]);
 }
 
 /**
@@ -338,22 +358,24 @@ function useStartPause({ sport, ports, sender, pad, taps, clock }: Parts) {
 }
 
 /**
- * End of period, stamped at the reading, and the period it ended said in the record when taken. The hold acts as the pad
- * was drawn when the finger went down, 3 s ago: if another phone has ended that period since, this ends nothing, where a
- * clock never started has no stamp that would say so.
+ * End of period, and the period it ended said in the record when taken. The hold acts as the pad was drawn when the
+ * finger went down, 3 s ago, so what another phone moved since is read as the finger lifts (`latest`): if it ended that
+ * period, this ends nothing, where a clock never started has no stamp that would say so; and the stamp is the time the
+ * pad then shows, whoever paused, corrected or started the clock meanwhile.
  */
 function useEndPeriod({ sport, ports, sender, pad, clock }: Parts) {
   const { tap } = sender;
   const { logger } = ports;
   const phase = pad?.display.enginePhase ?? '';
-  const current = useRef(phase);
+  const latest = useRef({ phase, clock });
   useEffect(() => {
-    current.current = phase;
-  }, [phase]);
+    latest.current = { phase, clock };
+  }, [phase, clock]);
   return useCallback((): PadOutcome => {
-    if (current.current !== phase) return NOT_NOW;
-    const outcome = tap({ kind: 'period', stamp: clock.stampNow() });
+    const now = latest.current;
+    if (now.phase !== phase) return NOT_NOW;
+    const outcome = tap({ kind: 'period', stamp: now.clock.stampNow() });
     if (outcome.ok) logger.info(periodEvent(sport), { phase });
     return outcome;
-  }, [sport, tap, clock, phase, logger]);
+  }, [sport, tap, phase, logger]);
 }

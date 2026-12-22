@@ -218,7 +218,7 @@ export function markSaid({ copy }: PeriodSport, mark: PeriodMark, left: number |
 
 /**
  * The line under the clock: the players each team has at `now`, which is always `periodNow`'s, home first ("11 v 10"),
- * the engine's own count. Null while the teams are even, and once the match is decided.
+ * the engine's own count, so "10 v 10" with both short. Null while neither team is, and once the match is decided.
  */
 export function strengthLine(display: PeriodDisplay, now: GameTime | null): string | null {
   if (display.phase === 'decided') return null;

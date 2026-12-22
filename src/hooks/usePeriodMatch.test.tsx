@@ -8,8 +8,8 @@ import {
   FULL_TIME,
   LIVE,
   PUSH_BACK,
+  Q1,
   START,
-  STARTED,
   T0,
   advance,
   correcting,
@@ -26,14 +26,12 @@ import {
   type Match,
 } from '@/hooks/useHockeyMatch.testkit';
 import { usePeriodMatch } from '@/hooks/usePeriodMatch';
-import { hockeySeed } from '@/services/fakeHockeyPad';
+import { HOME_ENTRANT, hockeySeed } from '@/services/fakeHockeyPad';
 import type { FakePorts } from '../../test/fakePorts';
 import { wrapperFor } from '../../test/renderWithPorts';
 
 // The parts of the periods' hook where one sport's facts, or the 3 s hold, decide (S2-8 plan Task 7): End of period never
 // ends the next one, and Correct on a clock that counts down, held here before ice hockey is built.
-
-const Q1 = (elapsed: number) => ({ period: 'Q1', elapsed });
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -58,6 +56,7 @@ describe('End of period', () => {
       initialProps: drawn(),
     });
     return {
+      holding: () => cell.result.current.holding,
       down: () => act(() => cell.result.current.pressIn()),
       up: () => act(() => cell.result.current.pressOut()),
       redraw: () => cell.rerender(drawn()),
@@ -79,17 +78,23 @@ describe('End of period', () => {
     ]);
   });
 
-  // Neither match uses the clock in one of them, so the period to come has no reading that could give the tap away.
+  /** Started, a goal in and the clock never used: End of period is offered, with no reading that could say it is stale. */
+  const NO_CLOCK = hockeySeed({
+    events: [START, { type: 'hockey.goal', payload: { by: HOME_ENTRANT, kind: 'fg' } }],
+  });
+
   it.each([
     ['running', LIVE],
-    ['never started', STARTED],
+    ['never started', NO_CLOCK],
   ])(
     'ended by another link mid-hold (clock %s): the hold is let go and nothing is sent',
     async (_what, seed) => {
       const { fakes, view } = await opened({ seed });
       await wait(2_000);
       const finger = held(fakes, view);
+      expect(periodTool(view)).toEqual({ key: 'scoring.hockey.end.Q1', enabled: true });
       finger.down();
+      expect(finger.holding()).toBe(true);
       await wait(1_500);
       await elsewhere(fakes, advance('Q2', 'Q1', 5));
       expect(periodTool(view)).toEqual({ key: 'scoring.hockey.end.Q2', enabled: false });
@@ -105,7 +110,7 @@ describe('End of period', () => {
 
   it.each([
     ['running', LIVE],
-    ['never started', STARTED],
+    ['never started', NO_CLOCK],
   ])('a press from before the period moved (clock %s) ends nothing', async (_what, seed) => {
     const { fakes, view } = await opened({ seed });
     await wait(2_000);
@@ -117,6 +122,37 @@ describe('End of period', () => {
     expect(await sent(fakes, seed)).toEqual([advance('Q2', 'Q1', 5)]);
     expect(lines(fakes, 'scoring.hockey.period')).toEqual([]);
   });
+
+  // The other phone's event moves the clock, not the period, so the hold stands. What it records is the time on the pad
+  // when the finger lifts: the reading of the clock as it was pressed on would be another.
+  it.each([
+    // Held from 0:03; paused at 0:04, 1.5 s before the finger lifts.
+    ['Pause', LIVE, { running: false, at: Q1(4) }, '0:04', Q1(4)],
+    ['Correct', LIVE, { running: true, at: Q1(300) }, '5:01', Q1(301)],
+    ['first Start', NO_CLOCK, { running: true, at: Q1(0) }, '0:01', Q1(1)],
+  ])(
+    'another phone’s %s mid-hold: the end is stamped with the time the pad then shows',
+    async (_what, seed, payload, face, at) => {
+      const { fakes, view } = await opened({ seed });
+      await wait(2_000);
+      const finger = held(fakes, view);
+      finger.down();
+      await wait(1_500);
+      const theirs = { type: 'hockey.clock', payload };
+      await elsewhere(fakes, theirs);
+      finger.redraw();
+      expect(finger.holding()).toBe(true);
+      await wait(1_500);
+      expect(pad(view).now.clockBar().time).toBe(face);
+      finger.up();
+      await flush();
+      await wait(1_000);
+      expect(await sent(fakes, seed)).toEqual([
+        theirs,
+        { type: 'hockey.period.advance', payload: { to: 'Q2', at } },
+      ]);
+    },
+  );
 
   it('two periods under one label re-arm all the same: it is the phase that moved', async () => {
     const seed = hockeySeed({

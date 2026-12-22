@@ -91,8 +91,9 @@ export type PeriodDisplay = {
   /** What End of period advances to now, the engine's word (`Q2` …, `FT`), or null when it takes none. */
   readonly nextAdvance: string | null;
   /**
-   * The players each team has at `now`, the engine's chip ("10v11", home first), or null while the teams are even. Read
-   * without the suspensions whose time is up by then, which the engine releases only at its next event (§6.1).
+   * The players each team has at `now`, the engine's chip ("10v11", home first; "10v10" with both short), or null while
+   * neither is short. Read without the suspensions whose time is up by then, which the engine releases only at its next
+   * event (§6.1).
    */
   readonly strengthAt: (now: GameTime | null) => string | null;
   /**

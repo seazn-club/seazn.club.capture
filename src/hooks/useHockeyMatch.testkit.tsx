@@ -42,6 +42,27 @@ export const LIVE = hockeySeed({ events: [START, PUSH_BACK] });
 export const STARTED = hockeySeed({ events: [START] });
 export const NOT_STARTED = hockeySeed();
 
+/** A stamp in the first quarter. */
+export const Q1 = (elapsed: number) => ({ period: 'Q1', elapsed });
+export const goalBy = (
+  by: string,
+  more_: Readonly<Record<string, unknown>> = {},
+): FakeSeedEvent => ({
+  type: 'hockey.goal',
+  payload: { by, kind: 'fg', ...more_ },
+});
+export const green = (person?: string): FakeSeedEvent => ({
+  type: 'hockey.suspension.start',
+  payload: {
+    by: HOME_ENTRANT,
+    class: 'green',
+    ...(person === undefined ? {} : { person }),
+    at: Q1(0),
+  },
+});
+/** The shoot-out, neither side having taken an attempt. */
+export const SHOOTOUT_CFG = { shootout: { attempts: 5, clockSeconds: 8 } };
+
 export const home = (n: number) => `${HOME_ENTRANT}-p${n}`;
 export const away = (n: number) => `${AWAY_ENTRANT}-p${n}`;
 export const P = (id: string) => `p.${id}`;

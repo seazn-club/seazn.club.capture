@@ -1,7 +1,14 @@
 import { HOCKEY } from '@/domain/scoring/hockeyFacts';
 import type { PadHistoryGroup } from '@/domain/scoring/padView';
+import { periodEventFor } from '@/domain/scoring/periodEvents';
 import { foldPeriod } from '@/domain/scoring/periodFold';
-import type { PeriodDisplay, PeriodPadKey, PeriodTypes } from '@/domain/scoring/periodPadTypes';
+import type {
+  PeriodDisplay,
+  PeriodPadKey,
+  PeriodTap,
+  PeriodTypes,
+} from '@/domain/scoring/periodPadTypes';
+import type { PeriodSport } from '@/domain/scoring/periodTypes';
 import type { QueuedEvent } from '@/domain/scoring/queue';
 import type { SportFold } from '@/domain/scoring/scoringSport';
 import type { Bootstrap, LedgerEvent } from '@/domain/scoring/wire';
@@ -43,6 +50,12 @@ export function folded(input: Input): Extract<SportFold<PeriodTypes>, { kind: 'f
 export const displayOf = (specs: readonly Spec[], bootstrap: Bootstrap = MATCH): PeriodDisplay =>
   folded({ bootstrap, ledger: ledgerOf(specs) }).display;
 
+/** The event a tap makes, over a display, or over the ledger it was made on. */
+export const made = (tap: PeriodTap, display: PeriodDisplay, sport: PeriodSport = HOCKEY) =>
+  periodEventFor(sport)(tap, { bootstrap: MATCH, display });
+export const eventOf = (tap: PeriodTap, specs: readonly Spec[], bootstrap: Bootstrap = MATCH) =>
+  made(tap, displayOf(specs, bootstrap));
+
 /** History as the fold builds it. */
 export const historyOf = (
   specs: readonly Spec[],
@@ -52,6 +65,8 @@ export const historyOf = (
 
 /** The start, then the clock running from 0. */
 export const PUSH_BACK: readonly Spec[] = [start(), clock(true, at('Q1', 0))];
+/** Q1 played with the clock, then the break before Q2. */
+export const BREAK: readonly Spec[] = [...PUSH_BACK, advance('Q2', at('Q1', 900))];
 /** Goalless through four quarters, the clock never started: the shoot-out. */
 export const TO_SHOOTOUT: readonly Spec[] = [
   start(),

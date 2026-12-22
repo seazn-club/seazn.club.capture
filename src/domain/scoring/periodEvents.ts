@@ -155,7 +155,7 @@ function suspensionEvent(
   if (!rules.suspensionClasses(display.cfg).includes(tap.class)) return null;
   if (tap.reason !== null && !rules.suspensionReasons.includes(tap.reason)) return null;
   if (!among(team, tap.person) || !among(team, tap.servedBy)) return null;
-  if (tap.minutes !== null && !minutesTaken(sport, tap.minutes, display)) return null;
+  if (tap.minutes !== null && !minutesTaken(sport, tap.class, tap.minutes, display)) return null;
   const payload = given({
     by: team.entrantId,
     class: tap.class,
@@ -168,7 +168,14 @@ function suspensionEvent(
   return { type: periodEventType(sport, 'suspension.start'), payload };
 }
 
-function minutesTaken({ rules }: PeriodSport, minutes: number, { cfg }: PeriodDisplay): boolean {
+/** Minutes within the engine's bounds, for a class that has any: one for the rest of the match is given none. */
+function minutesTaken(
+  { rules }: PeriodSport,
+  suspensionClass: string,
+  minutes: number,
+  { cfg }: PeriodDisplay,
+): boolean {
+  if ((cfg.suspensions?.classes[suspensionClass]?.minutes ?? null) === null) return false;
   const { min, max } = rules.suspensionMinutes(cfg);
   return minutes >= min && minutes <= max;
 }
@@ -245,13 +252,15 @@ function shotEvent(
 
 /**
  * End of period: to the one the engine names next, and no event while it names none, since its schema takes no null. It
- * always has a time, 0 with a clock never started (design §6.4).
+ * always has a time, 0 with a clock never started (design §6.4). One read in a period since left makes none (ruling R13):
+ * two scorers ending one period must not end the next.
  */
 function periodEndEvent(
   sport: PeriodSport,
   tap: Tap<'period'>,
   display: PeriodDisplay,
-): SportEvent {
+): SportEvent | null {
+  if (tap.stamp !== null && tap.stamp.period !== display.enginePhase) return null;
   const at = atOf(tap.stamp, display) ?? phaseFloor(display);
   return { type: sport.clock.periodType, payload: { to: display.nextAdvance, at } };
 }

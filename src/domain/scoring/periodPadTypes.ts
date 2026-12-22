@@ -2,7 +2,7 @@ import type { GameTime } from '@seazn/engine/core';
 import type { ClockAnchor, ClockTap } from '@/domain/scoring/matchClock';
 import type { MatchContext } from '@/domain/scoring/matchContext';
 import type { PadSide } from '@/domain/scoring/padView';
-import type { PeriodDone, PeriodEnding } from '@/domain/scoring/periodDone';
+import type { PeriodDone, PeriodEnding, PeriodSettleMethod } from '@/domain/scoring/periodDone';
 import type { PeriodCfg, PeriodPlayer, PeriodSport } from '@/domain/scoring/periodTypes';
 
 /**
@@ -72,8 +72,9 @@ export type PeriodDisplay = {
     readonly asOf: GameTime | null;
   };
   /**
-   * Nothing stands in the current phase but suspensions stamped at 0 (ruling 294, plan P2): a suspension given now is
-   * stamped at 0 of the phase, to be served from its start.
+   * No time has passed in the current phase (ruling 294, plan P2 as amended): its clock has not started, none of the
+   * sport's events in it is stamped above 0, and one with no stamp stands only in a match whose clock is used. A
+   * suspension given now is stamped at 0 of the phase, to be served from its start.
    */
   readonly untouched: boolean;
   /** What End of period advances to now, the engine's word (`Q2` …, `FT`), or null when it takes none. */
@@ -228,6 +229,7 @@ export type PeriodPadKey = `scoring.${PeriodSport['copy']}.${
   | `piece.${PieceWord}`
   | `outcome.${OutcomeWord}`
   | `ending.${PeriodEnding | 'by'}`
+  | `settled.${PeriodSettleMethod | 'by'}`
   | `last.${PeriodLastWord}`}`;
 
 /** The pad types of a sport played in periods: what the match runtime is generic over (`SportTypes`). */

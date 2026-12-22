@@ -187,6 +187,12 @@ export const forfeit = (by: Seat | 'both', reason: string): Spec => ({
 /** The organiser's abandon. The phone never sends one. */
 export const abandon = (reason: string): Spec => ({ type: 'core.abandon', payload: { reason } });
 
+/** The organiser's settle of a level or an abandoned match, sending `winner` through. The phone never sends one. */
+export const settle = (winner: Seat, method: 'lot' | 'higher_seed' | 'organiser'): Spec => ({
+  type: 'core.settle',
+  payload: { winner: entrant(winner), method },
+});
+
 /** A void of the event `id`, as the web keeps it: the target in the payload and in `voids_event_id`. */
 export const voiding = (id: string): Spec => ({
   type: 'core.void',

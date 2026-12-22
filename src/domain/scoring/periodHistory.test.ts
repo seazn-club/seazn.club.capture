@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HOCKEY } from '@/domain/scoring/hockeyFacts';
 import type { PadHistoryGroup } from '@/domain/scoring/padView';
-import type { PeriodDone, PeriodEnding } from '@/domain/scoring/periodDone';
+import type { PeriodDone } from '@/domain/scoring/periodDone';
 import { periodCfg } from '@/domain/scoring/periodEngine';
 import { doneSaid, periodHistory, undoneSaid } from '@/domain/scoring/periodHistory';
 import {
@@ -23,6 +23,7 @@ import { translatePad } from '@/i18n/padText';
 import { createTranslator } from '@/i18n/translate';
 import {
   HOCKEY_SO,
+  LEAGUE,
   MATCH,
   abandon,
   advance,
@@ -30,9 +31,11 @@ import {
   attempt,
   clock,
   eventId,
+  forfeit,
   goal,
   queuedOf,
   setPiece,
+  settle,
   shot,
   suspension,
   suspensionEnd,
@@ -41,7 +44,15 @@ import {
   ledgerOf,
   start,
 } from '../../../test/hockeyLedger';
-import { A, H, PUSH_BACK, TO_SHOOTOUT, folded, historyOf } from '../../../test/hockeyPadFixtures';
+import {
+  A,
+  DRAWN,
+  H,
+  PUSH_BACK,
+  TO_SHOOTOUT,
+  folded,
+  historyOf,
+} from '../../../test/hockeyPadFixtures';
 
 /**
  * The words of the sports played in periods, and History (S2-8 design §6; S2 ruling 21; plan Task 3). Every line is
@@ -181,6 +192,21 @@ describe('the last-tap line’s words', () => {
       { kind: 'attempt', side: 'second', person: null, scored: false, void: true },
       'Retake · Harbour',
     ],
+    [
+      'a settle by lot names who went through',
+      { kind: 'settled', winner: 'first', method: 'lot' },
+      'Riverside won · by lot',
+    ],
+    [
+      'a settle by seeding',
+      { kind: 'settled', winner: 'second', method: 'higher_seed' },
+      'Harbour won · higher seed',
+    ],
+    [
+      'a settle by decision',
+      { kind: 'settled', winner: 'second', method: 'organiser' },
+      "Harbour won · organiser's decision",
+    ],
     ['an abandon', { kind: 'ending', ending: 'abandoned', side: null }, 'Match abandoned'],
     [
       'a forfeit names the side at fault',
@@ -277,15 +303,7 @@ describe('the last-tap line’s words', () => {
 });
 
 describe('the dictionaries', () => {
-  const ENDINGS: readonly (PeriodEnding | 'by')[] = [
-    'walkover',
-    'retired',
-    'disqualified',
-    'withdrew',
-    'doubleWalkover',
-    'abandoned',
-    'by',
-  ];
+  const ENDINGS = 'walkover retired disqualified withdrew doubleWalkover abandoned by'.split(' ');
   const LAST = [
     'start',
     'clockStart',
@@ -313,6 +331,7 @@ describe('the dictionaries', () => {
     ...OUTCOME_WORDS.map((word) => `outcome.${word}`),
     ...ENDINGS.map((word) => `ending.${word}`),
     ...LAST.map((word) => `last.${word}`),
+    ...['lot', 'higher_seed', 'organiser', 'by'].map((word) => `settled.${word}`),
   ];
 
   it.each([
@@ -426,6 +445,30 @@ describe('History', () => {
     const groups = historyOf([start(), advance('Q2'), abandon('weather')]);
     expect(headings(groups)).toEqual(['2nd quarter', '1st quarter']);
     expect(rows(groups[0])).toEqual([['Match abandoned', null]]);
+  });
+
+  it('what comes after full time stays under the last period played, in order', () => {
+    const LAST = ['4th quarter', '3rd quarter', '2nd quarter', '1st quarter'];
+    const drawn = withCfg(MATCH, LEAGUE);
+    const withdrawn = historyOf([...DRAWN, forfeit('H', 'withdrew')], drawn);
+    expect(headings(withdrawn)).toEqual(LAST);
+    expect(rows(withdrawn[0])).toEqual([
+      ['Withdrew · Home HC', null],
+      ['Full time', null],
+    ]);
+    const settled = historyOf([...DRAWN, settle('A', 'lot')], drawn);
+    expect(headings(settled)).toEqual(LAST);
+    expect(rows(settled[0])).toEqual([
+      ['Away HC won · by lot', null],
+      ['Full time', null],
+    ]);
+  });
+
+  it('an undone settle after an abandon stays under the period the match stopped in', () => {
+    const specs = [start(), advance('Q2'), abandon('weather'), settle('H', 'organiser')];
+    const groups = historyOf([...specs, voiding(eventId(4))]);
+    expect(headings(groups)).toEqual(['2nd quarter', '1st quarter']);
+    expect(groups[0]?.rows.map((row) => row.undone)).toEqual([true, false]);
   });
 
   it('a period this build has no word for is headed as the engine names it', () => {

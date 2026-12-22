@@ -353,6 +353,29 @@ describe('the summary the pad reads', () => {
     expect(detailAfter([start()])).toMatchObject({ strength: null, escalate: [] });
   });
 
+  it('gives each side’s score as its own line, home first, a shoot-out’s tally in brackets', () => {
+    const goals = [goal({ by: 'A', kind: 'fg' }), goal({ by: 'A', kind: 'fg' })];
+    const lines = (specs: readonly Spec[], raw?: unknown) =>
+      hockey
+        .summary(stateAfter(specs, raw))
+        .perSide.map(({ entrantId, line }) => [entrantId, line]);
+    const threeTwo = [start(), ...goals, ...[1, 2, 3].map(() => goal({ by: 'H', kind: 'fg' }))];
+    expect(lines(threeTwo)).toEqual([
+      ['ent-home', '3'],
+      ['ent-away', '2'],
+    ]);
+    const kicks = [
+      attempt({ by: 'H', scored: true }),
+      attempt({ by: 'A', scored: false }),
+      attempt({ by: 'H', scored: true }),
+    ];
+    const threeAll = [...threeTwo, goal({ by: 'A', kind: 'fg' }), ...TO_SHOOTOUT.slice(1)];
+    expect(lines([...threeAll, ...kicks], HOCKEY_SO)).toEqual([
+      ['ent-home', '3 (2)'],
+      ['ent-away', '3 (0)'],
+    ]);
+  });
+
   it('says whose attempt is next, and a retake keeps its team’s turn', () => {
     const next = (...attempts: Spec[]) => detailAfter([...TO_SHOOTOUT, ...attempts], HOCKEY_SO);
     const scored = attempt({ by: 'H', scored: true });

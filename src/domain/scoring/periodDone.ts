@@ -12,6 +12,10 @@ import type { PeriodPlayer, PeriodSport } from '@/domain/scoring/periodTypes';
 export type PeriodEnding =
   'walkover' | 'retired' | 'disqualified' | 'withdrew' | 'doubleWalkover' | 'abandoned';
 
+/** How the organiser settled a level or an abandoned match: the engine's words. */
+export const SETTLE_METHODS = ['lot', 'higher_seed', 'organiser'] as const;
+export type PeriodSettleMethod = (typeof SETTLE_METHODS)[number];
+
 /**
  * What a standing event did. A goal's `side` is the side CREDITED (an own goal by an away player is home's goal); its
  * `person` is whoever put it in. `at` is the event's stamp, or null. A class, a kind, a piece or an outcome is the
@@ -71,7 +75,13 @@ export type PeriodDone =
       readonly void: boolean;
     }
   /** The organiser's: `side` is the side at fault, null for a forfeit by both and an abandon. */
-  | { readonly kind: 'ending'; readonly ending: PeriodEnding; readonly side: PadSide | null };
+  | { readonly kind: 'ending'; readonly ending: PeriodEnding; readonly side: PadSide | null }
+  /** The organiser's settle: who went through, and how it was decided. The score stays as played. */
+  | {
+      readonly kind: 'settled';
+      readonly winner: PadSide;
+      readonly method: PeriodSettleMethod;
+    };
 
 /** Who an event can name: each side's entrant, and its people by id. */
 export type PeriodPeople = {
@@ -122,6 +132,7 @@ export function periodDoneOf(
   if (type === 'core.start') return { kind: 'start' };
   if (type === 'core.forfeit') return forfeitDone(people, payload);
   if (type === 'core.abandon') return { kind: 'ending', ending: 'abandoned', side: null };
+  if (type === 'core.settle') return settleDone(people, payload);
   if (type === sport.clock.clockType)
     return { kind: 'clock', running: payload.running === true, at };
   if (type === sport.clock.periodType) return { kind: 'period', ended: recordedIn, at };
@@ -183,6 +194,16 @@ function forfeitDone(people: PeriodPeople, payload: Readonly<Record<string, unkn
   if (payload.by === 'both') return { kind: 'ending', ending: 'doubleWalkover', side: null };
   const ending = REASONS.find((known) => known === payload.reason) ?? 'walkover';
   return { kind: 'ending', ending, side: sideOfEntrant(people, payload.by) };
+}
+
+/** A settle by the seat it sends through; a method this build does not know reads as the organiser's own decision. */
+function settleDone(
+  people: PeriodPeople,
+  payload: Readonly<Record<string, unknown>>,
+): PeriodDone | null {
+  const winner = sideOfEntrant(people, payload.winner);
+  const method = SETTLE_METHODS.find((known) => known === payload.method) ?? 'organiser';
+  return winner === null ? null : { kind: 'settled', winner, method };
 }
 
 function sideOfEntrant(people: PeriodPeople, entrantId: unknown): PadSide | null {

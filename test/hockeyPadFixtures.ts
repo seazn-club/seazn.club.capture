@@ -5,7 +5,7 @@ import type { PeriodDisplay, PeriodPadKey, PeriodTypes } from '@/domain/scoring/
 import type { QueuedEvent } from '@/domain/scoring/queue';
 import type { SportFold } from '@/domain/scoring/scoringSport';
 import type { Bootstrap, LedgerEvent } from '@/domain/scoring/wire';
-import { MATCH, advance, at, clock, ledgerOf, start, type Spec } from './hockeyLedger';
+import { MATCH, advance, at, clock, goal, ledgerOf, start, type Spec } from './hockeyLedger';
 
 /**
  * Field hockey matches at the moments the pad's tests look at (S2-8 plan Task 3), folded by the real fold. Only the
@@ -55,6 +55,16 @@ export const PUSH_BACK: readonly Spec[] = [start(), clock(true, at('Q1', 0))];
 /** Goalless through four quarters, the clock never started: the shoot-out. */
 export const TO_SHOOTOUT: readonly Spec[] = [
   start(),
+  advance('Q2'),
+  advance('Q3'),
+  advance('Q4'),
+  advance('FT'),
+];
+/** 1–1 at full time: a held draw where the config has no shoot-out. */
+export const DRAWN: readonly Spec[] = [
+  start(),
+  goal({ by: 'H', kind: 'fg' }),
+  goal({ by: 'A', kind: 'fg' }),
   advance('Q2'),
   advance('Q3'),
   advance('Q4'),

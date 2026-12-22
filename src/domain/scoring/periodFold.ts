@@ -2,6 +2,7 @@ import {
   EngineError,
   foldMatchWithStoppage,
   gameTimeOf,
+  summaryOf,
   type EventEnvelope,
   type GameTime,
 } from '@seazn/engine/core';
@@ -19,13 +20,7 @@ import {
   type LedgerStream,
 } from '@/domain/scoring/ledgerStream';
 import type { PadSide } from '@/domain/scoring/padView';
-import {
-  periodDoneOf,
-  periodEventType,
-  playerIn,
-  seatOf,
-  type PeriodDone,
-} from '@/domain/scoring/periodDone';
+import { periodDoneOf, playerIn, seatOf, type PeriodDone } from '@/domain/scoring/periodDone';
 import {
   periodHistory,
   type PeriodHistoryEntry,
@@ -39,7 +34,12 @@ import type {
 } from '@/domain/scoring/periodPadTypes';
 import { matchOf, streamOf, type PeriodMatch } from '@/domain/scoring/periodStream';
 import { timeLeft } from '@/domain/scoring/periodTime';
-import type { PeriodEngineSide, PeriodSport, PeriodState } from '@/domain/scoring/periodTypes';
+import type {
+  PeriodCfg,
+  PeriodEngineSide,
+  PeriodSport,
+  PeriodState,
+} from '@/domain/scoring/periodTypes';
 import type { SportFold, SportFoldInput } from '@/domain/scoring/scoringSport';
 import { lastTapOf } from '@/domain/scoring/setBasedBoard';
 import { envelopeOf } from '@/domain/scoring/setBasedEngine';
@@ -62,7 +62,16 @@ type Facts = {
 /** An event the pad has words for: what it did, and its facts. */
 type Recorded = { readonly did: PeriodDone; readonly facts: Facts };
 
-type Folded = { readonly state: PeriodState; readonly facts: ReadonlyMap<string, Facts> };
+/**
+ * The engine's whole fold, with each standing event's facts. The kernel keeps a withdrawal over a level result and a
+ * settle beside the state, so the state alone does not say how the match ended.
+ */
+type Folded = {
+  readonly result: FoldResult;
+  readonly state: PeriodState;
+  readonly facts: ReadonlyMap<string, Facts>;
+};
+type FoldResult = ReturnType<typeof foldMatchWithStoppage<PeriodCfg, PeriodState>>;
 
 /** What the fold read of the stream, for the display. */
 type Read = {
@@ -117,7 +126,7 @@ export function periodLedgerPhase(
 /**
  * The read path's tolerant fold, with each standing event's facts; null for a stream the engine will not replay. An event
  * is recorded in the phase before it (a period's end belongs to the period it ends), but the start, and a suspension
- * before it, are the first period's.
+ * before it, are the first period's, and what comes once the match is over (a withdrawal, a settle) is the last one played's.
  */
 function foldOf(
   sport: PeriodSport,
@@ -125,19 +134,18 @@ function foldOf(
   envelopes: readonly EventEnvelope[],
 ): Folded | null {
   const facts = new Map<string, Facts>();
-  const firstPeriod = phases[1] ?? '';
-  let before = 'pre';
+  let period = phases[1] ?? '';
   try {
-    const { state } = foldMatchWithStoppage(sport.module, engine.cfg, engine.lineups, envelopes, {
+    const result = foldMatchWithStoppage(sport.module, engine.cfg, engine.lineups, envelopes, {
       onFolded: (after, event) => {
         facts.set(event.id, {
-          period: before === 'pre' ? firstPeriod : before,
+          period,
           after: { first: after.goals.home, second: after.goals.away },
         });
-        before = after.phase;
+        if (after.phase !== 'pre' && phases.includes(after.phase)) period = after.phase;
       },
     });
-    return { state, facts };
+    return { result, state: result.state, facts };
   } catch (error) {
     if (EngineError.is(error)) return null;
     throw error;
@@ -156,10 +164,13 @@ function recordedOf(
 ): ReadonlyMap<string, Recorded> {
   const corrections = correctionsIn(anchors, sport.clock);
   const recorded = new Map<string, Recorded>();
+  const voided = voidedIn(stream.envelopes);
   stream.envelopes.forEach((envelope, index) => {
     const facts =
       folded.facts.get(envelope.id) ??
-      foldOf(sport, match, stream.envelopes.slice(0, index + 1))?.facts.get(envelope.id);
+      (voided.has(envelope.id)
+        ? foldOf(sport, match, stream.envelopes.slice(0, index + 1))?.facts.get(envelope.id)
+        : undefined);
     if (facts === undefined) return;
     const did = periodDoneOf(sport, match.people, envelope, facts.period);
     if (did === null) return;
@@ -197,10 +208,11 @@ function displayOf(
   sport: PeriodSport,
   match: PeriodMatch,
   input: SportFoldInput,
-  { stream, folded: { state }, recorded, anchors }: Read,
+  { stream, folded: { result, state }, recorded, anchors }: Read,
 ): PeriodDisplay {
-  const { perSide, detail } = sport.module.summary(state);
+  const { perSide, detail } = summaryOf(sport.module, result);
   const nextAdvance = field(detail, 'nextAdvance');
+  const started = periodStarted(anchors, state.phase, sport.clock);
   return {
     phase: PAD_PHASE[state.phase] ?? 'play',
     enginePhase: state.phase,
@@ -215,10 +227,10 @@ function displayOf(
     shootout: shootoutOf(state, detail),
     clock: {
       anchor: anchorOf(anchors, state.phase, sport.clock),
-      started: periodStarted(anchors, state.phase, sport.clock),
+      started,
       asOf: state.asOf ?? null,
     },
-    untouched: untouchedIn(sport, standing(stream.envelopes), state.phase),
+    untouched: !started && untouchedIn(sport, standing(stream.envelopes), state.phase),
     nextAdvance: typeof nextAdvance === 'string' ? nextAdvance : null,
     strengthAt: strengthOf(sport, match, state),
     lastTap: lastTapOf(stream.envelopes, recorded, (did) => (did.kind === 'start' ? null : did)),
@@ -308,20 +320,21 @@ function strengthOf(
 }
 
 /**
- * Whether nothing stands in `phase` but suspensions, started or ended, stamped at 0 of it (ruling 294, plan P2). The
- * phase's events are those after the last period's end, or after the start. A clock event is one that stands, so a clock
- * started in the phase says no by itself.
+ * Whether nothing the scorers recorded in `phase` says time has passed in it (ruling 294, plan P2 as amended): none of
+ * the sport's own events there is stamped above 0 of it, and one with no stamp counts only where no clock event stands in
+ * the match, since a scorer using the clock sends none unless it was a tap of the period before. An organiser's or a team
+ * sheet's event (`core.*`) says nothing. The phase's events are those after the last period's end, or after the start.
  */
 function untouchedIn(sport: PeriodSport, live: readonly EventEnvelope[], phase: string): boolean {
   const opened = live.findLastIndex(
     ({ type }) => type === sport.clock.periodType || type === 'core.start',
   );
-  const suspensions = [
-    periodEventType(sport, 'suspension.start'),
-    periodEventType(sport, 'suspension.end'),
-  ];
-  return live.slice(opened + 1).every(({ type, payload }) => {
-    const at = gameTimeOf(payload);
-    return suspensions.includes(type) && at?.period === phase && at.elapsed === 0;
-  });
+  const clockUsed = live.some(({ type }) => type === sport.clock.clockType);
+  return live
+    .slice(opened + 1)
+    .filter(({ type }) => type.startsWith(`${sport.key}.`))
+    .every(({ payload }) => {
+      const at = gameTimeOf(payload);
+      return at === null ? clockUsed : at.period !== phase || at.elapsed === 0;
+    });
 }

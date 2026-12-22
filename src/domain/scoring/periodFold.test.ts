@@ -25,8 +25,17 @@ import {
   voiding,
   withCfg,
   type Spec,
+  settle,
 } from '../../../test/hockeyLedger';
-import { A, H, PUSH_BACK, TO_SHOOTOUT, displayOf, folding } from '../../../test/hockeyPadFixtures';
+import {
+  A,
+  H,
+  DRAWN,
+  PUSH_BACK,
+  TO_SHOOTOUT,
+  displayOf,
+  folding,
+} from '../../../test/hockeyPadFixtures';
 
 /**
  * The fold of the sports played in periods, on field hockey's facts (S2-8 design §4, §6; plan Task 3). Every expected value
@@ -219,6 +228,23 @@ describe('suspensions', () => {
     expect(display.strengthAt(at('Q1', 120))).toBe('10v11');
   });
 
+  it('one that runs past its period counts on into the next, until its time is up', () => {
+    const card = suspension({ by: 'H', class: 'yellow', at: at('Q1', 800) });
+    const display = displayOf([start(), card, advance('Q2', at('Q1', 900))]);
+    // Five minutes from 800 of 900: the last 200 s are the second quarter's.
+    expect(display.strengthAt(at('Q2', 0))).toBe('10v11');
+    expect(display.strengthAt(at('Q2', 199))).toBe('10v11');
+    expect(display.strengthAt(at('Q2', 200))).toBeNull();
+  });
+
+  it('one given with no time counts at every time, since nothing says when it is over', () => {
+    const display = displayOf([start(), suspension({ by: 'H', class: 'green' })]);
+    expect(display.sides.first.suspensions[0]).toMatchObject({ expiresAt: null, permanent: false });
+    for (const now of [null, at('Q1', 0), at('Q1', 899), at('Q4', 899)]) {
+      expect(display.strengthAt(now)).toBe('10v11');
+    }
+  });
+
   it('a red is permanent and counts at every later time', () => {
     const display = displayOf([start(), suspension({ by: 'H', class: 'red', at: at('Q1', 60) })]);
     expect(display.sides.first.suspensions).toEqual([
@@ -234,14 +260,25 @@ describe('suspensions', () => {
   });
 });
 
-describe('untouched (ruling 294, plan P2)', () => {
+describe('untouched (ruling 294, plan P2 as amended)', () => {
   const Q2 = [...PUSH_BACK, goal({ by: 'H', kind: 'fg' }), advance('Q2', at('Q1', 900))];
+  const NO_CLOCK = [start(), advance('Q2')];
+  const undoneClock = [start(), clock(true, at('Q1', 0)), voiding(eventId(2)), advance('Q2')];
+  const lineChange: Spec = {
+    type: 'core.lineup.substitution',
+    payload: {
+      side: 'ent-home',
+      off: H(2),
+      on: { personId: H(12), slot: 'starting', orderNo: 2 },
+    },
+  };
   const card = (more: { at?: ReturnType<typeof at> } = {}) =>
     suspension({ by: 'H', class: 'green', ...more });
 
   it.each<[string, readonly Spec[], boolean]>([
     ['before the start', [], true],
     ['after the start', [start()], true],
+    ['after the start, a card with no time before it', [card(), start()], true],
     ['after a period’s end', Q2, true],
     ['after a card at 0', [...Q2, card({ at: at('Q2', 0) })], true],
     [
@@ -255,15 +292,34 @@ describe('untouched (ruling 294, plan P2)', () => {
     ],
     ['after an undone Start', [...Q2, clock(true, at('Q2', 0)), voiding(eventId(5))], true],
     ['after the shoot-out opens', TO_SHOOTOUT, true],
-    ['after a card with no time', [...Q2, card()], false],
+    ['after a card with no time, the clock used before', [...Q2, card()], true],
+    ['after a card with no time and no clock in the match', [...NO_CLOCK, card()], false],
+    ['after an organiser’s note', [...Q2, { type: 'core.note', payload: { text: 'Rain' } }], true],
+    [
+      'after an organiser’s note, with no clock in the match',
+      [...NO_CLOCK, { type: 'core.note', payload: { text: 'Rain' } }],
+      true,
+    ],
+    ['after a line change', [...Q2, lineChange], true],
+    ['after an undone clock, with a card with no time', [...undoneClock, card()], false],
     ['after a card later than 0', [...Q2, card({ at: at('Q2', 1) })], false],
     [
-      'after a card another screen stamped in the period before',
-      [start(), advance('Q2'), card({ at: at('Q1', 0) })],
+      'after a goal another screen stamped in the period before',
+      [...Q2, goal({ by: 'A', kind: 'fg', at: at('Q1', 900) })],
+      true,
+    ],
+    [
+      'after a goal of the last period sent without its time, the clock used before',
+      [...Q2, goal({ by: 'A', kind: 'fg' })],
+      true,
+    ],
+    [
+      'after the same goal with no clock in the match',
+      [...NO_CLOCK, goal({ by: 'A', kind: 'fg' })],
       false,
     ],
-    ['after a goal with no time', [...Q2, goal({ by: 'A', kind: 'fg' })], false],
-    ['after a goal at 0', [...Q2, goal({ by: 'A', kind: 'fg', at: at('Q2', 0) })], false],
+    ['after a goal at 0', [...Q2, goal({ by: 'A', kind: 'fg', at: at('Q2', 0) })], true],
+    ['after a goal later than 0', [...Q2, goal({ by: 'A', kind: 'fg', at: at('Q2', 1) })], false],
     ['after the clock started', [...Q2, clock(true, at('Q2', 0))], false],
     ['after a Start, then a Pause', [...Q2, clock(true, at('Q2', 0)), clock(false)], false],
     ['after an undone period’s end, back in a period played', [...Q2, voiding(eventId(4))], false],
@@ -375,6 +431,30 @@ describe('the organiser’s endings', () => {
     expect(display.lastTap).toEqual({ kind: 'ending', ending: 'abandoned', side: null });
   });
 
+  it.each<['lot' | 'higher_seed' | 'organiser']>([['lot'], ['higher_seed'], ['organiser']])(
+    'a draw settled by %s names who went through and how, the score as played',
+    (method) => {
+      const display = displayOf([...DRAWN, settle('A', method)], withCfg(MATCH, LEAGUE));
+      expect(display).toMatchObject({ phase: 'decided', score: { first: 1, second: 1 } });
+      expect(display.lastTap).toEqual({ kind: 'settled', winner: 'second', method });
+    },
+  );
+
+  it.each<['lot' | 'higher_seed' | 'organiser']>([['lot'], ['higher_seed'], ['organiser']])(
+    'an abandoned match settled by %s is named by the settle',
+    (method) => {
+      const display = displayOf([...level, abandon('weather'), settle('H', method)]);
+      expect(display).toMatchObject({ phase: 'decided', score: { first: 1, second: 1 } });
+      expect(display.lastTap).toEqual({ kind: 'settled', winner: 'first', method });
+    },
+  );
+
+  it('a withdrawal over a drawn result shows the score the engine gives the match, and is named', () => {
+    const display = displayOf([...DRAWN, forfeit('H', 'withdrew')], withCfg(MATCH, LEAGUE));
+    expect(display).toMatchObject({ phase: 'decided', score: { first: 0, second: 5 } });
+    expect(display.lastTap).toEqual({ kind: 'ending', ending: 'withdrew', side: 'first' });
+  });
+
   it('a finalized match keeps the last tap that ended it', () => {
     const finalized: Spec = { type: 'core.finalize', payload: {} };
     const display = displayOf(
@@ -387,10 +467,11 @@ describe('the organiser’s endings', () => {
 });
 
 describe('an event of an entrant this match does not have', () => {
-  it('has no words, rather than the wrong team’s', () => {
-    const [stranger] = ledgerOf([
-      { type: 'hockey.shot', payload: { by: 'ent-stranger', outcome: 'saved' } },
-    ]).map((event) => envelopeOf('fixture', event));
+  it.each<[string, Spec]>([
+    ['a shot', { type: 'hockey.shot', payload: { by: 'ent-stranger', outcome: 'saved' } }],
+    ['a settle', { type: 'core.settle', payload: { winner: 'ent-stranger', method: 'lot' } }],
+  ])('%s has no words, rather than the wrong team’s', (_what, spec) => {
+    const [stranger] = ledgerOf([spec]).map((event) => envelopeOf('fixture', event));
     const nobody = { first: new Map(), second: new Map() };
     const people = { entrants: { first: 'ent-home', second: 'ent-away' }, players: nobody };
     expect(periodDoneOf(HOCKEY, people, stranger!, 'Q1')).toBeNull();

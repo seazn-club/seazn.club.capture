@@ -97,6 +97,14 @@ export function doneSaid(words: PeriodWords, did: PeriodDone): Text {
       };
     case 'ending':
       return endingSaid(words, did);
+    case 'settled':
+      return {
+        key: `scoring.${copy}.settled.by`,
+        vars: {
+          side: words.names[did.winner],
+          how: { key: `scoring.${copy}.settled.${did.method}` },
+        },
+      };
     case 'attempt':
       return {
         key: `scoring.${copy}.last.${attemptWord(did)}`,

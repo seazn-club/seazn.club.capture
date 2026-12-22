@@ -338,6 +338,11 @@ describe('every path the navigation moves to has its route file, and each Settin
       // Tennis (plan S2-7 Task 11): its route row and its pad.
       'src/ui/screens/TennisMatchScreen.tsx',
       'src/ui/screens/TennisPadScreen.tsx',
+      // Field hockey (plan S2-8 Task 8): its route row, its facts on the hockeys' shared pad, that pad, and its sheets.
+      'src/ui/screens/HockeyMatchScreen.tsx',
+      'src/ui/screens/HockeyPadScreen.tsx',
+      'src/ui/screens/PeriodPadScreen.tsx',
+      'src/ui/screens/PeriodPadSheets.tsx',
     ]);
   });
 

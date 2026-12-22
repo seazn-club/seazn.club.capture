@@ -4,6 +4,7 @@ import { BadmintonMatchScreen } from '@/ui/screens/BadmintonMatchScreen';
 import { ChessMatchScreen } from '@/ui/screens/ChessMatchScreen';
 import { CricketMatchScreen } from '@/ui/screens/CricketMatchScreen';
 import { FootballMatchScreen } from '@/ui/screens/FootballMatchScreen';
+import { HockeyMatchScreen } from '@/ui/screens/HockeyMatchScreen';
 import { screenFor } from '@/ui/screens/scoringScreens';
 import { TableTennisMatchScreen } from '@/ui/screens/TableTennisMatchScreen';
 import { TennisMatchScreen } from '@/ui/screens/TennisMatchScreen';
@@ -48,8 +49,23 @@ describe('the sports screens table', () => {
     }
   });
 
+  it('field hockey is drawn by its own screen, never football’s (S2-8 Task 8)', () => {
+    expect(screenFor('hockey')).toBe(HockeyMatchScreen);
+    expect(screenFor('hockey')).not.toBe(screenFor('football'));
+    // Ice hockey is another sport, and has no screen yet.
+    expect(screenFor('icehockey')).toBeNull();
+  });
+
   it('every sport the runtime scores has a screen: the table cannot fall behind the sports', () => {
-    for (const key of ['badminton', 'tabletennis', 'boardgame', 'cricket', 'football', 'tennis']) {
+    for (const key of [
+      'badminton',
+      'tabletennis',
+      'boardgame',
+      'cricket',
+      'football',
+      'tennis',
+      'hockey',
+    ]) {
       expect(sportFor(key), key).not.toBeNull();
       expect(screenFor(key), key).not.toBeNull();
     }

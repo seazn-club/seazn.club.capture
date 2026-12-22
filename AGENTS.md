@@ -375,6 +375,7 @@ take its palette rather than inventing a second dark theme for one company.
 | `caution`                         | `#fb923c`                         | `--mk-orange`                          | Degraded, fell back, thermal, and failures                                                                                                 |
 | `violet`                          | `#7c3aed`                         | `--mk-purple`                          | Brand. Decorative only — see below                                                                                                         |
 | `cardCaution` / `cardDismissal`   | `#d97706` / `#dc2626`             | `--sport-caution`, `--sport-dismissal` | The scoring pad's card icons, and nothing else: Remote Scoring has no broadcast, so red here is never ON AIR (owner ruling 56, 2026-11-04) |
+| `cardAdvisory`                    | `#16a34a`                         | `--sport-advisory`                     | The green card on the hockeys' pads, a third card icon under the same rule: a drawing, never a status (S2-8 design §6.2)                   |
 
 Three rules travel with these tokens:
 
@@ -399,8 +400,8 @@ Three rules travel with these tokens:
   first reason in its own order, fell-back last, so that reason alone on the
   wire is the only one standing.
   The one exception is a drawing, not a status: the red card icon on a scoring
-  pad's half (`cardDismissal`, used by `ScoreHalf` and `TeamColumn` alone), in a mode with no
-  broadcast to be on air.
+  pad's half or column (`cardDismissal`, used by `ScoreHalf`, `TeamColumn`, `ColumnSquare` and
+  `SuspensionTag` alone), in a mode with no broadcast to be on air.
 - `--sport-led` aliases Tailwind's `lime-400` in sRGB (`#9ae600`), **not** the
   older `--mk-lime` hex (`#a3e635`). The web has a standing comment about this;
   do not "correct" it.

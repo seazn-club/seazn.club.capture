@@ -348,7 +348,8 @@ describe('the rules rows, in English', () => {
 
 describe('the words', () => {
   type Tail<K> = K extends `scoring.hockey.${infer T}` ? T : never;
-  type Family = 'clock' | 'column' | 'mark' | 'more' | 'rules' | 'start' | 'tool';
+  type Family =
+    'clock' | 'column' | 'correct' | 'hold' | 'mark' | 'more' | 'rules' | 'start' | 'tool';
   type PadWord = Extract<Tail<PeriodPadKey>, `${Family}.${string}` | 'tallySaid' | 'hint'>;
   // Every word by name: one the pad gains does not compile until it is here.
   const WORDS: Record<PadWord, true> = {
@@ -367,6 +368,15 @@ describe('the words', () => {
     'column.cornerSaid': true,
     'column.scoredSaid': true,
     'column.missedSaid': true,
+    'correct.title': true,
+    'correct.set': true,
+    'correct.floor': true,
+    'correct.back60': true,
+    'correct.back10': true,
+    'correct.fwd10': true,
+    'correct.fwd60': true,
+    'hold.name': true,
+    'mark.more': true,
     'mark.minutes': true,
     'mark.misconduct': true,
     'mark.game_misconduct': true,

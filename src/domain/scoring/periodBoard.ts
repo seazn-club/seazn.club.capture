@@ -121,7 +121,7 @@ const playWords = (sport: PeriodSport, cfg: PeriodCfg): readonly PeriodColumnWor
 ];
 
 /** Whether the match has any class to give; none too when it tracks no suspensions. */
-const offersSuspension = (sport: PeriodSport, cfg: PeriodCfg): boolean =>
+export const offersSuspension = (sport: PeriodSport, cfg: PeriodCfg): boolean =>
   orderedClasses(sport, cfg).length > 0;
 
 /** The team's score, and in the shoot-out the attempts scored after it, "2 (3)". */
@@ -151,7 +151,7 @@ const markOf = (sport: PeriodSport, running: PeriodRunning): PeriodMark => ({
 });
 
 /** The marks a column has room for (design §6.2). */
-const SHOWN_MARKS = 2;
+export const SHOWN_MARKS = 2;
 
 /**
  * A team's marks at `now`, which is always `periodNow`'s: the soonest to end first, with the seconds each has left

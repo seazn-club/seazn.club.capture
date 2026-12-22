@@ -214,3 +214,22 @@ describe('ClockBar, compact', () => {
     expect(screen.getByLabelText(said('0:00'))).toBeTruthy();
   });
 });
+
+// The hockeys' players on each side (S2-8 design §6.1), on the period's own line.
+describe('the strength beside the period', () => {
+  const bar = (strength?: string | null) =>
+    renderWithPorts(<ClockBar view={viewOf('resume')} onAction={vi.fn()} strength={strength} />);
+
+  it('stands on the period’s line after the PAUSED tag, and is heard last', () => {
+    bar('11 v 10');
+    const strength = screen.getByTestId('clock-strength');
+    expect(strength.textContent).toBe('11 v 10');
+    expect(strength.previousElementSibling).toBe(screen.getByTestId('clock-paused'));
+    expect(screen.getByTestId('clock-face').getAttribute('aria-label')).toMatch(/, 11 v 10$/);
+  });
+
+  it.each([null, undefined])('is not there for %s', (strength) => {
+    bar(strength);
+    expect(screen.queryByTestId('clock-strength')).toBeNull();
+  });
+});

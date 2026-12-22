@@ -498,3 +498,61 @@ describe('a generic scoring file names no tennis module either', { timeout: 180_
     expect(await refusals(TENNIS_VALUE, 'src/domain/scoring/tennisFold.test.ts')).toEqual([]);
   });
 });
+
+/**
+ * The hockeys (S2-8 plan Task 8): what they share is `period*` and names neither, and field hockey's own files never name
+ * ice hockey's, nor the engine's module for it.
+ */
+const HOCKEY_VALUE =
+  "import { hockeySport } from '@/domain/scoring/hockeySport';\nexport const s = hockeySport;\n";
+const ICE = [
+  "import { ICE_HOCKEY } from '@/domain/scoring/iceHockeyFacts';\nexport const f = ICE_HOCKEY;\n",
+  "import { icehockey } from '@seazn/engine/sports/icehockey';\nexport const m = icehockey;\n",
+] as const;
+
+describe('the hockeys’ shared files name neither, and field hockey never names ice hockey', () => {
+  const SHARED = [
+    'src/domain/scoring/periodProbe.ts',
+    'src/hooks/usePeriodProbe.ts',
+    'src/ui/screens/PeriodProbe.tsx',
+    'src/ui/components/Probe.tsx',
+  ];
+  const FIELD = [
+    'src/domain/scoring/hockeyProbe.ts',
+    'src/hooks/useHockeyProbe.ts',
+    'src/services/fakeHockeyProbe.ts',
+    'src/ui/screens/HockeyProbe.tsx',
+  ];
+  const counts = (source: string, files: readonly string[]) =>
+    Promise.all(files.map(async (file) => (await refusals(source, file)).length));
+
+  it('a shared file naming either hockey is refused', { timeout: 180_000 }, async () => {
+    for (const source of [HOCKEY_VALUE, ...ICE])
+      expect(await counts(source, SHARED)).toEqual([1, 1, 1, 1]);
+  });
+
+  it(
+    'field hockey’s own files take its modules and are refused ice hockey’s',
+    { timeout: 180_000 },
+    async () => {
+      expect(await counts(HOCKEY_VALUE, FIELD)).toEqual([0, 0, 0, 0]);
+      for (const source of ICE) expect(await counts(source, FIELD)).toEqual([1, 1, 1, 1]);
+    },
+  );
+
+  it(
+    'its screens keep the ui rule, and ice hockey’s own files are free',
+    { timeout: 180_000 },
+    async () => {
+      const native = "import { store } from '@/services/tapQueueStore';\nexport const s = store;\n";
+      expect(await counts(native, ['src/ui/screens/HockeyProbe.tsx'])).toEqual([1]);
+      for (const source of ICE)
+        expect(
+          await counts(source, [
+            'src/domain/scoring/iceHockeyProbe.ts',
+            'src/ui/screens/IceHockeyProbe.tsx',
+          ]),
+        ).toEqual([0, 0]);
+    },
+  );
+});

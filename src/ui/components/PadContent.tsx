@@ -76,6 +76,8 @@ type PadContentProps = {
   readonly brightTools?: boolean;
   /** The id of the one tool that is a 3 s hold, not a tap (football's End of period, owner ruling 160); default none. */
   readonly holdTool?: string;
+  /** What a screen reader hears for it, in the sport's own words (`ToolRow`); default football's. */
+  readonly holdName?: MessageKey;
   /**
    * The wait after an Undo, from a screen that draws an Undo of its own besides the line's (cricket's key and over-end
    * sheet), so all of them wait together; default, the pad's own.
@@ -105,6 +107,7 @@ export const PadContent = memo(function PadContent({
   scrolls = false,
   brightTools = false,
   holdTool,
+  holdName,
   undoCooldown,
 }: PadContentProps) {
   const { view, line, cardNote, flash, toss, actions } = model;
@@ -139,6 +142,7 @@ export const PadContent = memo(function PadContent({
         lineUndo={lineUndo}
         brightTools={brightTools}
         holdTool={holdTool}
+        holdName={holdName}
         cooldown={cooldown}
       />
     </View>
@@ -363,6 +367,7 @@ const PadControls = memo(function PadControls({
   lineUndo,
   brightTools,
   holdTool,
+  holdName,
   cooldown,
 }: {
   readonly view: PadView<MessageKey>;
@@ -372,6 +377,7 @@ const PadControls = memo(function PadControls({
   readonly lineUndo: boolean;
   readonly brightTools: boolean;
   readonly holdTool: string | undefined;
+  readonly holdName: MessageKey | undefined;
   readonly cooldown: UndoCooldown;
 }) {
   const { t } = useT();
@@ -395,6 +401,7 @@ const PadControls = memo(function PadControls({
         onTool={actions.tool}
         brightInk={brightTools}
         holdTool={holdTool}
+        holdName={holdName}
         slots={view.toolSlots}
       />
     </>

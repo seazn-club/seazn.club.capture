@@ -141,15 +141,22 @@ export const clockHeroLine = (size: number): number =>
   Math.floor((size * typeScale.clockHero.lineHeight) / typeScale.clockHero.fontSize + 1e-9);
 
 /**
- * Sub's word in each language at `diagSection`'s size (14), upper case, no letterspacing: Barlow Condensed 600's advances,
- * written out so the layout needs no font reader (`smallLabelFit.test.ts` checks every one against the font file and that
- * the four dictionaries' Sub words are all here).
+ * The word under a small square's drawing in each language, football's Sub and the hockeys' Card and Corner, at
+ * `diagSection`'s size (14), upper case, no letterspacing: Barlow Condensed 600's advances, written out so the layout needs
+ * no font reader. `smallLabelFit.test.ts` checks Sub's against the font file and the four dictionaries, `hockeyFit.test.ts`
+ * the others.
  */
 export const SMALL_WORD_WIDTH: Readonly<Record<string, number>> = {
   SUB: 19.2,
   CAMBIO: 36.5,
   'REMPL.': 35.2,
   WISSEL: 36.5,
+  CARD: 25.8,
+  TARJETA: 44.2,
+  CARTON: 39.2,
+  KAART: 32.2,
+  CORNER: 39,
+  CÓRNER: 39,
 };
 
 /**

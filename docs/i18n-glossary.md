@@ -852,6 +852,15 @@ colour; a screen reader hears the class's full name.
 | 5 attempts each        | 5 intentos por equipo            | 5 tentatives par équipe      | 5 pogingen per team         | `rules.shootoutAttempts.*`                                           |
 | Rest of match          | Resto del partido                | Reste du match               | Rest van de wedstrijd       | `rules.restOfMatch`: a red card, a game misconduct.                  |
 
+### Hockey screen words (S2-8 Task 8, 2026-12-22)
+
+`correct.*` and `hold.name` under both prefixes are football's, word for word, but that the floor line names a time (`{time}`,
+"0:30") where football's names a minute. One word is new.
+
+| English  | Español | Français    | Nederlands | Notes                                                                  |
+| -------- | ------- | ----------- | ---------- | ---------------------------------------------------------------------- |
+| {n} more | {n} más | {n} de plus | nog {n}    | `mark.more`: heard for the "+1" after a column's two suspension marks. |
+
 ### Tennis pad words (S2-7, 2026-11-12)
 
 The words for the tennis pad, its sheets, History and the final board (`scoring.tennis.*`), read from the dictionaries.

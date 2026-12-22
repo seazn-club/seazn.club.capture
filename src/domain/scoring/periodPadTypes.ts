@@ -330,8 +330,10 @@ export type PeriodPadKey = `scoring.${PeriodSport['copy']}.${
   | `reason.${PeriodReasonWord}`
   | `clock.${'start' | 'pause' | 'resume' | 'paused' | 'said'}`
   | `column.${PeriodColumnWord | `${PeriodColumnWord}Said`}`
-  | `mark.${'minutes' | 'misconduct' | 'game_misconduct' | 'match' | 'said' | 'saidLeft'}`
+  | `mark.${'minutes' | 'misconduct' | 'game_misconduct' | 'match' | 'said' | 'saidLeft' | 'more'}`
   | `more.${'correct' | 'details'}`
+  | `correct.${'title' | 'set' | 'floor' | 'back60' | 'back10' | 'fwd10' | 'fwd60'}`
+  | 'hold.name'
   | `rules.${PeriodRuleWord | 'shootoutAttempts.other'}`
   | 'start.ask'
   | 'tool.more'

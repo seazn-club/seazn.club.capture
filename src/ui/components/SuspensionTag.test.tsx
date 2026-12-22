@@ -1,0 +1,57 @@
+import { screen } from '@testing-library/react';
+import type { ComponentProps } from 'react';
+import { describe, expect, it } from 'vitest';
+import { SuspensionTag } from '@/ui/components/SuspensionTag';
+import { colour } from '@/ui/theme/tokens';
+import { declaredStyle } from '../../../test/declaredStyle';
+import { linesAllowed } from '../../../test/linesAllowed';
+import { fillOf } from '../../../test/pressState';
+import { renderWithPorts } from '../../../test/renderWithPorts';
+
+// A running suspension's mark (S2-8 design §6.2): what it draws of what it is handed. Its words are any words.
+const draw = (over: Partial<ComponentProps<typeof SuspensionTag>> = {}) =>
+  renderWithPorts(
+    <SuspensionTag mark="advisory" word="2 min" label="#7" left="1:55" said="Heard" {...over} />,
+  );
+
+describe('SuspensionTag', () => {
+  it.each([
+    ['advisory', colour.cardAdvisory],
+    ['caution', colour.cardCaution],
+    ['dismissal', colour.cardDismissal],
+  ] as const)('%s is a card of its own colour, with no word', (mark, token) => {
+    draw({ mark });
+    expect(getComputedStyle(screen.getByTestId('suspension-card')).backgroundColor).toBe(
+      fillOf(token),
+    );
+    expect(screen.queryByText('2 min')).toBeNull();
+  });
+
+  it('a class with no colour is its word in the card’s place', () => {
+    draw({ mark: 'word' });
+    expect(screen.queryByTestId('suspension-card')).toBeNull();
+    expect(screen.getByTestId('suspension-tag').textContent).toBe('2 min#71:55');
+  });
+
+  it('is heard as one, in the caller’s words, its parts hidden', () => {
+    draw();
+    expect(screen.getByTestId('suspension-tag').getAttribute('aria-label')).toBe('Heard');
+    for (const part of ['#7', '1:55'])
+      expect(screen.getByText(part).getAttribute('aria-hidden')).toBe('true');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('draws nothing for nobody named and for no time', () => {
+    draw({ label: '', left: null });
+    expect(screen.getByTestId('suspension-tag').textContent).toBe('');
+    expect(screen.getByTestId('suspension-tag').children).toHaveLength(1);
+  });
+
+  it('a long name gives way and the time never does', () => {
+    draw({ label: 'Alexandrina Wolstenholme-Fitzgerald' });
+    const name = screen.getByText(/Alexandrina/);
+    expect(linesAllowed(name)).toBe(1);
+    expect(declaredStyle(name, 'flex-shrink')).toBe('1');
+    expect(declaredStyle(screen.getByText('1:55'), 'flex-shrink')).toBe('0');
+  });
+});

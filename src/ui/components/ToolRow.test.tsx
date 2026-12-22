@@ -162,6 +162,19 @@ describe('ToolRow with a held tool', () => {
     expect(onTool).toHaveBeenCalledExactlyOnceWith('period');
   });
 
+  it('says the held tool in the sport’s own words when it is given them', () => {
+    renderWithPorts(
+      <ToolRow
+        tools={[period]}
+        onTool={vi.fn()}
+        holdTool="period"
+        holdName="scoring.sheet.cancel"
+      />,
+    );
+    expect(screen.getByRole('button', { name: en['scoring.sheet.cancel'] })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: heldName })).toBeNull();
+  });
+
   it('abandons a hold in progress when the tool goes off, with nothing sent', () => {
     const onTool = vi.fn();
     const view = renderWithPorts(<ToolRow tools={[period]} onTool={onTool} holdTool="period" />);

@@ -9,6 +9,7 @@ import {
   OUTCOME_WORDS,
   PERIOD_WORDS,
   PIECE_WORDS,
+  REASON_WORDS,
   type PeriodPadKey,
 } from '@/domain/scoring/periodPadTypes';
 import { faceSeconds, periodLengths } from '@/domain/scoring/periodTime';
@@ -160,7 +161,7 @@ function teamSaid(
 }
 
 /** The kernel's plain goal, in either sport: the line says Goal and no more. */
-const FIELD_GOAL = 'fg';
+export const FIELD_GOAL = 'fg';
 
 /** A retake is neither scored nor missed. */
 const attemptWord = (did: Done<'attempt'>) =>
@@ -217,9 +218,12 @@ export const classText = (copy: Copy, word: string | null): Var =>
     ? { key: `scoring.${copy}.class.any` }
     : wordOf(CLASS_WORDS, word, (known) => `scoring.${copy}.class.${known}`);
 
-const kindText = (copy: Copy, word: string) =>
+/** A goal's kind, a set piece, an outcome and a reason, each by its word or the engine's own. */
+export const kindText = (copy: Copy, word: string) =>
   wordOf(GOAL_KIND_WORDS, word, (known) => `scoring.${copy}.goalKind.${known}`);
-const pieceText = (copy: Copy, word: string) =>
+export const pieceText = (copy: Copy, word: string) =>
   wordOf(PIECE_WORDS, word, (known) => `scoring.${copy}.piece.${known}`);
-const outcomeText = (copy: Copy, word: string) =>
+export const outcomeText = (copy: Copy, word: string) =>
   wordOf(OUTCOME_WORDS, word, (known) => `scoring.${copy}.outcome.${known}`);
+export const reasonText = (copy: Copy, word: string) =>
+  wordOf(REASON_WORDS, word, (known) => `scoring.${copy}.reason.${known}`);

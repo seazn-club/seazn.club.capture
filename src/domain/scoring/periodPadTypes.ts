@@ -198,6 +198,66 @@ export type PieceWord = (typeof PIECE_WORDS)[number];
 export const OUTCOME_WORDS = ['scored', 'saved', 'missed', 'post', 'blocked'] as const;
 export type OutcomeWord = (typeof OUTCOME_WORDS)[number];
 
+/** The reasons the engine lists for a suspension, for either sport, in its own order. */
+export const REASON_WORDS = [
+  'tripping',
+  'hooking',
+  'holding',
+  'holding_the_stick',
+  'slashing',
+  'high_sticking',
+  'cross_checking',
+  'roughing',
+  'elbowing',
+  'charging',
+  'boarding',
+  'checking_from_behind',
+  'interference',
+  'delay_of_game',
+  'too_many_men',
+  'unsportsmanlike_conduct',
+  'fighting',
+  'illegal_equipment',
+  'obstruction',
+  'dangerous_play',
+  'dissent',
+  'time_wasting',
+  'other',
+] as const;
+export type PeriodReasonWord = (typeof REASON_WORDS)[number];
+
+/** The step sheets' own words (design §6.3): their questions, and the rows that are neither a player nor an engine's word. */
+export type PeriodSheetWord =
+  | 'whichGoal'
+  | 'fieldGoal'
+  | 'ownGoal'
+  | 'whoScored'
+  | 'whoPutItIn'
+  | 'dontKnow'
+  | 'emptyNet'
+  | 'firstAssist'
+  | 'noAssist'
+  | 'secondAssist'
+  | 'noSecondAssist'
+  /** What a step is about and for whom: "Yellow card · Riverside". */
+  | 'of'
+  | 'shot'
+  | 'whoTookIt'
+  | 'addsNoGoal'
+  | 'retake'
+  | 'whichClass'
+  | 'whoServes'
+  | 'escalated'
+  | 'reason'
+  | 'noReason'
+  /** What a suspension's sheet has so far: "Yellow card · #7 Okafor", and the minutes it is for. */
+  | 'chosen'
+  | 'chosenMinutes'
+  | 'minuteLess'
+  | 'minuteMore'
+  | 'endEarly'
+  | 'endFirst';
+
 /** The last-tap line's sentences, one per thing an event did, and the one that says it was undone. */
 export type PeriodLastWord =
   | 'start'
@@ -230,7 +290,9 @@ export type PeriodPadKey = `scoring.${PeriodSport['copy']}.${
   | `outcome.${OutcomeWord}`
   | `ending.${PeriodEnding | 'by'}`
   | `settled.${PeriodSettleMethod | 'by'}`
-  | `last.${PeriodLastWord}`}`;
+  | `last.${PeriodLastWord}`
+  | `sheet.${PeriodSheetWord}`
+  | `reason.${PeriodReasonWord}`}`;
 
 /** The pad types of a sport played in periods: what the match runtime is generic over (`SportTypes`). */
 export type PeriodTypes = {

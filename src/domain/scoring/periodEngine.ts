@@ -1,4 +1,5 @@
 import type { EventEnvelope, LineupPair } from '@seazn/engine/core';
+import { isRecord } from '@/domain/credentials/wire';
 import { engineRefusalOf, type EngineRefusal } from '@/domain/scoring/engineRefusal';
 import type {
   PeriodCfg,
@@ -60,4 +61,21 @@ export function orderedClasses(sport: PeriodSport, cfg: PeriodCfg): readonly str
     ...sport.ladder.filter((key) => offered.includes(key)),
     ...offered.filter((key) => !sport.ladder.includes(key)),
   ];
+}
+
+/**
+ * The outcomes the engine's schema takes for a set piece or a shot, in its order, so a word it adds reaches the sheets
+ * with no copy to update. Each step is checked, never assumed: a schema of another shape answers none.
+ */
+export function outcomesOf(sport: PeriodSport, event: 'set_piece' | 'shot'): readonly string[] {
+  const schema: unknown = sport.module.eventSchemas?.[`${sport.key}.${event}`];
+  const shape = isRecord(schema) ? schema.shape : undefined;
+  const field = isRecord(shape) ? shape.outcome : undefined;
+  // A set piece's outcome is optional, and an optional field keeps its list one step in.
+  const def = isRecord(field) ? field.def : undefined;
+  const inner = isRecord(def) && isRecord(def.innerType) ? def.innerType : field;
+  const options = isRecord(inner) ? inner.options : undefined;
+  return Array.isArray(options)
+    ? options.filter((option): option is string => typeof option === 'string')
+    : [];
 }

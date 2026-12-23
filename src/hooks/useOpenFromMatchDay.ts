@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { Row } from '@/domain/matchday/matchDay';
 import { dayCodeOf, type SavedDayCode } from '@/domain/mode/dayCode';
 import { recognise } from '@/domain/mode/recognise';
@@ -21,7 +21,10 @@ type Opening = {
   readonly row: Row;
   readonly courtName: string;
   readonly code: SavedDayCode;
-  /** False once Exit has run since this open began (final review M1): the open then writes nothing and goes nowhere. */
+  /**
+   * False once Exit has run since this open began (final review M1), or its list has gone: the open then writes nothing
+   * and goes nowhere.
+   */
   readonly live: () => boolean;
 };
 
@@ -52,13 +55,21 @@ export function cancelOpens(ports: Ports): void {
  * - Offline opens a link already stored, else says "Offline" on the list.
  *
  * A second tap while one is out is ignored. The port never rejects, and one that does is read as offline and recorded.
- * Exit cancels an open in flight (`cancelOpens`).
+ * Exit cancels an open in flight (`cancelOpens`), and so does the list going while it is out: Android may replace the
+ * root (a font size), whose router is then dead, and an open match the next root never showed must not be set.
  */
 export function useOpenFromMatchDay(
   sink: OpenSink,
 ): (row: Row, courtName: string) => Promise<void> {
   const ports = usePorts();
   const flying = useRef(false);
+  const shown = useRef(true);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
   const { say, refresh } = sink;
   return useCallback(
     async (row, courtName) => {
@@ -73,7 +84,7 @@ export function useOpenFromMatchDay(
           return say('matchday.cantOpen');
         }
         const begun = exitsOf(ports);
-        const live = (): boolean => exitsOf(ports) === begun;
+        const live = (): boolean => shown.current && exitsOf(ports) === begun;
         const answer = await askOpen(ports, code, row.fixtureId);
         if (!live()) return ports.logger.info('matchday.open-cancelled');
         await settle(ports, { row, courtName, code, live }, answer, { say, refresh });

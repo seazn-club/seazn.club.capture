@@ -76,7 +76,7 @@ async function mount(over: { kv?: KeyValueStore; saved?: boolean | 'foreign' } =
     refresh: () => void (sink.refreshed += 1),
   };
   const view = renderHook(() => useOpenFromMatchDay(sink), { wrapper: wrapperFor(fakes) });
-  return { ...fakes, sink, open: view.result.current };
+  return { ...fakes, sink, open: view.result.current, unmount: view.unmount };
 }
 
 const tap = async (open: (row: Row, court: string) => Promise<void>, row = NOW_ROW) => {
@@ -696,5 +696,57 @@ describe('Exit cancels an open still in flight (final review M1)', () => {
     await tap(m.open);
     expect(go).toHaveBeenCalledWith('scoring');
     expect(await m.ports.matchDayStore.opened()).toEqual([NOW_ROW.fixtureId]);
+  });
+});
+
+// Android relaunches the activity with an open in flight: the new root shows the day's list, and the old one's router is
+// dead. An open match set then would be a match no screen shows.
+describe('an open whose root ends while it is in flight', () => {
+  const nothingOpened = (m: Awaited<ReturnType<typeof mount>>, go: unknown) => {
+    expect(m.ports.matchDayStore.openMatch() ?? null).toBeNull();
+    expect(m.kv.entries.has('matchday.open')).toBe(false);
+    expect(go).not.toHaveBeenCalledWith('scoring');
+    const events = readRecord(m.record).map((line) => line.event);
+    expect(events).toContain('matchday.open-cancelled');
+    expect(events).not.toContain('matchday.open');
+  };
+
+  it('keeps, notes and opens nothing when the answer comes after', async () => {
+    const m = await mount();
+    const go = vi.spyOn(m.navigation, 'go');
+    m.matchDay.hold();
+    const opening = m.open(NOW_ROW, 'Court 1');
+    m.unmount();
+    m.matchDay.release();
+    await act(() => opening);
+    nothingOpened(m, go);
+    expect((await stored(m, NOW_ROW.fixtureId)).kind).toBe('none');
+    expect(await m.ports.matchDayStore.opened()).toEqual([]);
+  });
+
+  it('takes back the open match and the link when the root ends as they are written', async () => {
+    const m = await mount();
+    const go = vi.spyOn(m.navigation, 'go');
+    const real = m.kv.set.bind(m.kv);
+    vi.spyOn(m.kv, 'set').mockImplementation(async (key: string, value: string) => {
+      if (key === 'matchday.open') m.unmount();
+      return real(key, value);
+    });
+    await tap(m.open);
+    nothingOpened(m, go);
+    expect((await stored(m, NOW_ROW.fixtureId)).kind).toBe('none');
+  });
+
+  it('leaves the next root’s own open alone', async () => {
+    const m = await mount();
+    m.matchDay.hold();
+    const opening = m.open(NOW_ROW, 'Court 1');
+    m.unmount();
+    const next = renderHook(() => useOpenFromMatchDay(m.sink), { wrapper: wrapperFor(m) });
+    const again = next.result.current(NEXT_ROW, 'Court 1');
+    m.matchDay.release();
+    await act(() => Promise.all([opening, again]));
+    expect(m.ports.matchDayStore.openMatch()?.fixtureId).toBe(NEXT_ROW.fixtureId);
+    expect(m.navigation.current()).toBe('scoring');
   });
 });

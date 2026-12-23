@@ -232,6 +232,19 @@ describe('a match scored across a relaunch', () => {
   });
 });
 
+describe('the hub, which outlives the root that asked for it first', () => {
+  it('keeps nothing of that root: it goes on when the root’s ports are gone', async () => {
+    const root = Proxy.revocable(createFakePorts().ports, {});
+    const hub = scoringHubOf(root.proxy);
+    root.revoke();
+    await expect(hub.resume()).resolves.toBeUndefined();
+    const handle = hub.focus(FIXTURE);
+    await flush();
+    expect(handle.runner.snapshot()).toEqual({ kind: 'noLink' });
+    handle.release();
+  });
+});
+
 describe('Match Day across a relaunch', () => {
   it('keeps both matches when each root opens one at once', async () => {
     const on = await phone();

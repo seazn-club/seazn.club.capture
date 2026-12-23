@@ -1,6 +1,11 @@
 import { watchDeadLink } from '@/hooks/scoringDeadLink';
-import { startLive } from '@/hooks/scoringLive';
-import { createScoringRunner, type ScoringRunner, type UndoStart } from '@/hooks/scoringRunner';
+import { startLive, type LivePorts } from '@/hooks/scoringLive';
+import {
+  createScoringRunner,
+  type RunnerPorts,
+  type ScoringRunner,
+  type UndoStart,
+} from '@/hooks/scoringRunner';
 import type { ProcessPorts } from '@/hooks/usePorts';
 import { forgetScoringLink } from '@/services/scoringLinkStore';
 import type { TapQueueStore } from '@/services/tapQueueStore';
@@ -65,18 +70,39 @@ type Focused = {
   stopWatch: () => void;
 };
 
+/** What a hub reads: the process's ports alone, since it outlives the root that asked for it first. */
+type HubPorts = RunnerPorts & LivePorts & Pick<ProcessPorts, 'modeStore' | 'matchDayStore'>;
+
+/**
+ * The hub's own ports, taken out of whatever a root holds. Kept whole, the first root's would live as long as the
+ * process: its router, its links and its screens' slots, long after Android replaced it.
+ */
+const hubPortsOf = (ports: ProcessPorts): HubPorts => ({
+  scoring: ports.scoring,
+  tapQueue: ports.tapQueue,
+  kv: ports.kv,
+  foreground: ports.foreground,
+  clock: ports.clock,
+  steadyClock: ports.steadyClock,
+  logger: ports.logger,
+  hosts: ports.hosts,
+  realtime: ports.realtime,
+  modeStore: ports.modeStore,
+  matchDayStore: ports.matchDayStore,
+});
+
 const hubs = new WeakMap<TapQueueStore, ScoringHub>();
 
 export function scoringHubOf(ports: ProcessPorts): ScoringHub {
   const found = hubs.get(ports.tapQueue);
   if (found !== undefined) return found;
-  const made = createScoringHub(ports);
+  const made = createScoringHub(hubPortsOf(ports));
   hubs.set(ports.tapQueue, made);
   return made;
 }
 
 /** The fixture id of the saved scoring match ('' for none); undefined while the store has not loaded. */
-function savedMatchOf(ports: ProcessPorts): string | undefined {
+function savedMatchOf(ports: HubPorts): string | undefined {
   const snapshot = ports.modeStore.getSnapshot();
   if (snapshot.status !== 'ready') return undefined;
   return snapshot.saved.codes.scoring?.scoring?.fixtureId ?? '';
@@ -90,7 +116,7 @@ function hasWork(runner: ScoringRunner): boolean {
   return queue.pending.length > 0 && queue.dead === null;
 }
 
-function createScoringHub(ports: ProcessPorts): ScoringHub {
+function createScoringHub(ports: HubPorts): ScoringHub {
   const focused = new Map<string, Focused>();
   const headless = new Map<string, ScoringRunner>();
   /** The latest stop of a match's runner (done or not): whoever starts another for the match waits for its saves first. */

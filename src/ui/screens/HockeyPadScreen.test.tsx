@@ -5,15 +5,10 @@ import { colour, layout } from '@/ui/theme/tokens';
 import { declaredStyle } from '../../../test/declaredStyle';
 import { advance, clock, goal, start, suspension } from '../../../test/hockeyLedger';
 import { PUSH_BACK } from '../../../test/hockeyPadFixtures';
+import { HOME, AWAY, seedOf, Q1, card, LIVE, periodButton } from '../../../test/hockeyPadScreen';
 import {
-  HOME,
-  AWAY,
   home,
   away,
-  seedOf,
-  Q1,
-  card,
-  LIVE,
   say,
   later,
   open,
@@ -25,9 +20,8 @@ import {
   strength,
   marks,
   buttonNames,
-  periodButton,
   sent,
-} from '../../../test/hockeyPadScreen';
+} from '../../../test/periodPadScreen';
 import { fillOf } from '../../../test/pressState';
 import { flush } from '../../../test/routedApp';
 

@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { useHockeyMatch } from '@/hooks/useHockeyMatch';
 import { HockeyPadScreen } from '@/ui/screens/HockeyPadScreen';
-import { ScoringStateScreen } from '@/ui/screens/ScoringStateScreen';
+import { PeriodMatchScreen } from '@/ui/screens/PeriodMatchScreen';
 
 /**
  * A field hockey match (S2-8 plan Task 8; owner ruling 38: pad per sport): the match through field hockey's own hook,
@@ -14,6 +14,5 @@ export const HockeyMatchScreen = memo(function HockeyMatchScreen({
   readonly fixtureId: string;
 }) {
   const match = useHockeyMatch(fixtureId);
-  if (match.kind === 'pad') return <HockeyPadScreen model={match} />;
-  return <ScoringStateScreen fixtureId={fixtureId} state={match} />;
+  return <PeriodMatchScreen fixtureId={fixtureId} match={match} Pad={HockeyPadScreen} />;
 });

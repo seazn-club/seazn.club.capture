@@ -4,6 +4,7 @@ import { chessSport } from '@/domain/scoring/chessSport';
 import { cricketSport } from '@/domain/scoring/cricketSport';
 import { footballSport } from '@/domain/scoring/footballSport';
 import { hockeySport } from '@/domain/scoring/hockeySport';
+import { iceHockeySport } from '@/domain/scoring/iceHockeySport';
 import { tableTennisSport } from '@/domain/scoring/tableTennisSport';
 import { tennisSport } from '@/domain/scoring/tennisSport';
 import { volleyballSport } from '@/domain/scoring/volleyballSport';
@@ -12,6 +13,7 @@ import { ChessMatchScreen } from '@/ui/screens/ChessMatchScreen';
 import { CricketMatchScreen } from '@/ui/screens/CricketMatchScreen';
 import { FootballMatchScreen } from '@/ui/screens/FootballMatchScreen';
 import { HockeyMatchScreen } from '@/ui/screens/HockeyMatchScreen';
+import { IceHockeyMatchScreen } from '@/ui/screens/IceHockeyMatchScreen';
 import { TableTennisMatchScreen } from '@/ui/screens/TableTennisMatchScreen';
 import { TennisMatchScreen } from '@/ui/screens/TennisMatchScreen';
 import { VolleyballMatchScreen } from '@/ui/screens/VolleyballMatchScreen';
@@ -34,6 +36,7 @@ const SCREENS: ReadonlyMap<string, SportScreen> = new Map<string, SportScreen>([
   [volleyballSport.key, VolleyballMatchScreen],
   [tennisSport.key, TennisMatchScreen],
   [hockeySport.key, HockeyMatchScreen],
+  [iceHockeySport.key, IceHockeyMatchScreen],
 ]);
 
 export function screenFor(sportKey: string): SportScreen | null {

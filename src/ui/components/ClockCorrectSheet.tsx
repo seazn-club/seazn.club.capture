@@ -11,6 +11,9 @@ import { space } from '@/ui/theme/tokens';
 /** A stepper's move, in seconds: back a minute, back ten seconds, on ten, on a minute (the web's four, design §7.5). */
 export type ClockStep = -60 | -10 | 10 | 60;
 
+/** The pair of steppers that takes the match back in time. */
+type EarlierSteps = 'back' | 'on';
+
 /** The sheet's words, the sport's own: the title, Set, and each stepper's word. */
 export type ClockCorrectWords = {
   readonly title: string;
@@ -21,8 +24,10 @@ export type ClockCorrectWords = {
 type ClockCorrectSheetProps = {
   /** The time the clock will be set to, as the match counts it ("34:12"), the caller's: the sheet holds none. */
   readonly time: string;
-  /** Whether a step back would go before the last event: the back steppers are then disabled and the floor line shows. */
+  /** Whether the time is at the last event's: the steppers that go earlier are then disabled and the floor line shows. */
   readonly atFloor: boolean;
+  /** Which steppers go earlier in the period: back, the default, on a face counting up; on, on one counting down. */
+  readonly earlier?: EarlierSteps;
   readonly floorLine: string;
   readonly words: ClockCorrectWords;
   readonly onStep: (step: ClockStep) => void;
@@ -35,12 +40,12 @@ const ON: readonly ClockStep[] = [10, 60];
 
 /**
  * Correct, a match clock's sheet (S2-5 design §7.5): the time it will be set to, four steppers (−1 min, −10 s, +10 s,
- * +1 min) and Set. A clock cannot be set before the last event (the web would refuse it), so at that floor the back
- * steppers are disabled and the sheet says so. Cancel, the dim and Back (the caller's) close it with nothing set. A
+ * +1 min) and Set. A clock cannot be set before the last event (the web would refuse it), so at that floor the
+ * steppers that go earlier are disabled and the sheet says so. Cancel, the dim and Back (the caller's) close it with nothing set. A
  * `SheetFrame` over the pad, modal to a screen reader, as every pad sheet. A kit part: no sport named.
  */
 export const ClockCorrectSheet = memo(function ClockCorrectSheet(props: ClockCorrectSheetProps) {
-  const { time, atFloor, floorLine, words, onStep, onSet, onCancel } = props;
+  const { time, atFloor, earlier = 'back', floorLine, words, onStep, onSet, onCancel } = props;
   const { t } = useT();
   return (
     <SheetFrame testID="clock-correct-sheet" dimTestID="clock-correct-dim" onDim={onCancel}>
@@ -48,7 +53,7 @@ export const ClockCorrectSheet = memo(function ClockCorrectSheet(props: ClockCor
       <Text variant="tally" style={styles.time}>
         {time}
       </Text>
-      <Steppers steps={words.steps} atFloor={atFloor} onStep={onStep} />
+      <Steppers steps={words.steps} off={atFloor ? earlier : null} onStep={onStep} />
       {atFloor ? <Text variant="status">{floorLine}</Text> : null}
       <Button label={words.set} onPress={onSet} />
       <GhostButton label={t('scoring.sheet.cancel')} onPress={onCancel} />
@@ -58,19 +63,20 @@ export const ClockCorrectSheet = memo(function ClockCorrectSheet(props: ClockCor
 
 type SteppersProps = {
   readonly steps: ClockCorrectWords['steps'];
-  readonly atFloor: boolean;
+  /** The pair that is off, or null. */
+  readonly off: EarlierSteps | null;
   readonly onStep: (step: ClockStep) => void;
 };
 
-/** The four steppers in a row: the two back ones off at the floor, the two on always live. */
-function Steppers({ steps, atFloor, onStep }: SteppersProps) {
+/** The four steppers in a row: the pair that goes earlier is off at the floor, the other always live. */
+function Steppers({ steps, off, onStep }: SteppersProps) {
   return (
     <View style={styles.steps}>
       {BACK.map((step) => (
-        <Stepper key={step} step={step} word={steps[step]} off={atFloor} onStep={onStep} />
+        <Stepper key={step} step={step} word={steps[step]} off={off === 'back'} onStep={onStep} />
       ))}
       {ON.map((step) => (
-        <Stepper key={step} step={step} word={steps[step]} off={false} onStep={onStep} />
+        <Stepper key={step} step={step} word={steps[step]} off={off === 'on'} onStep={onStep} />
       ))}
     </View>
   );

@@ -24,7 +24,7 @@ const WORDS: ClockCorrectWords = {
 };
 const FLOOR = en['scoring.football.correct.floor'];
 
-function renderSheet(atFloor: boolean, time = '34:12') {
+function renderSheet(atFloor: boolean, time = '34:12', earlier?: 'back' | 'on') {
   const onStep = vi.fn<(step: ClockStep) => void>();
   const onSet = vi.fn();
   const onCancel = vi.fn();
@@ -32,6 +32,7 @@ function renderSheet(atFloor: boolean, time = '34:12') {
     <ClockCorrectSheet
       time={time}
       atFloor={atFloor}
+      earlier={earlier}
       floorLine={FLOOR}
       words={WORDS}
       onStep={onStep}
@@ -84,6 +85,27 @@ describe('ClockCorrectSheet', () => {
     act(() => fireEvent.click(button(WORDS.steps[10])));
     expect(onStep).toHaveBeenCalledExactlyOnceWith(10);
     expect(button(WORDS.set).getAttribute('aria-disabled')).not.toBe('true');
+  });
+
+  // A clock counting down (S2-8 ruling 287): time given back is what would go before the last event, so + goes off.
+  it('on a clock whose earlier side is on, the on steppers are the ones off at the floor', () => {
+    const { onStep } = renderSheet(true, '19:30', 'on');
+    for (const step of [10, 60] as const) {
+      const on = button(WORDS.steps[step]);
+      expect(on.getAttribute('aria-disabled')).toBe('true');
+      act(() => fireEvent.click(on));
+    }
+    expect(onStep).not.toHaveBeenCalled();
+    expect(screen.getByText(FLOOR)).toBeTruthy();
+    act(() => fireEvent.click(button(WORDS.steps[-60])));
+    act(() => fireEvent.click(button(WORDS.steps[-10])));
+    expect(onStep.mock.calls).toEqual([[-60], [-10]]);
+  });
+
+  it('off the floor no stepper is off, whichever side is the earlier', () => {
+    renderSheet(false, '19:20', 'on');
+    for (const step of [-60, -10, 10, 60] as const)
+      expect(button(WORDS.steps[step]).getAttribute('aria-disabled')).not.toBe('true');
   });
 
   it('closes on a tap on the dim with nothing set, and is modal to a screen reader', () => {

@@ -14,14 +14,11 @@ import {
   start,
 } from '../../../test/hockeyLedger';
 import { BREAK, PUSH_BACK, TO_SHOOTOUT } from '../../../test/hockeyPadFixtures';
+import { AWAY, HOME, seedOf, Q1, card, LIVE, periodButton } from '../../../test/hockeyPadScreen';
+import { layOut } from '../../../test/layOut';
+import { linesAllowed } from '../../../test/linesAllowed';
 import {
-  AWAY,
-  HOME,
   home,
-  seedOf,
-  Q1,
-  card,
-  LIVE,
   say,
   open,
   press,
@@ -32,11 +29,8 @@ import {
   clockBar,
   marks,
   buttonNames,
-  periodButton,
   sent,
-} from '../../../test/hockeyPadScreen';
-import { layOut } from '../../../test/layOut';
-import { linesAllowed } from '../../../test/linesAllowed';
+} from '../../../test/periodPadScreen';
 import { pressIn, pressOut } from '../../../test/press';
 import { flush, type LaunchedApp } from '../../../test/routedApp';
 

@@ -77,11 +77,12 @@ const CorrectView = memo(function CorrectView({
   const { t } = useT();
   const words = useCorrectWords(copy);
   useClockTick(running);
-  const { time, atFloor, floorTime } = now();
+  const { time, atFloor, earlier, floorTime } = now();
   return (
     <ClockCorrectSheet
       time={time}
       atFloor={atFloor}
+      earlier={earlier}
       floorLine={t(`scoring.${copy}.correct.floor`, { time: floorTime })}
       words={words}
       onStep={actions.step}

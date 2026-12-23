@@ -84,6 +84,22 @@ describe('the native engine (carry 1)', () => {
     expect(native.logged).toEqual(logged);
   });
 
+  // `UNREPORTED` is "nothing readable yet": a body that does not read must not date it as a report of idle.
+  it('stays unreported through malformed bodies, until the first that reads', async () => {
+    const native = new FakeNativeModule();
+    const engine = createNativeCaptureEngine(native, { ...quiet, now: () => 31_000 });
+    native.emit('onSnapshot', { ...liveWire, state: { kind: 'exploded' } });
+    await flush();
+    expect(engine.getSnapshot()).toEqual(AT_REST);
+    expect(native.logged).toEqual([MALFORMED(1)]);
+    native.emit('onSnapshot', pairedWire);
+    await flush();
+    expect(engine.getSnapshot().state.kind).toBe('paired');
+    native.emit('onSnapshot', { ...liveWire, state: { kind: 'exploded' } });
+    await flush();
+    expect(engine.getSnapshot()).toMatchObject({ state: { kind: 'paired' }, reportedAtMs: 31_000 });
+  });
+
   it('I-4 counts every malformed snapshot, and records the count at most once a minute', async () => {
     const native = new FakeNativeModule({ current: pairedWire });
     let at = 1_000;

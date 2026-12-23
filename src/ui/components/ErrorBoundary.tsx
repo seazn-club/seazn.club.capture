@@ -29,8 +29,8 @@ type Props = {
   onCatch?: () => void;
   /** Rendered instead of the full-screen message. */
   fallback?: ReactNode;
-  /** The line under the heading: at the root, what still stands and what to do (M4). */
-  note?: string;
+  /** The line under the heading: at the root, what still stands and what to do (M4). Text, or a component that is. */
+  note?: ReactNode;
   /**
    * Offers a button that remounts the children (M4). At the root it is the way
    * back to Stop: native keeps publishing through a render crash, and the

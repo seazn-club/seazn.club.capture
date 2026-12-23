@@ -4,7 +4,7 @@ import type { SessionState } from '@/domain/session/SessionState';
 import type { BroadcastInfo, PairingInfo, Unpaired } from '@/domain/session/Pairing';
 import type { EngineSnapshot, ServerFacts, Telemetry } from '@/engine/CaptureEnginePort';
 import { FAKE_PAIRING } from '@/engine/FakeCaptureEngine';
-import { IDLE_TELEMETRY } from '@/engine/unreported';
+import { IDLE_TELEMETRY, UNREPORTED } from '@/engine/unreported';
 import { toEngineSnapshot } from '@/engine/snapshotWire';
 import vectors from '@/engine/wire/snapshot-vectors.json';
 import { vectorWire } from '@/engine/wire/vectorWire';
@@ -22,6 +22,7 @@ import {
   selectHeldTokenTag,
   selectAutomaticOn,
   selectBroadcastHeld,
+  selectBroadcastMayBeHeld,
   selectCodeEndedPending,
   selectCourt,
   selectCourtMatchKey,
@@ -168,6 +169,15 @@ describe('selectBroadcastHeld', () => {
     // Anti-vacuity: every kind of the state union is in the table (ten kinds, eleven states).
     expect(new Set(STATES.map(([state]) => state.kind)).size).toBe(10);
     expect(STATES).toHaveLength(11);
+  });
+
+  it.each(STATES)('the crash screen reads a reported %j the same way: %s', (state, held) => {
+    expect(selectBroadcastMayBeHeld(snapshot(state))).toBe(held);
+  });
+
+  it('may be held, for the crash screen, while native has not reported', () => {
+    expect(selectBroadcastMayBeHeld(UNREPORTED)).toBe(true);
+    expect(selectBroadcastMayBeHeld({ ...UNREPORTED, reportedAtMs: NOW })).toBe(false);
   });
 });
 

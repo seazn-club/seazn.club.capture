@@ -2,6 +2,9 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionState } from '@/domain/session/SessionState';
+import { createNativeCaptureEngine } from '@/engine/nativeCaptureEngine';
+import { FakeNativeModule } from '@/engine/testing/FakeNativeModule';
+import { vectorWire } from '@/engine/wire/vectorWire';
 import { selectAudioLevel, selectStateKind } from '@/hooks/engineSelectors';
 import { useEngineSelector } from '@/hooks/useCaptureEngine';
 import { noteLanguage, resetLastLanguage } from '@/hooks/lastLanguage';
@@ -91,6 +94,38 @@ describe('RootBoundary', () => {
     expect(fakes.splash.hides).toBe(1);
   });
 
+  // The crash path itself may meet what broke the app: neither part may take the screen, or the other part, with it.
+  it.each<[string, (fakes: FakePorts) => void, { hides: number; events: string[] }]>([
+    [
+      'a splash that throws',
+      (fakes) =>
+        vi.spyOn(fakes.ports.splash, 'hide').mockImplementation(() => {
+          throw new Error('no splash');
+        }),
+      { hides: 0, events: ['ui.crash'] },
+    ],
+    [
+      'a logger that throws',
+      (fakes) =>
+        vi.spyOn(fakes.ports.logger, 'error').mockImplementation(() => {
+          throw new Error('no record');
+        }),
+      { hides: 1, events: [] },
+    ],
+  ])('%s leaves the crash screen up and does the rest', (_what, breaks, left) => {
+    const fakes = createFakePorts();
+    breaks(fakes);
+    render(
+      <RootBoundary ports={fakes.ports}>
+        <Boom />
+      </RootBoundary>,
+    );
+    expect(screen.getByText('Something broke')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(fakes.splash.hides).toBe(left.hides);
+    expect(readRecord(fakes.record).map((line) => line.event)).toEqual(left.events);
+  });
+
   it('says the scores are saved, offers Try again, and nothing of the error', () => {
     const fakes = createFakePorts();
     const view = render(
@@ -161,19 +196,46 @@ describe('RootBoundary', () => {
       expect(screen.queryByText(MAY_BE_LIVE)).toBeNull();
     });
 
-    it('is the broadcast’s when the engine cannot be read, and the crash is still recorded', () => {
-      const fakes = createFakePorts();
-      vi.spyOn(fakes.ports.engine, 'getSnapshot').mockImplementation(() => {
-        throw new Error('no engine');
+    // Native publishes through a crash (AGENTS §2), and the organiser may start it while the screen is up (A2).
+    it('follows the broadcast while the crash screen is up, with no Try again', () => {
+      const fakes = crashIn({ kind: 'paired' });
+      expect(screen.getByText(SCORES_SAVED)).toBeTruthy();
+      act(() => fakes.engine.forceState({ kind: 'arming', cause: 'organiser', retrying: false }));
+      expect(screen.getByText(MAY_BE_LIVE)).toBeTruthy();
+      expect(screen.queryByText(SCORES_SAVED)).toBeNull();
+      act(() =>
+        fakes.engine.forceState({ kind: 'ended', reason: 'operator-stopped', durationMs: 60_000 }),
+      );
+      expect(screen.getByText(SCORES_SAVED)).toBeTruthy();
+      expect(screen.queryByText(MAY_BE_LIVE)).toBeNull();
+    });
+
+    // What the real adapter gives with nothing readable from native: idle at rest, never reported.
+    it.each([
+      ['has said nothing', null],
+      ['has said nothing that reads', { state: { kind: 'exploded' } }],
+    ])('is the broadcast’s while native %s, until it does', (_why, current) => {
+      const native = new FakeNativeModule({ current });
+      const engine = createNativeCaptureEngine(native, {
+        onRecordLine: () => undefined,
+        onRecordPins: () => undefined,
       });
+      const { ports } = createFakePorts();
       render(
-        <RootBoundary ports={fakes.ports}>
+        <RootBoundary ports={{ ...ports, engine }}>
           <Boom />
         </RootBoundary>,
       );
       expect(screen.getByText(MAY_BE_LIVE)).toBeTruthy();
-      expect(readRecord(fakes.record).map((line) => line.event)).toEqual(['ui.crash']);
-      expect(fakes.splash.hides).toBe(1);
+      const says = (body: unknown) =>
+        act(() => {
+          native.emit('onSnapshot', body);
+          native.deliver();
+        });
+      says({ state: { kind: 'exploded' } });
+      expect(screen.getByText(MAY_BE_LIVE)).toBeTruthy();
+      says(vectorWire('paired-after-organiser-stop'));
+      expect(screen.getByText(SCORES_SAVED)).toBeTruthy();
     });
 
     it('is asked again at the next crash', () => {

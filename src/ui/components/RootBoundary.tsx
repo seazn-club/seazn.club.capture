@@ -1,9 +1,9 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { selectBroadcastHeld } from '@/hooks/engineSelectors';
+import { useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { selectBroadcastMayBeHeld } from '@/hooks/engineSelectors';
 import { lastLanguage } from '@/hooks/lastLanguage';
 import type { Ports } from '@/hooks/usePorts';
 import { pickLanguage, type Lang } from '@/i18n/language';
-import { createTranslator } from '@/i18n/translate';
+import { createTranslator, type Translator } from '@/i18n/translate';
 import { ErrorBoundary } from '@/ui/components/ErrorBoundary';
 import { ShellFrame } from '@/ui/components/ShellFrame';
 
@@ -15,14 +15,26 @@ type Props = {
 };
 
 /**
- * Whether the engine holds a broadcast as the app crashes. The crash may be anywhere, the engine's snapshot included:
- * one that cannot be read counts as held, so an operator on air is always told of Stop.
+ * What still stands, as the engine reports it now, not as it was at the crash: native goes on under the crash screen,
+ * so a paired phone may go on air there (A2), or a broadcast end. It is mounted only while the screen is up, and draws
+ * again only when the answer turns.
  */
-function broadcastMayBeLive(ports: Ports): boolean {
+function CrashNote({ engine, t }: { engine: Ports['engine']; t: Translator['t'] }): string {
+  const mayBeLive = useSyncExternalStore(engine.subscribe, () =>
+    selectBroadcastMayBeHeld(engine.getSnapshot()),
+  );
+  return t(mayBeLive ? 'crash.mayBeLive' : 'crash.scoresSaved');
+}
+
+/**
+ * One part of what a crash sets off. A throw here would leave the boundary for the one above it, so the operator would
+ * have no crash screen, and the parts after it would not run. The logger may be what threw, so nobody is told.
+ */
+function attempt(part: () => void): void {
   try {
-    return selectBroadcastHeld(ports.engine.getSnapshot());
+    part();
   } catch {
-    return true;
+    // The crash screen, and the other parts, matter more than this one.
   }
 }
 
@@ -59,21 +71,19 @@ export function RootBoundary({ ports, details = false, children }: Props) {
   );
   const [lang, setLang] = useState<Lang>(phone);
   const { t } = useMemo(() => createTranslator(lang), [lang]);
-  const [mayBeLive, setMayBeLive] = useState(true);
   // The splash first (R15); the message never reaches the record: it may carry anything.
   const onCatch = useCallback(() => {
-    ports.splash.hide();
-    ports.logger.error('ui.crash');
+    attempt(() => ports.splash.hide());
+    attempt(() => ports.logger.error('ui.crash'));
     // P1: the operator's language, else the phone's. Read now, not at mount: it may have changed since.
     setLang(lastLanguage() ?? phone());
-    setMayBeLive(broadcastMayBeLive(ports));
   }, [ports, phone]);
   const onRetry = useCallback(() => ports.navigation.restart(), [ports]);
   return (
     <ErrorBoundary
       onRetry={onRetry}
       label={t('crash.heading')}
-      note={t(mayBeLive ? 'crash.mayBeLive' : 'crash.scoresSaved')}
+      note={<CrashNote engine={ports.engine} t={t} />}
       retryLabel={t('panel.tryAgain')}
       onCatch={onCatch}
       frame={ShellFrame}

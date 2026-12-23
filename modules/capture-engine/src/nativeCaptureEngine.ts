@@ -86,8 +86,10 @@ export function createNativeCaptureEngine(
       if (now() < pausedUntilMs) return;
       // Review C4c I-4 and CD17: a refused body still proves native is reporting, so the last good
       // facts stand with the time it arrived. Silence is native saying nothing at all; a drift the
-      // record counts must never read as "Engine not responding".
-      snapshot = read(body) ?? { ...snapshot, reportedAtMs: now() };
+      // record counts must never read as "Engine not responding". With no good facts yet there is nothing to date:
+      // it stays unreported, never a report of idle.
+      const kept = snapshot === UNREPORTED ? UNREPORTED : { ...snapshot, reportedAtMs: now() };
+      snapshot = read(body) ?? kept;
       for (const listener of listeners) listener();
     }),
     native.addListener('onAck', ({ seq }) => acks.acked(seq)),

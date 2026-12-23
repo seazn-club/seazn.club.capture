@@ -294,8 +294,10 @@ contracts/         # the web's capture contracts, vendored and pinned
 - `eslint-plugin-boundaries` enforces `domain/` purity. The rule is the
   architecture; the diagram is just a picture of it.
 - **Screens and components reach native capabilities only through ports**
-  in the `Ports` object, built once by `createNativePorts()` and provided
-  from `app/_layout.tsx`. They never import an `expo-*` package, a scanner
+  in the `Ports` object, built by `nativePortsFor()` and provided from
+  `app/_layout.tsx`: one set for the process (`createNativePorts`), since what
+  guards a file must outlive a React root (N80), and a root's own beside it
+  (`RootPorts`). They never import an `expo-*` package, a scanner
   or service value, or `react-native-safe-area-context` (the one exception
   is `ShellFrame`, for insets). That is what lets them be tested on
   react-native-web with fakes; the few components that draw with Reanimated

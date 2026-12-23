@@ -23,6 +23,13 @@ describe('createNativePorts wiring', () => {
     );
   });
 
+  // `rootPorts.test.ts` holds what goes wrong when each root has a set of its own (N80).
+  it('makes the process’s ports once for every root, and each root’s own beside them', () => {
+    expect(read('src/hooks/nativePorts.ts')).toMatch(
+      /export const nativePortsFor = portsForRoots<[^(]*>\(\{\s*process: createNativePorts,\s*root: createNativeRootPorts,?\s*\}\);/,
+    );
+  });
+
   it('knows the shared router by its import', () => {
     expect(SHARED_ROUTER.test("import { Stack, router } from 'expo-router';")).toBe(true);
     expect(SHARED_ROUTER.test("import { Stack, useRouter } from 'expo-router';")).toBe(false);

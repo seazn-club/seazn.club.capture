@@ -12,7 +12,13 @@ import {
 } from '@/services/fakeScoringPort';
 import { saveScoringLink } from '@/services/scoringLinkStore';
 import { FAKE_SCORING_SECRET } from '../../test/fakeScoringLinkPort';
-import { createFakePorts, readRecord, timerClock, type FakePorts } from '../../test/fakePorts';
+import {
+  createFakePorts,
+  readRecord,
+  restartedQueue,
+  timerClock,
+  type FakePorts,
+} from '../../test/fakePorts';
 import { wrapperFor } from '../../test/renderWithPorts';
 
 // The football match hook (S2-5 plan P Task 11): what the pad screen is drawn from, over the real runner, hub, queue
@@ -987,7 +993,7 @@ describe('the resync after a late Start (ruling 2)', () => {
     const fakes = createFakePorts({
       clock: timerClock,
       scoring: server,
-      tapQueue: first.fakes.tapQueue,
+      tapQueue: restartedQueue(first.fakes),
     });
     const accepted = acceptances(first.fakes);
     server.goOffline(false);
@@ -1021,7 +1027,7 @@ describe('the resync after a late Start (ruling 2)', () => {
     const fakes = createFakePorts({
       clock: timerClock,
       scoring: server,
-      tapQueue: first.fakes.tapQueue,
+      tapQueue: restartedQueue(first.fakes),
     });
     await saveScoringLink(fakes.kv, STARTED.fixtureId, LINK, HOST, 'football');
     server.goOffline(false);

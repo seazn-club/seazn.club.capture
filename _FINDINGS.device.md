@@ -2801,3 +2801,20 @@ it, and its answer ("Link not valid", "Unpair & open") went with that Home.
 launcher or from Recents, and Android creates the activity on the old link again: it reads as a new one and opens, over
 whatever match came after it. This was so before the fix. JavaScript cannot tell it from a new tap on the same link; the
 activity's saved state can (`onActivityPreCreated` in a lifecycle listener of `modules/capture-engine`).
+
+### N80 — A relaunch with unsent taps could lose one the pad had shown, and send another twice
+
+**Status:** fixed (2026-12-23). Found by reading, after N78; proved in `src/hooks/rootPorts.test.ts`, not on the phone.
+**Where:** `src/hooks/rootPorts.ts`, `src/hooks/nativePorts.ts`, `src/hooks/scoringHub.ts`, `src/services/modeStore.ts`.
+
+**Cause:** each React root built its own ports, so after a relaunch (N78) two tap queue stores wrote the same files, each
+keeping only its own order of writes, and two hubs ran the same match. With taps unsent, the old root's hub went on
+sending in the background while the new pad played the match. It sent the first tap a second time, and when its answer
+came it wrote its own, shorter queue over the file. A tap made since was gone from the disk, and lost if the app was then
+killed. The old hub's clean-up also read an old copy of the saved codes, and could delete the link of a match the new root
+had just saved. Match Day's store had the same fault: two roots noting a match each kept one.
+
+**Fix:** what guards a file lives as long as the process. The ports are built once (`portsForRoots`) and each root adds
+only what is its own: its router, its links, its scan, its notices, its window's brightness, the phone's language and
+zone. The hub is one per tap queue store. Handing over from the old hub was rejected: the new root cannot tell when the
+old one has gone.

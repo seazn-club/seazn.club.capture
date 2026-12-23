@@ -2,7 +2,7 @@ import { Stack, usePathname, useRootNavigationState, useRouter } from 'expo-rout
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState, type ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { createNativePorts } from '@/hooks/nativePorts';
+import { nativePortsFor } from '@/hooks/nativePorts';
 import { useAppFonts } from '@/hooks/useAppFonts';
 import { useEngineFollow } from '@/hooks/useEngineFollow';
 import { useIncomingLink } from '@/hooks/useIncomingLink';
@@ -24,10 +24,10 @@ import { FEATURES } from '@/ui/features';
 void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  // This root's own router: the shared imperative one goes dead when Android relaunches the activity (createNativePorts).
+  // This root's own router: the shared imperative one goes dead when Android relaunches the activity (N78).
   const router = useRouter();
   // P10: Send record's switch reaches the ports here; off, no upload credential is stored.
-  const [ports] = useState(() => createNativePorts({ recordSend: FEATURES.recordSend, router }));
+  const [ports] = useState(() => nativePortsFor({ recordSend: FEATURES.recordSend, router }));
   // The next root must know whether it replaces this one, whatever this one is showing: a crash screen is still up.
   useEffect(() => () => ports.incomingLink.end(), [ports]);
   const fonts = useAppFonts();

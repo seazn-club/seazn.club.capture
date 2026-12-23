@@ -1,8 +1,9 @@
 import { act, render, screen, type RenderResult } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeSavedCode, type SavedCode } from '@/domain/mode/savedCode';
+import { portsForRoots } from '@/hooks/rootPorts';
 import type { Ports } from '@/hooks/usePorts';
-import { createIncomingLink, createLinkInbox, type LinkInbox } from '@/services/incomingLink';
+import { createIncomingLink, createLinkInbox } from '@/services/incomingLink';
 import { STORE_KEYS } from '@/services/modeStore';
 import {
   createExpoRouterNavigation,
@@ -10,7 +11,13 @@ import {
   type RouterMoves,
 } from '@/services/native/expoRouterNavigation';
 import { ExpoRootDouble, router, screens } from './expoRouterRoot';
-import { createFakePorts, readRecord, TEST_NOW, type FakePorts } from './fakePorts';
+import {
+  createFakePorts,
+  createFakeRootPorts,
+  readRecord,
+  TEST_NOW,
+  type FakePorts,
+} from './fakePorts';
 import { dayLink } from './fixtures/dayCode';
 import { savedStreamCode } from './fixtures/savedStream';
 import { FAKE_MATCH, inMatch, TOKEN } from './scoringHomeFixtures';
@@ -40,7 +47,7 @@ vi.mock('expo-status-bar', () => ({ StatusBar: () => null }));
 vi.mock('react-native-safe-area-context', () => import('./safeArea'));
 vi.mock('@/hooks/useAppFonts', () => ({ useAppFonts: () => 'ready' }));
 vi.mock('@/hooks/nativePorts', () => ({
-  createNativePorts: (options: { router: RouterMoves }) => phone.createPorts(options),
+  nativePortsFor: (options: { router: RouterMoves }) => phone.createPorts(options),
 }));
 
 import RootLayout from '../app/_layout';
@@ -73,18 +80,19 @@ const inDay = (): Record<string, string> => ({
   [STORE_KEYS.code('matchday')]: encodeSavedCode(SAVED_DAY),
 });
 
-/** The process's one inbox, new for each test as a new process's is. */
-let inbox: LinkInbox;
-
 const flush = (ms = 200) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 type Root = Pick<RenderResult, 'unmount'> & {
+  readonly ports: Ports;
+  /** What every root of the process shares. */
   readonly fakes: FakePorts;
   /** Every path this root's own navigation port asked for. */
   readonly moves: readonly Path[];
+  /** How many links this root has parked for its own Home. */
+  readonly parked: () => number;
   /** What this root draws: Home, or `at /path`. */
   text(): string | null;
-  /** This root's `link-opened` lines. */
+  /** The `link-opened` lines since this root began. */
   links(): readonly unknown[];
 };
 
@@ -101,41 +109,66 @@ const noted = (moves: Path[], over: RouterMoves): RouterMoves => ({
   },
 });
 
+/** One JavaScript process: its ports as `nativePortsFor` shares them, and its inbox. Android may kill it. */
+type AppProcess = {
+  readonly fakes: FakePorts;
+  readonly portsFor: (options: { router: RouterMoves }) => Ports;
+};
+let running: AppProcess | null = null;
+
+/** `disk` is the secure store as the process finds it. */
+function startProcess(disk: Record<string, string>): AppProcess {
+  const fakes = createFakePorts({ kvSeed: disk });
+  const inbox = createLinkInbox();
+  const portsFor = portsForRoots<{ router: RouterMoves }>({
+    process: () => fakes.ports,
+    root: (options) => ({
+      ...createFakeRootPorts(),
+      navigation: createExpoRouterNavigation(options.router),
+      incomingLink: createIncomingLink(inbox),
+    }),
+  });
+  return { fakes, portsFor };
+}
+
 /**
- * One activity's root: the real `app/_layout.tsx` over Expo Router's own navigation queue, on fake ports whose
- * navigation and incoming links are the production ones. `disk` is the secure store as this root finds it.
+ * One activity's root: the real `app/_layout.tsx` over Expo Router's own navigation queue, on fake ports shared as the
+ * app shares them, whose navigation and incoming links are the production ones. It is the running process's, or, with
+ * none, the first of a new one that finds `disk`.
  */
 function startRoot(
   disk: Record<string, string> = {},
   prepare: (fakes: FakePorts) => void = () => undefined,
 ): Root {
-  const moves: Path[] = [];
-  const made: FakePorts[] = [];
+  const { fakes, portsFor } = (running ??= startProcess(disk));
+  prepare(fakes);
   linking.newest = linking.launchUrl ?? linking.newest;
+  const linesBefore = readRecord(fakes.record).length;
+  const moves: Path[] = [];
+  const made: Ports[] = [];
   phone.createPorts = (options): Ports => {
-    const fakes = createFakePorts({
-      kvSeed: disk,
-      navigation: createExpoRouterNavigation(noted(moves, options.router)),
-      incomingLink: createIncomingLink(inbox),
-    });
-    prepare(fakes);
-    made.push(fakes);
-    return fakes.ports;
+    const ports = portsFor({ router: noted(moves, options.router) });
+    vi.spyOn(ports.pendingLink, 'put');
+    made.push(ports);
+    return ports;
   };
   const view = render(
     <ExpoRootDouble>
       <RootLayout />
     </ExpoRootDouble>,
   );
-  const [fakes] = made;
-  if (fakes === undefined || made.length !== 1) throw new Error('a root makes its ports once');
+  const [ports] = made;
+  if (ports === undefined || made.length !== 1) throw new Error('a root asks for its ports once');
   return {
     unmount: view.unmount,
+    ports,
     fakes,
     moves,
+    parked: () => vi.mocked(ports.pendingLink.put).mock.calls.length,
     text: () => view.container.textContent,
     links: () =>
       readRecord(fakes.record)
+        .slice(linesBefore)
         .filter((line) => line.event === 'link-opened')
         .map((line) => line.fields),
   };
@@ -159,7 +192,7 @@ async function killed(
 ): Promise<Root> {
   const disk = diskOf(old);
   old.unmount();
-  inbox = createLinkInbox();
+  running = null;
   linking.handlers.clear();
   linking.newest = null;
   await flush(60_000);
@@ -181,9 +214,8 @@ async function killed(
  */
 type OldGoes = 'first' | 'between' | 'last';
 async function relaunch(old: Root, goes: OldGoes = 'between'): Promise<Root> {
-  const disk = diskOf(old);
   if (goes === 'first') old.unmount();
-  const next = startRoot(disk);
+  const next = startRoot();
   if (goes === 'between') old.unmount();
   await flush();
   if (goes === 'last') old.unmount();
@@ -199,7 +231,7 @@ beforeEach(() => {
   linking.newest = null;
   linking.handlers.clear();
   screens.broken = false;
-  inbox = createLinkInbox();
+  running = null;
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -260,7 +292,7 @@ describe('the root relaunched in one process', () => {
     const old = startRoot(inMatch());
     await flush();
     const next = await relaunch(old, 'last');
-    act(() => next.fakes.ports.navigation.go('home'));
+    act(() => next.ports.navigation.go('home'));
     await flush();
     expect(next.moves).toEqual(['/scoring', '/']);
   });
@@ -269,7 +301,7 @@ describe('the root relaunched in one process', () => {
     const old = startRoot();
     await flush();
     const next = await relaunch(old);
-    act(() => next.fakes.ports.navigation.go('settings'));
+    act(() => next.ports.navigation.go('settings'));
     await flush();
     expect(next.text()).toBe('at /settings');
   });
@@ -278,7 +310,7 @@ describe('the root relaunched in one process', () => {
     const old = startRoot(inMatch());
     await flush();
     const next = await relaunch(old);
-    act(() => old.fakes.ports.navigation.go('settings'));
+    act(() => old.ports.navigation.go('settings'));
     await flush();
     expect(next.text()).toBe('at /scoring');
   });
@@ -291,7 +323,7 @@ describe('the root relaunched in one process', () => {
     vi.stubGlobal('__DEV__', dev);
     const old = startRoot(inMatch());
     await flush();
-    const next = startRoot(diskOf(old));
+    const next = startRoot();
     old.unmount();
     // The gate has moved, and what it does next throws: the shell is remounted and must move again.
     vi.spyOn(next.fakes.ports.splash, 'hide').mockImplementationOnce(() => {
@@ -368,11 +400,11 @@ describe('a link and the root', () => {
   it('is the new root’s when it comes while the old one is still going', async () => {
     const old = startRoot();
     await flush();
-    const next = startRoot(diskOf(old));
+    const next = startRoot();
     tapLink(SCORE_LINK);
     old.unmount();
     await flush();
-    expect(old.links()).toEqual([]);
+    expect(old.parked()).toBe(0);
     expect(next.text()).toBe('at /scoring');
     expect(next.links()).toEqual([{ mode: 'scoring', state: 'handled' }]);
   });
@@ -380,9 +412,8 @@ describe('a link and the root', () => {
   it('is the new root’s when it came with the relaunch, and the old one heard it first', async () => {
     const old = startRoot();
     await flush();
-    const disk = diskOf(old);
     tapLink(SCORE_LINK);
-    const next = startRoot(disk);
+    const next = startRoot();
     old.unmount();
     await flush();
     expect(next.text()).toBe('at /scoring');
@@ -393,12 +424,12 @@ describe('a link and the root', () => {
   it('is the new root’s once it has landed, with the old one still up on its own Home', async () => {
     const old = startRoot();
     await flush();
-    const next = startRoot(diskOf(old));
+    const next = startRoot();
     await flush();
     tapLink(SCORE_LINK);
     await flush();
     expect(old.moves).toEqual([]);
-    expect(old.links()).toEqual([]);
+    expect(old.parked()).toBe(0);
     expect(next.text()).toBe('at /scoring');
     expect(next.links()).toEqual([{ mode: 'scoring', state: 'handled' }]);
     old.unmount();
@@ -410,16 +441,16 @@ describe('a link and the root', () => {
     let letGo: () => void = () => undefined;
     const old = startRoot({}, (fakes) => {
       const reading = new Promise<void>((resolve) => (letGo = resolve));
-      vi.spyOn(fakes.ports.streamSettings, 'load').mockReturnValue(reading);
+      vi.spyOn(fakes.ports.streamSettings, 'load').mockReturnValueOnce(reading);
     });
     await flush();
-    const next = startRoot(diskOf(old));
+    const next = startRoot();
     await flush();
     letGo();
     await flush();
     tapLink(SCORE_LINK);
     await flush();
-    expect(old.links()).toEqual([]);
+    expect(old.parked()).toBe(0);
     expect(old.moves).toEqual([]);
     expect(next.text()).toBe('at /scoring');
     expect(next.links()).toEqual([{ mode: 'scoring', state: 'handled' }]);
@@ -431,7 +462,7 @@ describe('a link and the root', () => {
     await flush();
     expect(old.links()).toEqual([{ mode: 'scoring', state: 'handled' }]);
     screens.broken = true;
-    act(() => old.fakes.ports.navigation.go('home'));
+    act(() => old.ports.navigation.go('home'));
     screens.broken = false;
     expect(old.text()).toContain('Something broke');
     await flush(60_000);
@@ -444,8 +475,10 @@ describe('a link and the root', () => {
     linking.launchUrl = SCORE_LINK;
     const first = startRoot();
     await flush();
-    const second = startRoot(diskOf(first), (fakes) => {
-      vi.spyOn(fakes.ports.streamSettings, 'load').mockReturnValue(new Promise(() => undefined));
+    const second = startRoot({}, (fakes) => {
+      vi.spyOn(fakes.ports.streamSettings, 'load').mockReturnValueOnce(
+        new Promise(() => undefined),
+      );
     });
     first.unmount();
     await flush(60_000);
@@ -470,9 +503,12 @@ describe('a link and the root', () => {
     const old = startRoot();
     await flush();
     const next = await relaunch(old);
+    // Past the window in which the same link is one arrival.
+    await flush(2_000);
     tapLink(SCORE_LINK);
     await flush();
-    const lines = [...old.fakes.record.lines(), ...next.fakes.record.lines()];
+    expect(next.links()).toEqual([{ mode: 'scoring', state: 'handled' }]);
+    const lines = next.fakes.record.lines();
     expect(lines.length).toBeGreaterThan(0);
     expect(lines.join('\n')).not.toContain(TOKEN);
   });

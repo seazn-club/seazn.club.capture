@@ -33,6 +33,10 @@ export type ModeStoreSnapshot =
     };
 
 export type ModeStore = {
+  /**
+   * Reads what is saved, once, however often it is asked: the store outlives a root, and what it holds since is newer
+   * than a second read. A read the phone refused is tried again. Never rejects.
+   */
   load(): Promise<void>;
   getSnapshot(): ModeStoreSnapshot;
   subscribe(listener: () => void): () => void;
@@ -92,6 +96,7 @@ export function createModeStore(kv: KeyValueStore): ModeStore {
   };
   const withSaved = (saved: SavedState): Ready => ({ ...current(), saved });
   const serial = serialWrites();
+  let loading: Promise<void> | null = null;
   // C4b-I2: a mark re-writes the scan it marks, so the marked record is still
   // that scan to a forget or mark asked about the record before it.
   const scanOf = new WeakMap<SavedCode, SavedCode>();
@@ -103,7 +108,13 @@ export function createModeStore(kv: KeyValueStore): ModeStore {
   };
 
   return {
-    load: async () => publish(await readAll(kv).catch(() => UNREADABLE)),
+    load: () =>
+      (loading ??= serial(async () => {
+        const read = await readAll(kv).catch(() => null);
+        if (read !== null) return publish(read);
+        loading = null;
+        if (snapshot.status !== 'ready') publish(UNREADABLE);
+      })),
     getSnapshot: () => snapshot,
     subscribe: (listener) => {
       listeners.add(listener);

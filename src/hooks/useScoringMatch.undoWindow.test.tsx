@@ -8,7 +8,7 @@ import { SINGLES_SEED } from '@/services/fakeScoringPort';
 import { saveScoringLink } from '@/services/scoringLinkStore';
 import { createSteadyClock } from '@/services/steadyClock';
 import { FAKE_SCORING_SECRET } from '../../test/fakeScoringLinkPort';
-import { createFakePorts, timerClock, type FakePorts } from '../../test/fakePorts';
+import { createFakePorts, restartedQueue, timerClock, type FakePorts } from '../../test/fakePorts';
 
 // Owner, 2026-11-03: Undo closes 45 s after a match is decided by this phone's own tap. The window's rule and timer are
 // `undoWindow.test.ts` and `useUndoWindow.test.tsx`; here the match hook hands the pad over with it applied, over the
@@ -128,7 +128,7 @@ describe('the pad of a match this phone decided', () => {
     expect(undoOn(first)).toBe(true);
     first.unmount();
     await flush();
-    const restarted = mount(fakes, { ...fakes.ports });
+    const restarted = mount(fakes, { ...fakes.ports, tapQueue: restartedQueue(fakes) });
     await flush();
     expect(undoLeft(restarted)).toBeNull();
     expect(undoOn(restarted)).toBe(false);

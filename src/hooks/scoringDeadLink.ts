@@ -1,6 +1,6 @@
 import { isLinkDead } from '@/domain/scoring/queue';
 import { deadOf } from '@/domain/scoring/scoringMatchState';
-import type { Ports } from '@/hooks/usePorts';
+import type { ProcessPorts } from '@/hooks/usePorts';
 import type { ScoringRunner } from '@/hooks/scoringRunner';
 import { forgetScoringLink } from '@/services/scoringLinkStore';
 
@@ -13,7 +13,7 @@ import { forgetScoringLink } from '@/services/scoringLinkStore';
  * must not offer it again): a match that is over or cancelled keeps its link, which a new one would not change.
  * Watches one focused runner; the returned function stops it.
  */
-export function watchDeadLink(ports: Ports, runner: ScoringRunner): () => void {
+export function watchDeadLink(ports: ProcessPorts, runner: ScoringRunner): () => void {
   let done = false;
   const check = (): void => {
     const snapshot = runner.snapshot();
@@ -31,7 +31,7 @@ export function watchDeadLink(ports: Ports, runner: ScoringRunner): () => void {
   return unsubscribe;
 }
 
-async function forgetDeadMatch(ports: Ports, fixtureId: string): Promise<void> {
+async function forgetDeadMatch(ports: ProcessPorts, fixtureId: string): Promise<void> {
   await forgetScoringLink(ports.kv, fixtureId);
   const snapshot = ports.modeStore.getSnapshot();
   const saved = snapshot.status === 'ready' ? (snapshot.saved.codes.scoring ?? null) : null;

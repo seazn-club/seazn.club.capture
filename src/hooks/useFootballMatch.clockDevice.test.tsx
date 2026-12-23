@@ -16,7 +16,7 @@ import { saveScoringLink } from '@/services/scoringLinkStore';
 import { createServerClock, type ServerClock } from '@/services/serverClock';
 import { createSteadyClock } from '@/services/steadyClock';
 import { FAKE_SCORING_SECRET } from '../../test/fakeScoringLinkPort';
-import { createFakePorts, type FakePorts } from '../../test/fakePorts';
+import { createFakePorts, restartedQueue, type FakePorts } from '../../test/fakePorts';
 import { wrapperFor } from '../../test/renderWithPorts';
 
 // Device run 1, "Stage 3: time change on C" (build 1039 = bca29fe6): fixture C's clock STARTED BY THIS PHONE, the pad
@@ -143,7 +143,7 @@ async function phone(seed: FakeMatchSeed, options: PhoneOptions = {}): Promise<R
   const server = options.after?.server ?? createFakeScoringPort(seed, { stamp: () => Date.now() });
   const fakes = createFakePorts({
     clock: () => new Date(wall()),
-    ...(options.after === undefined ? {} : { tapQueue: options.after.fakes.tapQueue }),
+    ...(options.after === undefined ? {} : { tapQueue: restartedQueue(options.after.fakes) }),
   });
   const { logger } = fakes.ports;
   const serverClock = createServerClock({ logger });

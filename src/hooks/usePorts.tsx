@@ -46,11 +46,33 @@ import type { Surfaces } from '@/services/surfaces';
 import type { UploadCredentialStore } from '@/services/uploadCredentialStore';
 
 /**
- * Everything native, in one object that never changes after launch — which is
- * why it may live in context (AGENTS §8: context never carries state that
- * ticks). Built once in the root layout; tests build it from fakes.
+ * What belongs to one React root and goes with it: its router and its links, what one of its screens leaves for another,
+ * a scan it has up, and the window it dims. The phone's language and zone are read again for each, since a change of
+ * either may be why Android relaunched the activity.
  */
-export type Ports = {
+export type RootPorts = {
+  readonly navigation: NavigationPort;
+  /** Open in app: the links the phone opens the app with (spec 2026-11-25 §6). */
+  readonly incomingLink: IncomingLinkPort;
+  /** The link this root's hook has parked for this root's Home. */
+  readonly pendingLink: PendingLinkSlot;
+  /** Home's scan in flight, which the reopen gate leaves alone (I2). */
+  readonly scanFlight: ScanFlight;
+  /** The "Stream ended" card the viewfinder hands to Home (spec §5). In memory only. */
+  readonly endedNotice: EndedNotice;
+  /** S4: the line Home shows when another screen sends it there with news (the Match Day list: why its code went). */
+  readonly homeNews: Mailbox<HomeNews>;
+  /** The window's brightness: dimmed while paired and idle (D2 §4.5). */
+  readonly screen: ScreenPort;
+  readonly deviceLanguages: readonly (string | null)[];
+  readonly phoneZone: string;
+};
+
+/**
+ * What the process has one of, however many roots it has: the engine and the record, every store that guards a file or a
+ * key, the server's ports and the clocks. `portsForRoots` makes them once and says why.
+ */
+export type ProcessPorts = {
   readonly engine: CaptureEnginePort;
   /** The fake engine's extra controls, for the development-only buttons. Null in release. */
   readonly devEngine: FakeCaptureEngine | null;
@@ -63,27 +85,14 @@ export type Ports = {
   readonly environment: Environment;
   readonly kv: KeyValueStore;
   readonly modeStore: ModeStore;
-  /** Home's scan in flight, which the reopen gate leaves alone (I2). */
-  readonly scanFlight: ScanFlight;
   /** The dev engine probe running, whose pairing the reopen gate leaves alone (F-S4-2). */
   readonly probeFlight: ProbeFlight;
-  /** The "Stream ended" card the viewfinder hands to Home (spec §5). In memory only. */
-  readonly endedNotice: EndedNotice;
-  /** S4: the line Home shows when another screen sends it there with news (the Match Day list: why its code went). */
-  readonly homeNews: Mailbox<HomeNews>;
   /** Controls left or right, and automatic start (spec §4 Settings, D23, A4). */
   readonly streamSettings: StreamSettingsStore;
   readonly motion: MotionPort;
   readonly orientationLock: OrientationLockPort;
   readonly back: BackPort;
   readonly foreground: ForegroundPort;
-  /** The window's brightness: dimmed while paired and idle (D2 §4.5). */
-  readonly screen: ScreenPort;
-  readonly navigation: NavigationPort;
-  /** Open in app: the links the phone opens the app with (spec 2026-11-25 §6). */
-  readonly incomingLink: IncomingLinkPort;
-  /** The link this root's hook has parked for this root's Home. */
-  readonly pendingLink: PendingLinkSlot;
   readonly splash: SplashPort;
   /** The native views the viewfinder draws (D16). */
   readonly surfaces: Surfaces;
@@ -141,11 +150,16 @@ export type Ports = {
   readonly recordSendFlight: RecordSendFlight;
   readonly clock: () => Date;
   readonly hosts: readonly string[];
-  readonly deviceLanguages: readonly (string | null)[];
-  readonly phoneZone: string;
   readonly appVersion: string;
   readonly devTools: boolean;
 };
+
+/**
+ * Everything native, in one object that never changes after its root is made — which is
+ * why it may live in context (AGENTS §8: context never carries state that
+ * ticks). Made in the root layout; tests build it from fakes.
+ */
+export type Ports = ProcessPorts & RootPorts;
 
 const PortsContext = createContext<Ports | null>(null);
 

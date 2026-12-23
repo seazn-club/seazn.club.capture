@@ -12,7 +12,8 @@ import { createPendingLink } from '@/hooks/pendingLink';
 import { photoPortFor } from '@/hooks/photoPortWiring';
 import { scoringLinkPortFor } from '@/hooks/scoringLinkPortWiring';
 import { scoringPortFor } from '@/hooks/scoringPortWiring';
-import type { Ports } from '@/hooks/usePorts';
+import { portsForRoots } from '@/hooks/rootPorts';
+import type { ProcessPorts, RootPorts } from '@/hooks/usePorts';
 import { createNativeCodeScanner } from '@/scanner/nativeCodeScanner';
 import { createIncomingLink } from '@/services/incomingLink';
 import { createEndedNotice } from '@/services/endedNotice';
@@ -60,15 +61,9 @@ import { createUploadCredentialStore } from '@/services/uploadCredentialStore';
  * `options.recordSend` is `FEATURES.recordSend`, passed in by the root layout (the D3 fixes plan's ruling P10:
  * `src/hooks` may not import `src/ui`). Off, the upload credential is never stored.
  *
- * `options.router` is this root's own, from `useRouter()`, never Expo Router's imperative `router`: that one is shared by
- * the process, and an old root that goes after a new one began takes it from the new one for good
- * (`expo-router/build/global-state/routingQueueContext.js`, `ImperativeRoutingQueueBridge`'s cleanup). A relaunched
- * activity is exactly that order (`test/rootRelaunch.test.tsx`).
+ * One set for the process: `nativePortsFor` gives each root these and its own (`createNativeRootPorts`).
  */
-export function createNativePorts(options: {
-  readonly recordSend: boolean;
-  readonly router: RouterMoves;
-}): Ports {
+export function createNativePorts(options: { readonly recordSend: boolean }): ProcessPorts {
   const ring = createRingRecord();
   const native = loadCaptureEngineNative();
   const wired = chooseEngine({
@@ -137,19 +132,12 @@ export function createNativePorts(options: {
     environment: seaznEnvironment(env),
     kv,
     modeStore,
-    scanFlight: createScanFlight(),
     probeFlight: createProbeFlight(),
-    endedNotice: createEndedNotice(),
-    homeNews: createMailbox(),
     streamSettings: createStreamSettingsStore(kv, logger),
     motion: createNativeMotion(),
     orientationLock: createNativeOrientationLock(),
     back: createNativeBack(),
     foreground,
-    screen: createNativeScreen({ logger, os: Platform.OS }),
-    navigation: createExpoRouterNavigation(options.router),
-    incomingLink: createIncomingLink(),
-    pendingLink: createPendingLink(),
     splash: createNativeSplash(),
     surfaces: createNativeSurfaces({ logger }),
     logger,
@@ -201,9 +189,38 @@ export function createNativePorts(options: {
     }),
     clock,
     hosts,
-    deviceLanguages: getLocales().map((locale) => locale.languageCode),
-    phoneZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     appVersion: appVersionOf(Constants.expoConfig, Platform.OS),
     devTools: __DEV__,
   };
 }
+
+/**
+ * One React root's own ports.
+ *
+ * `options.router` is this root's own, from `useRouter()`, never Expo Router's imperative `router`: that one is shared by
+ * the process, and an old root that goes after a new one began takes it from the new one for good (N78;
+ * `expo-router/build/global-state/routingQueueContext.js`, `ImperativeRoutingQueueBridge`'s cleanup). A relaunched
+ * activity is exactly that order (`test/rootRelaunch.test.tsx`).
+ */
+function createNativeRootPorts(
+  options: { readonly router: RouterMoves },
+  { logger }: ProcessPorts,
+): RootPorts {
+  return {
+    navigation: createExpoRouterNavigation(options.router),
+    incomingLink: createIncomingLink(),
+    pendingLink: createPendingLink(),
+    scanFlight: createScanFlight(),
+    endedNotice: createEndedNotice(),
+    homeNews: createMailbox(),
+    screen: createNativeScreen({ logger, os: Platform.OS }),
+    deviceLanguages: getLocales().map((locale) => locale.languageCode),
+    phoneZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  };
+}
+
+/** A root's ports, which the root layout asks for once. */
+export const nativePortsFor = portsForRoots<{
+  readonly recordSend: boolean;
+  readonly router: RouterMoves;
+}>({ process: createNativePorts, root: createNativeRootPorts });

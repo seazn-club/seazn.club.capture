@@ -412,6 +412,22 @@ describe('Exit cancels an open still in flight (final review M1)', () => {
     expect(set).not.toHaveBeenCalledWith(scoringLinkKey(NOW_ROW.fixtureId), expect.anything());
   });
 
+  // Android relaunched the activity in between: the open is the old root's, the Exit the new one's, the day the same.
+  it('an open begun in one root is cancelled by an Exit in the next', async () => {
+    const m = await mount();
+    const exit = exitOf({ ...m, ports: { ...m.ports } });
+    const go = vi.spyOn(m.navigation, 'go');
+    m.matchDay.hold();
+    let opening: Promise<void> = Promise.resolve();
+    act(() => {
+      opening = m.open(NOW_ROW, 'Court 1');
+    });
+    await act(() => exit.current.exit());
+    m.matchDay.release();
+    await act(() => opening);
+    await nothingWritten(m, go);
+  });
+
   it('an offline answer after Exit never opens the link already held', async () => {
     const m = await mount();
     await m.ports.kv.set(

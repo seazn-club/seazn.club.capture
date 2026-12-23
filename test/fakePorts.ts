@@ -3,7 +3,7 @@ import { createFakeCaptureEngine, type FakeCaptureEngine } from '@/engine/FakeCa
 import type { UploadCredential } from '@/domain/credentials/uploadCredential';
 import type { Gravity, Target } from '@/domain/orientation/orientation';
 import { createPendingLink } from '@/hooks/pendingLink';
-import type { Ports } from '@/hooks/usePorts';
+import type { Ports, RootPorts } from '@/hooks/usePorts';
 import { createFakeCodeScanner, type FakeCodeScanner } from '@/scanner/fakeCodeScanner';
 import type {
   BackPort,
@@ -243,6 +243,29 @@ export function createFakePorts(overrides: FakePortsOverrides = {}): FakePorts {
       now = at;
     },
   };
+}
+
+/** One React root's own ports, over fakes no other root has (`portsForRoots`). */
+export function createFakeRootPorts(): RootPorts {
+  const { ports } = createFakePorts();
+  const { navigation, incomingLink, pendingLink, scanFlight, endedNotice, homeNews } = ports;
+  const { screen, deviceLanguages, phoneZone } = ports;
+  return {
+    navigation,
+    incomingLink,
+    pendingLink,
+    scanFlight,
+    endedNotice,
+    homeNews,
+    screen,
+    deviceLanguages,
+    phoneZone,
+  };
+}
+
+/** The tap queue store of a new process, over the disk `fakes` leaves: the scoring hub is one per store. */
+export function restartedQueue({ queueFiles, ports }: FakePorts): TapQueueStore {
+  return createTapQueueStore({ files: queueFiles, logger: ports.logger });
 }
 
 export type RecordedEntry = {

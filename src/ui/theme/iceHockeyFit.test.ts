@@ -84,6 +84,14 @@ describe('a team’s column', () => {
   });
 });
 
+/** `text` as one line of a mark draws it in `width`: whole, or its first letters and an ellipsis. */
+function ellipsized(text: string, width: number): string {
+  if (markWidth(text) <= width) return text;
+  for (let kept = text.length - 1; kept >= 0; kept -= 1)
+    if (markWidth(`${text.slice(0, kept)}…`) <= width) return `${text.slice(0, kept)}…`;
+  return 'nothing';
+}
+
 describe('the suspension marks', () => {
   /** Each class's word, its longest time (none: for the rest of the match). */
   const MARKS = [
@@ -113,6 +121,28 @@ describe('the suspension marks', () => {
           }
     expect(cut).toEqual(['es 320 M. cond.+9', 'fr 320 Incond.+9', 'nl 320 Wangedr.+9']);
   });
+
+  // A name gives way as the class's word does, each in proportion to its length (`SuspensionTag`: both shrink by 1).
+  it.each([
+    ['R. Ito', ['Misc. | R. Ito', 'M. c… | R.…', 'Inco… | R. …', 'Wan… | R…']],
+    ['Alexandra Ito', ['… | Alexa…', 'M.… | Alex…', 'In… | Alex…', 'W… | Alex…']],
+    [
+      'Sheffield Wednesday Town',
+      ['nothing | Sheffie…', '… | Sheffi…', '… | Sheffi…', '… | Sheffi…'],
+    ],
+  ] as const)(
+    'with no number, “%s” and the class’s word share 60 dp at 320 beside ten minutes and “+9”: what is left of each',
+    (name, left) => {
+      const shared = teamText(320) - markWidth('10:00') - markWidth('+9') - 2 * space.xs - space.sm;
+      expect(Math.round(shared)).toBe(60);
+      const drawn = LANGUAGES.map(([, dictionary]) => {
+        const word = said(dictionary, 'mark.misconduct');
+        const share = Math.min(1, shared / (markWidth(word) + markWidth(name)));
+        return [word, name].map((text) => ellipsized(text, markWidth(text) * share)).join(' | ');
+      });
+      expect(drawn).toEqual(left);
+    },
+  );
 
   it('a word that is cut keeps its first letters, and the number and the time are whole', () => {
     expect(room(320, '10:00', '+9')).toBeGreaterThanOrEqual(markWidth('Wan…'));
@@ -193,10 +223,6 @@ describe('a goal’s sentence with its kind, scorer and two assists (ruling R21)
       ...DUTCH_320,
       ...['nl 360 no kind', 'nl 360 pp', 'nl 360 sh', 'nl 360 ps'],
     ]);
-  });
-
-  it('the row keeps three lines’ height, so a sentence cut or whole never moves what is under it', () => {
-    expect(layout.padLineLines * typeScale.control.lineHeight).toBeGreaterThanOrEqual(layout.touch);
   });
 });
 

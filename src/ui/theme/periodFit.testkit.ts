@@ -186,8 +186,10 @@ export function sheetWordsFit(
   it.each(LANGUAGES)(
     '%s: every row, class, reason and outcome in two lines, no word broken',
     (_lang, dictionary: Dictionary) => {
-      const rows = drawn.classes.flatMap((each) => rowsOf(dictionary, each));
-      expect(rows.length).toBeGreaterThan(70);
+      const perClass = drawn.classes.map((each) => rowsOf(dictionary, each));
+      // Counted for each class, so a group of keys that went missing cannot hide behind the other classes' rows.
+      expect(perClass.map((each) => each.length)).toEqual(drawn.classes.map(() => 78));
+      const rows = perClass.flat();
       for (const row of rows)
         for (const width of WIDTHS) {
           expect(wordsFit(row, rowText(width), rowWidth), `${row} @${width}`).toBe(true);

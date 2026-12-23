@@ -286,9 +286,8 @@ describe('with no team sheet', () => {
     await press(app, `Penalty, ${AWAY}`);
     await press(app, 'Bench minor');
     await press(app, 'No reason');
-    expect(marks('second').map(([, drawn]) => drawn)).toEqual([
-      expect.stringMatching(/^2 min(2:00|1:5\d)$/),
-    ]);
+    // Given at 0:01 of play, and drawn two taps, a second each, later.
+    expect(marks('second').map(([, drawn]) => drawn)).toEqual(['2 min1:58']);
     expect(await sent(app, seed)).toEqual([
       {
         type: 'icehockey.suspension.start',

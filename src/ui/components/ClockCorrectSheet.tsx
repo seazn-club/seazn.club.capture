@@ -1,11 +1,12 @@
 import { memo, useCallback } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useT } from '@/hooks/useLanguage';
 import { Button } from '@/ui/components/Button';
 import { GhostButton } from '@/ui/components/GhostButton';
 import { SheetFrame } from '@/ui/components/SheetFrame';
 import { sheetRow, sheetRowLabel, sheetRowStyles } from '@/ui/components/sheetRow';
 import { Text } from '@/ui/components/Text';
+import { clockFloorLines } from '@/ui/theme/clockFloorRoom';
 import { space } from '@/ui/theme/tokens';
 
 /** A stepper's move, in seconds: back a minute, back ten seconds, on ten, on a minute (the web's four, design §7.5). */
@@ -24,7 +25,7 @@ export type ClockCorrectWords = {
 type ClockCorrectSheetProps = {
   /** The time the clock will be set to, as the match counts it ("34:12"), the caller's: the sheet holds none. */
   readonly time: string;
-  /** Whether the time is at the last event's: the steppers that go earlier are then disabled and the floor line shows. */
+  /** Whether the time is at the last event's: the steppers that go earlier are then disabled and the floor line shows, in room it always has. */
   readonly atFloor: boolean;
   /** Which steppers go earlier in the period: back, the default, on a face counting up; on, on one counting down. */
   readonly earlier?: EarlierSteps;
@@ -54,12 +55,36 @@ export const ClockCorrectSheet = memo(function ClockCorrectSheet(props: ClockCor
         {time}
       </Text>
       <Steppers steps={words.steps} off={atFloor ? earlier : null} onStep={onStep} />
-      {atFloor ? <Text variant="status">{floorLine}</Text> : null}
+      <FloorLine line={atFloor ? floorLine : null} />
       <Button label={words.set} onPress={onSet} />
       <GhostButton label={t('scoring.sheet.cancel')} onPress={onCancel} />
     </SheetFrame>
   );
 });
+
+/**
+ * The floor line, in a room that is there without it too: the sheet stands on the bottom edge, so a line that came and
+ * went would move the steppers under the thumb. What keeps the room is lines of nothing beside it, in the line's own
+ * type, so they grow with the phone's font as it does.
+ */
+const FloorLine = memo(function FloorLine({ line }: { readonly line: string | null }) {
+  const { fontScale } = useWindowDimensions();
+  return (
+    <View testID="clock-correct-floor" style={styles.floor}>
+      <Text aria-hidden variant="status">
+        {Array(clockFloorLines(fontScale)).fill(EMPTY_LINE).join('\n')}
+      </Text>
+      {line === null ? null : (
+        <Text variant="status" style={styles.floorLine}>
+          {line}
+        </Text>
+      )}
+    </View>
+  );
+});
+
+/** A line with a height and no width (a zero-width space): it takes nothing from the floor line beside it. */
+const EMPTY_LINE = '\u200b';
 
 type SteppersProps = {
   readonly steps: ClockCorrectWords['steps'];
@@ -111,6 +136,8 @@ const Stepper = memo(function Stepper({
 
 const styles = StyleSheet.create({
   time: { alignSelf: 'center' },
+  floor: { flexDirection: 'row' },
+  floorLine: { flex: 1, minWidth: 0 },
   steps: { flexDirection: 'row', gap: space.sm },
   stepper: { flex: 1, minWidth: 0, alignItems: 'center' },
 });

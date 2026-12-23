@@ -1578,7 +1578,7 @@
   "scoring.carrom.bar.extra": "Partida {game} · Tablero extra",
   "scoring.carrom.bar.bestOf": "Al mejor de {games} · A {points} puntos",
   "scoring.carrom.bar.oneGame": "Una partida · A {points} puntos",
-  "scoring.carrom.column.won": "Tablero ganado",
+  "scoring.carrom.column.won": "Tablero",
   "scoring.carrom.column.said": "Tablero ganado, {team}, {points}, {games}",
   "scoring.carrom.count.coins.one": "{count} ficha",
   "scoring.carrom.count.coins.other": "{count} fichas",

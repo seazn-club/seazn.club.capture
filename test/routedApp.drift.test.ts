@@ -348,6 +348,9 @@ describe('every path the navigation moves to has its route file, and each Settin
       // Ice hockey (plan S2-8 Task 10): its route row, and its facts on the same shared pad.
       'src/ui/screens/IceHockeyMatchScreen.tsx',
       'src/ui/screens/IceHockeyPadScreen.tsx',
+      // Carrom (plan S2-9 Task 9): its route row and its pad.
+      'src/ui/screens/CarromMatchScreen.tsx',
+      'src/ui/screens/CarromPadScreen.tsx',
     ]);
   });
 

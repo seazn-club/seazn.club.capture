@@ -490,6 +490,8 @@ const base = {
    * wraps inside its button (padFit.test.ts).
    */
   padTossMin: 120,
+  /** A key of a number grid: the control of every carrom board, so the mockup's height, over a touch target (S2-9). */
+  padNumberKey: 60,
   /** A side's button on the Start screen: a big target, half again the touch height and more. */
   padTossHeight: 64,
   /** The most lines a name wraps to in a Start-screen choice button, then it shrinks, then an ellipsis. */

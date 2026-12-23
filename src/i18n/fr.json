@@ -1578,7 +1578,7 @@
   "scoring.carrom.bar.extra": "Manche {game} · Plateau en plus",
   "scoring.carrom.bar.bestOf": "Au meilleur des {games} · Premier à {points}",
   "scoring.carrom.bar.oneGame": "Une manche · Premier à {points}",
-  "scoring.carrom.column.won": "Plateau gagné",
+  "scoring.carrom.column.won": "Plateau",
   "scoring.carrom.column.said": "Plateau gagné, {team}, {points}, {games}",
   "scoring.carrom.count.coins.one": "{count} pion",
   "scoring.carrom.count.coins.other": "{count} pions",

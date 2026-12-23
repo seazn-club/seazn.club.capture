@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import { badmintonSport } from '@/domain/scoring/badmintonSport';
+import { carromSport } from '@/domain/scoring/carromSport';
 import { chessSport } from '@/domain/scoring/chessSport';
 import { cricketSport } from '@/domain/scoring/cricketSport';
 import { footballSport } from '@/domain/scoring/footballSport';
@@ -9,6 +10,7 @@ import { tableTennisSport } from '@/domain/scoring/tableTennisSport';
 import { tennisSport } from '@/domain/scoring/tennisSport';
 import { volleyballSport } from '@/domain/scoring/volleyballSport';
 import { BadmintonMatchScreen } from '@/ui/screens/BadmintonMatchScreen';
+import { CarromMatchScreen } from '@/ui/screens/CarromMatchScreen';
 import { ChessMatchScreen } from '@/ui/screens/ChessMatchScreen';
 import { CricketMatchScreen } from '@/ui/screens/CricketMatchScreen';
 import { FootballMatchScreen } from '@/ui/screens/FootballMatchScreen';
@@ -37,6 +39,7 @@ const SCREENS: ReadonlyMap<string, SportScreen> = new Map<string, SportScreen>([
   [tennisSport.key, TennisMatchScreen],
   [hockeySport.key, HockeyMatchScreen],
   [iceHockeySport.key, IceHockeyMatchScreen],
+  [carromSport.key, CarromMatchScreen],
 ]);
 
 export function screenFor(sportKey: string): SportScreen | null {

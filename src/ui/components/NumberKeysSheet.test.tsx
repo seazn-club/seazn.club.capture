@@ -65,7 +65,7 @@ describe('NumberKeysSheet', () => {
     expect(screen.getByTestId('number-keys-sheet').getAttribute('aria-modal')).toBe('true');
   });
 
-  // Five 48 dp rows, their gaps and half a sixth: 304. Cancel is outside the scroll, so it never leaves the screen.
+  // Four 60 dp rows, their gaps and half a fifth: 304. Cancel is outside the scroll, so it never leaves the screen.
   it('holds 29 numbers, scrolling, with Cancel staying put', () => {
     renderKeys(upTo(1, 29));
     expect(names()).toEqual(upTo(1, 29).map(String));
@@ -74,7 +74,7 @@ describe('NumberKeysSheet', () => {
   });
 
   // 320 dp less the sheet's padding (16 a side) is 288; less four gaps of 8 it is 256, a fifth of which is 51.2.
-  it('a key is at least 48 by 48 at 320 dp', () => {
+  it('a key is at least 48 wide at 320 dp and 60 tall, the mockup’s height', () => {
     renderKeys(upTo(0, 9));
     const pad = Number.parseFloat(
       declaredStyle(screen.getByTestId('number-keys-sheet'), 'padding-left'),
@@ -86,7 +86,7 @@ describe('NumberKeysSheet', () => {
     for (const key of keys()) {
       expect(declaredStyle(key, 'flex-grow')).toBe('1');
       expect(declaredStyle(key, 'min-width')).toBe('48px');
-      expect(declaredStyle(key, 'min-height')).toBe('48px');
+      expect(declaredStyle(key, 'min-height')).toBe('60px');
     }
   });
 

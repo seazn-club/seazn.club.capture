@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sportFor } from '@/domain/scoring/sports';
 import { BadmintonMatchScreen } from '@/ui/screens/BadmintonMatchScreen';
+import { CarromMatchScreen } from '@/ui/screens/CarromMatchScreen';
 import { ChessMatchScreen } from '@/ui/screens/ChessMatchScreen';
 import { CricketMatchScreen } from '@/ui/screens/CricketMatchScreen';
 import { FootballMatchScreen } from '@/ui/screens/FootballMatchScreen';
@@ -60,6 +61,11 @@ describe('the sports screens table', () => {
     expect(screenFor('icehockey')).not.toBe(screenFor('hockey'));
   });
 
+  it('carrom is drawn by its own screen, never tennis’s (S2-9 Task 9)', () => {
+    expect(screenFor('carrom')).toBe(CarromMatchScreen);
+    expect(screenFor('carrom')).not.toBe(screenFor('tennis'));
+  });
+
   it('every sport the runtime scores has a screen: the table cannot fall behind the sports', () => {
     for (const key of [
       'badminton',
@@ -70,13 +76,24 @@ describe('the sports screens table', () => {
       'tennis',
       'hockey',
       'icehockey',
+      'carrom',
     ]) {
       expect(sportFor(key), key).not.toBeNull();
       expect(screenFor(key), key).not.toBeNull();
     }
   });
 
-  it.each(['padel', '', 'Badminton', 'chess', 'Football', 'soccer', 'constructor', '__proto__'])(
+  it.each([
+    'padel',
+    '',
+    'Carrom',
+    'Badminton',
+    'chess',
+    'Football',
+    'soccer',
+    'constructor',
+    '__proto__',
+  ])(
     'has no screen for %j: a sport this build does not score, an inherited name included',
     (key) => {
       expect(screenFor(key)).toBeNull();

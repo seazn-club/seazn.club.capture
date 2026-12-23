@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
   // An equal share of the row, a touch target at least.
   place: { flex: 1, minWidth: layout.touch },
   // The sheet row's side padding is for a sentence; two digits need the width.
-  key: { alignItems: 'center', paddingHorizontal: space.xs },
+  key: { minHeight: layout.padNumberKey, alignItems: 'center', paddingHorizontal: space.xs },
 });
 
 /** A key is a sheet row (`sheetRow.ts`: lime border, the press fill), a fifth of the row wide. */

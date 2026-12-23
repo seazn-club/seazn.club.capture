@@ -342,10 +342,12 @@ describe('createIncomingLink for a second root', () => {
     expect(second.heard).toEqual([URL_B, URL_A]);
   });
 
-  it('gives it a link tapped after the first went and before it began', async () => {
+  // However long after: Android may destroy an activity it keeps in Recents, and the process lives on.
+  it.each([0, 600_000])('gives it a link tapped %i ms after the first went', async (ms) => {
     linking.initial.mockResolvedValue(null);
     listen().end();
     await flush();
+    nowMs += ms;
     emit(URL_B);
     const second = listen();
     await flush();

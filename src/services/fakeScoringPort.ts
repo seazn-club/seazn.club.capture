@@ -6,12 +6,14 @@ import {
   type LineupPair,
 } from '@seazn/engine/core';
 import { boardgame } from '@seazn/engine/sports/boardgame';
+import { carrom } from '@seazn/engine/sports/carrom';
 import { cricket } from '@seazn/engine/sports/cricket';
 import { football } from '@seazn/engine/sports/football';
 import { badminton, tabletennis, volleyball } from '@seazn/engine/sports/setbased';
 import { tennis } from '@seazn/engine/sports/tennis';
 import { badmintonCfg, refusalOf } from '@/domain/scoring/badmintonEngine';
 import type { BadmintonTap } from '@/domain/scoring/badmintonPad';
+import { carromRefusalOf, type CarromEngineMatch } from '@/domain/scoring/carromEngine';
 import { chessCfg, chessRefusalOf } from '@/domain/scoring/chessEngine';
 import { cricketRefusalOf, type CricketEngineMatch } from '@/domain/scoring/cricketEngine';
 import { footballRefusalOf, type FootballEngineMatch } from '@/domain/scoring/footballEngine';
@@ -49,7 +51,7 @@ import type { ScoringPort } from '@/services/scoringPort';
  * the web answers them for one match, folded with the REAL engine, so a tap the engine refuses is refused here with
  * the engine's own word. The match is badminton unless the seed names another sport (`FakeMatchSeed.sport`; table tennis's
  * seeds are `fakeTableTennisPad`'s, chess's `fakeChessPad`'s, cricket's `fakeCricketPad`'s, football's `fakeFootballPad`'s, field hockey's
- * `fakeHockeyPad`'s, ice hockey's `fakeIceHockeyPad`'s). It judges an append as the web does, with the engine and nothing
+ * `fakeHockeyPad`'s, ice hockey's `fakeIceHockeyPad`'s, carrom's `fakeCarromPad`'s). It judges an append as the web does, with the engine and nothing
  * else: never the phone's own checks (`legalQueued`), or it would refuse what staging accepts. It keeps the server's order of questions (design §6.3, §7.3): the network, the
  * link, the fixture, a replayed key (answered from the ledger, even after the seq or the epoch has moved), the engine
  * epoch (the key is not consumed), the rules version (before the seq), the seq, and last the engine's fold.
@@ -58,7 +60,7 @@ import type { ScoringPort } from '@/services/scoringPort';
  */
 export type FakeSeedEvent = { readonly type: string; readonly payload: unknown };
 
-/** The sports the fake can serve: the set-based ones the phone scores, chess (the engine's `boardgame`), cricket, football, the two hockeys, volleyball and tennis. */
+/** The sports the fake can serve: the set-based ones the phone scores, chess (the engine's `boardgame`), cricket, football, the two hockeys, volleyball, tennis and carrom. */
 export type FakeSportKey =
   | 'badminton'
   | 'tabletennis'
@@ -68,7 +70,8 @@ export type FakeSportKey =
   | 'hockey'
   | 'icehockey'
   | 'volleyball'
-  | 'tennis';
+  | 'tennis'
+  | 'carrom';
 
 /** What the fake hands a sport's judge: the match's id, its config as the sport's schema read it and its two lineups. */
 type FakeEngineMatch = {
@@ -91,7 +94,7 @@ type FakeSport = {
   lineupsOf(sides: FakeMatchSeed['sides']): LineupPair;
 };
 
-/** Every row starting: the lineups of the set-based sports and of chess (`lineupOf`). */
+/** Every row starting: the lineups of the set-based sports, of chess and of carrom (`lineupOf`). */
 const startingLineups = (sides: FakeMatchSeed['sides']): LineupPair => ({
   home: lineupOf(sides.home),
   away: lineupOf(sides.away),
@@ -145,6 +148,13 @@ const SPORTS: Readonly<Record<FakeSportKey, FakeSport>> = {
       home: tennisLineupOf(sides.home),
       away: tennisLineupOf(sides.away),
     }),
+  },
+  carrom: {
+    module: carrom,
+    // A seed's config is the fake's own: one the schema refuses is a bad seed, and throws.
+    cfg: (raw) => carrom.configSchema.parse(raw),
+    refusalOf: (match: CarromEngineMatch, events) => carromRefusalOf(match, events),
+    lineupsOf: startingLineups,
   },
   cricket: {
     module: cricket,

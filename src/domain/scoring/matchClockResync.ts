@@ -18,8 +18,8 @@ import { voidTargetOf, type LedgerEvent } from '@/domain/scoring/wire';
 
 /**
  * The watch for a Start accepted late (S2-5 design §7.2; the controller's ruling 2, Batch C), pure, for any sport's
- * clock: its event types come in as `MatchClockFacts`. A Start that waited in the queue is sent as it was tapped, and the server records it when it arrives, so every other screen reads the clock
- * short by the wait. The watch sees each of this phone's running Starts into the queue and out of it: out by an accepted
+ * clock: its event types come in as `MatchClockFacts`. A Start that waited in the queue is sent as it was tapped, and
+ * the server records it when it arrives, so every other screen reads the clock short by the wait. The watch sees each of this phone's running Starts into the queue and out of it: out by an accepted
  * answer, or by a read that holds its copy (its answer was lost). At that moment, if `needsResync` says so, it asks for
  * one resync built from the Start's own tap (`resyncTap`). Each Start is decided once, whatever the state it is seen on
  * again. The hook keeps the memory and taps what it asks for; if the app dies first, no resync is made (ruling 10).

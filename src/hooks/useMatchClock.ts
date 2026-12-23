@@ -13,8 +13,8 @@ export type MatchClockRead = {
 
 /**
  * The match clock, for any sport that has one, read at the moment it is asked (S2-5 plan P Task 11): the anchor
- * the fold found, run on to the phone's steady clock (`ports.steadyClock`, ruling 137: a wall clock moved mid-match moves nothing) moved to the
- * server's by the offset the server clock estimates (`ports.serverClock`). It holds no ticking
+ * the fold found, run on to the phone's steady clock (`ports.steadyClock`, ruling 137: a wall clock moved mid-match moves
+ * nothing) moved to the server's by the offset the server clock estimates (`ports.serverClock`). It holds no ticking
  * state: a press reads it when it is pressed, and the screen's clock leaf reads it on its own one-second tick (AGENTS §8).
  */
 export function useMatchClock(anchor: ClockAnchor | null): MatchClockRead {

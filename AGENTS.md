@@ -760,10 +760,11 @@ D2 §4.1, which stands for the reason it was made: no second render path).
 - Telemetry must never re-render React. Subscribe via `useSyncExternalStore`
   over the native event emitter with selectors. Not Context — Context
   re-renders every consumer, at 1 Hz, for three hours.
-- Context is for things that never tick: the `Ports` object (built once at
-  launch, the engine instance with it) and the language, which changes only
-  when the operator picks one. The theme may join them; today it is plain
-  imported tokens. Telemetry never goes in context.
+- Context is for things that never tick: the `Ports` object (the process's set,
+  the engine instance with it, built once; a root's own beside it, built once
+  for each React root, §3) and the language, which changes only when the
+  operator picks one. The theme may join them; today it is plain imported
+  tokens. Telemetry never goes in context.
 - No React Query. The endpoints JS calls (the code check, the record upload
   behind `RecordUploadPort`: R3 of the D3 findings design; owner, 2026-10-11,
   Remote Scoring's capture API behind the scoring port, and Match Day's day,

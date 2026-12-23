@@ -198,13 +198,19 @@ function teamAction(
   };
 }
 
-/** What a button's cell draws over its word: cards where the match's classes have card colours, and the corner's flag. */
+/**
+ * What a button's cell draws over its word: the corner's flag, and cards where the match's classes have card colours. With
+ * no colour Card is its word alone, still a cell where the sport has a corner: a row of its own under Corner would take the
+ * column past a short window. Null is a full-width row, as Goal's, for a sport with no corner beside it.
+ */
 function squareMark(sport: PeriodSport, cfg: PeriodCfg, id: string): TeamAction['mark'] {
   if (id.startsWith('corner.')) return 'corner';
   const coloured = Object.keys(cfg.suspensions?.classes ?? {}).some(
     (each) => sport.markOf(each) !== 'word',
   );
-  return id.startsWith('suspension.') && coloured ? 'card' : null;
+  if (!id.startsWith('suspension.')) return null;
+  if (coloured) return 'card';
+  return sport.corner === null ? null : 'word';
 }
 
 type MarksProps = {

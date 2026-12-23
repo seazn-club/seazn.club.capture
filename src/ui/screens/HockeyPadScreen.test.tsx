@@ -276,7 +276,7 @@ describe('the suspension marks', () => {
   });
 
   // The controller's ruling: reserved while the match can give a card, so none ever moves a button; gone when it cannot.
-  it('keeps two lines’ room in both columns with no card given, and none where the match tracks no suspensions', async () => {
+  it('keeps two lines’ room in both columns with no card given', async () => {
     await open(LIVE);
     const rooms = screen.getAllByTestId('suspension-marks');
     expect(rooms.map((room) => declaredStyle(room, 'height'))).toEqual(['32px', '32px']);
@@ -304,6 +304,17 @@ describe('the column’s buttons', () => {
     expect(within(cells[0]!).getByTestId('cards-glyph')).toBeTruthy();
     expect(within(cells[1]!).getByTestId('corner-glyph')).toBeTruthy();
     expect(within(column('first')).queryByTestId('column-note-room')).toBeNull();
+  });
+
+  it('a match whose classes have no colour keeps Card in the row with Corner, its word alone', async () => {
+    const cfg = { suspensions: { classes: { blue: { minutes: 10, teamShort: true } } } };
+    await open(seedOf(PUSH_BACK, { cfg }));
+    const row = within(column('first')).getByTestId('column-cards');
+    const cells = within(row).getAllByRole('button');
+    expect(cells.map((cell) => cell.textContent)).toEqual(['Card', 'Corner']);
+    expect(cells[0]!.children).toHaveLength(1);
+    expect(declaredStyle(cells[0]!, 'min-height')).toBe(`${layout.touch}px`);
+    expect(declaredStyle(cells[0]!, 'aspect-ratio')).toBe('');
   });
 
   it('a match that records no corners leaves Card the whole row', async () => {

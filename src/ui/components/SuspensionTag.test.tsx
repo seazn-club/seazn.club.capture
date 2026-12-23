@@ -54,4 +54,20 @@ describe('SuspensionTag', () => {
     expect(declaredStyle(name, 'flex-shrink')).toBe('1');
     expect(declaredStyle(screen.getByText('1:55'), 'flex-shrink')).toBe('0');
   });
+
+  // An organiser's class is drawn by its key, which can be any length.
+  it('a long class gives way, never the shirt number or the time', () => {
+    draw({ mark: 'word', word: 'obstruction_repeated' });
+    const word = screen.getByText('obstruction_repeated');
+    expect(linesAllowed(word)).toBe(1);
+    const shrinks = [word, screen.getByText('#7'), screen.getByText('1:55')].map((part) =>
+      declaredStyle(part, 'flex-shrink'),
+    );
+    expect(shrinks).toEqual(['1', '0', '0']);
+  });
+
+  it('beside a class’s word a name with no number still gives way', () => {
+    draw({ mark: 'word', label: 'Okafor' });
+    expect(declaredStyle(screen.getByText('Okafor'), 'flex-shrink')).toBe('1');
+  });
 });

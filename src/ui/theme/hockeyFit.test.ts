@@ -205,6 +205,14 @@ describe('the suspension marks', () => {
     expect(teamText(320) - beside('10:00', '+9')).toBeGreaterThanOrEqual(markWidth('Okaf…'));
   });
 
+  // An organiser's class is its key, whatever its length: the key is cut, and the number, the time and the count are not.
+  it('a class’s long key leaves the number, ten minutes and “+9” whole at 320, and keeps its own first letters', () => {
+    const fixed = markWidth('#99') + markWidth('10:00') + markWidth('+9');
+    const left = teamText(320) - fixed - 2 * space.xs - space.sm;
+    expect(markWidth('obstruction_repeated')).toBeGreaterThan(left);
+    expect(left).toBeGreaterThanOrEqual(markWidth('obs…'));
+  });
+
   // Two lines are kept for the marks, and football's note line and its gap are not there: the column is no taller.
   it.each(['full', 'compact'] as const)(
     '%s: with two marks and “+1” the column is never taller than football’s, both buttons 48 dp, in play and in the shoot-out',
@@ -222,6 +230,10 @@ describe('the suspension marks', () => {
       // The shortest window football's fit names, 560 dp, has 354 of board.
       if (tier === 'compact')
         expect(clockBarHeight(tier) + play + attempts).toBeLessThanOrEqual(560 - 206);
+      // Where no class has a colour Card is still a cell beside Corner (`PeriodPadScreen`): as a row of its own under it the
+      // column would not hold on that window.
+      if (tier === 'compact')
+        expect(clockBarHeight(tier) + play + gap + layout.touch).toBeGreaterThan(560 - 206);
       // The full tier starts where football's does.
       if (tier === 'full') expect(clockBarHeight(tier) + play).toBeLessThan(BOARD_FULL_HEIGHT);
     },

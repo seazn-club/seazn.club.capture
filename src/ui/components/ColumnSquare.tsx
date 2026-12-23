@@ -78,11 +78,11 @@ const CardSwatch = memo(function CardSwatch({
   return <View testID="card-swatch" style={style} />;
 });
 
-type WordedMark = 'sub' | 'card' | 'corner';
+type WordedMark = 'sub' | 'card' | 'corner' | 'word';
 const hasWord = (mark: TeamAction['mark']): mark is WordedMark =>
-  mark === 'sub' || mark === 'card' || mark === 'corner';
+  mark === 'sub' || mark === 'card' || mark === 'corner' || mark === 'word';
 
-/** A mark's drawing over its word, the word sized from the square. */
+/** A mark's drawing over its word, or the word alone, sized from the square. */
 const WordMark = memo(function WordMark({
   mark,
   label,
@@ -215,10 +215,11 @@ const styles = StyleSheet.create({
 const advisoryCard = [styles.card, styles.advisory];
 const cautionCard = [styles.card, styles.caution];
 const dismissalCard = [styles.card, styles.dismissal];
-const GLYPH: Readonly<Record<WordedMark, ReactElement>> = {
+const GLYPH: Readonly<Record<WordedMark, ReactElement | null>> = {
   sub: <SubGlyph />,
   card: <CardsGlyph />,
   corner: <CornerGlyph />,
+  word: null,
 };
 
 /** Module-level so render allocates no function. */
@@ -228,6 +229,7 @@ const pressable =
     pressed ? [rest, styles.pressed] : rest;
 
 /** Yellow, Red and Sub are squares; Card and Corner, two to a row or one, are as tall as a touch target alone. */
+const WIDE: ReadonlySet<TeamAction['mark']> = new Set(['card', 'corner', 'word']);
 const CELL = {
   square: {
     on: pressable(styles.cell, styles.square),
@@ -236,4 +238,4 @@ const CELL = {
   wide: { on: pressable(styles.cell), off: [styles.cell, styles.smallDim] },
 } as const;
 const cellStyle = (mark: TeamAction['mark'], off: boolean) =>
-  CELL[mark === 'card' || mark === 'corner' ? 'wide' : 'square'][off ? 'off' : 'on'];
+  CELL[WIDE.has(mark) ? 'wide' : 'square'][off ? 'off' : 'on'];

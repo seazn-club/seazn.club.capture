@@ -18,8 +18,9 @@ type SuspensionTagProps = {
 
 /**
  * A running suspension on its team's column (S2-8 design §6.2): the card, whose it is and the time left, on one line of
- * the marks' height. A name too long for the line is cut; the time never is. A drawing, not a button. A kit part with no
- * sport named: the caller judges what is over and ticks.
+ * the marks' height. A name, or an organiser's class drawn by its key, is cut where it is too long for the line; a shirt
+ * number and the time never are. A drawing, not a button. A kit part with no sport named: the caller judges what is over
+ * and ticks.
  */
 export const SuspensionTag = memo(function SuspensionTag({
   mark,
@@ -38,7 +39,12 @@ export const SuspensionTag = memo(function SuspensionTag({
         <View testID="suspension-card" style={CARD[mark]} />
       )}
       {label === '' ? null : (
-        <Text aria-hidden variant="periodScore" numberOfLines={1} style={styles.label}>
+        <Text
+          aria-hidden
+          variant="periodScore"
+          numberOfLines={1}
+          style={SHIRT.test(label) ? styles.shirt : styles.label}
+        >
           {label}
         </Text>
       )}
@@ -50,6 +56,9 @@ export const SuspensionTag = memo(function SuspensionTag({
     </View>
   );
 });
+
+/** A shirt number as the marks write it ("#10"): short, and all that says whose the mark is. */
+const SHIRT = /^#\d+$/;
 
 const styles = StyleSheet.create({
   tag: { flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.xs },
@@ -65,8 +74,9 @@ const styles = StyleSheet.create({
   advisory: { backgroundColor: colour.cardAdvisory },
   caution: { backgroundColor: colour.cardCaution },
   dismissal: { backgroundColor: colour.cardDismissal },
-  word: { flexShrink: 0, color: colour.ink2 },
-  label: { flexShrink: 1, color: colour.ink2 },
+  word: { flexShrink: 1, minWidth: 0, color: colour.ink2 },
+  label: { flexShrink: 1, minWidth: 0, color: colour.ink2 },
+  shirt: { flexShrink: 0, color: colour.ink2 },
   left: { flexShrink: 0, color: colour.ink },
 });
 

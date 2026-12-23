@@ -29,7 +29,7 @@ import { type TypeRole, typeScale } from '@/ui/theme/type';
  * goes back to the caller; the primary one is the lime Goal square, which carries the column's score; a disabled one may
  * say why, on the line under the squares. `said` is what a screen reader hears when it is more than the word ("Goal, Home
  * FC, 2"); `mark` is what a small square draws (a card's swatch alone, or over its word Sub's two arrows, three cards for
- * any card, or the corner's flag) and puts the button in the row under the Goal square.
+ * any card, or the corner's flag; `word` its word alone) and puts the button in the row under the Goal square.
  */
 export type TeamAction = {
   readonly id: string;
@@ -38,7 +38,7 @@ export type TeamAction = {
   readonly primary: boolean;
   readonly enabled: boolean;
   readonly note: string | null;
-  readonly mark: 'caution' | 'dismissal' | 'sub' | 'card' | 'corner' | null;
+  readonly mark: 'caution' | 'dismissal' | 'sub' | 'card' | 'corner' | 'word' | null;
 };
 
 /** What a team's column draws: nothing here is decided, only drawn (S2-5 design §6.2). */

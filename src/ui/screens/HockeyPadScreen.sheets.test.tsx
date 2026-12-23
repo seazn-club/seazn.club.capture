@@ -4,7 +4,15 @@ import { HOLD_MS } from '@/hooks/useHold';
 import en from '@/i18n/en.json';
 import { typeScale } from '@/ui/theme/type';
 import { screenIsHeld, type HoldLog } from '../../../test/heldScreen';
-import { HOCKEY_SO, attempt, clock, goal, start } from '../../../test/hockeyLedger';
+import {
+  HOCKEY_SO,
+  abandon,
+  attempt,
+  clock,
+  goal,
+  settle,
+  start,
+} from '../../../test/hockeyLedger';
 import { BREAK, PUSH_BACK, TO_SHOOTOUT } from '../../../test/hockeyPadFixtures';
 import {
   AWAY,
@@ -206,6 +214,26 @@ describe('the states', () => {
     const buttons = within(board()).getAllByRole('button');
     expect(buttons).toHaveLength(6);
     for (const button of buttons) expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(screenIsHeld(holds)).toBe(false);
+  });
+
+  // The engine's phase stays `abandoned` after a settle, so a card that asked only that would say cancelled.
+  it('a match abandoned and then settled names who won, never a cancelled match', async () => {
+    await open(seedOf([...PUSH_BACK, abandon('weather'), settle('H', 'organiser')]));
+    const said = screen.getByTestId('pad-card').textContent;
+    expect(said).toContain("Riverside HC won · organiser's decision");
+    expect(said).not.toContain(say('scoring.card.cancelled.body'));
+  });
+
+  it('a link the organiser withdrew under a tap: its card in the board’s place, and the screen may sleep', async () => {
+    const app = await open(LIVE);
+    app.scoring.revoke();
+    await press(app, 'Penalty corner, Riverside HC');
+    await flush(2_000);
+    expect(screen.getByTestId('pad-card').textContent).toContain(
+      say('scoring.card.linkInvalid.title'),
+    );
+    expect(screen.queryByTestId('period-board')).toBeNull();
     expect(screenIsHeld(holds)).toBe(false);
   });
 

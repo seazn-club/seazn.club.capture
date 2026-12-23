@@ -25,7 +25,8 @@ export type LinkInbox = {
 };
 
 /**
- * The rules (`linkInbox.ts`, a reducer) over `expo-linking`: one slot for the URLs the phone is asked to open, over `expo-linking`: the one the activity was opened with, then
+ * The rules (`linkInbox.ts`, a reducer) over `expo-linking`: one slot for the URLs the phone is asked to open: the one
+ * the activity was opened with, then
  * each `url` event. A URL may carry a code's token in its fragment: it is held in memory only, never logged or stored.
  *
  * - **Nobody listening yet** (the root's gate has not settled): the last URL waits for the listener and is given to it

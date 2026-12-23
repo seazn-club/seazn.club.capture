@@ -70,7 +70,8 @@ export type ClockTap = {
  * The anchor of `phase`'s clock: the latest standing clock event (`facts.clockType`) stamped in it, after the last
  * standing period marker (`facts.periodType`: a marker stops the clock, §7.6, so a new period starts from its own Start).
  * A clock event with no stamp re-anchors the one before it, projected to its own arrival, with its own flag (ruling X-8;
- * with none before it, it says nothing). Null: no clock event in this period yet, so the clock reads 0, stopped, and stamps nothing.
+ * with none before it, it says nothing). Null: no clock event in this period yet, so the clock reads 0, stopped, and
+ * stamps nothing.
  *
  * The projection reads both times on one clock: an unstamped clock event on another clock than the anchor before it (a
  * console's after this phone's stand-in, or the reverse) is off by the offset. The pad stamps every clock tap, so only a

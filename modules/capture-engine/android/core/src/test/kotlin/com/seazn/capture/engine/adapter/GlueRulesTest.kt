@@ -60,6 +60,19 @@ class GlueRulesTest {
     assertTrue(sources().any { it.path.endsWith("net/HostLookup.kt") && "InetAddress" in it.readText() }, "HostLookup holds the glue's lookup")
   }
 
+  /** N78, N79: a link is taken off an activity Android brought back, before React Native or expo-linking reads it. */
+  @Test
+  fun `N79 a brought back activity's spent link is dropped at pre-create, from saved state or Recents`() {
+    val file = sources().single { it.name == "SpentLinkPackage.kt" }
+    val text = file.readText()
+    // Expo's autolinking takes a file named *Package.kt that imports this interface, and nothing else registers it.
+    assertTrue("import expo.modules.core.interfaces.Package\n" in text, "autolinking finds it")
+    assertTrue("registerActivityLifecycleCallbacks(SpentLinks)" in text, "registered with the application")
+    val rule = text.substringAfter("override fun onActivityPreCreated(").substringBefore("override fun ")
+    assertTrue("if (savedInstanceState != null || fromRecents) intent.data = null" in rule, "both ways back")
+    assertTrue("Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY" in rule, "Recents is Android's own mark")
+  }
+
   @Test
   fun `the glue never attaches StreamPack's lifecycle observer, logs to the console, or names a service`() {
     for (file in sources()) {

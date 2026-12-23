@@ -5,7 +5,12 @@ import type { Mode } from '@/domain/mode/Mode';
  * `raw` carries a credential and is `''` for a link the app could not read, which Home shows as the foreign panel a bad
  * scan gets. `mode` is the tile a scan would have been tapped from.
  */
-export type PendingLink = { readonly mode: Mode; readonly raw: string };
+export type PendingLink = {
+  readonly mode: Mode;
+  readonly raw: string;
+  /** Asked as Home takes it; false when the link is no longer this root's to act on (a relaunch gave it to the next). */
+  readonly claim?: () => boolean;
+};
 
 /** A link nobody took in this long is stale: the operator has moved on, and an old link never acts by itself. */
 export const LINK_TTL_MS = 10_000;
@@ -46,7 +51,8 @@ export function createPendingLink(now: () => number = () => Date.now()): Pending
     take: () => {
       const held = slot;
       slot = null;
-      return held !== null && now() - held.at <= LINK_TTL_MS ? held.link : null;
+      if (held === null || now() - held.at > LINK_TTL_MS) return null;
+      return held.link.claim?.() === false ? null : held.link;
     },
     claimsReturn: () => {
       const at = claimedAt;

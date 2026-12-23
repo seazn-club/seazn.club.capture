@@ -22,6 +22,12 @@ export interface BackPort {
 }
 
 /**
+ * One link. `claim` is asked by whoever is about to act on it, and is true once: a link whose root is being replaced goes
+ * to the next one unless it was claimed, so one tap is acted on once. A listener that acts on none need not ask.
+ */
+export type IncomingLinkListener = (url: string, claim: () => boolean) => void;
+
+/**
  * The links the phone opens this app with (Open in app, spec 2026-11-25 §6). `subscribe` delivers the one that came
  * before anybody listened (the one the app was started with, or the last tapped since) once, then each later one; the
  * same URL twice within 2 s is one, and a root that Android only relaunched is not given the launch URL again. A URL may
@@ -31,7 +37,7 @@ export interface BackPort {
  * has gone, which the root layout calls as it unmounts, so the next root knows whether it replaced this one.
  */
 export interface IncomingLinkPort {
-  subscribe(listener: (url: string) => void): () => void;
+  subscribe(listener: IncomingLinkListener): () => void;
   end(): void;
 }
 

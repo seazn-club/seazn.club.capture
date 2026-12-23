@@ -22,7 +22,7 @@ export function usePendingLink(
       if (scanFlight.active() || !isReady(modeStore)) return;
       const link = pendingLink.take();
       if (link === null) return;
-      if (!scanFlight.begin()) return void pendingLink.put(link);
+      if (!scanFlight.begin()) return void pendingLink.put({ mode: link.mode, raw: link.raw });
       setPanel(null);
       setStatusKey(null);
       endedNotice.clear();

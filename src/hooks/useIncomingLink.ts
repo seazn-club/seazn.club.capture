@@ -10,7 +10,9 @@ import { usePorts } from '@/hooks/usePorts';
  *
  * - A broadcast held (Arming or live): the link is recorded as `held` and ignored. It never navigates, never parks.
  * - Anything else: the app goes Home and parks the link's text for Home's own scan handling (`usePendingLink`), which
- *   is where a scan lands. `raw` is `''` for a link it could not read, which Home shows as the foreign panel.
+ *   is where a scan lands. It is recorded as Home takes it, not before: Android may replace this root in between, and
+ *   the next one then has the link (`IncomingLinkListener`), so one tap is one line. `raw` is `''` for a link it could
+ *   not read, which Home shows as the foreign panel.
  *
  * Nothing here pairs, goes live or scores. The record gets `link-opened {mode, state}` and never the URL, the fragment
  * or the token (spec §6; AGENTS §1).
@@ -27,17 +29,21 @@ export function useIncomingLink(): void {
   );
   useEffect(
     () =>
-      incomingLink.subscribe((url) => {
+      incomingLink.subscribe((url, claim) => {
         const link = unwrapLink(url, hosts);
         const mode = link.mode ?? link.named;
         const record = (state: 'handled' | 'held' | 'foreign') =>
           logger.info('link-opened', mode === null ? { state } : { mode, state });
-        if (selectBroadcastHeld(engine.getSnapshot())) return record('held');
+        if (selectBroadcastHeld(engine.getSnapshot())) return void (claim() && record('held'));
+        const taken = (): boolean => {
+          if (!claim()) return false;
+          record(link.mode === null ? 'foreign' : 'handled');
+          return true;
+        };
         const parked: PendingLink =
           link.mode === null
-            ? { mode: link.named ?? 'stream', raw: '' }
-            : { mode: link.mode, raw: link.raw };
-        record(link.mode === null ? 'foreign' : 'handled');
+            ? { mode: link.named ?? 'stream', raw: '', claim: taken }
+            : { mode: link.mode, raw: link.raw, claim: taken };
         // Home first: a mounted Home takes the link the moment it is parked.
         navigation.go('home');
         pendingLink.put(parked);

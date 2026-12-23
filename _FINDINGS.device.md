@@ -2772,15 +2772,19 @@ is a race, so it crashed on some relaunches and not on others.
 **Fix:** a root moves with its own router, from `useRouter()`, and never with the exported one.
 
 **What else two roots shared:** the links. An old root could hear or take the new one's, and a link already opened could
-open again. Only the last root to begin hears a link now, and each root parks its own.
+open again. Only the last root to begin hears a link now, and each root parks its own. A link the old root heard goes to
+the new one only if the old one's Home had not taken it, so one tap is acted on once (`claim`, `IncomingLinkPort`).
 
-**Left open:** after Back, opening the app from Recents hands it the link it was first opened with, and it opens again.
-Android marks that launch (`FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`) but `expo-linking` does not pass the mark on.
+**Recents after Back:** the activity is opened on the link it was first opened with, and the link opened again. Android
+marks that launch (`FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`), and the native part of N79 now takes the link off it.
+
+**Owed on a phone:** ten font size changes in a row, and a link opened from Recents after Back.
 
 ### N79 — A link that restarted a killed app was lost, and the last match came up instead
 
-**Status:** fixed (2026-12-23), to be confirmed on the phone. One neighbour is open (below).
-**Where:** `src/services/incomingLink.ts`, `src/hooks/useLanded.ts`; `test/rootRelaunch.test.tsx` ("a link that restarts
+**Status:** fixed with its neighbour below (2026-12-23), to be confirmed on the phone.
+**Where:** `src/domain/mode/linkInbox.ts`, `src/services/incomingLink.ts`, `src/hooks/useLanded.ts`,
+`SpentLinkPackage.kt` in `modules/capture-engine`; `test/rootRelaunch.test.tsx` ("a link that restarts
 an app Android had killed").
 
 **Seen:** build `b00c54c4`, 2026-12-23. The process was killed in the background with its task still in Recents, then an
@@ -2793,14 +2797,29 @@ null. Its `url` event for `onNewIntent` is dropped when there is no context yet 
 JavaScript has not listened yet. Which of the two comes first is a race, so some tries worked.
 
 **Fix:** `expo-linking`'s native side notes the URL of every intent as it comes (`LinkingReactActivityLifecycleListener`),
-and `getLinkingURL()` reads the last. The first root of a process takes that one. No native code of ours. A link is also
+and `getLinkingURL()` reads the last. The first root of a process takes that one. A link is also
 heard only once the router shows where the reopen gate sent the app (`useLanded`): before that the Home about to go took
 it, and its answer ("Link not valid", "Unpair & open") went with that Home.
 
-**Left open:** an activity first opened BY a link keeps that link as its intent. Kill the app, then open it from the
-launcher or from Recents, and Android creates the activity on the old link again: it reads as a new one and opens, over
-whatever match came after it. This was so before the fix. JavaScript cannot tell it from a new tap on the same link; the
-activity's saved state can (`onActivityPreCreated` in a lifecycle listener of `modules/capture-engine`).
+**The neighbour:** an activity first opened BY a link keeps that link as its intent. Kill the app, then open it from the
+launcher or from Recents, and Android creates the activity on the old link again: it read as a new one and opened, over
+whatever match came after it. JavaScript cannot tell it from a new tap on the same link. `SpentLinkPackage.kt` can: at
+`onActivityPreCreated`, with a saved state (or the Recents mark of N78), it takes the link off the activity's intent
+before React Native or `expo-linking` reads it, so `getInitialURL` answers null and the current match reopens. Expo's own
+listeners cannot, since `MainActivity` hands `super.onCreate` null. A new link that wakes the activity comes through
+`onNewIntent` on an intent of its own and still opens.
+
+**A second one:** with the activity destroyed and the process alive, `getInitialURL` answered the first link after a new
+one was tapped, and took its place. A launch URL never replaces or follows a link that came by event now, whichever is
+heard first; that part is JavaScript's and holds without the native one.
+
+**Limits:** a link that starts the app and is not opened before Android kills it is not opened when the app comes back. A
+link the old root's Home took just before a relaunch is acted on there: its match is saved and comes up, or waits on
+Home's Continue card, but a refusal ("Link not valid") goes with the old Home.
+
+**Owed on a phone**, on a fresh prebuild: first open by link A and scan match B, then (1) `am kill` and the launcher: B
+comes up; (2) `am kill` and link C: C opens; (3) "Don't keep activities", the launcher: B; (4) the same, link C: C; (5)
+Back from Home, then Recents: no link opens; (6) the app closed and link A tapped: A opens.
 
 ### N80 — A relaunch with unsent taps could lose one the pad had shown, and send another twice
 

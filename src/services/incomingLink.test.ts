@@ -177,15 +177,20 @@ describe('createIncomingLink for a second root', () => {
   let nowMs = 1_000;
   let inbox = createLinkInbox(() => nowMs);
   const root = () => createIncomingLink(inbox);
-  /** A root that listens; `off` is its shell going (a crash), `end` the root itself, as its activity closes. */
-  const listen = (port = root()) => {
+  /** A root that listens, and acts on what it hears unless told not to; `off` is its shell going (a crash), `end` the root itself, as its activity closes. */
+  const listen = (port = root(), acts = true) => {
     const heard: string[] = [];
-    const off = port.subscribe((url) => heard.push(url));
+    const claims: (() => boolean)[] = [];
+    const off = port.subscribe((url, claim) => {
+      heard.push(url);
+      claims.push(claim);
+      if (acts) claim();
+    });
     const end = () => {
       port.end();
       off();
     };
-    return { heard, off, end };
+    return { heard, claims, off, end };
   };
 
   beforeEach(() => {
@@ -342,40 +347,78 @@ describe('createIncomingLink for a second root', () => {
     expect(second.heard).toEqual([URL_B, URL_A]);
   });
 
-  // However long after: Android may destroy an activity it keeps in Recents, and the process lives on.
-  it.each([0, 600_000])('gives it a link tapped %i ms after the first went', async (ms) => {
-    linking.initial.mockResolvedValue(null);
-    listen().end();
-    await flush();
-    nowMs += ms;
-    emit(URL_B);
-    const second = listen();
-    await flush();
-    expect(second.heard).toEqual([URL_B]);
-  });
+  // However long after: Android may destroy an activity it keeps in Recents, and the process lives on. The activity it
+  // creates again has the intent it first had, so the phone may answer the first link once more (I1).
+  it.each([
+    [0, null],
+    [0, URL_A],
+    [600_000, null],
+    [600_000, URL_A],
+  ])(
+    'gives it a link tapped %i ms after the first went, over launch URL %s',
+    async (ms, launch) => {
+      linking.initial.mockResolvedValue(launch);
+      listen().end();
+      await flush();
+      nowMs += ms;
+      emit(URL_B);
+      const port = root();
+      await flush();
+      expect(listen(port).heard).toEqual([URL_B]);
+    },
+  );
+
+  it.each(['listens before the phone answers', 'listens after'])(
+    'never gives it the launch URL after a link tapped as it began: %s',
+    async (when) => {
+      listen().end();
+      await flush();
+      nowMs += 600_000;
+      const port = root();
+      emit(URL_B);
+      if (when === 'listens after') await flush();
+      const second = listen(port);
+      await flush();
+      expect(second.heard).toEqual([URL_B]);
+    },
+  );
 
   // A font size changed while the app was away: the link brings it back, and the relaunch comes with the link.
-  it('gives it a link the first heard a moment before it began', async () => {
+  it('gives it a link the first heard a moment before it began and had not acted on', async () => {
     linking.initial.mockResolvedValue(null);
-    const first = listen();
+    const first = listen(root(), false);
     await flush();
     emit(URL_B);
     nowMs += 1_999;
-    const port = root();
+    const second = listen(root(), false);
     first.end();
-    expect(listen(port).heard).toEqual([URL_B]);
+    expect(first.heard).toEqual([URL_B]);
+    expect(second.heard).toEqual([URL_B]);
+    // It is the new root's now: the old one's Home, slow to come up, may not act on it.
+    expect(first.claims.map((claim) => claim())).toEqual([false]);
+    expect(second.claims.map((claim) => claim())).toEqual([true]);
   });
 
-  it('does not give it a link the first had time to open', async () => {
+  it.each([
+    ['the first has acted on', true, 0],
+    ['the first had time to act on', false, 2_000],
+  ])('does not give it a link %s', async (_name, acts, ms) => {
     linking.initial.mockResolvedValue(null);
-    const first = listen();
+    const first = listen(root(), acts);
     await flush();
     emit(URL_B);
-    nowMs += 2_000;
+    nowMs += ms;
     const port = root();
     first.end();
     await flush();
+    expect(first.heard).toEqual([URL_B]);
     expect(listen(port).heard).toEqual([]);
+  });
+
+  it('lets a link be claimed once', async () => {
+    const first = listen(root(), false);
+    await flush();
+    expect(first.claims.flatMap((claim) => [claim(), claim()])).toEqual([true, false]);
   });
 
   it.each([

@@ -165,9 +165,15 @@ describe('createIncomingLink for a second root', () => {
   let nowMs = 1_000;
   let inbox = createLinkInbox(() => nowMs);
   const root = () => createIncomingLink(inbox);
+  /** A root that listens; `off` is its shell going (a crash), `end` the root itself, as its activity closes. */
   const listen = (port = root()) => {
     const heard: string[] = [];
-    return { heard, off: port.subscribe((url) => heard.push(url)) };
+    const off = port.subscribe((url) => heard.push(url));
+    const end = () => {
+      port.end();
+      off();
+    };
+    return { heard, off, end };
   };
 
   beforeEach(() => {
@@ -179,18 +185,18 @@ describe('createIncomingLink for a second root', () => {
   });
 
   it.each([
-    ['still listening when it begins', false],
+    ['still up when it begins', false],
     ['gone just before it begins', true],
   ])('does not give it the launch URL again, the first root %s', async (_name, goneFirst) => {
     const first = listen();
     await flush();
     nowMs += 600_000;
     if (goneFirst) {
-      first.off();
+      first.end();
       nowMs += 1_999;
     }
     const port = root();
-    if (!goneFirst) first.off();
+    if (!goneFirst) first.end();
     await flush();
     nowMs += 30_000;
     const second = listen(port);
@@ -199,10 +205,36 @@ describe('createIncomingLink for a second root', () => {
     expect(second.heard).toEqual([]);
   });
 
-  it('gives it the same URL when the app had been closed: another tap launched it', async () => {
+  // A root whose crash screen is up listens to nothing, and is still the root Android is about to replace.
+  it('does not give it the launch URL again when the first root had long stopped listening', async () => {
     const first = listen();
     await flush();
     first.off();
+    nowMs += 600_000;
+    const second = listen();
+    first.end();
+    await flush();
+    expect(first.heard).toEqual([URL_A]);
+    expect(second.heard).toEqual([]);
+  });
+
+  it('does not give it to a third root when the second, long up, never listened', async () => {
+    const first = listen();
+    await flush();
+    root();
+    first.end();
+    nowMs += 600_000;
+    const third = listen();
+    await flush();
+    expect(first.heard).toEqual([URL_A]);
+    expect(third.heard).toEqual([]);
+  });
+
+  // The same launch may be a new tap, or Recents after Back; JavaScript cannot tell them apart.
+  it('gives it the same URL when the app had been closed and is launched with it again', async () => {
+    const first = listen();
+    await flush();
+    first.end();
     nowMs += 2_000;
     const second = listen();
     await flush();
@@ -212,7 +244,7 @@ describe('createIncomingLink for a second root', () => {
   it('gives it another URL however soon it comes', async () => {
     const first = listen();
     await flush();
-    first.off();
+    first.end();
     linking.initial.mockResolvedValue(URL_B);
     const second = listen();
     await flush();
@@ -233,7 +265,7 @@ describe('createIncomingLink for a second root', () => {
 
   it('gives it a launch URL the first never took, though the root before that had just closed', async () => {
     linking.initial.mockResolvedValue(null);
-    listen().off();
+    listen().end();
     await flush();
     linking.initial.mockResolvedValue(URL_A);
     root();
@@ -260,9 +292,28 @@ describe('createIncomingLink for a second root', () => {
     root();
     nowMs += 1_000;
     const port = root();
-    first.off();
+    first.end();
     await flush();
     expect(listen(port).heard).toEqual([]);
+  });
+
+  it('gives an old root nothing when it listens only after the new one has begun', async () => {
+    linking.initial.mockResolvedValue(null);
+    const old = root();
+    const port = root();
+    await flush();
+    emit(URL_A);
+    const late = listen(old);
+    const second = listen(port);
+    const later = listen(old);
+    emit(URL_B);
+    later.off();
+    late.off();
+    nowMs += 5_000;
+    emit(URL_A);
+    expect(late.heard).toEqual([]);
+    expect(later.heard).toEqual([]);
+    expect(second.heard).toEqual([URL_A, URL_B, URL_A]);
   });
 
   it('gives a link that comes between the two to the new root alone, once', async () => {
@@ -272,7 +323,7 @@ describe('createIncomingLink for a second root', () => {
     const port = root();
     emit(URL_B);
     const second = listen(port);
-    first.off();
+    first.end();
     nowMs += 5_000;
     emit(URL_A);
     expect(first.heard).toEqual([]);
@@ -281,7 +332,7 @@ describe('createIncomingLink for a second root', () => {
 
   it('gives it a link tapped after the first went and before it began', async () => {
     linking.initial.mockResolvedValue(null);
-    listen().off();
+    listen().end();
     await flush();
     emit(URL_B);
     const second = listen();
@@ -290,8 +341,8 @@ describe('createIncomingLink for a second root', () => {
   });
 
   it('listens to the phone once for the process, however many roots begin', async () => {
-    listen().off();
-    listen().off();
+    listen().end();
+    listen().end();
     await flush();
     expect(linking.handlers.size).toBe(1);
   });

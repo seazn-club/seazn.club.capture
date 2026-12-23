@@ -1,7 +1,6 @@
 import { act, render, screen, type RenderResult } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeSavedCode, type SavedCode } from '@/domain/mode/savedCode';
-import { pendingLink } from '@/hooks/pendingLink';
 import type { Ports } from '@/hooks/usePorts';
 import { createIncomingLink, createLinkInbox, type LinkInbox } from '@/services/incomingLink';
 import { STORE_KEYS } from '@/services/modeStore';
@@ -10,7 +9,7 @@ import {
   type Path,
   type RouterMoves,
 } from '@/services/native/expoRouterNavigation';
-import { ExpoRootDouble, router } from './expoRouterRoot';
+import { ExpoRootDouble, router, screens } from './expoRouterRoot';
 import { createFakePorts, readRecord, TEST_NOW, type FakePorts } from './fakePorts';
 import { dayLink } from './fixtures/dayCode';
 import { savedStreamCode } from './fixtures/savedStream';
@@ -160,8 +159,8 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   linking.launchUrl = null;
   linking.handlers.clear();
+  screens.broken = false;
   inbox = createLinkInbox();
-  pendingLink.clear();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -271,6 +270,27 @@ describe('the root relaunched in one process', () => {
   });
 });
 
+// A2: a broadcast the organiser starts brings the app to Live Stream from wherever it is, so an operator can Stop it.
+describe('a remote Go live after a relaunch', () => {
+  it.each([
+    ['Home', () => ({}), 'home', ['/stream']],
+    ['a match', inMatch, 'at /scoring', ['/scoring', '/stream']],
+    ['Live Stream', inStream, 'at /stream', ['/stream']],
+  ] as const)('reaches Live Stream from %s', async (_name, disk, before, moves) => {
+    const old = startRoot(disk());
+    await flush();
+    const next = await relaunch(old);
+    if (before === 'home') expect(next.text()).toContain('Live Stream');
+    else expect(next.text()).toBe(before);
+    act(() =>
+      next.fakes.engine.forceState({ kind: 'arming', cause: 'organiser', retrying: false }),
+    );
+    await flush();
+    expect(next.text()).toBe('at /stream');
+    expect(next.moves).toEqual(moves);
+  });
+});
+
 describe('a link and the root', () => {
   it('opens its match once, and a relaunch over the same launch does not open it again', async () => {
     linking.launchUrl = SCORE_LINK;
@@ -316,6 +336,71 @@ describe('a link and the root', () => {
     expect(old.links()).toEqual([]);
     expect(next.text()).toBe('at /scoring');
     expect(next.links()).toEqual([{ mode: 'scoring', state: 'handled' }]);
+  });
+
+  // The old root goes one message later than the new one begins, and may be slow about it: both have a Home up here.
+  it('is the new root’s once it has landed, with the old one still up on its own Home', async () => {
+    const old = startRoot();
+    await flush();
+    const next = startRoot(diskOf(old));
+    await flush();
+    tapLink(SCORE_LINK);
+    await flush();
+    expect(old.moves).toEqual([]);
+    expect(old.links()).toEqual([]);
+    expect(next.text()).toBe('at /scoring');
+    expect(next.links()).toEqual([{ mode: 'scoring', state: 'handled' }]);
+    old.unmount();
+    await flush();
+    expect(next.text()).toBe('at /scoring');
+  });
+
+  it('is never the old root’s, whose gate settles only after the new one has landed', async () => {
+    let letGo: () => void = () => undefined;
+    const old = startRoot({}, (fakes) => {
+      const reading = new Promise<void>((resolve) => (letGo = resolve));
+      vi.spyOn(fakes.ports.streamSettings, 'load').mockReturnValue(reading);
+    });
+    await flush();
+    const next = startRoot(diskOf(old));
+    await flush();
+    letGo();
+    await flush();
+    tapLink(SCORE_LINK);
+    await flush();
+    expect(old.links()).toEqual([]);
+    expect(old.moves).toEqual([]);
+    expect(next.text()).toBe('at /scoring');
+    expect(next.links()).toEqual([{ mode: 'scoring', state: 'handled' }]);
+  });
+
+  it('is not opened again by a relaunch over a crash screen that had been up a while', async () => {
+    linking.launchUrl = SCORE_LINK;
+    const old = startRoot();
+    await flush();
+    expect(old.links()).toEqual([{ mode: 'scoring', state: 'handled' }]);
+    screens.broken = true;
+    act(() => old.fakes.ports.navigation.go('home'));
+    screens.broken = false;
+    expect(old.text()).toContain('Something broke');
+    await flush(60_000);
+    const next = await relaunch(old);
+    expect(next.text()).toBe('at /scoring');
+    expect(next.links()).toEqual([]);
+  });
+
+  it('is not opened again by a third root, when the second took long to settle', async () => {
+    linking.launchUrl = SCORE_LINK;
+    const first = startRoot();
+    await flush();
+    const second = startRoot(diskOf(first), (fakes) => {
+      vi.spyOn(fakes.ports.streamSettings, 'load').mockReturnValue(new Promise(() => undefined));
+    });
+    first.unmount();
+    await flush(60_000);
+    const third = await relaunch(second);
+    expect(third.text()).toBe('at /scoring');
+    expect(third.links()).toEqual([]);
   });
 
   it('is ignored, and said so, when it was kept until a held broadcast was on screen', async () => {

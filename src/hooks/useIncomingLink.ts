@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { unwrapLink } from '@/domain/mode/openLink';
 import { selectBroadcastHeld } from '@/hooks/engineSelectors';
-import { pendingLink, type PendingLink } from '@/hooks/pendingLink';
+import type { PendingLink } from '@/hooks/pendingLink';
 import { usePorts } from '@/hooks/usePorts';
 
 /**
@@ -16,14 +16,14 @@ import { usePorts } from '@/hooks/usePorts';
  * or the token (spec §6; AGENTS §1).
  */
 export function useIncomingLink(): void {
-  const { incomingLink, hosts, engine, navigation, logger } = usePorts();
+  const { incomingLink, pendingLink, hosts, engine, navigation, logger } = usePorts();
   // A broadcast that becomes held (a remote Go live) takes the app to Live Stream: a link still parked is dropped.
   useEffect(
     () =>
       engine.subscribe(() => {
         if (selectBroadcastHeld(engine.getSnapshot())) pendingLink.clear();
       }),
-    [engine],
+    [engine, pendingLink],
   );
   useEffect(
     () =>
@@ -42,6 +42,6 @@ export function useIncomingLink(): void {
         navigation.go('home');
         pendingLink.put(parked);
       }),
-    [incomingLink, hosts, engine, navigation, logger],
+    [incomingLink, pendingLink, hosts, engine, navigation, logger],
   );
 }

@@ -2752,3 +2752,27 @@ the keyframes are in place and the buffer was empty at each Stop.
    `SEGMENT_DROPPED_AV_DESYNC` or `INPUT_GOP_OUT_OF_RANGE` is there. This is the first step; it tests hypothesis 1.
 2. A tap that covers every edge and every broadcast, so that B2's loss is placed.
 3. A Cloudflare-side comparison for the lock: a second recording path, or Cloudflare's own ingest stats.
+
+### N78 — A relaunched activity crashed the app: Expo Router's shared router dies with the old root
+
+**Status:** fixed (2026-12-23), to be confirmed on the phone.
+**Where:** `app/_layout.tsx`, `src/hooks/nativePorts.ts`, `src/services/native/expoRouterNavigation.ts`,
+`src/services/incomingLink.ts`; the order is pinned in `test/rootRelaunch.test.tsx`.
+
+**Seen:** build `b00c54c4`, 2026-12-23, started from the launcher with no link. One font size change was fine, the next
+showed "The imperative router is unavailable before the first render has finished."
+
+**Cause:** a font size, display size or language change is in none of the activity's `configChanges`, so Android
+relaunches it. The JavaScript process stays, and the new activity's React root starts before the old one has gone: Expo
+posts the old activity's `onDestroy` and runs the new one's `onCreate` at once (`ReactActivityDelegateWrapper.kt`).
+`expo-router` 58.0.32's exported `router` is one object for the process. The new root binds it, then the old root's
+cleanup unbinds it, for good (`ImperativeRoutingQueueBridge` in `routingQueueContext.js`). Which of the two comes first
+is a race, so it crashed on some relaunches and not on others.
+
+**Fix:** a root moves with its own router, from `useRouter()`, and never with the exported one.
+
+**What else two roots shared:** the links. An old root could hear or take the new one's, and a link already opened could
+open again. Only the last root to begin hears a link now, and each root parks its own.
+
+**Left open:** after Back, opening the app from Recents hands it the link it was first opened with, and it opens again.
+Android marks that launch (`FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`) but `expo-linking` does not pass the mark on.

@@ -1,7 +1,6 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { encodeSavedCode } from '@/domain/mode/savedCode';
-import { pendingLink } from '@/hooks/pendingLink';
 import { useIncomingLink } from '@/hooks/useIncomingLink';
 import { useReopenGate } from '@/hooks/useReopenGate';
 import en from '@/i18n/en.json';
@@ -46,7 +45,6 @@ const linkLines = (home: Home) =>
 
 const DICTIONARY: Readonly<Record<Lang, Record<string, string>>> = { en, es, fr, nl };
 
-beforeEach(() => pendingLink.clear());
 afterEach(() => cleanup());
 
 // Open in app (plan 2026-11-25-open-in-app-phone, Task 4; spec §6, §9): a tapped link is a scan by another route, so
@@ -119,7 +117,7 @@ describe('Home with an Open in app link while a broadcast is held', () => {
     const lines = linkLines(home);
     expect(lines).toHaveLength(1);
     expect(lines[0]?.fields.state).toBe('held');
-    expect(pendingLink.take()).toBeNull();
+    expect(home.ports.pendingLink.take()).toBeNull();
   });
 
   it('ignores a link while Arming, from the first moment the broadcast is held', async () => {
@@ -286,7 +284,7 @@ describe('an Open in app link on a paired phone that is not held', () => {
     act(() => fakes.ports.scanFlight.end());
     await act(async () => undefined);
     expect(screen.queryByRole('button', { name: 'Unpair & open' })).toBeNull();
-    expect(pendingLink.take()).toBeNull();
+    expect(fakes.ports.pendingLink.take()).toBeNull();
   });
 
   it('is dropped when a remote Go live arrives after it parked', async () => {

@@ -8,6 +8,7 @@ import { chooseCodePort } from '@/hooks/codePortWiring';
 import { chooseEngine, protectWatchUrls, routedRecordFor } from '@/hooks/engineWiring';
 import { matchDayPortFor } from '@/hooks/matchDayPortWiring';
 import { matchDayStoreFor } from '@/hooks/matchDayStoreWiring';
+import { createPendingLink } from '@/hooks/pendingLink';
 import { photoPortFor } from '@/hooks/photoPortWiring';
 import { scoringLinkPortFor } from '@/hooks/scoringLinkPortWiring';
 import { scoringPortFor } from '@/hooks/scoringPortWiring';
@@ -148,6 +149,7 @@ export function createNativePorts(options: {
     screen: createNativeScreen({ logger, os: Platform.OS }),
     navigation: createExpoRouterNavigation(options.router),
     incomingLink: createIncomingLink(),
+    pendingLink: createPendingLink(),
     splash: createNativeSplash(),
     surfaces: createNativeSurfaces({ logger }),
     logger,

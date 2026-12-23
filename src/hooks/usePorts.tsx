@@ -2,6 +2,7 @@ import { createContext, useContext, type ReactNode } from 'react';
 import type { CaptureEnginePort } from '@/engine/CaptureEnginePort';
 import type { FakeCaptureEngine } from '@/engine/FakeCaptureEngine';
 import type { NativeCaptureEngine } from '@/engine/nativeCaptureEngine';
+import type { PendingLinkSlot } from '@/hooks/pendingLink';
 import { EngineProvider } from '@/hooks/useCaptureEngine';
 import type { CodeScannerPort } from '@/scanner/CodeScannerPort';
 import type { Environment } from '@/domain/session/Pairing';
@@ -81,6 +82,8 @@ export type Ports = {
   readonly navigation: NavigationPort;
   /** Open in app: the links the phone opens the app with (spec 2026-11-25 §6). */
   readonly incomingLink: IncomingLinkPort;
+  /** The link this root's hook has parked for this root's Home. */
+  readonly pendingLink: PendingLinkSlot;
   readonly splash: SplashPort;
   /** The native views the viewfinder draws (D16). */
   readonly surfaces: Surfaces;

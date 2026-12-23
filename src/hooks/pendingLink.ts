@@ -19,6 +19,9 @@ export const LINK_TTL_MS = 10_000;
  * A link also claims the foreground return it causes: Android fires the `url` event from `onNewIntent`, before
  * `AppState` says `active`, so without the claim the reopen gate would settle that return, see a paired phone and send
  * the app back to Live Stream. `claimsReturn` is asked on each return (as `ScanFlight.appReturned` is) and is true once.
+ *
+ * Each root has its own, in its ports: while Android relaunches the activity two roots are up, each with a Home and a
+ * gate, and in a slot they shared the old Home could take the new root's link, or the old gate its claim.
  */
 export type PendingLinkSlot = {
   put(link: PendingLink): void;
@@ -62,6 +65,3 @@ export function createPendingLink(now: () => number = () => Date.now()): Pending
     },
   };
 }
-
-/** The app's one slot: the root hook puts, Home takes. A module value, since both are hooks with no shared parent state. */
-export const pendingLink: PendingLinkSlot = createPendingLink();

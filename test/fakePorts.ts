@@ -2,6 +2,7 @@ import type { EngineIntent } from '@/engine/CaptureEnginePort';
 import { createFakeCaptureEngine, type FakeCaptureEngine } from '@/engine/FakeCaptureEngine';
 import type { UploadCredential } from '@/domain/credentials/uploadCredential';
 import type { Gravity, Target } from '@/domain/orientation/orientation';
+import { createPendingLink } from '@/hooks/pendingLink';
 import type { Ports } from '@/hooks/usePorts';
 import { createFakeCodeScanner, type FakeCodeScanner } from '@/scanner/fakeCodeScanner';
 import type {
@@ -209,6 +210,7 @@ export function createFakePorts(overrides: FakePortsOverrides = {}): FakePorts {
     nativeEngine: null,
     modeStore: createModeStore(kv),
     matchDayStore: createMatchDayStore({ kv, files: dayFiles, logger }),
+    pendingLink: createPendingLink(),
     scanFlight: createScanFlight(),
     probeFlight: createProbeFlight(),
     endedNotice: createEndedNotice(),

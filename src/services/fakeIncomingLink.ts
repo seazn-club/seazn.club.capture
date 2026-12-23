@@ -17,6 +17,7 @@ export function createFakeIncomingLink(): FakeIncomingLink {
         listeners.delete(listener);
       };
     },
+    end: () => undefined,
     deliver: (url) => {
       for (const listener of [...listeners]) listener(url);
     },

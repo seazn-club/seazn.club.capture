@@ -29,8 +29,12 @@ export function usePathname(): string {
 /** SDK 58 seeds the whole navigation state before the first render, so the root's always has a key. */
 export const useRootNavigationState = () => ({ key: 'root' });
 
+/** Set, every screen of every root throws as it is next drawn: a crash inside the shell. A test resets it. */
+export const screens = { broken: false };
+
 export function Stack() {
   const path = usePathname();
+  if (screens.broken) throw new Error('the screen broke');
   return path === '/' ? <HomeScreen /> : <Text variant="body">{`at ${path}`}</Text>;
 }
 

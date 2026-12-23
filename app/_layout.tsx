@@ -27,6 +27,8 @@ export default function RootLayout() {
   const router = useRouter();
   // P10: Send record's switch reaches the ports here; off, no upload credential is stored.
   const [ports] = useState(() => createNativePorts({ recordSend: FEATURES.recordSend, router }));
+  // The next root must know whether it replaces this one, whatever this one is showing: a crash screen is still up.
+  useEffect(() => () => ports.incomingLink.end(), [ports]);
   const fonts = useAppFonts();
   if (fonts === 'loading') return null;
   // A crash lifts the splash (R15), is recorded, and offers Try again (M4); only a developer build shows what broke.

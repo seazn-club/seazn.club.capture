@@ -48,6 +48,7 @@ export const ICE_HOCKEY: PeriodSport = {
   ],
   // Five minutes for the team, and the player never comes back (the engine's `suspensions.js`: "player off for good").
   dismissing: ['match'],
+  penalisesSentOff: true,
   // No class has a colour, as on the web.
   markOf: () => 'word',
   shortWordOf: (suspensionClass) => SHORT_WORDS.get(suspensionClass) ?? null,

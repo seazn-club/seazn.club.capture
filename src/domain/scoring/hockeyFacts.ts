@@ -22,6 +22,7 @@ export const HOCKEY: PeriodSport = {
   ladder: ['green', 'yellow', 'red'],
   // Only a red card sends a player off, and the engine's config says so.
   dismissing: [],
+  penalisesSentOff: false,
   markOf,
   // Its cards have colours, so no class has a short word.
   shortWordOf: () => null,

@@ -343,6 +343,11 @@ describe('every path the navigation moves to has its route file, and each Settin
       'src/ui/screens/HockeyPadScreen.tsx',
       'src/ui/screens/PeriodPadScreen.tsx',
       'src/ui/screens/PeriodPadSheets.tsx',
+      // What picks between a hockey's pad and the shared states, both sports' (Task 10): no pad.
+      'src/ui/screens/PeriodMatchScreen.tsx',
+      // Ice hockey (plan S2-8 Task 10): its route row, and its facts on the same shared pad.
+      'src/ui/screens/IceHockeyMatchScreen.tsx',
+      'src/ui/screens/IceHockeyPadScreen.tsx',
     ]);
   });
 

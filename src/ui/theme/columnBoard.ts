@@ -41,6 +41,12 @@ export const TAG_HEIGHT = typeScale.mark.lineHeight;
 export const PERIOD_HEIGHT = typeScale.diagSection.lineHeight;
 
 /**
+ * The most the phone's font scale grows the texts on that line: not at all, since its room is fixed and larger letters lost
+ * their bottom third (the phone round's F8). A cap of the line's, not of their roles, which grow elsewhere.
+ */
+export const PERIOD_FONT_SCALE = 1;
+
+/**
  * The clock's face, a rounded panel on `surface` (owner ruling 146, the mockup): the time and the period's line under it
  * (a touch target at least), with the tier's gap of padding above and below and the 2 dp lime hairline under it (rulings 147 and 152).
  */

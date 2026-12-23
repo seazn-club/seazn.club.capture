@@ -287,6 +287,20 @@ describe('ice hockey’s facts', () => {
 
 // A game misconduct is `permanent` in the engine's config; a match penalty is five minutes there, its player "off for good"
 // in the engine's own comment alone, so the pad's facts say it (`ICE_HOCKEY.dismissing`).
+it('takes a major and a game misconduct to one player in either order, and logs both (ruling R33)', () => {
+  for (const keys of [
+    ['major', 'game_misconduct'],
+    ['game_misconduct', 'major'],
+  ]) {
+    const both = [
+      start(),
+      ...keys.map((key) => penalty('H', key, { person: 'H-p9', at: at('P1', 60) })),
+    ];
+    expect(refusalAfter(both), keys.join()).toBeNull();
+    expect(stateAfter(both).cardLog.map(({ classKey }) => classKey)).toEqual(keys);
+  }
+});
+
 it('the engine names who was sent off in its card log only, and still takes their goal, assist and penalty', () => {
   const { classes } = cfgOf(IIHF).suspensions!;
   expect(Object.keys(classes).filter((key) => classes[key]!.permanent)).toEqual([

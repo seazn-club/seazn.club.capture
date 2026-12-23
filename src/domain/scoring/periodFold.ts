@@ -288,26 +288,45 @@ function teamOf(
   side: PadSide,
 ): PeriodTeam {
   const { entrantId, name } = match.seats[side];
-  const greens = field(detail, 'escalate');
-  const { sheet, players } = match.teams[side];
+  const { sheet, players: listed } = match.teams[side];
   const off = sentOffIn(sport, match.engine.cfg, state);
+  const players = listed.filter(({ personId }) => !off.has(personId));
   return {
     entrantId,
     name,
     sheet,
-    players: players.filter(({ personId }) => !off.has(personId)),
-    suspensions: state.suspensions
-      .filter((running) => seatOf(running.side) === side)
-      .map((running) => ({
-        class: running.classKey,
-        person: playerIn(match.people, side, running.person),
-        expiresAt: running.expiresAt ?? null,
-        permanent: running.permanent,
-      })),
-    escalated: (Array.isArray(greens) ? greens : []).filter(
-      (id: unknown): id is string => playerIn(match.people, side, id) !== null,
-    ),
+    players,
+    penalised: sport.penalisesSentOff ? listed : players,
+    suspensions: runningOf(match, state, side),
+    escalated: escalatedOf(match, detail, side),
   };
+}
+
+/** A team's running suspensions, in the engine's order. */
+const runningOf = (
+  { people }: PeriodMatch,
+  { suspensions }: PeriodState,
+  side: PadSide,
+): PeriodTeam['suspensions'] =>
+  suspensions
+    .filter((running) => seatOf(running.side) === side)
+    .map((running) => ({
+      class: running.classKey,
+      person: playerIn(people, side, running.person),
+      expiresAt: running.expiresAt ?? null,
+      permanent: running.permanent,
+    }));
+
+/** Who of a team the engine says has a green card already (ruling 293). */
+function escalatedOf(
+  { people }: PeriodMatch,
+  detail: unknown,
+  side: PadSide,
+): PeriodTeam['escalated'] {
+  const greens = field(detail, 'escalate');
+  return (Array.isArray(greens) ? greens : []).filter(
+    (id: unknown): id is string => playerIn(people, side, id) !== null,
+  );
 }
 
 /**

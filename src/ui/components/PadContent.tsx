@@ -296,14 +296,20 @@ function CardInstead({
   );
 }
 
+/** What the Start screen shows: the match's start, its details, and the side picked to serve first. */
+type StartShown = {
+  readonly start: PadStart<MessageKey>;
+  readonly details: PadMatchDetails<MessageKey>;
+  readonly toss: PadSide | null;
+};
+
 /**
- * The Start screen (owner, 2026-11-01, option A), in the halves' place until the match starts: the match card, who
- * serves first, then Start match, a tap and no hold (it is not destructive: Undo takes it back). What is above Start match
- * scrolls when it is taller than the room, and Start match stays on screen under it (ruling R30). Start match is disabled, and says so, until a side is picked; a sport with no serve to pick
- * (`needsToss` false) has no question and no picker, and Start match is ready (plan S2-3 Task 2). Such a sport whose sides
- * carry plates shows the names with their plates as read-only rows (`StartSides`). A refusal on the pad's line (the
- * serve pick the disk refused twice: S2-4 Batch 2 re-review N1) is said under Start match, since the pad's own line is
- * not drawn before the start; a note is not news there.
+ * The Start screen (owner, 2026-11-01, option A), in the halves' place until the match starts: the match card and who
+ * serves first (`StartDetails`), then Start match, a tap and no hold (it is not destructive: Undo takes it back). What is
+ * above Start match scrolls when it is taller than the room, and Start match stays on screen under it (ruling R30). It is
+ * disabled, and says so, until a side is picked; a sport with no serve to pick (`needsToss` false) has it ready (plan
+ * S2-3 Task 2). A refusal on the pad's line (the serve pick the disk refused twice: S2-4 Batch 2 re-review N1) is said
+ * under Start match, since the pad's own line is not drawn before the start; a note is not news there.
  */
 const StartPanel = memo(function StartPanel({
   start,
@@ -311,35 +317,11 @@ const StartPanel = memo(function StartPanel({
   toss,
   line,
   actions,
-}: {
-  readonly start: PadStart<MessageKey>;
-  readonly details: PadMatchDetails<MessageKey>;
-  readonly toss: PadSide | null;
-  readonly line: PadLineWords;
-  readonly actions: PadContentActions;
-}) {
+}: StartShown & { readonly line: PadLineWords; readonly actions: PadContentActions }) {
   const { t } = useT();
-  const words = usePadText();
-  const options = useMemo(() => tossOptionsOf(start.sides), [start.sides]);
   return (
     <View testID="start-screen" style={styles.body}>
-      <ScrollView
-        testID="start-scroll"
-        style={styles.body}
-        contentContainerStyle={styles.startDetails}
-      >
-        <DetailsCard details={details} />
-        {start.needsToss ? (
-          <TossPicker
-            ask={words(start.ask)}
-            options={options}
-            picked={toss}
-            onPick={actions.pickServer}
-          />
-        ) : (
-          <StartSides sides={start.sides} />
-        )}
-      </ScrollView>
+      <StartDetails start={start} details={details} toss={toss} onPick={actions.pickServer} />
       <View style={styles.startPinned}>
         <Button
           label={t('scoring.start.confirm')}
@@ -349,6 +331,34 @@ const StartPanel = memo(function StartPanel({
         {line?.kind === 'refusal' ? <RefusalBanner text={t(line.key)} /> : null}
       </View>
     </View>
+  );
+});
+
+/**
+ * What is above Start match, in a scroll of its own: the match card, then who serves first, or, with no serve to pick, the
+ * sides with their plates as read-only rows (`StartSides`), where the sport has plates.
+ */
+const StartDetails = memo(function StartDetails({
+  start,
+  details,
+  toss,
+  onPick,
+}: StartShown & { readonly onPick: PadContentActions['pickServer'] }) {
+  const words = usePadText();
+  const options = useMemo(() => tossOptionsOf(start.sides), [start.sides]);
+  return (
+    <ScrollView
+      testID="start-scroll"
+      style={styles.body}
+      contentContainerStyle={styles.startDetails}
+    >
+      <DetailsCard details={details} />
+      {start.needsToss ? (
+        <TossPicker ask={words(start.ask)} options={options} picked={toss} onPick={onPick} />
+      ) : (
+        <StartSides sides={start.sides} />
+      )}
+    </ScrollView>
   );
 });
 

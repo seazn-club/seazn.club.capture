@@ -507,6 +507,9 @@ describe('a red card', () => {
     const red = [...PUSH_BACK, card('red')];
     expect(numbers(red)).toEqual(numbers(PUSH_BACK).filter((number) => number !== 9));
     expect(displayOf(red).sides.second.players).toHaveLength(16);
+    // Nor in the card's own step: only ice hockey's rules give one player two (ruling R33).
+    const { players, penalised } = displayOf(red).sides.first;
+    expect(penalised).toEqual(players);
     expect(numbers([...red, voiding(eventId(red.length))])).toContain(9);
   });
 });

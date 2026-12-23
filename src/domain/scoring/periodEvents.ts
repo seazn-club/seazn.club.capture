@@ -11,7 +11,7 @@ import type {
 } from '@/domain/scoring/periodPadTypes';
 import { periodRestamp } from '@/domain/scoring/periodRestamp';
 import { matchOf } from '@/domain/scoring/periodStream';
-import type { PeriodSport } from '@/domain/scoring/periodTypes';
+import type { PeriodPlayer, PeriodSport } from '@/domain/scoring/periodTypes';
 import type { QueuedEvent } from '@/domain/scoring/queue';
 import {
   withdrawal,
@@ -77,8 +77,8 @@ function eventOf(sport: PeriodSport, tap: PeriodTap, display: PeriodDisplay): Sp
 const given = (fields: Readonly<Record<string, unknown>>): Record<string, unknown> =>
   Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== null));
 
-/** Whether `personId` is "nobody named" or one of the team's players. */
-const among = ({ players }: PeriodTeam, personId: string | null): boolean =>
+/** Whether `personId` is "nobody named" or one of `players`. */
+const among = (players: readonly PeriodPlayer[], personId: string | null): boolean =>
   personId === null || players.some((player) => player.personId === personId);
 
 /** A tap's `at`: its captured reading, in the present period, raised to the newest stamp there. */
@@ -114,7 +114,7 @@ function goalEvent(
   const own = tap.goalKind === OWN_GOAL;
   const team = display.sides[own ? otherSide(tap.side) : tap.side];
   const assists = own ? [] : tap.assists;
-  if (!goalKindTaken(sport, tap.goalKind, display) || !among(team, tap.person)) return null;
+  if (!goalKindTaken(sport, tap.goalKind, display) || !among(team.players, tap.person)) return null;
   if (assists.length > 0 && !assistsTaken(team, tap.person, assists, display)) return null;
   const payload = given({
     by: team.entrantId,
@@ -141,7 +141,7 @@ const assistsTaken = (
   { cfg }: PeriodDisplay,
 ): boolean =>
   cfg.assists &&
-  assists.every((person) => among(team, person)) &&
+  assists.every((person) => among(team.players, person)) &&
   new Set([scorer, ...assists]).size === assists.length + 1;
 
 /** A suspension: a class and a reason the match lists, players of the team, and minutes within the engine's bounds. */
@@ -154,7 +154,7 @@ function suspensionEvent(
   const team = display.sides[tap.side];
   if (!rules.suspensionClasses(display.cfg).includes(tap.class)) return null;
   if (tap.reason !== null && !rules.suspensionReasons.includes(tap.reason)) return null;
-  if (!among(team, tap.person) || !among(team, tap.servedBy)) return null;
+  if (!among(team.penalised, tap.person) || !among(team.players, tap.servedBy)) return null;
   if (tap.minutes !== null && !minutesTaken(sport, tap.class, tap.minutes, display)) return null;
   const payload = given({
     by: team.entrantId,
@@ -222,7 +222,8 @@ function setPieceEvent(
   display: PeriodDisplay,
 ): SportEvent | null {
   const team = display.sides[tap.side];
-  if (!display.cfg.setPieceKinds.includes(tap.piece) || !among(team, tap.person)) return null;
+  if (!display.cfg.setPieceKinds.includes(tap.piece) || !among(team.players, tap.person))
+    return null;
   const payload = given({
     by: team.entrantId,
     kind: tap.piece,
@@ -240,7 +241,7 @@ function shotEvent(
   display: PeriodDisplay,
 ): SportEvent | null {
   const team = display.sides[tap.side];
-  if (!among(team, tap.person)) return null;
+  if (!among(team.players, tap.person)) return null;
   const payload = given({
     by: team.entrantId,
     outcome: tap.outcome,
@@ -272,7 +273,7 @@ function attemptEvent(
   display: PeriodDisplay,
 ): SportEvent | null {
   const team = display.sides[tap.side];
-  if (!among(team, tap.person)) return null;
+  if (!among(team.players, tap.person)) return null;
   const payload = given({
     by: team.entrantId,
     person: tap.person,

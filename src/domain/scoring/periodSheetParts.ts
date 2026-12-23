@@ -1,12 +1,7 @@
 import type { GameTime } from '@seazn/engine/core';
 import type { PadSide, PadText, PadVar } from '@/domain/scoring/padView';
 import { playerLabel } from '@/domain/scoring/periodHistory';
-import type {
-  PeriodPadKey,
-  PeriodSheetWord,
-  PeriodTap,
-  PeriodTeam,
-} from '@/domain/scoring/periodPadTypes';
+import type { PeriodPadKey, PeriodSheetWord, PeriodTap } from '@/domain/scoring/periodPadTypes';
 import type { PeriodPlayer, PeriodSport } from '@/domain/scoring/periodTypes';
 
 /**
@@ -116,11 +111,11 @@ export const playerRows = (players: readonly PeriodPlayer[]): PeriodStepOption[]
   players.map((player) => row(`${PLAYER}${player.personId}`, playerLabel(player)));
 
 /** The player a choice names; null for the row that names nobody. */
-export const playerChosen = ({ players }: PeriodTeam, id: string): PeriodPlayer | null =>
+export const playerChosen = (players: readonly PeriodPlayer[], id: string): PeriodPlayer | null =>
   players.find((player) => `${PLAYER}${player.personId}` === id) ?? null;
 
 /** A person's label, as the sheets name a player, for the step that says who is chosen. */
-export function labelOf({ players }: PeriodTeam, personId: string | null): string | null {
+export function labelOf(players: readonly PeriodPlayer[], personId: string | null): string | null {
   const player = players.find((one) => one.personId === personId);
   return player === undefined ? null : playerLabel(player);
 }

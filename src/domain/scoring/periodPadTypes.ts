@@ -34,9 +34,11 @@ export type PeriodTeam = {
   readonly sheet: boolean;
   /**
    * Everyone on the team sheet who plays and was not sent off, starters first, then the bench: line changes are not recorded
-   * (ruling 285). These are the only players a sheet lists and a tap may name.
+   * (ruling 285). These are the only players a sheet lists and a tap may name, but for `penalised`.
    */
   readonly players: readonly PeriodPlayer[];
+  /** Who a suspension can be given to: `players`, and where the sport says so those sent off too (ruling R33). */
+  readonly penalised: readonly PeriodPlayer[];
   readonly suspensions: readonly PeriodRunning[];
   /** The persons the engine says already have a green card (ruling 293). */
   readonly escalated: readonly string[];

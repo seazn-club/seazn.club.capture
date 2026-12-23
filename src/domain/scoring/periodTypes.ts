@@ -131,6 +131,11 @@ export type PeriodSport = {
    * them a time, the team's to play short.
    */
   readonly dismissing: readonly string[];
+  /**
+   * Whether a player sent off can still be given a penalty: one hit can cost a major and a game misconduct, recorded in
+   * either order (ruling R33). They are in no other list either way.
+   */
+  readonly penalisesSentOff: boolean;
   readonly markOf: (suspensionClass: string) => PeriodClassMark;
   /** How a class drawn as a word is shortened, or null for its own name (an organiser's class: its key). */
   readonly shortWordOf: (suspensionClass: string) => PeriodShortWord | null;

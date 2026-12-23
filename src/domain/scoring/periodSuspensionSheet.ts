@@ -87,12 +87,12 @@ export function suspensionStep(
 const serversOf = ({ keeperServes }: PeriodSport, { person }: Classed, { players }: PeriodTeam) =>
   players.filter(({ personId, keeper }) => personId !== person && (keeperServes || !keeper));
 
-/** The whole team sheet; a player the engine says has a green card already is noted, and can be picked (ruling 293). */
+/** Everyone who can be given one; whoever the engine says has a green card already is noted, and can be picked (ruling 293). */
 function playerStep(sport: PeriodSport, current: Classed, team: PeriodTeam): PeriodStepSheet {
   const what = classText(sport.copy, current.class);
   const note = sheetText(sport, 'escalated');
-  const noted = playerRows(team.players).map((option, index) =>
-    team.escalated.includes(team.players[index]!.personId) ? { ...option, note } : option,
+  const noted = playerRows(team.penalised).map((option, index) =>
+    team.escalated.includes(team.penalised[index]!.personId) ? { ...option, note } : option,
   );
   return {
     title: sheetText(sport, 'of', { what, team: team.name }),
@@ -144,7 +144,7 @@ function chosenText(
   minutes: number | null,
 ): PeriodStepSheet['body'] {
   const who = [current.person, current.servedBy]
-    .map((personId) => labelOf(team, personId))
+    .map((personId) => labelOf(team.penalised, personId))
     .filter((label) => label !== null)
     .map((label) => ` · ${label}`)
     .join('');
@@ -170,13 +170,13 @@ export function chooseSuspension(
     case 'class':
       return flow(classChosen(sport, current, id.slice(CLASS.length), team));
     case 'player': {
-      const player = playerChosen(team, id);
+      const player = playerChosen(team.penalised, id);
       const asked = sport.asksServer(current.class, player, player !== null);
       const person = player?.personId ?? null;
       return flow({ ...current, person, step: asked ? 'server' : 'reason' });
     }
     case 'server': {
-      const servedBy = playerChosen(team, id)?.personId ?? null;
+      const servedBy = playerChosen(team.players, id)?.personId ?? null;
       return flow({ ...current, servedBy, step: 'reason' });
     }
     case 'reason':

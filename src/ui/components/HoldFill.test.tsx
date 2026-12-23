@@ -66,3 +66,31 @@ describe('HoldFill’s timing (AGENTS §6; the owner’s rulings)', () => {
     expect(vendorNever()).toBe('never');
   });
 });
+
+/**
+ * The phone round's F6: a finished hold stopped about 90% across. A percent width is of the button's room inside its
+ * padding (React Native 0.88.1's Yoga, `AbsolutePercentAgainstInnerSize`), while left 0 and right 0 are its edges. These
+ * read the style asked for: where a phone draws it is the phone's to show.
+ */
+describe('HoldFill’s shape', () => {
+  const styleOf = (holding: boolean) => {
+    const { container, rerender, unmount } = render(<HoldFill holding={holding} tone="go" />);
+    // The stand-in's timing ends at once, and its style is read at a draw: the second draw has the hold's end.
+    rerender(<HoldFill holding={holding} tone="stop" />);
+    const drawn = container.firstElementChild;
+    if (!(drawn instanceof HTMLElement)) throw new Error('no fill');
+    const { left, right, width, transform, transformOrigin } = getComputedStyle(drawn);
+    unmount();
+    return { left, right, width, transform, transformOrigin };
+  };
+
+  it('spans its button edge to edge, with no width of its own, and grows from the left edge', () => {
+    expect(styleOf(true)).toMatchObject({ left: '0px', right: '0px', transformOrigin: 'left' });
+    expect(['', 'auto']).toContain(styleOf(true).width);
+  });
+
+  it('a full hold is the whole of it, and none before', () => {
+    expect(styleOf(true).transform).toBe('scaleX(1)');
+    expect(styleOf(false).transform).toBe('scaleX(0)');
+  });
+});

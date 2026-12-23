@@ -77,6 +77,9 @@ const titleAfter = (...args: Parameters<typeof stepAfter>) =>
   translatePad(english, stepAfter(...args).title);
 const idsAfter = (...args: Parameters<typeof stepAfter>) =>
   stepAfter(...args).options.map(({ id }) => id);
+/** What the step says is chosen so far, whole. */
+const bodyAfter = (...args: Parameters<typeof stepAfter>) =>
+  JSON.stringify(stepAfter(...args).body);
 /** What the choices send. */
 const sentAfter = (id: string, choices: readonly string[], display: PeriodDisplay = LIVE) => {
   const move = walk(id, choices, display);
@@ -441,7 +444,6 @@ describe('a player sent off (the phone round’s F4, as football leaves them out
     ['goal.second', ['ownGoal']],
     ['shot.first', ['outcome.saved']],
     ['piece.first', ['outcome.saved']],
-    ['suspension.first', ['class.minor']],
     ['suspension.first', ['class.bench_minor']],
   ];
 
@@ -454,6 +456,42 @@ describe('a player sent off (the phone round’s F4, as football leaves them out
     }
     // The other team's own #9 is not theirs.
     expect(idsAfter('goal.second', [], display)).toContain(P('A', 9));
+  });
+
+  // Ruling R33: a major and a game misconduct for one hit are two penalties to one player, given in either order.
+  it.each([
+    ['major', 'game_misconduct'],
+    ['game_misconduct', 'major'],
+    ['match', 'minor'],
+  ])('%s, then %s, to the same player: both are recorded', (first, second) => {
+    const again = displayOf([...FACE_OFF, off(first)]);
+    expect(offered('suspension.first', [`class.${second}`], again)).toBe(true);
+    expect(
+      sentAfter('suspension.first', [`class.${second}`, P('H', 9), 'noReason'], again),
+    ).toEqual({
+      type: 'icehockey.suspension.start',
+      payload: { by: 'ent-home', class: second, person: 'H-p9', at: STAMP },
+    });
+  });
+
+  it('the penalty’s last step still names a player sent off', () => {
+    const again = displayOf([...FACE_OFF, off('game_misconduct')]);
+    const chosen = ['class.minor', P('H', 9)] as const;
+    expect(bodyAfter('suspension.first', chosen, LIVE)).toContain('#9');
+    expect(bodyAfter('suspension.first', chosen, again)).toBe(
+      bodyAfter('suspension.first', chosen, LIVE),
+    );
+  });
+
+  it('they cannot serve another’s penalty: not offered, and one picked meanwhile is not sent', () => {
+    const serving = ['class.minor', 'dontKnow'] as const;
+    const again = displayOf([...FACE_OFF, off('match')]);
+    expect(offered('suspension.first', serving, LIVE)).toBe(true);
+    expect(offered('suspension.first', serving, again)).toBe(false);
+    const move = walk('suspension.first', [...serving, P('H', 9), 'noReason']);
+    if (move.kind !== 'tap') throw new Error(move.kind);
+    expect(iceHockeySport.eventFor(move.tap, { bootstrap: MATCH, display: LIVE })).not.toBeNull();
+    expect(iceHockeySport.eventFor(move.tap, { bootstrap: MATCH, display: again })).toBeNull();
   });
 
   it('takes no shot of the shoot-out', () => {

@@ -15,6 +15,7 @@ import {
   type BoardTier,
   clockHeroLine,
   faceHeight,
+  PERIOD_FONT_SCALE,
   PERIOD_HEIGHT,
   TIER_FACES,
 } from '@/ui/theme/columnBoard';
@@ -209,13 +210,18 @@ function PeriodRow({
   return (
     <View aria-hidden style={styles.periodRow}>
       {period === null ? null : (
-        <Text variant="diagSection" numberOfLines={1} style={styles.period}>
+        <Text
+          variant="diagSection"
+          maxFontSizeMultiplier={PERIOD_FONT_SCALE}
+          numberOfLines={1}
+          style={styles.period}
+        >
           {period}
         </Text>
       )}
       {paused === null ? null : (
         <View testID="clock-paused" style={styles.pausedTag}>
-          <Text variant="pausedTag" numberOfLines={1}>
+          <Text variant="pausedTag" maxFontSizeMultiplier={PERIOD_FONT_SCALE} numberOfLines={1}>
             {paused}
           </Text>
         </View>
@@ -224,6 +230,7 @@ function PeriodRow({
         <Text
           testID="clock-strength"
           variant="periodScore"
+          maxFontSizeMultiplier={PERIOD_FONT_SCALE}
           numberOfLines={1}
           style={styles.strength}
         >

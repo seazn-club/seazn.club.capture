@@ -178,7 +178,9 @@ read `#9 Okafor`. A sheet's answers go with the tap that opened it.
   on the web's sheet. A class the organiser added comes last, under its own key.
 - `minutes` is sent only when the scorer changed it.
 - A player sent off (a red card, a game misconduct or a match penalty) is in no list for the rest of the match, as in
-  football; Undo of the card brings them back. The engine would still take their goal, so this is the phone's.
+  football; Undo of the card brings them back. The engine would still take their goal, so this is the phone's. The one
+  exception is ice hockey's own penalty step: one hit can cost a major and a game misconduct, given in either order, so a
+  player sent off can still be penalised there, though never serve a penalty (ruling R33).
 - Two running suspensions can share a team, class and player. The engine ends the first one that fits, and
   one with no player fits any player's. So the phone offers identical ones as one row, and a row whose event would end a
   different suspension is disabled and says which to end first ("End #7's first").

@@ -197,7 +197,7 @@ function assistStep(
   const named = [current.scorer, current.firstAssist];
   return {
     title: sheetText(sport, first ? 'firstAssist' : 'secondAssist'),
-    body: labelOf(team, first ? current.scorer : current.firstAssist),
+    body: labelOf(team.players, first ? current.scorer : current.firstAssist),
     options: [
       ...playerRows(team.players.filter(({ personId }) => !named.includes(personId))),
       wordRow(sport, first ? 'noAssist' : 'noSecondAssist'),
@@ -335,7 +335,7 @@ export function periodChoose(
     case 'attempt': {
       const { side, scored } = current;
       const retake = id === 'retake';
-      const person = playerChosen(display.sides[side], id)?.personId ?? null;
+      const person = playerChosen(display.sides[side].players, id)?.personId ?? null;
       return tap({ kind: 'attempt', side, person, scored: scored && !retake, retake });
     }
   }
@@ -361,14 +361,14 @@ function chooseGoal(
   if (kind !== null) return kindChosen(current, kind, display);
   switch (current.step) {
     case 'ownGoal': {
-      const striker = playerChosen(display.sides[otherSide(current.side)], id);
+      const striker = playerChosen(display.sides[otherSide(current.side)].players, id);
       return goalTap(current, striker?.personId ?? null, []);
     }
     case 'firstAssist':
     case 'secondAssist':
       return assistChosen(current, id, team);
     default: {
-      const scorer = playerChosen(team, id)?.personId ?? null;
+      const scorer = playerChosen(team.players, id)?.personId ?? null;
       // Assists are asked where the player comes first and the competition records them (ruling 282, plan ruling P3).
       return sport.goalFirst === 'player' && display.cfg.assists
         ? flow({ ...current, scorer, step: 'firstAssist' })
@@ -380,7 +380,7 @@ function chooseGoal(
 /** An assist, or none: the first leads to the second; the second, or none, records the goal. */
 function assistChosen(current: PeriodGoalFlow, id: string, team: PeriodTeam): PeriodMove {
   const { scorer, firstAssist } = current;
-  const person = playerChosen(team, id)?.personId ?? null;
+  const person = playerChosen(team.players, id)?.personId ?? null;
   if (current.step === 'firstAssist' && person !== null) {
     return flow({ ...current, firstAssist: person, step: 'secondAssist' });
   }
@@ -417,7 +417,7 @@ function chooseTry(
       ? flow({ ...current, outcome, step: 'taker' })
       : tryTap(sport, { ...current, outcome }, null);
   }
-  return tryTap(sport, current, playerChosen(team, id)?.personId ?? null);
+  return tryTap(sport, current, playerChosen(team.players, id)?.personId ?? null);
 }
 
 const tryTap = (

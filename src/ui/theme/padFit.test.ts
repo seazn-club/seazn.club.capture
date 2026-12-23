@@ -230,6 +230,8 @@ describe('the header fits on one row at 320 and 360 (owner ruling 20)', () => {
 
     // The compact tally (football's compact board) takes the tally's cap too (the final review's fix-now, 2026-11-08), and
     // football's clock hero does not grow at all (footballFit.test.ts: 120+15:00 fills 0.86 of a 320 dp face at its size).
+    // A suspension's mark (S2-8) stands in one fixed 18 dp line of two (hockeyFit.test.ts): grown, it would lose its tails.
+    // The clock's caption line caps its texts itself, since their roles grow elsewhere (ClockBarFit.test.tsx).
     it('caps no other role: everything else follows the phone’s scale, as the rest of the app does', () => {
       expect(Object.keys(maxFontScale).sort()).toEqual([
         'boardLabel',
@@ -237,6 +239,7 @@ describe('the header fits on one row at 320 and 360 (owner ruling 20)', () => {
         'clockHero',
         'dotNumber',
         'finalScore',
+        'mark',
         'syncCount',
         'tally',
         'tallyCompact',

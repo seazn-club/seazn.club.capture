@@ -73,7 +73,7 @@ describe('the queen’s notes', () => {
     expect(broken.asked).toBe(1);
   });
 
-  it('that throw leave three rows with no note and one record line, and the row still records', async () => {
+  it('that come back with a fault (the preview is mocked) leave three rows with no note and one record line, and the row still records', async () => {
     broken.notes = true;
     const { fakes, view } = await opened();
     await square(view, 'first', '4');

@@ -107,11 +107,12 @@ export type CarromDisplay = {
   readonly gamesWon: Readonly<Record<PadSide, number>>;
   /** The closed games, first to last. */
   readonly games: readonly { readonly first: number; readonly second: number }[];
-  /** The events in the stream the pad is drawn from: a change means the match moved on (ruling 306, plan ruling P1). */
+  /** The events in the stream the pad is drawn from, every link's and this phone's queued taps; what is not `own` is others'. */
   readonly moves: number;
   /**
-   * How many of them are this phone's, sent or queued. Accepting one leaves it as it was; it falls when a queued tap is no
-   * longer legal, a move that `moves` can hide (another scorer's event in, this phone's out).
+   * How many of `moves` are this phone's, sent or queued. The match moved on when `moves - own` changes or `own` falls (ruling
+   * 306, plan ruling P1). Accepting a queued tap changes neither. `own` falls when one is refused or no longer legal, and rises
+   * when a tap whose answer was lost and the Undo waiting on it, both left out of the stream until then, come in.
    */
   readonly own: number;
   readonly queenNotes: (winner: PadSide, coins: number) => CarromQueenNotes;

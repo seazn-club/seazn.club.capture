@@ -29,6 +29,7 @@ import {
 import { AWAY_ENTRANT, HOME_ENTRANT, singlesSeed } from '@/services/fakeCarromPad';
 import type { FakeSeedEvent } from '@/services/fakeScoringPort';
 import { readRecord, type FakePorts } from '../../test/fakePorts';
+import { FAKE_SCORING_SECRET } from '../../test/fakeScoringLinkPort';
 
 // Carrom's match hook (S2-9 plan Task 8). Every claim reads the server's ledger, the queue file or the session record.
 
@@ -317,7 +318,28 @@ describe('the match moves on under an open sheet (ruling 306)', () => {
     expect(dropped(fakes)).toEqual([]);
   });
 
-  // The count of events hides this one: the console's Undo of the first board comes in as the deduction it makes illegal
+  // While its answer is out, the board and the Undo waiting on it are left out of the fold; the answer brings both in.
+  it('this phone’s own Undo of a board whose answer was lost leaves the next sheet open, and its choice records', async () => {
+    const { fakes, view } = await opened();
+    fakes.scoring.dropNextAnswer();
+    await square(view, 'second', '2', 'winner');
+    await undo(view);
+    await square(view, 'first', '3');
+    expect(stepOf(view)?.title).toBe('scoring.carrom.sheet.whoQueen');
+    expect(await sent(fakes)).toEqual([AWAY_BOARD]);
+    await wait(16_000);
+    expect(queued(fakes)).toEqual([]);
+    expect(dropped(fakes)).toEqual([]);
+    expect(stepOf(view)?.title).toBe('scoring.carrom.sheet.whoQueen');
+    await pick(view, 'nobody');
+    expect(await sent(fakes)).toEqual([
+      AWAY_BOARD,
+      { type: 'core.void', payload: { event_id: 'fake-event-4' } },
+      boardOf(HOME_ENTRANT, 3),
+    ]);
+  });
+
+  // The bare count of events hides this one: the console's Undo of the first board comes in as the deduction it makes illegal
   // goes out of the queue. An Undo raises no question, so nothing else closes the sheet.
   it('a move that drops a queued tap of this phone’s closes the sheet too', async () => {
     const { fakes, view } = await opened();
@@ -339,6 +361,24 @@ describe('the match moves on under an open sheet (ruling 306)', () => {
         payload: { entrantId: AWAY_ENTRANT, delta: 1, reason: 'other' },
       },
     ]);
+  });
+
+  it('a queued tap of this phone’s that the server refuses closes the sheet, with no other scorer’s event', async () => {
+    const { fakes, view } = await opened();
+    fakes.scoring.goOffline(true);
+    await more(view, 'deduct.first', '4', 'foul');
+    await square(view, 'first');
+    expect(stepOf(view)?.title).toBe('scoring.carrom.sheet.boardTo');
+    vi.spyOn(fakes.scoring, 'append').mockResolvedValueOnce({
+      kind: 'refused',
+      status: 422,
+      code: 'WRONG_PHASE',
+    });
+    await online(fakes);
+    expect(queued(fakes)).toEqual([]);
+    expect(await sent(fakes)).toEqual([]);
+    expect(pad(view).sheet).toBeNull();
+    expect(dropped(fakes)).toEqual([{ reason: 'moved-on', sheet: 'coins' }]);
   });
 });
 
@@ -602,7 +642,7 @@ describe('Undo', () => {
   });
 });
 
-it('no record line holds a name or an entrant id', async () => {
+it('no record line holds a name, an entrant id or the link’s token', async () => {
   const { fakes, view } = await opened(FRESH);
   await begin(view);
   await square(view, 'first', '4', 'winner');
@@ -614,7 +654,7 @@ it('no record line holds a name or an entrant id', async () => {
   expect(dropped(fakes)).toHaveLength(1);
   const said = vi.mocked(fakes.ports.logger.warn).mock.calls;
   const record = JSON.stringify([readRecord(fakes.record), said]);
-  for (const secret of ['Meena', 'Ravi', HOME_ENTRANT, AWAY_ENTRANT]) {
+  for (const secret of ['Meena', 'Ravi', HOME_ENTRANT, AWAY_ENTRANT, FAKE_SCORING_SECRET]) {
     expect(record).not.toContain(secret);
   }
   expect(say(pad(view).view.lastTap?.text)).not.toBeNull();

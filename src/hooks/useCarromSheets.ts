@@ -155,12 +155,12 @@ function placeOf(sheet: NonNullable<Sheet>, snapshot: CarromSheetSnapshot | null
 }
 
 /**
- * Whether the match moved on (ruling 306, plan ruling P1). The count of events can hide a move: one of another scorer's that
- * makes a queued tap of this phone's illegal adds one and drops one. This phone's own events then fall. A tap accepted
- * changes neither.
+ * Whether the match moved on (ruling 306, plan ruling P1): another link's event came in, or a queued tap of this phone's went.
+ * This phone's own events coming in are no such move: a board whose answer was lost and the Undo waiting on it are left out
+ * of the fold, and enter it together when the answer comes.
  */
 const movedSince = (on: OpenedOn, { moves, own }: CarromDisplay): boolean =>
-  moves !== on.moves || own < on.own;
+  moves - own !== on.moves - on.own || own < on.own;
 
 /** Closes a step the match moved on under, and says so once. */
 function useMovedOn(

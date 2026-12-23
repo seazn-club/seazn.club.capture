@@ -1,4 +1,4 @@
-import { Stack, usePathname, useRootNavigationState } from 'expo-router';
+import { Stack, usePathname, useRootNavigationState, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState, type ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -23,8 +23,10 @@ import { FEATURES } from '@/ui/features';
 void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  // This root's own router: the shared imperative one goes dead when Android relaunches the activity (createNativePorts).
+  const router = useRouter();
   // P10: Send record's switch reaches the ports here; off, no upload credential is stored.
-  const [ports] = useState(() => createNativePorts({ recordSend: FEATURES.recordSend }));
+  const [ports] = useState(() => createNativePorts({ recordSend: FEATURES.recordSend, router }));
   const fonts = useAppFonts();
   if (fonts === 'loading') return null;
   // A crash lifts the splash (R15), is recorded, and offers Try again (M4).

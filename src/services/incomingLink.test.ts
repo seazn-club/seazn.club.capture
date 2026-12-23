@@ -13,7 +13,7 @@ vi.mock('expo-linking', () => ({
   },
 }));
 
-import { createIncomingLink } from '@/services/incomingLink';
+import { createIncomingLink, createLinkInbox } from '@/services/incomingLink';
 
 const URL_A = 'https://stg.seaznsports.com/app/day#md_fake';
 const URL_B = 'https://stg.seaznsports.com/app/score#dl_fake';
@@ -22,7 +22,8 @@ const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 describe('createIncomingLink', () => {
   let nowMs = 1_000;
-  const port = () => createIncomingLink({ now: () => nowMs });
+  /** One root's port, over the inbox of a process of its own. */
+  const port = () => createIncomingLink(createLinkInbox(() => nowMs));
 
   beforeEach(() => {
     nowMs = 1_000;
@@ -70,14 +71,12 @@ describe('createIncomingLink', () => {
     expect(heard).toEqual([URL_A, URL_B, URL_A]);
   });
 
-  it('removes its listener on unsubscribe, and stays silent if the initial URL arrives after it', async () => {
+  it('tells an unsubscribed listener nothing more, the initial URL included', async () => {
     let resolveInitial: (url: string | null) => void = () => undefined;
     linking.initial.mockReturnValue(new Promise((resolve) => (resolveInitial = resolve)));
     const heard: string[] = [];
     const off = port().subscribe((url) => heard.push(url));
-    expect(linking.handlers.size).toBe(1);
     off();
-    expect(linking.handlers.size).toBe(0);
     resolveInitial(URL_A);
     await flush();
     emit(URL_B);
@@ -124,5 +123,176 @@ describe('createIncomingLink', () => {
     link.subscribe((url) => heard.push(url));
     await flush();
     expect(heard).toEqual([URL_A]);
+  });
+
+  it('keeps a link nobody is listening for, and gives it once to the first who does', async () => {
+    const link = port();
+    await flush();
+    emit(URL_B);
+    const heard: string[] = [];
+    const off = link.subscribe((url) => heard.push(url));
+    expect(heard).toEqual([URL_B]);
+    off();
+    const later: string[] = [];
+    link.subscribe((url) => later.push(url));
+    expect(later).toEqual([]);
+  });
+
+  it('keeps only the last of two: the initial URL, then the link tapped after it', async () => {
+    linking.initial.mockResolvedValue(URL_A);
+    const link = port();
+    await flush();
+    emit(URL_B);
+    const heard: string[] = [];
+    link.subscribe((url) => heard.push(url));
+    await flush();
+    expect(heard).toEqual([URL_B]);
+  });
+
+  it('keeps the initial URL however long the app takes to listen', async () => {
+    linking.initial.mockResolvedValue(URL_A);
+    const link = port();
+    await flush();
+    nowMs += 60_000;
+    const heard: string[] = [];
+    link.subscribe((url) => heard.push(url));
+    expect(heard).toEqual([URL_A]);
+  });
+});
+
+/** Android relaunches the activity: a second root in the same process, over the same launch intent. */
+describe('createIncomingLink for a second root', () => {
+  let nowMs = 1_000;
+  let inbox = createLinkInbox(() => nowMs);
+  const root = () => createIncomingLink(inbox);
+  const listen = (port = root()) => {
+    const heard: string[] = [];
+    return { heard, off: port.subscribe((url) => heard.push(url)) };
+  };
+
+  beforeEach(() => {
+    nowMs = 1_000;
+    linking.handlers.clear();
+    linking.initial.mockReset();
+    linking.initial.mockResolvedValue(URL_A);
+    inbox = createLinkInbox(() => nowMs);
+  });
+
+  it.each([
+    ['still listening when it begins', false],
+    ['gone just before it begins', true],
+  ])('does not give it the launch URL again, the first root %s', async (_name, goneFirst) => {
+    const first = listen();
+    await flush();
+    nowMs += 600_000;
+    if (goneFirst) {
+      first.off();
+      nowMs += 1_999;
+    }
+    const port = root();
+    if (!goneFirst) first.off();
+    await flush();
+    nowMs += 30_000;
+    const second = listen(port);
+    await flush();
+    expect(first.heard).toEqual([URL_A]);
+    expect(second.heard).toEqual([]);
+  });
+
+  it('gives it the same URL when the app had been closed: another tap launched it', async () => {
+    const first = listen();
+    await flush();
+    first.off();
+    nowMs += 2_000;
+    const second = listen();
+    await flush();
+    expect(second.heard).toEqual([URL_A]);
+  });
+
+  it('gives it another URL however soon it comes', async () => {
+    const first = listen();
+    await flush();
+    first.off();
+    linking.initial.mockResolvedValue(URL_B);
+    const second = listen();
+    await flush();
+    expect(second.heard).toEqual([URL_B]);
+  });
+
+  it.each([500, 5_000])(
+    'gives it the launch URL no root has had, once, %i ms after the first asked',
+    async (ms) => {
+      root();
+      await flush();
+      nowMs += ms;
+      const second = listen();
+      await flush();
+      expect(second.heard).toEqual([URL_A]);
+    },
+  );
+
+  it('gives it a launch URL the first never took, though the root before that had just closed', async () => {
+    linking.initial.mockResolvedValue(null);
+    listen().off();
+    await flush();
+    linking.initial.mockResolvedValue(URL_A);
+    root();
+    await flush();
+    nowMs += 1_000;
+    const port = root();
+    await flush();
+    expect(listen(port).heard).toEqual([URL_A]);
+  });
+
+  it('drops a launch URL nobody took when the app is next opened without one', async () => {
+    root();
+    await flush();
+    linking.initial.mockResolvedValue(null);
+    const second = listen();
+    await flush();
+    expect(second.heard).toEqual([]);
+  });
+
+  it('gives a third root nothing again, begun before the second listened', async () => {
+    const first = listen();
+    await flush();
+    nowMs += 600_000;
+    root();
+    nowMs += 1_000;
+    const port = root();
+    first.off();
+    await flush();
+    expect(listen(port).heard).toEqual([]);
+  });
+
+  it('gives a link that comes between the two to the new root alone, once', async () => {
+    linking.initial.mockResolvedValue(null);
+    const first = listen();
+    await flush();
+    const port = root();
+    emit(URL_B);
+    const second = listen(port);
+    first.off();
+    nowMs += 5_000;
+    emit(URL_A);
+    expect(first.heard).toEqual([]);
+    expect(second.heard).toEqual([URL_B, URL_A]);
+  });
+
+  it('gives it a link tapped after the first went and before it began', async () => {
+    linking.initial.mockResolvedValue(null);
+    listen().off();
+    await flush();
+    emit(URL_B);
+    const second = listen();
+    await flush();
+    expect(second.heard).toEqual([URL_B]);
+  });
+
+  it('listens to the phone once for the process, however many roots begin', async () => {
+    listen().off();
+    listen().off();
+    await flush();
+    expect(linking.handlers.size).toBe(1);
   });
 });

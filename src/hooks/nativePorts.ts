@@ -1,6 +1,5 @@
 import Constants from 'expo-constants';
 import { getLocales } from 'expo-localization';
-import { router } from 'expo-router';
 import { Linking, Platform } from 'react-native';
 import { loadCaptureEngineNative } from '@/engine/nativeModule';
 import { appVersionOf } from '@/hooks/appVersion';
@@ -24,7 +23,10 @@ import { createProbeFlight } from '@/services/probeFlight';
 import { createScanFlight } from '@/services/scanFlight';
 import { createServerClock } from '@/services/serverClock';
 import { createSteadyClock, monotonicOf } from '@/services/steadyClock';
-import { createExpoRouterNavigation } from '@/services/native/expoRouterNavigation';
+import {
+  createExpoRouterNavigation,
+  type RouterMoves,
+} from '@/services/native/expoRouterNavigation';
 import { createNativeBack } from '@/services/native/nativeBack';
 import { createNativeForeground } from '@/services/native/nativeForeground';
 import { createNativeLink } from '@/services/native/nativeLink';
@@ -56,10 +58,16 @@ import { createUploadCredentialStore } from '@/services/uploadCredentialStore';
  *
  * `options.recordSend` is `FEATURES.recordSend`, passed in by the root layout (the D3 fixes plan's ruling P10:
  * `src/hooks` may not import `src/ui`). Off, the upload credential is never stored.
+ *
+ * `options.router` is this root's own, from `useRouter()`, never Expo Router's imperative `router`: that one is shared by
+ * the process, and an old root that goes after a new one began takes it from the new one for good
+ * (`expo-router/build/global-state/routingQueueContext.js`, `ImperativeRoutingQueueBridge`'s cleanup). A relaunched
+ * activity is exactly that order (`test/rootRelaunch.test.tsx`).
  */
-export function createNativePorts(
-  options: { readonly recordSend: boolean } = { recordSend: false },
-): Ports {
+export function createNativePorts(options: {
+  readonly recordSend: boolean;
+  readonly router: RouterMoves;
+}): Ports {
   const ring = createRingRecord();
   const native = loadCaptureEngineNative();
   const wired = chooseEngine({
@@ -138,7 +146,7 @@ export function createNativePorts(
     back: createNativeBack(),
     foreground,
     screen: createNativeScreen({ logger, os: Platform.OS }),
-    navigation: createExpoRouterNavigation(router),
+    navigation: createExpoRouterNavigation(options.router),
     incomingLink: createIncomingLink(),
     splash: createNativeSplash(),
     surfaces: createNativeSurfaces({ logger }),

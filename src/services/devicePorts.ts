@@ -22,9 +22,10 @@ export interface BackPort {
 }
 
 /**
- * The links the phone opens this app with (Open in app, spec 2026-11-25 §6). `subscribe` delivers the one the app was
- * started with once, after subscribing, then each later one; the same URL twice within 2 s is one. A URL may hold a
- * code's token in its fragment: never log or keep it. Returns the unsubscribe.
+ * The links the phone opens this app with (Open in app, spec 2026-11-25 §6). `subscribe` delivers the one that came
+ * before anybody listened (the one the app was started with, or the last tapped since) once, then each later one; the
+ * same URL twice within 2 s is one, and a root that Android only relaunched is not given the launch URL again. A URL may
+ * hold a code's token in its fragment: never log or keep it. Returns the unsubscribe.
  */
 export interface IncomingLinkPort {
   subscribe(listener: (url: string) => void): () => void;

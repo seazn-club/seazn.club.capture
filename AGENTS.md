@@ -112,8 +112,9 @@ The phone scores badminton (S2-1), table tennis (S2-2), chess (S2-3,
 `docs/specs/2026-11-04-s2-3-chess-design.md`, rulings 57–62), cricket (S2-4,
 `docs/specs/2026-11-07-s2-4-cricket-design.md`, rulings 64–85) football (S2-5,
 `docs/specs/2026-11-07-s2-5-football-design.md`, rulings 100–169), volleyball (S2-6,
-`docs/specs/2026-11-11-s2-6-volleyball-design.md`, rulings 170–189) and tennis (S2-7,
-`docs/specs/2026-11-12-s2-7-tennis-design.md`, rulings 215–237, and 238–242 in `docs/specs/2026-11-13-s2-7-results.md`). Chess records one
+`docs/specs/2026-11-11-s2-6-volleyball-design.md`, rulings 170–189), tennis (S2-7,
+`docs/specs/2026-11-12-s2-7-tennis-design.md`, rulings 215–237, and 238–242 in `docs/specs/2026-11-13-s2-7-results.md`), and field hockey and ice hockey
+(S2-8, `docs/specs/2026-12-22-s2-8-hockey-design.md`, rulings 280–294). Chess records one
 game's result only (57, 58), and for a drawn knockout game also its tie-break
 (ruling 63, `docs/specs/2026-11-05-s2-3b-chess-tiebreak-design.md`). Its key is the engine's shared `boardgame`, and
 every `boardgame` match is treated as chess (61). Forfeit, walkover, abandon
@@ -136,6 +137,13 @@ tie-breaks and a match tie-break, the set score (hidden once the match has a poi
 breaks. It asks Who serves first? at Start and sends the toss before the start (233), and shows Ace, Double fault, Winner and
 Error chips after a tap only behind a per-match Point details switch, off by default (234). It never sends a forfeit, a settle
 or an abandon: a retirement or default is the organiser's, and the pad names it (225, 237).
+Field hockey and ice hockey share one pad drawn from each sport's facts, and one match clock with every screen: up in field
+hockey, down in ice hockey (287). Both record goals, shots, suspensions that count down by themselves (283) and end early
+from More, period ends, overtime and the shoot-out, with the players on the team sheet, or the team alone. Field hockey adds
+a goal's kind, always, penalty corners, strokes and the green, yellow and red cards; ice hockey adds up to two assists, a
+kind only when it is chosen, penalty shots, its seven penalty classes and who serves one (282, 289, 292). Line and goalkeeper changes are not recorded, so after a
+goalkeeper change the engine still credits saves and goals against to the one who started (285). They never send a forfeit,
+a settle, an abandon or a lineup event.
 
 **Match Day** is the third mode (S4; design
 `docs/specs/2026-11-07-s4-match-day-design.md`, plan MD-2). It replaces the
@@ -257,10 +265,12 @@ src/
                    # the record upload's credential, kept 24 h after its code goes (R4)
     policy/        # fallback strategy, degradation ladder
     scoring/       # Remote Scoring: wire shapes, the tap queue, sync, the match reducer, and one
-                   # module set per sport (`badminton*`, `tableTennis*`, `chess*`, `cricket*`, `football*`, `volleyball*`, `tennis*`) behind `ScoringSport`
+                   # module set per sport (`badminton*`, `tableTennis*`, `chess*`, `cricket*`, `football*`, `volleyball*`, `tennis*`,
+                   # `hockey*`, `iceHockey*`) behind `ScoringSport`
                    # (`sportFor`, a table keyed by the bootstrap's `sport_key`: `badminton`, `tabletennis`,
-                   # `boardgame`, `cricket`, `football`, `volleyball`, `tennis`). Generic files never import a sport's: lint (`SPORT_MODULES`,
-                   # `SPORT_OWN_FILES`, both casings) enforces it
+                   # `boardgame`, `cricket`, `football`, `volleyball`, `tennis`, `hockey`, `icehockey`). Generic files never import a sport's:
+                   # lint (`SPORT_MODULES`, `SPORT_OWN_FILES`, both casings) enforces it. `matchClock*` is the clock football and
+                   # the hockeys share, `period*` what the two hockeys share over a `PeriodSport` of facts; both name no sport
   i18n/            # en/es/fr/nl dictionaries, t()/tp(), formatTime(). Pure.
   ui/
     components/    # Text, Button, StatusLine, Tile, CodePanel, TurnCard, …
@@ -607,17 +617,19 @@ Three rules travel with these tokens:
   hears "Undo" only. A choice made for one pair of entrants (who serves first,
   the toss's winner, pending picks) is dropped when the match's entrants change
   (409 `FIXTURE_PLAYERS_CHANGED`).
-- Go live and Stop are the only holds on Live Stream. A third is football's End
-  of period in Remote Scoring (Half-time, Full time and the end of each
-  extra-time period; owner ruling 160, 2026-11-11: "half time and full time, we
-  need to hold for 3 seconds to confirm otherwise it just ending
-  straightaway"): the same 3 s under the same fill (`useHold`, `HoldFill`),
+- Go live and Stop are the only holds on Live Stream. A third is End of period in
+  Remote Scoring, football's and both hockeys' (Half-time, Full time and the end of
+  each extra-time period, quarter, third or overtime; S2-8 ruling 284; owner
+  ruling 160, 2026-11-11: "half time and full time, we need to hold for 3 seconds
+  to confirm otherwise it just ending straightaway"): the same 3 s under the same fill (`useHold`, `HoldFill`),
   its plate saying "Hold 3 s", and no other sport's tool is held. A fourth is
   Match Day's approval of a Swiss round or a knockout draw (S4 design §7;
   decision record ruling 14): the same 3 s under the same fill, its plate saying
   "Hold 3 s". A fifth is Match Day's call of a match to a court (S4 design §7a;
   owner, 2026-11-13): the same 3 s under the same fill, its plate saying "Hold to
   call". Undo call is not held: a tap and a confirm, Keep the primary.
+- **Start match stays on screen** in every sport whose Start screen is the shared one: the match
+  card and the serve pick scroll above it (S2-8 ruling R30; `PadContent`).
 - Go Live enables only when _paired and ready_: camera running, the mic
   available (a silent room is ready; design follow-up §4), network reachable,
   phone held sideways, as native judges it. The pre-flight is the safety, for

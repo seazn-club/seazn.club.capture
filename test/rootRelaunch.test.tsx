@@ -13,10 +13,13 @@ import { ExpoRootDouble, router, screens } from './expoRouterRoot';
 import { createFakePorts, readRecord, TEST_NOW, type FakePorts } from './fakePorts';
 import { dayLink } from './fixtures/dayCode';
 import { savedStreamCode } from './fixtures/savedStream';
-import { inMatch, TOKEN } from './scoringHomeFixtures';
+import { FAKE_MATCH, inMatch, TOKEN } from './scoringHomeFixtures';
 
 const linking = vi.hoisted(() => ({
+  /** The URL of the intent the activity was created with, which Android keeps with the task when it kills the app. */
   launchUrl: null as string | null,
+  /** The last URL `expo-linking`'s native side was handed in this process (`LinkingReactActivityLifecycleListener`). */
+  newest: null as string | null,
   handlers: new Set<(event: { url: string }) => void>(),
 }));
 const phone = vi.hoisted(() => ({
@@ -25,6 +28,7 @@ const phone = vi.hoisted(() => ({
 
 vi.mock('expo-linking', () => ({
   getInitialURL: async () => linking.launchUrl,
+  getLinkingURL: () => linking.newest,
   addEventListener: (_type: 'url', handler: (event: { url: string }) => void) => {
     linking.handlers.add(handler);
     return { remove: () => linking.handlers.delete(handler) };
@@ -51,6 +55,15 @@ const SAVED_DAY: SavedCode = {
   stream: null,
   scoring: null,
 };
+/** Another match than the one `SCORE_LINK` opens. */
+const OTHER = 'dl_anotherMadeUpTokenForTests';
+const inOtherMatch = (): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(inMatch('other-match', 'Match 9')).map(([key, value]) => [
+      key,
+      value.replaceAll(TOKEN, OTHER),
+    ]),
+  );
 const inStream = (): Record<string, string> => ({
   [STORE_KEYS.active]: 'stream',
   [STORE_KEYS.code('stream')]: encodeSavedCode(savedStreamCode()),
@@ -98,6 +111,7 @@ function startRoot(
 ): Root {
   const moves: Path[] = [];
   const made: FakePorts[] = [];
+  linking.newest = linking.launchUrl ?? linking.newest;
   phone.createPorts = (options): Ports => {
     const fakes = createFakePorts({
       kvSeed: disk,
@@ -128,8 +142,32 @@ function startRoot(
 }
 
 const diskOf = (root: Root) => Object.fromEntries(root.fakes.kv.entries);
-const tapLink = (url: string) =>
+const tapLink = (url: string) => {
+  linking.newest = url;
   act(() => [...linking.handlers].forEach((handler) => handler({ url })));
+};
+
+/**
+ * Android kills the process in the background and keeps the task: the disk and the intent the activity was created with
+ * outlive it. `by` is what opens the app next: a link, which native is handed before JavaScript listens and no `url`
+ * event says, or nothing, for the launcher.
+ */
+async function killed(
+  old: Root,
+  by: string | null,
+  prepare?: (fakes: FakePorts) => void,
+): Promise<Root> {
+  const disk = diskOf(old);
+  old.unmount();
+  inbox = createLinkInbox();
+  linking.handlers.clear();
+  linking.newest = null;
+  await flush(60_000);
+  const next = startRoot(disk, prepare);
+  linking.newest = by ?? linking.newest;
+  await flush();
+  return next;
+}
 
 /**
  * Android relaunches the activity (a display size, a font size or a language change is in none of its
@@ -158,6 +196,7 @@ beforeEach(() => {
   // React logs each caught render error, and the bridge says two roots overlap.
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   linking.launchUrl = null;
+  linking.newest = null;
   linking.handlers.clear();
   screens.broken = false;
   inbox = createLinkInbox();
@@ -338,6 +377,18 @@ describe('a link and the root', () => {
     expect(next.links()).toEqual([{ mode: 'scoring', state: 'handled' }]);
   });
 
+  it('is the new root’s when it came with the relaunch, and the old one heard it first', async () => {
+    const old = startRoot();
+    await flush();
+    const disk = diskOf(old);
+    tapLink(SCORE_LINK);
+    const next = startRoot(disk);
+    old.unmount();
+    await flush();
+    expect(next.text()).toBe('at /scoring');
+    expect(next.links()).toEqual([{ mode: 'scoring', state: 'handled' }]);
+  });
+
   // The old root goes one message later than the new one begins, and may be slow about it: both have a Home up here.
   it('is the new root’s once it has landed, with the old one still up on its own Home', async () => {
     const old = startRoot();
@@ -424,5 +475,54 @@ describe('a link and the root', () => {
     const lines = [...old.fakes.record.lines(), ...next.fakes.record.lines()];
     expect(lines.length).toBeGreaterThan(0);
     expect(lines.join('\n')).not.toContain(TOKEN);
+  });
+});
+
+// On the phone (build b00c54c4, 2026-12-23): the last match came up, with nothing said, so a scorer could score the
+// wrong one. The activity was restarted on its old MAIN intent and the link came through `onNewIntent`.
+describe('a link that restarts an app Android had killed', () => {
+  const matchOn = (root: Root) => {
+    const store = root.fakes.ports.modeStore.getSnapshot();
+    return store.status === 'ready' ? store.saved.codes.scoring?.scoring : null;
+  };
+
+  it('opens its own match, not the one the app was killed in, and does not come back', async () => {
+    const played = startRoot(inOtherMatch());
+    await flush();
+    expect(matchOn(played)).toMatchObject({ fixtureId: 'other-match' });
+    const linked = await killed(played, SCORE_LINK);
+    expect(linked.links()).toEqual([{ mode: 'scoring', state: 'handled' }]);
+    expect(linked.text()).toBe('at /scoring');
+    expect(matchOn(linked)).toMatchObject({ fixtureId: FAKE_MATCH });
+    const relaunched = await relaunch(linked);
+    expect(relaunched.links()).toEqual([]);
+    const reopened = await killed(relaunched, null);
+    expect(reopened.links()).toEqual([]);
+    expect(reopened.text()).toBe('at /scoring');
+    expect(matchOn(reopened)).toMatchObject({ fixtureId: FAKE_MATCH });
+  });
+
+  it('is told on Home when the server refuses it, and the last match does not cover that', async () => {
+    const played = startRoot(inOtherMatch());
+    await flush();
+    const linked = await killed(
+      played,
+      'https://stg.seaznsports.com/app/score#not-a-token',
+      (fakes) => fakes.scoring.revoke(),
+    );
+    expect(linked.moves.at(-1)).toBe('/');
+    expect(linked.links()).toEqual([{ mode: 'scoring', state: 'handled' }]);
+    // The panel is a dialog, drawn outside the root's own container.
+    expect(screen.getByText('Link not valid')).toBeTruthy();
+  });
+
+  it('is ignored, and said so, while a broadcast is held', async () => {
+    const played = startRoot(inOtherMatch());
+    await flush();
+    const linked = await killed(played, SCORE_LINK, (fakes) =>
+      fakes.engine.forceState({ kind: 'publishing', transport: 'srt', sinceEpochMs: 1 }),
+    );
+    expect(linked.text()).toBe('at /stream');
+    expect(linked.links()).toEqual([{ mode: 'scoring', state: 'held' }]);
   });
 });

@@ -2776,3 +2776,28 @@ open again. Only the last root to begin hears a link now, and each root parks it
 
 **Left open:** after Back, opening the app from Recents hands it the link it was first opened with, and it opens again.
 Android marks that launch (`FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`) but `expo-linking` does not pass the mark on.
+
+### N79 — A link that restarted a killed app was lost, and the last match came up instead
+
+**Status:** fixed (2026-12-23), to be confirmed on the phone. One neighbour is open (below).
+**Where:** `src/services/incomingLink.ts`, `src/hooks/useLanded.ts`; `test/rootRelaunch.test.tsx` ("a link that restarts
+an app Android had killed").
+
+**Seen:** build `b00c54c4`, 2026-12-23. The process was killed in the background with its task still in Recents, then an
+app link was opened. The phone showed the match it had been killed in, with nothing said, so a scorer could score the
+wrong one. Once by itself, then in 1 of 2 forced tries (`am kill`, then `am start -a android.intent.action.VIEW`).
+
+**Cause:** Android creates the activity again on the intent it first had, here the launcher's, and hands the link to
+`onNewIntent` on its own. React Native's `getInitialURL` reads the activity's intent (`IntentModule.kt`), so it answered
+null. Its `url` event for `onNewIntent` is dropped when there is no context yet (`ReactHostImpl.kt`), and unheard when
+JavaScript has not listened yet. Which of the two comes first is a race, so some tries worked.
+
+**Fix:** `expo-linking`'s native side notes the URL of every intent as it comes (`LinkingReactActivityLifecycleListener`),
+and `getLinkingURL()` reads the last. The first root of a process takes that one. No native code of ours. A link is also
+heard only once the router shows where the reopen gate sent the app (`useLanded`): before that the Home about to go took
+it, and its answer ("Link not valid", "Unpair & open") went with that Home.
+
+**Left open:** an activity first opened BY a link keeps that link as its intent. Kill the app, then open it from the
+launcher or from Recents, and Android creates the activity on the old link again: it reads as a new one and opens, over
+whatever match came after it. This was so before the fix. JavaScript cannot tell it from a new tap on the same link; the
+activity's saved state can (`onActivityPreCreated` in a lifecycle listener of `modules/capture-engine`).

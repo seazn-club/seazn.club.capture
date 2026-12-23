@@ -1,12 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const linking = vi.hoisted(() => ({
+  /** The URL of the intent the activity was created with. */
   initial: vi.fn<() => Promise<string | null>>(),
+  /** The last URL native was handed, by any intent since the process began. */
+  newest: null as string | null,
   handlers: new Set<(event: { url: string }) => void>(),
 }));
 
 vi.mock('expo-linking', () => ({
   getInitialURL: () => linking.initial(),
+  getLinkingURL: () => linking.newest,
   addEventListener: (_type: 'url', handler: (event: { url: string }) => void) => {
     linking.handlers.add(handler);
     return { remove: () => linking.handlers.delete(handler) };
@@ -17,8 +21,17 @@ import { createIncomingLink, createLinkInbox } from '@/services/incomingLink';
 
 const URL_A = 'https://stg.seaznsports.com/app/day#md_fake';
 const URL_B = 'https://stg.seaznsports.com/app/score#dl_fake';
-const emit = (url: string) => linking.handlers.forEach((h) => h({ url }));
+/** A link tapped while JavaScript hears the phone: native notes it, then says so. */
+const emit = (url: string) => {
+  linking.newest = url;
+  linking.handlers.forEach((h) => h({ url }));
+};
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+beforeEach(() => {
+  linking.newest = null;
+  linking.handlers.clear();
+});
 
 describe('createIncomingLink', () => {
   let nowMs = 1_000;
@@ -27,7 +40,6 @@ describe('createIncomingLink', () => {
 
   beforeEach(() => {
     nowMs = 1_000;
-    linking.handlers.clear();
     linking.initial.mockReset();
     linking.initial.mockResolvedValue(null);
   });
@@ -178,7 +190,6 @@ describe('createIncomingLink for a second root', () => {
 
   beforeEach(() => {
     nowMs = 1_000;
-    linking.handlers.clear();
     linking.initial.mockReset();
     linking.initial.mockResolvedValue(URL_A);
     inbox = createLinkInbox(() => nowMs);
@@ -276,9 +287,10 @@ describe('createIncomingLink for a second root', () => {
     expect(listen(port).heard).toEqual([URL_A]);
   });
 
-  it('drops a launch URL nobody took when the app is next opened without one', async () => {
-    root();
+  it('drops a launch URL nobody took when the app is closed, then opened without one', async () => {
+    root().end();
     await flush();
+    nowMs += 2_000;
     linking.initial.mockResolvedValue(null);
     const second = listen();
     await flush();
@@ -340,10 +352,114 @@ describe('createIncomingLink for a second root', () => {
     expect(second.heard).toEqual([URL_B]);
   });
 
+  // A font size changed while the app was away: the link brings it back, and the relaunch comes with the link.
+  it('gives it a link the first heard a moment before it began', async () => {
+    linking.initial.mockResolvedValue(null);
+    const first = listen();
+    await flush();
+    emit(URL_B);
+    nowMs += 1_999;
+    const port = root();
+    first.end();
+    expect(listen(port).heard).toEqual([URL_B]);
+  });
+
+  it('does not give it a link the first had time to open', async () => {
+    linking.initial.mockResolvedValue(null);
+    const first = listen();
+    await flush();
+    emit(URL_B);
+    nowMs += 2_000;
+    const port = root();
+    first.end();
+    await flush();
+    expect(listen(port).heard).toEqual([]);
+  });
+
+  it.each([
+    ['relaunched', 0],
+    ['closed, and opened again without a link', 600_000],
+  ])('never gives it the link native still holds, long heard: %s', async (_name, closedMs) => {
+    linking.initial.mockResolvedValue(null);
+    const first = listen();
+    await flush();
+    emit(URL_B);
+    nowMs += 600_000;
+    first.end();
+    nowMs += closedMs;
+    const second = listen();
+    await flush();
+    expect(first.heard).toEqual([URL_B]);
+    expect(second.heard).toEqual([]);
+  });
+
   it('listens to the phone once for the process, however many roots begin', async () => {
     listen().end();
     listen().end();
     await flush();
     expect(linking.handlers.size).toBe(1);
+  });
+});
+
+/**
+ * Android killed the app and kept its task. A link then restarts the activity on the intent it first had and hands the
+ * link over on its own, before JavaScript has listened to anything: no launch URL names it and no event says it. Native
+ * keeps the last one it was handed.
+ */
+describe('createIncomingLink for a link that restarts a killed app', () => {
+  let nowMs = 1_000;
+  let inbox = createLinkInbox(() => nowMs);
+  const listen = () => {
+    const heard: string[] = [];
+    createIncomingLink(inbox).subscribe((url) => heard.push(url));
+    return heard;
+  };
+
+  beforeEach(() => {
+    nowMs = 1_000;
+    linking.initial.mockReset();
+    linking.initial.mockResolvedValue(null);
+    linking.newest = URL_A;
+    inbox = createLinkInbox(() => nowMs);
+  });
+
+  it('hears it, though the activity was first opened from the launcher', async () => {
+    const heard = listen();
+    await flush();
+    expect(heard).toEqual([URL_A]);
+  });
+
+  it('hears it though the activity cannot be asked', async () => {
+    linking.initial.mockRejectedValue(new Error('no activity'));
+    const heard = listen();
+    await flush();
+    expect(heard).toEqual([URL_A]);
+  });
+
+  it('hears it once when its event comes too', async () => {
+    const heard = listen();
+    await flush();
+    emit(URL_A);
+    expect(heard).toEqual([URL_A]);
+  });
+
+  it('hears it, not the link the activity was first opened with, which a relaunch does not bring back', async () => {
+    linking.initial.mockResolvedValue(URL_B);
+    const heard = listen();
+    await flush();
+    nowMs += 600_000;
+    const relaunched = listen();
+    await flush();
+    expect(heard).toEqual([URL_A]);
+    expect(relaunched).toEqual([]);
+  });
+
+  it('keeps it for the root that replaces one which had not listened yet', async () => {
+    createIncomingLink(inbox);
+    await flush();
+    nowMs += 1_000;
+    const heard = listen();
+    await flush();
+    expect(heard).toEqual([URL_A]);
   });
 });

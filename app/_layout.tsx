@@ -7,6 +7,7 @@ import { useAppFonts } from '@/hooks/useAppFonts';
 import { useEngineFollow } from '@/hooks/useEngineFollow';
 import { useIncomingLink } from '@/hooks/useIncomingLink';
 import { useEngineSync } from '@/hooks/useEngineSync';
+import { useLanded } from '@/hooks/useLanded';
 import { LanguageProvider } from '@/hooks/useLanguage';
 import { routeTarget, useOrientationGate } from '@/hooks/useOrientationGate';
 import { PortsProvider, usePorts, type Ports } from '@/hooks/usePorts';
@@ -65,10 +66,12 @@ function Shell() {
   // Taps left in a match's queue go on being sent while nobody looks at the match (plan S2-1, ruling 29).
   useScoringBackground();
   // The one orientation controller (spec §5); its card covers the stack (R25).
-  const { card } = useOrientationGate(routeTarget(usePathname()));
+  const path = usePathname();
+  const { card } = useOrientationGate(routeTarget(path));
+  const landed = useLanded(settled, path);
   return (
     <ShellFrame>
-      {settled ? <IncomingLinks /> : null}
+      {landed ? <IncomingLinks /> : null}
       <OrientationGate card={card}>
         <Stack screenOptions={{ headerShown: false, animation: 'none', gestureEnabled: false }} />
       </OrientationGate>
@@ -76,7 +79,7 @@ function Shell() {
   );
 }
 
-/** Open in app (spec 2026-11-25): listens for tapped links once the gate has decided where the app is. */
+/** Open in app (spec 2026-11-25): listens for tapped links once the app is where the gate sent it. */
 function IncomingLinks() {
   useIncomingLink();
   return null;

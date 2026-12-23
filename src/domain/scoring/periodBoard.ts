@@ -231,9 +231,9 @@ export function strengthLine(display: PeriodDisplay, now: GameTime | null): stri
 
 /**
  * The clock bar: the face as the sport counts it at `readingNow`, the seconds played in the period (ruling 287). Out of
- * play the face is where the last period stopped (`stoppedAt`, ruling R18). Between two periods it is the one to come,
- * stopped at its start, with no word for the break. Start, Pause or Resume only while a period is in play; the period
- * unnamed before and after the match.
+ * play the face is where the last period stopped (`stoppedAt`, ruling R18), and before the start it is the first period's
+ * with nothing played. Between two periods it is the one to come, stopped at its start, with no word for the break. Start,
+ * Pause or Resume only while a period is in play; the period unnamed before and after the match.
  */
 export function periodClockBar(
   sport: PeriodSport,
@@ -243,7 +243,9 @@ export function periodClockBar(
   const { enginePhase, phase, clock } = display;
   const { copy } = sport;
   const inPlay = phase === 'play';
-  const at = inPlay ? { period: enginePhase, elapsed: readingNow } : clock.stoppedAt;
+  const at = inPlay
+    ? { period: enginePhase, elapsed: readingNow }
+    : (clock.stoppedAt ?? atFirst(display));
   const time = faceOf(sport, display, at);
   const running = clock.anchor?.running === true;
   // `started` is the current phase's, so it is false whenever no period is in play.
@@ -257,8 +259,13 @@ export function periodClockBar(
   };
 }
 
-function faceOf(sport: PeriodSport, { cfg, phases }: PeriodDisplay, at: GameTime | null): string {
-  if (at === null) return minutesAndSeconds(0);
+/** The first period's start. The engine's order begins with `pre`. */
+const atFirst = ({ phases, enginePhase }: PeriodDisplay): GameTime => ({
+  period: phases[1] ?? enginePhase,
+  elapsed: 0,
+});
+
+function faceOf(sport: PeriodSport, { cfg, phases }: PeriodDisplay, at: GameTime): string {
   const length = periodLengths(cfg, phases)[at.period];
   return minutesAndSeconds(faceSeconds(at.elapsed, length, sport.direction));
 }

@@ -1,35 +1,37 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   FULL_TIME,
-  P,
   PUSH_BACK,
   Q1,
   SHOOTOUT_CFG,
   START,
   STARTED,
-  T0,
   advance,
   away,
+  goalBy,
+  green,
+  home,
+  opened,
+  sent,
+  typesOf,
+} from '@/hooks/useHockeyMatch.testkit';
+import {
+  P,
+  T0,
   column,
   correcting,
   elsewhere,
   flush,
-  goalBy,
-  green,
-  home,
   lines,
   more,
   moreRows,
   openCorrect,
-  opened,
   pad,
   pick,
   press,
-  sent,
-  typesOf,
   wait,
   type Match,
-} from '@/hooks/useHockeyMatch.testkit';
+} from '@/hooks/usePeriodMatch.testkit';
 import { AWAY_ENTRANT, HOME_ENTRANT, hockeySeed } from '@/services/fakeHockeyPad';
 
 // The field hockey match hook (S2-8 plan Task 7): what moves with the clock: More, the marks, the strength line and Correct, over the real runner, hub, queue

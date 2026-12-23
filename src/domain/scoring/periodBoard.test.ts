@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HOCKEY } from '@/domain/scoring/hockeyFacts';
+import { ICE_HOCKEY } from '@/domain/scoring/iceHockeyFacts';
 import {
   markSaid,
   markWord,
@@ -22,7 +23,6 @@ import {
   type Spec,
 } from '../../../test/hockeyLedger';
 import { A, BREAK, H, PUSH_BACK, TO_SHOOTOUT, displayOf } from '../../../test/hockeyPadFixtures';
-import { iceHockeyShortWordOf } from '../../../test/iceHockeyMarks';
 
 /**
  * The board of the sports played in periods, on field hockey's facts (S2-8 design §6; plan Task 6). Every expected
@@ -276,7 +276,7 @@ describe('the suspension marks (design §6.2)', () => {
   });
 
   it('a class’s short word is the sport’s: the minutes the config gives it, a word, else its name', () => {
-    const sport = { ...HOCKEY, shortWordOf: iceHockeyShortWordOf };
+    const sport = { ...HOCKEY, shortWordOf: ICE_HOCKEY.shortWordOf };
     const { cfg } = displayOf(
       PUSH_BACK,
       withCfg(MATCH, {

@@ -197,6 +197,13 @@ const ICE_HOCKEY_MODULES = {
 };
 const FIELD_HOCKEY_FILES = ['src/**/{hockey,Hockey,useHockey,fakeHockey}*.{ts,tsx}'];
 
+/** Ice hockey's own files never name field hockey's (S2-8 plan Task 9): the mirror. The pattern takes no `icehockey`. */
+const FIELD_HOCKEY_MODULES = {
+  group: ['**/hockey*', '**/useHockey*', '**/fakeHockey*'],
+  message: 'Ice hockey names no field hockey module: what the two share is `period*` (S2-8).',
+};
+const ICE_HOCKEY_FILES = ['src/**/{iceHockey,IceHockey,useIceHockey,fakeIceHockey}*.{ts,tsx}'];
+
 /** The ui import rule, for a given list of services the files may not import, and any further groups. */
 function uiRestrictedImports(services, message, ...more) {
   return [
@@ -431,6 +438,23 @@ export default [
         '@/services/*',
         'Screens reach native capabilities through ports (spec §9)',
         ICE_HOCKEY_MODULES,
+      ),
+    },
+  },
+  {
+    files: ICE_HOCKEY_FILES,
+    ignores: ['src/ui/**', '**/*.test.ts', '**/*.test.tsx'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [FIELD_HOCKEY_MODULES] }] },
+  },
+  {
+    // Ice hockey's screens: the same, with the ui rule this block would replace.
+    files: ['src/ui/**/IceHockey*.{ts,tsx}'],
+    ignores: ['**/*.test.tsx'],
+    rules: {
+      'no-restricted-imports': uiRestrictedImports(
+        '@/services/*',
+        'Screens reach native capabilities through ports (spec §9)',
+        FIELD_HOCKEY_MODULES,
       ),
     },
   },

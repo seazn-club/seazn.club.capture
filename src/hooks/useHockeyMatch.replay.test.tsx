@@ -1,25 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hockeySport } from '@/domain/scoring/hockeySport';
-import {
-  P,
-  T0,
-  away,
-  column,
-  flush,
-  home,
-  more,
-  moreRows,
-  opened,
-  pad,
-  pick,
-  press,
-  sent,
-  wait,
-  type Match,
-} from '@/hooks/useHockeyMatch.testkit';
+import { away, home, opened, sent } from '@/hooks/useHockeyMatch.testkit';
+import { P, T0, wait, Scorer } from '@/hooks/usePeriodMatch.testkit';
 import { AWAY_ENTRANT, HOME_ENTRANT, hockeySeed } from '@/services/fakeHockeyPad';
 import type { FakeSeedEvent } from '@/services/fakeScoringPort';
-import type { FakePorts } from '../../test/fakePorts';
 import { HOCKEY_SO } from '../../test/hockeyLedger';
 
 // Whole field hockey matches through the phone's scoring path (S2-8 plan Task 7, design §8.2): the real hook, runner, hub,
@@ -44,83 +28,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
 });
-
-/** One scorer at the ground. */
-class Scorer {
-  constructor(
-    readonly fakes: FakePorts,
-    readonly view: Match,
-  ) {}
-
-  get pad() {
-    return pad(this.view);
-  }
-
-  get score() {
-    return this.pad.view.halves.map((half) => half.value).join('–');
-  }
-
-  async start(): Promise<void> {
-    press(this.view, (actions) => actions.start());
-    await flush();
-    await wait(2_100);
-  }
-
-  /** The clock bar's one button. */
-  async clock(): Promise<void> {
-    press(this.view, (actions) => actions.clock());
-    await flush();
-    await wait(300);
-  }
-
-  /** The match runs on until the clock reads `elapsed`. */
-  async to(elapsed: number): Promise<void> {
-    const left = elapsed - this.pad.readingNow();
-    if (left < 0) throw new Error(`the replay went back in time (${left} s)`);
-    await wait(left * 1000);
-    expect(this.pad.readingNow()).toBe(elapsed);
-  }
-
-  /** A column's button, then a choice on each step. */
-  async tap(button: string, ...choices: readonly string[]): Promise<void> {
-    await column(this.view, button);
-    await this.through(choices);
-  }
-
-  async fromMore(...choices: readonly string[]): Promise<void> {
-    await more(this.view);
-    await this.through(choices);
-  }
-
-  private async through(choices: readonly string[]): Promise<void> {
-    for (const id of choices) {
-      const { sheet } = this.pad;
-      const offered =
-        sheet?.kind === 'step'
-          ? sheet.sheet.options
-          : sheet?.kind === 'more'
-            ? moreRows(this.view)
-            : [];
-      expect(offered.map((option) => option.id)).toContain(id);
-      await pick(this.view, id);
-    }
-    await flush();
-    expect(this.pad.sheet).toBeNull();
-    await wait(300);
-  }
-
-  async endPeriod(): Promise<void> {
-    press(this.view, (actions) => actions.tool('period'));
-    await flush();
-    // Armed again 2 s after the period moved.
-    await wait(2_100);
-  }
-
-  /** The time left on a team's marks, as its column draws them now. */
-  left(side: 'first' | 'second') {
-    return this.pad.now.marks(side).shown.map(({ mark, left }) => [mark.label, left]);
-  }
-}
 
 async function scorer(seed: ReturnType<typeof hockeySeed>): Promise<Scorer> {
   const { fakes, view } = await opened({ seed });

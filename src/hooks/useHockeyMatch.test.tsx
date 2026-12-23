@@ -4,31 +4,33 @@ import {
   FULL_TIME,
   LIVE,
   NOT_STARTED,
-  P,
   PUSH_BACK,
   Q1,
   SHOOTOUT_CFG,
   START,
-  T0,
-  column,
-  flush,
   goalBy,
   green,
   home,
   ledger,
+  opened,
+  sent,
+  typesOf,
+} from '@/hooks/useHockeyMatch.testkit';
+import {
+  P,
+  T0,
+  column,
+  flush,
   lines,
   more,
   moreRows,
   openCorrect,
-  opened,
   pad,
   pick,
   press,
-  sent,
   stepOf,
-  typesOf,
   wait,
-} from '@/hooks/useHockeyMatch.testkit';
+} from '@/hooks/usePeriodMatch.testkit';
 import { AWAY_ENTRANT, HOME_ENTRANT, hockeySeed } from '@/services/fakeHockeyPad';
 import { createFakePorts, readRecord, timerClock, type FakePorts } from '../../test/fakePorts';
 

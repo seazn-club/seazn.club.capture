@@ -1,27 +1,29 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  P,
   Q1,
   STARTED,
-  T0,
   advance,
+  goalBy,
+  home,
+  ledger,
+  opened,
+  sent,
+} from '@/hooks/useHockeyMatch.testkit';
+import {
+  P,
+  T0,
   backOnline,
   column,
   elsewhere,
   flush,
-  goalBy,
-  home,
-  ledger,
   lines,
   more,
-  opened,
   pad,
   pick,
   press,
-  sent,
   wait,
   type Match,
-} from '@/hooks/useHockeyMatch.testkit';
+} from '@/hooks/usePeriodMatch.testkit';
 import { AWAY_ENTRANT, HOME_ENTRANT } from '@/services/fakeHockeyPad';
 import type { FakeSeedEvent } from '@/services/fakeScoringPort';
 

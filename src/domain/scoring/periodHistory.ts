@@ -118,7 +118,7 @@ export function doneSaid(words: PeriodWords, did: PeriodDone): Text {
 
 type Done<K extends PeriodDone['kind']> = Extract<PeriodDone, { kind: K }>;
 
-/** The team's timed events. A goal names the team it counts for, an own goal's too, and who put it in. */
+/** The team's timed events. A goal names the team it counts for, an own goal's too, who put it in and who set it up. */
 function teamSaid(
   words: PeriodWords,
   did: Done<'goal' | 'suspension' | 'suspensionEnd' | 'setPiece' | 'shot'>,
@@ -126,7 +126,7 @@ function teamSaid(
   const { copy } = words.sport;
   const vars = {
     team: words.names[did.side],
-    who: who(did.person),
+    who: did.kind === 'goal' ? scorerAndAssists(did) : who(did.person),
     at: timeAt(words, did.at),
   };
   switch (did.kind) {
@@ -191,6 +191,12 @@ export const playerMark = ({ name, number }: PeriodPlayer): string =>
 
 const who = (person: PeriodPlayer | null): string =>
   person === null ? '' : ` · ${playerLabel(person)}`;
+
+/** The scorer and the assists as a scoresheet has them: "#10 Silva (#7, #4)", by number, so the line stays one line. */
+function scorerAndAssists({ person, assists = [] }: Done<'goal'>): string {
+  if (assists.length === 0) return who(person);
+  return `${person === null ? ' ·' : who(person)} (${assists.map(playerMark).join(', ')})`;
+}
 
 /**
  * What the clock's face read at a stamp ("8:02"), after `before`; nothing with no stamp, or in a phase with no clock

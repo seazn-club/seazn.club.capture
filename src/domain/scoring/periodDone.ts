@@ -31,6 +31,8 @@ export type PeriodDone =
       readonly side: PadSide;
       readonly goalKind: string | null;
       readonly person: PeriodPlayer | null;
+      /** Whoever set it up, in order: there only where one the phone can name is recorded. */
+      readonly assists?: readonly PeriodPlayer[];
       readonly at: GameTime | null;
     }
   | {
@@ -160,7 +162,15 @@ function teamDone(
     case periodEventType(sport, 'goal'): {
       const goalKind = wordIn(payload.kind);
       const credited = goalKind === OWN_GOAL ? otherSide(side) : side;
-      return { kind: 'goal', side: credited, goalKind, person, at };
+      const assists = assistsIn(people, side, payload.assists);
+      return {
+        kind: 'goal',
+        side: credited,
+        goalKind,
+        person,
+        ...(assists.length === 0 ? {} : { assists }),
+        at,
+      };
     }
     case periodEventType(sport, 'suspension.start'):
       return { kind: 'suspension', side, class: String(payload.class), person, at };
@@ -184,6 +194,14 @@ function teamDone(
       return null;
   }
 }
+
+/** A goal's assists the phone can name, in the order recorded. */
+const assistsIn = (
+  people: PeriodPeople,
+  side: PadSide,
+  assists: unknown,
+): readonly PeriodPlayer[] =>
+  Array.isArray(assists) ? assists.flatMap((one) => playerIn(people, side, one) ?? []) : [];
 
 /** The engine's kind of an own goal, in every period sport: its `by` is the side that struck it. */
 export const OWN_GOAL = 'og';

@@ -102,6 +102,12 @@ describe('the clock bar (design §6.1, rulings 287 and 288)', () => {
       action: null,
     });
   });
+
+  it('before the start a clock counting down reads the first period’s whole length', () => {
+    expect(timeOf(DOWN, displayOf([], THIRDS), 0)).toBe('20:00');
+    const unequal = withCfg(MATCH, { periodSeconds: { Q1: 600, Q2: 900, Q3: 900, Q4: 900 } });
+    expect(timeOf(DOWN, displayOf([], unequal), 0)).toBe('10:00');
+  });
 });
 
 describe('the clock bar once no period is in play (ruling R18)', () => {

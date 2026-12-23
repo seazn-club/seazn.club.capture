@@ -10,21 +10,23 @@ import {
   PUSH_BACK,
   Q1,
   START,
-  T0,
   advance,
+  opened,
+  sent,
+} from '@/hooks/useHockeyMatch.testkit';
+import {
+  T0,
   correcting,
   elsewhere,
   flush,
   lines,
   openCorrect,
-  opened,
   pad,
   periodTool,
   press,
-  sent,
   wait,
   type Match,
-} from '@/hooks/useHockeyMatch.testkit';
+} from '@/hooks/usePeriodMatch.testkit';
 import { usePeriodMatch } from '@/hooks/usePeriodMatch';
 import { HOME_ENTRANT, hockeySeed } from '@/services/fakeHockeyPad';
 import type { FakePorts } from '../../test/fakePorts';

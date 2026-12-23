@@ -2,30 +2,32 @@ import { act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   FULL_TIME,
-  LINK,
   LIVE,
-  P,
   Q1,
   SHOOTOUT_CFG,
-  T0,
   advance,
   away,
+  home,
+  opened,
+  sent,
+} from '@/hooks/useHockeyMatch.testkit';
+import {
+  LINK,
+  P,
+  T0,
   column,
   elsewhere,
   flush,
-  home,
   lines,
   more,
   openCorrect,
-  opened,
   pad,
   pick,
   press,
-  sent,
   stepOf,
   wait,
   type Match,
-} from '@/hooks/useHockeyMatch.testkit';
+} from '@/hooks/usePeriodMatch.testkit';
 import { AWAY_ENTRANT, HOME_ENTRANT, hockeySeed } from '@/services/fakeHockeyPad';
 import type { FakeSeedEvent } from '@/services/fakeScoringPort';
 

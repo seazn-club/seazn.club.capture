@@ -8,8 +8,6 @@ import {
 import { boardgame } from '@seazn/engine/sports/boardgame';
 import { cricket } from '@seazn/engine/sports/cricket';
 import { football } from '@seazn/engine/sports/football';
-import { hockey } from '@seazn/engine/sports/hockey';
-import { icehockey } from '@seazn/engine/sports/icehockey';
 import { badminton, tabletennis, volleyball } from '@seazn/engine/sports/setbased';
 import { tennis } from '@seazn/engine/sports/tennis';
 import { badmintonCfg, refusalOf } from '@/domain/scoring/badmintonEngine';
@@ -21,6 +19,7 @@ import { HOCKEY } from '@/domain/scoring/hockeyFacts';
 import { ICE_HOCKEY } from '@/domain/scoring/iceHockeyFacts';
 import type { PadSide } from '@/domain/scoring/padView';
 import { periodRefusalOf, type PeriodEngineMatch } from '@/domain/scoring/periodEngine';
+import type { PeriodSport } from '@/domain/scoring/periodTypes';
 import { envelopeOf, lineupOf } from '@/domain/scoring/setBasedEngine';
 import { tableTennisCfg, tableTennisRefusalOf } from '@/domain/scoring/tableTennisEngine';
 import {
@@ -98,6 +97,20 @@ const startingLineups = (sides: FakeMatchSeed['sides']): LineupPair => ({
   away: lineupOf(sides.away),
 });
 
+/** A sport played in periods, whichever its facts are: its own module, and the lineups its team sheets give. */
+const periodSport = (sport: PeriodSport): FakeSport => ({
+  module: sport.module,
+  // A seed's config is the fake's own: one the schema refuses is a bad seed, and throws.
+  cfg: (raw) => sport.module.configSchema.parse(raw),
+  // The web answers a refusal with its code; the reason the engine names is the console's, not the answer's.
+  refusalOf: (match: PeriodEngineMatch, events) =>
+    periodRefusalOf(sport, match, events)?.code ?? null,
+  lineupsOf: (sides) => ({
+    home: teamSheetOf(sides.home).lineup,
+    away: teamSheetOf(sides.away).lineup,
+  }),
+});
+
 const SPORTS: Readonly<Record<FakeSportKey, FakeSport>> = {
   badminton: { module: badminton, cfg: badmintonCfg, refusalOf, lineupsOf: startingLineups },
   tabletennis: {
@@ -156,30 +169,8 @@ const SPORTS: Readonly<Record<FakeSportKey, FakeSport>> = {
       away: teamSheetOf(sides.away).lineup,
     }),
   },
-  hockey: {
-    module: hockey,
-    // A seed's config is the fake's own: one the schema refuses is a bad seed, and throws.
-    cfg: (raw) => hockey.configSchema.parse(raw),
-    // The web answers a refusal with its code; the reason the engine names is the console's, not the answer's.
-    refusalOf: (match: PeriodEngineMatch, events) =>
-      periodRefusalOf(HOCKEY, match, events)?.code ?? null,
-    lineupsOf: (sides) => ({
-      home: teamSheetOf(sides.home).lineup,
-      away: teamSheetOf(sides.away).lineup,
-    }),
-  },
-  icehockey: {
-    module: icehockey,
-    // A seed's config is the fake's own: one the schema refuses is a bad seed, and throws.
-    cfg: (raw) => icehockey.configSchema.parse(raw),
-    // The web answers a refusal with its code; the reason the engine names is the console's, not the answer's.
-    refusalOf: (match: PeriodEngineMatch, events) =>
-      periodRefusalOf(ICE_HOCKEY, match, events)?.code ?? null,
-    lineupsOf: (sides) => ({
-      home: teamSheetOf(sides.home).lineup,
-      away: teamSheetOf(sides.away).lineup,
-    }),
-  },
+  hockey: periodSport(HOCKEY),
+  icehockey: periodSport(ICE_HOCKEY),
 };
 
 export type FakeMatchSeed = {

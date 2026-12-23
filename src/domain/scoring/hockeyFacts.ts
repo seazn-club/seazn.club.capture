@@ -30,4 +30,5 @@ export const HOCKEY: PeriodSport = {
   goalFirst: 'kind',
   // The carded player serves it: who else does is ice hockey's question (ruling 292).
   asksServer: () => false,
+  keeperServes: true,
 };

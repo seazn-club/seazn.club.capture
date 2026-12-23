@@ -14,7 +14,8 @@ import {
   sentPast,
   wait,
 } from '@/hooks/usePeriodMatch.testkit';
-import { AWAY_ENTRANT, HOME_ENTRANT, iceHockeySeed } from '@/services/fakeIceHockeyPad';
+import { iceHockeySeed } from '@/services/fakeIceHockeyPad';
+import { AWAY_ENTRANT, HOME_ENTRANT } from '@/services/fakePeriodPad';
 import type { FakeMatchSeed, FakeSeedEvent } from '@/services/fakeScoringPort';
 
 // Whole ice hockey matches through the phone's scoring path (S2-8 plan Task 9, design §8.2): the real hook, runner, hub,

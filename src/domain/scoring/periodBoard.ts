@@ -50,6 +50,8 @@ export type PeriodMark = {
   readonly class: string;
   /** Whose it is: `#7`, the name of a player with no number, empty with nobody named. */
   readonly label: string;
+  /** Whether the label is a shirt number: short, and all that says whose it is, so it is never cut. A name can be. */
+  readonly numbered: boolean;
   /** When it is over; null with no time, and for the rest of the match. */
   readonly expiresAt: GameTime | null;
 };
@@ -147,6 +149,7 @@ const markOf = (sport: PeriodSport, running: PeriodRunning): PeriodMark => ({
   mark: sport.markOf(running.class),
   class: running.class,
   label: running.person === null ? '' : playerMark(running.person),
+  numbered: running.person !== null && running.person.number !== null,
   expiresAt: running.expiresAt,
 });
 

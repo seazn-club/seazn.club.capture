@@ -1,6 +1,7 @@
 import { useHockeyMatch } from '@/hooks/useHockeyMatch';
 import { ledgerHeld, openedMatch, sentPast, type Rig } from '@/hooks/usePeriodMatch.testkit';
-import { AWAY_ENTRANT, HOME_ENTRANT, hockeySeed } from '@/services/fakeHockeyPad';
+import { hockeySeed } from '@/services/fakeHockeyPad';
+import { AWAY_ENTRANT, HOME_ENTRANT } from '@/services/fakePeriodPad';
 import type { FakeMatchSeed, FakeSeedEvent } from '@/services/fakeScoringPort';
 import type { FakePorts } from '../../test/fakePorts';
 

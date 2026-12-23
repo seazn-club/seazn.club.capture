@@ -522,6 +522,7 @@ describe('the hockeys’ shared files name neither, and neither names the other'
   const SHARED = [
     'src/domain/scoring/periodProbe.ts',
     'src/hooks/usePeriodProbe.ts',
+    'src/services/fakePeriodProbe.ts',
     'src/ui/screens/PeriodProbe.tsx',
     'src/ui/components/Probe.tsx',
   ];
@@ -536,7 +537,7 @@ describe('the hockeys’ shared files name neither, and neither names the other'
 
   it('a shared file naming either hockey is refused', { timeout: 180_000 }, async () => {
     for (const source of [HOCKEY_VALUE, ...ICE])
-      expect(await counts(source, SHARED)).toEqual([1, 1, 1, 1]);
+      expect(await counts(source, SHARED)).toEqual([1, 1, 1, 1, 1]);
   });
 
   it(

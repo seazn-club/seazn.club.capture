@@ -76,15 +76,16 @@ export function suspensionStep(
       return {
         title: sheetText(sport, 'whoServes', { team: team.name }),
         body: chosenText(sport, current, team, null),
-        options: [
-          ...playerRows(team.players.filter(({ personId }) => personId !== current.person)),
-          wordRow(sport, 'dontKnow'),
-        ],
+        options: [...playerRows(serversOf(sport, current, team)), wordRow(sport, 'dontKnow')],
       };
     case 'reason':
       return reasonStep(sport, current, display);
   }
 }
+
+/** Who can serve it: anyone else on the team sheet, and a goalkeeper only where the sport has them serve. */
+const serversOf = ({ keeperServes }: PeriodSport, { person }: Classed, { players }: PeriodTeam) =>
+  players.filter(({ personId, keeper }) => personId !== person && (keeperServes || !keeper));
 
 /** The whole team sheet; a player the engine says has a green card already is noted, and can be picked (ruling 293). */
 function playerStep(sport: PeriodSport, current: Classed, team: PeriodTeam): PeriodStepSheet {

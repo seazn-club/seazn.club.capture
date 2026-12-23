@@ -28,7 +28,8 @@ import {
   type Match,
 } from '@/hooks/usePeriodMatch.testkit';
 import { usePeriodMatch } from '@/hooks/usePeriodMatch';
-import { HOME_ENTRANT, hockeySeed } from '@/services/fakeHockeyPad';
+import { hockeySeed } from '@/services/fakeHockeyPad';
+import { HOME_ENTRANT } from '@/services/fakePeriodPad';
 import type { FakePorts } from '../../test/fakePorts';
 import { wrapperFor } from '../../test/renderWithPorts';
 

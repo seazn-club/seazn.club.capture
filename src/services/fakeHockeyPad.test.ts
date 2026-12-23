@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AppendBody, Bootstrap } from '@/domain/scoring/wire';
-import { AWAY_ENTRANT, HOME_ENTRANT, hockeySeed } from '@/services/fakeHockeyPad';
+import { hockeySeed } from '@/services/fakeHockeyPad';
+import { AWAY_ENTRANT, HOME_ENTRANT } from '@/services/fakePeriodPad';
 import { createFakeScoringPort } from '@/services/fakeScoringPort';
 import type { ScoringLink } from '@/services/scoringPort';
 import { FAKE_SCORING_SECRET } from '../../test/fakeScoringLinkPort';

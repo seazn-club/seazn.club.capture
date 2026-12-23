@@ -32,7 +32,8 @@ import {
   wait,
   type Match,
 } from '@/hooks/usePeriodMatch.testkit';
-import { AWAY_ENTRANT, HOME_ENTRANT, hockeySeed } from '@/services/fakeHockeyPad';
+import { hockeySeed } from '@/services/fakeHockeyPad';
+import { AWAY_ENTRANT, HOME_ENTRANT } from '@/services/fakePeriodPad';
 
 // The field hockey match hook (S2-8 plan Task 7): what moves with the clock: More, the marks, the strength line and Correct, over the real runner, hub, queue
 // store, reducer and fold, and a fake server that judges with the engine alone. Copy is keys here (the screen draws the

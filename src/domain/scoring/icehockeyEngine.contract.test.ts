@@ -281,5 +281,6 @@ describe('ice hockey’s facts', () => {
       expect(ICE_HOCKEY.asksServer(key, player, true), key).toBe(true);
       expect(ICE_HOCKEY.asksServer(key, skater, true), key).toBe(false);
     }
+    expect(ICE_HOCKEY.keeperServes).toBe(false);
   });
 });

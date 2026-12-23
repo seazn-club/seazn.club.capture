@@ -24,7 +24,7 @@ import {
   wait,
   type Match,
 } from '@/hooks/usePeriodMatch.testkit';
-import { AWAY_ENTRANT, HOME_ENTRANT } from '@/services/fakeHockeyPad';
+import { AWAY_ENTRANT, HOME_ENTRANT } from '@/services/fakePeriodPad';
 import type { FakeSeedEvent } from '@/services/fakeScoringPort';
 
 // The field hockey match hook (S2-8 plan Task 7): another phone, the reconnect question and a Start accepted late, over the real runner, hub, queue

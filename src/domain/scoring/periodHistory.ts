@@ -192,7 +192,10 @@ export const playerMark = ({ name, number }: PeriodPlayer): string =>
 const who = (person: PeriodPlayer | null): string =>
   person === null ? '' : ` · ${playerLabel(person)}`;
 
-/** The scorer and the assists as a scoresheet has them: "#10 Silva (#7, #4)", by number, so the line stays one line. */
+/**
+ * The scorer and the assists as a scoresheet has them: "#10 Silva (#7, #4)". By number to keep the line short; an assist
+ * with no number is named, and then the line is longer. How many lines it may take is the screen's.
+ */
 function scorerAndAssists({ person, assists = [] }: Done<'goal'>): string {
   if (assists.length === 0) return who(person);
   return `${person === null ? ' ·' : who(person)} (${assists.map(playerMark).join(', ')})`;

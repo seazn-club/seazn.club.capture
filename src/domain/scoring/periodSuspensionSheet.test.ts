@@ -32,6 +32,7 @@ const ASKS: PeriodSport = {
   ...HOCKEY,
   asksServer: (suspensionClass, person, known) =>
     suspensionClass === 'bench' || !known || person?.keeper === true,
+  keeperServes: false,
 };
 
 const p = (personId: string) => `p.${personId}`;
@@ -257,7 +258,10 @@ describe('who serves it (ruling 292)', () => {
       key: 'scoring.hockey.sheet.whoServes',
       vars: { team: 'Home HC' },
     });
-    expect(unknown.options.map(({ id }) => id)).toEqual([...HOME_ROWS, 'dontKnow']);
+    expect(unknown.options.map(({ id }) => id)).toEqual([...HOME_ROWS.slice(1), 'dontKnow']);
+    // A sport whose goalkeeper may serve lists them.
+    const serves = { ...ASKS, keeperServes: true };
+    expect(ids(['class.green', 'dontKnow'], LIVE, serves)).toEqual([...HOME_ROWS, 'dontKnow']);
     expect(body(['class.green', p(H(1))], LIVE, ASKS)).toBe('Green card · #1 Home Player 1');
     expect(ids(['class.green', p(H(1))], LIVE, ASKS)).toEqual([...HOME_ROWS.slice(1), 'dontKnow']);
     const move = walk(['class.green', p(H(1)), p(H(9)), 'noReason'], LIVE, ASKS);

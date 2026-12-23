@@ -139,6 +139,8 @@ const SPORT_GENERIC_FILES = [
   // The clock every timed sport shares, and the hooks the two hockeys share (S2-8 design §7).
   'src/hooks/useMatchClock*.{ts,tsx}',
   'src/hooks/usePeriod*.{ts,tsx}',
+  // The two hockeys' fake match, built from one's facts.
+  'src/services/fakePeriod*.{ts,tsx}',
   // The ports and stores the match runtime reads and writes through: the server's, the link's, the queue's. A name does
   // not hold them (`tapQueueStore` has no "scoring" in it), so they are listed.
   'src/services/scoringPort.ts',

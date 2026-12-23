@@ -31,7 +31,8 @@ import {
   stepOf,
   wait,
 } from '@/hooks/usePeriodMatch.testkit';
-import { AWAY_ENTRANT, HOME_ENTRANT, hockeySeed } from '@/services/fakeHockeyPad';
+import { hockeySeed } from '@/services/fakeHockeyPad';
+import { AWAY_ENTRANT, HOME_ENTRANT } from '@/services/fakePeriodPad';
 import { createFakePorts, readRecord, timerClock, type FakePorts } from '../../test/fakePorts';
 
 // The field hockey match hook (S2-8 plan Task 7): what the pad screen is drawn from and its taps, over the real runner, hub, queue

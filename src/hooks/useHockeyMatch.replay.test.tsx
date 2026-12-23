@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hockeySport } from '@/domain/scoring/hockeySport';
 import { away, home, opened, sent } from '@/hooks/useHockeyMatch.testkit';
 import { P, T0, wait, Scorer } from '@/hooks/usePeriodMatch.testkit';
-import { AWAY_ENTRANT, HOME_ENTRANT, hockeySeed } from '@/services/fakeHockeyPad';
+import { hockeySeed } from '@/services/fakeHockeyPad';
+import { AWAY_ENTRANT, HOME_ENTRANT } from '@/services/fakePeriodPad';
 import type { FakeSeedEvent } from '@/services/fakeScoringPort';
 import { HOCKEY_SO } from '../../test/hockeyLedger';
 

@@ -10,6 +10,8 @@ type SuspensionTagProps = {
   readonly word: string;
   /** Whose it is: the shirt number, a name where there is none, or empty. */
   readonly label: string;
+  /** Whether `label` is a shirt number, which is drawn whole; a name gives way. */
+  readonly numbered: boolean;
   /** The time left ("1:55"), or null where there is none to show. */
   readonly left: string | null;
   /** The whole mark as a screen reader hears it, the card's colour in words: the colour is never the only sign. */
@@ -26,6 +28,7 @@ export const SuspensionTag = memo(function SuspensionTag({
   mark,
   word,
   label,
+  numbered,
   left,
   said,
 }: SuspensionTagProps) {
@@ -43,7 +46,7 @@ export const SuspensionTag = memo(function SuspensionTag({
           aria-hidden
           variant="periodScore"
           numberOfLines={1}
-          style={SHIRT.test(label) ? styles.shirt : styles.label}
+          style={numbered ? styles.shirt : styles.label}
         >
           {label}
         </Text>
@@ -56,9 +59,6 @@ export const SuspensionTag = memo(function SuspensionTag({
     </View>
   );
 });
-
-/** A shirt number as the marks write it ("#10"): short, and all that says whose the mark is. */
-const SHIRT = /^#\d+$/;
 
 const styles = StyleSheet.create({
   tag: { flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.xs },

@@ -148,4 +148,6 @@ export type PeriodSport = {
     person: PeriodPlayer | null,
     known: boolean,
   ) => boolean;
+  /** Whether a goalkeeper can serve a suspension: where not, Who serves it? leaves them out (ruling R25). */
+  readonly keeperServes: boolean;
 };

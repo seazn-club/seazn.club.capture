@@ -264,6 +264,7 @@ const tagOf = (
   mark: mark.mark,
   word: words(markWord(sport, cfg, mark.class)),
   label: mark.label,
+  numbered: mark.numbered,
   left: left === null ? null : minutesAndSeconds(left),
   said: words(markSaid(sport, mark, left)),
 });

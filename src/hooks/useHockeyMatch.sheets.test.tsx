@@ -28,7 +28,8 @@ import {
   wait,
   type Match,
 } from '@/hooks/usePeriodMatch.testkit';
-import { AWAY_ENTRANT, HOME_ENTRANT, hockeySeed } from '@/services/fakeHockeyPad';
+import { hockeySeed } from '@/services/fakeHockeyPad';
+import { AWAY_ENTRANT, HOME_ENTRANT } from '@/services/fakePeriodPad';
 import type { FakeSeedEvent } from '@/services/fakeScoringPort';
 
 // The field hockey match hook (S2-8 plan Task 7): the sheets over the pad, and what closes them, over the real runner, hub, queue

@@ -197,9 +197,9 @@ describe('the suspension marks (design §6.2)', () => {
       given('red', H(9), at('Q1', 120)),
     ]);
     expect(board.columns[0].marks).toEqual([
-      { mark: 'advisory', class: 'green', label: '#7', expiresAt: at('Q1', 220) },
-      { mark: 'caution', class: 'yellow', label: '', expiresAt: at('Q1', 410) },
-      { mark: 'dismissal', class: 'red', label: '#9', expiresAt: null },
+      { mark: 'advisory', class: 'green', label: '#7', numbered: true, expiresAt: at('Q1', 220) },
+      { mark: 'caution', class: 'yellow', label: '', numbered: false, expiresAt: at('Q1', 410) },
+      { mark: 'dismissal', class: 'red', label: '#9', numbered: true, expiresAt: null },
     ]);
     expect(board.columns[1].marks).toEqual([]);
   });
@@ -216,7 +216,13 @@ describe('the suspension marks (design §6.2)', () => {
       first: { ...display.sides.first, suspensions: [unnumbered] },
     };
     expect(periodBoard(HOCKEY, { ...display, sides }, null).columns[0].marks).toEqual([
-      { mark: 'word', class: 'blue', label: 'Home Player 7', expiresAt: at('Q1', 600) },
+      {
+        mark: 'word',
+        class: 'blue',
+        label: 'Home Player 7',
+        numbered: false,
+        expiresAt: at('Q1', 600),
+      },
     ]);
   });
 
@@ -230,6 +236,7 @@ describe('the suspension marks (design §6.2)', () => {
     mark: 'advisory',
     class: 'green',
     label,
+    numbered: false,
     expiresAt,
   });
   const shownOf = (marks: readonly PeriodMark[], now: At | null) => {

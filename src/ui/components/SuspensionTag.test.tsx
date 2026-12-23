@@ -11,7 +11,15 @@ import { renderWithPorts } from '../../../test/renderWithPorts';
 // A running suspension's mark (S2-8 design §6.2): what it draws of what it is handed. Its words are any words.
 const draw = (over: Partial<ComponentProps<typeof SuspensionTag>> = {}) =>
   renderWithPorts(
-    <SuspensionTag mark="advisory" word="2 min" label="#7" left="1:55" said="Heard" {...over} />,
+    <SuspensionTag
+      mark="advisory"
+      word="2 min"
+      label="#7"
+      numbered
+      left="1:55"
+      said="Heard"
+      {...over}
+    />,
   );
 
 describe('SuspensionTag', () => {
@@ -42,13 +50,13 @@ describe('SuspensionTag', () => {
   });
 
   it('draws nothing for nobody named and for no time', () => {
-    draw({ label: '', left: null });
+    draw({ label: '', numbered: false, left: null });
     expect(screen.getByTestId('suspension-tag').textContent).toBe('');
     expect(screen.getByTestId('suspension-tag').children).toHaveLength(1);
   });
 
   it('a long name gives way and the time never does', () => {
-    draw({ label: 'Alexandrina Wolstenholme-Fitzgerald' });
+    draw({ label: 'Alexandrina Wolstenholme-Fitzgerald', numbered: false });
     const name = screen.getByText(/Alexandrina/);
     expect(linesAllowed(name)).toBe(1);
     expect(declaredStyle(name, 'flex-shrink')).toBe('1');
@@ -67,7 +75,16 @@ describe('SuspensionTag', () => {
   });
 
   it('beside a class’s word a name with no number still gives way', () => {
-    draw({ mark: 'word', label: 'Okafor' });
+    draw({ mark: 'word', label: 'Okafor', numbered: false });
     expect(declaredStyle(screen.getByText('Okafor'), 'flex-shrink')).toBe('1');
+  });
+
+  // The mark says which it is: the tag never guesses it from how the label is written.
+  it.each([
+    ['a number, however it is written', 'No. 7', true, '0'],
+    ['a name, even one written like a number', '#1', false, '1'],
+  ])('%s', (_what, label, numbered, shrink) => {
+    draw({ label, numbered });
+    expect(declaredStyle(screen.getByText(label), 'flex-shrink')).toBe(shrink);
   });
 });

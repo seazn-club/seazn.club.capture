@@ -187,6 +187,28 @@ describe('Penalty', () => {
     ).toEqual({ by: 'ent-home', class: 'minor', person: 'H-p1', servedBy: 'H-p2', at: STAMP });
   });
 
+  it('who serves it lists every skater and no goalkeeper, whoever is penalised (ruling R25)', () => {
+    const home = MATCH.sides.home!;
+    // Two goalkeepers dress for a match: 1 starts and 16 is on the bench.
+    const lineup = home.lineup.map((row) =>
+      row.personId === 'H-p16' ? { ...row, positionKey: 'G' } : row,
+    );
+    const two = { ...MATCH, sides: { ...MATCH.sides, home: { ...home, lineup } } };
+    const display = displayOf(FACE_OFF, two);
+    const skaters = Array.from({ length: 14 }, (_, i) => P('H', i + 2));
+    for (const asked of [
+      ['class.bench_minor'],
+      ['class.minor', 'dontKnow'],
+      ['class.minor', P('H', 1)],
+    ])
+      expect(idsAfter('suspension.first', asked, display), asked.join()).toEqual([
+        ...skaters,
+        'dontKnow',
+      ]);
+    // Who is penalised can be a goalkeeper: that step keeps both.
+    expect(idsAfter('suspension.first', ['class.minor'], display)).toContain(P('H', 16));
+  });
+
   it('offers the engine’s nineteen reasons', () => {
     const reasons = idsAfter('suspension.first', ['class.minor', P('H', 2)]).filter((id) =>
       id.startsWith('reason.'),
@@ -321,6 +343,24 @@ describe('a goal’s assists, in the last-tap line and in History', () => {
     expect(lineOf(displayOf([...FACE_OFF, assisted], unnamed))).toBe(
       'Goal · Home IHC · #9 Home Player 9 (#4)',
     );
+  });
+
+  // A sheet may give some players no number: such an assist is said by name, so the line can take more than one line.
+  it('one with no shirt number is named, beside one with a number and alone', () => {
+    const home = MATCH.sides.home!;
+    const lineup = home.lineup.map(({ squadNumber, ...row }) =>
+      row.personId === 'H-p7' ? row : { ...row, squadNumber },
+    );
+    const bare = { ...MATCH, sides: { ...MATCH.sides, home: { ...home, lineup } } };
+    const said = (assists: readonly string[]) => {
+      const goals = [...FACE_OFF, goal('H', { person: 'H-p9', assists, at: at('P1', 718) })];
+      const { display, history } = foldedAs(goals, bare);
+      return [lineOf(display), translatePad(english, history[0]!.rows[0]!.said)];
+    };
+    const both = 'Goal · Home IHC · #9 Home Player 9 (Home Player 7, #4) 8:02';
+    expect(said(['H-p7', 'H-p4'])).toEqual([both, both]);
+    const alone = 'Goal · Home IHC · #9 Home Player 9 (Home Player 7) 8:02';
+    expect(said(['H-p7'])).toEqual([alone, alone]);
   });
 });
 

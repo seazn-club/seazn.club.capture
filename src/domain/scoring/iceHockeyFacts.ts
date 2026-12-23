@@ -55,4 +55,5 @@ export const ICE_HOCKEY: PeriodSport = {
   morePiece: 'ps',
   goalFirst: 'player',
   asksServer,
+  keeperServes: false,
 };

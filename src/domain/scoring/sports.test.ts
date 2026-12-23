@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { badmintonSport } from '@/domain/scoring/badmintonSport';
+import { carromSport } from '@/domain/scoring/carromSport';
 import { chessSport } from '@/domain/scoring/chessSport';
 import { cricketSport } from '@/domain/scoring/cricketSport';
 import { footballSport } from '@/domain/scoring/footballSport';
@@ -49,7 +50,12 @@ describe('sportFor', () => {
     expect(sportFor('iceHockey')).toBeNull();
   });
 
-  it.each(['carrom', '', 'Badminton', 'constructor', 'toString'])(
+  it('names carrom by its key', () => {
+    expect(sportFor('carrom')).toBe(carromSport);
+    expect(sportFor('Carrom')).toBeNull();
+  });
+
+  it.each(['generic', '', 'Badminton', 'constructor', 'toString'])(
     'is null for %j: a sport this build does not score, or no row of the table',
     (key) => {
       expect(sportFor(key)).toBeNull();

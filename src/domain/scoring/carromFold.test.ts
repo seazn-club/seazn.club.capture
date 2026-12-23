@@ -322,6 +322,28 @@ describe('whether the match moved on (P1)', () => {
     expect(moves([...played, board('A', 2), voiding(3)])).toBe(4);
     expect(moves([...played, board('A', 2)], [voiding(3)])).toBe(4);
   });
+
+  // Two Undos of one board, this phone's queued and the console's in the ledger: the second to land is illegal.
+  it('can hide a move that `own` shows: another’s event in, this phone’s queued one out', () => {
+    const mine = [...played, board('A', 2)];
+    const after = (...more: readonly Spec[]) =>
+      folded({
+        ledger: judgedLedgerOf(SINGLES, [...mine, ...more]),
+        queued: [queuedOf('undo', voiding(3))],
+        ownEventIds: [eventId(3)],
+      }).display;
+    expect(after()).toMatchObject({ moves: 4, own: 2 });
+    expect(after(voiding(3))).toMatchObject({ moves: 4, own: 1 });
+  });
+
+  it('`own` stays as this phone’s queued board becomes a ledger event, and leaves out other links’', () => {
+    const ledger = judgedLedgerOf(SINGLES, played);
+    const landed = judgedLedgerOf(SINGLES, [...played, board('A', 2)]);
+    const queued = [queuedOf('tap', board('A', 2))];
+    expect(folded({ ledger, queued }).display.own).toBe(1);
+    expect(folded({ ledger: landed, ownEventIds: [eventId(3)] }).display.own).toBe(1);
+    expect(folded({ ledger: landed }).display.own).toBe(0);
+  });
 });
 
 describe('this phone’s queued taps', () => {

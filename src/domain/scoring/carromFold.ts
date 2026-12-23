@@ -314,7 +314,7 @@ const pairOf = (score: { readonly home: number; readonly away: number }) => ({
 
 function displayOf(
   { engine, names, context }: Match,
-  { envelopes }: SetBasedStream,
+  { envelopes, entries }: SetBasedStream,
   { result, timed }: Folded,
   recorded: ReadonlyMap<string, Recorded>,
   undoable: boolean,
@@ -342,6 +342,7 @@ function displayOf(
     gamesWon: gamesWonOf(result, outcome, names),
     games: state.games.filter((game) => game.winner !== null).map((game) => pairOf(game.score)),
     moves: envelopes.length,
+    own: entries.filter((entry) => entry.own).length,
     queenNotes: (winner, coins) =>
       carromQueenNotes({ engine, entrants: names.entrants, envelopes, state, winner, coins }),
     lastTap: lastTapOf(envelopes, recorded, undoneTap),

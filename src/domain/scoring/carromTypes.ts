@@ -109,6 +109,11 @@ export type CarromDisplay = {
   readonly games: readonly { readonly first: number; readonly second: number }[];
   /** The events in the stream the pad is drawn from: a change means the match moved on (ruling 306, plan ruling P1). */
   readonly moves: number;
+  /**
+   * How many of them are this phone's, sent or queued. Accepting one leaves it as it was; it falls when a queued tap is no
+   * longer legal, a move that `moves` can hide (another scorer's event in, this phone's out).
+   */
+  readonly own: number;
   readonly queenNotes: (winner: PadSide, coins: number) => CarromQueenNotes;
   readonly lastTap: CarromLastTap | null;
   readonly undoable: boolean;

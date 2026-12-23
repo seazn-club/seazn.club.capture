@@ -178,7 +178,8 @@ moves the open game: the engine has no way to adjust a game already closed. That
 | The match ended without a game being won by it | … · match over                                               |
 | Undo                                           | Board undone · Ravi Anand, or Adjustment undone · Ravi Anand |
 
-One coin is "1 coin" and one point "1 point", by the kit's plural keys. The line may take two lines, as every pad's.
+One coin is "1 coin" and one point "1 point", by the kit's plural keys. The line may take three lines, as
+every pad's (`layout.padLineLines`); a longer sentence is cut at its end there, and History shows it whole.
 
 ### 6.5 The match over
 

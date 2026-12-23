@@ -596,7 +596,7 @@ const base = {
   /**
    * A step sheet's rows scroll past this height (S2-5 design §6.3: a team's players and its bench can be 16 rows and
    * more), while the title and Cancel stay put: five 48 dp rows, their gaps and half of a sixth row, so a list that
-   * scrolls shows that it does.
+   * scrolls shows that it does. A number grid's rows are `padNumberKey` tall: four, their gaps and about half of a fifth.
    */
   sheetListMax: 5 * 48 + 5 * 8 + 24,
   /** A shootout kick's mark under its team's column (S2-5 design §6.5): a lime dot when scored, a lilac ring when not. */

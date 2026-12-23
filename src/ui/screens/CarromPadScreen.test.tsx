@@ -47,8 +47,8 @@ const FRESH = singlesSeed({ events: [toss(HOME_ENTRANT), START] });
 const MOCKUP = singlesSeed({
   events: [...GAME_ONE, boardOf(HOME_ENTRANT, 3, HOME_ENTRANT), boardOf(AWAY_ENTRANT, 2)],
 });
-/** One point short of the match: 1–0 in games, 28–0 in game 2. */
-const MATCH_POINT = singlesSeed({ events: [...GAME_ONE, queened, queened] });
+/** Two boards short of the match: 1–0 in games, 14–0 in game 2. */
+const NEARLY = singlesSeed({ events: [...GAME_ONE, queened] });
 const WON = singlesSeed({ events: [...GAME_ONE, queened, queened, boardOf(HOME_ENTRANT, 1)] });
 
 const square = (side: Side) => within(column(side)).getByTestId('goal-square');
@@ -294,7 +294,7 @@ describe('the sheets', () => {
     expect([drawn('first')[0], drawn('second')[0]]).toEqual(['0', '2']);
   });
 
-  it('an adjustment: the row, the points to the game’s target, then why', async () => {
+  it('a deduction, then an addition: the row, the points on offer, then why', async () => {
     const app = await open(MOCKUP);
     await press(app, 'More');
     await press(app, 'Deduct points · Ravi Anand');
@@ -306,6 +306,18 @@ describe('the sheets', () => {
     await press(app, 'Foul');
     expect(screen.getByTestId('last-tap-sentence').textContent).toBe('−1 · Ravi Anand · foul');
     expect(drawn('second')[0]).toBe('1');
+    await press(app, 'More');
+    await press(app, 'Add points · Ravi Anand');
+    // Up to the game's target, 29.
+    const added = within(screen.getByTestId('number-keys')).getAllByRole('button');
+    expect(added.map((key) => key.textContent)).toEqual(
+      Array.from({ length: 29 }, (_, at) => String(at + 1)),
+    );
+    await press(app, '3');
+    expect(screen.getByText('Add 3 points · Ravi Anand')).toBeTruthy();
+    await press(app, 'Due coins');
+    expect(screen.getByTestId('last-tap-sentence').textContent).toBe('+3 · Ravi Anand · due coins');
+    expect(drawn('second')[0]).toBe('4');
   });
 
   it('Match details shows the rules; History its rows, a long sentence never cut', async () => {
@@ -381,10 +393,16 @@ describe('the match over', () => {
     expect([breakRow('first').textContent, breakRow('second').textContent]).toEqual(['', '']);
   });
 
-  it('this phone’s last board counts Undo down on the card, and Undo brings the pad back', async () => {
-    const app = await open(MATCH_POINT);
+  it('this phone’s last board counts Undo down on the card; Undo brings the pad back, and waits 3 s before the next', async () => {
+    const app = await open(NEARLY);
     expect(screen.queryByTestId('pad-body-scroll')).toBeNull();
     expect(declaredStyle(column('first'), 'max-height')).toBe('100%');
+    // A board of this phone's before the last, so the second Undo has something to take back.
+    await press(app, 'Won board, Meena Arora, 14 points, 1 game');
+    await press(app, '9');
+    later(app);
+    act(() => fireEvent.click(sheetRows()[0]!));
+    await flush(400);
     await press(app, 'Won board, Meena Arora, 28 points, 1 game');
     await press(app, '1');
     later(app);
@@ -403,6 +421,14 @@ describe('the match over', () => {
     expect(screen.queryByTestId('pad-card')).toBeNull();
     expect([...bar()!.children][0]!.textContent).toBe('Game 2 · Board 3');
     expect(drawn('first').slice(0, 2)).toEqual(['28', '(1)']);
+    const undo = () => screen.getByRole('button', { name: 'Undo' });
+    expect(screen.getByTestId('undo-countdown').textContent).toBe('UNDO (3s)');
+    expect(off(undo())).toBe(true);
+    await pass(app, 3000);
+    expect(screen.queryByTestId('undo-countdown')).toBeNull();
+    expect(off(undo())).toBe(false);
+    await press(app, 'Undo');
+    expect(drawn('first').slice(0, 2)).toEqual(['14', '(1)']);
   });
 });
 

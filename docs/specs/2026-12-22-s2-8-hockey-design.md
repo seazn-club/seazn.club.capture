@@ -177,6 +177,8 @@ read `#9 Okafor`. A sheet's answers go with the tap that opened it.
   game misconduct, match), not in the config's order: the database sorts config keys by length, which once put red first
   on the web's sheet. A class the organiser added comes last, under its own key.
 - `minutes` is sent only when the scorer changed it.
+- A player sent off (a red card, a game misconduct or a match penalty) is in no list for the rest of the match, as in
+  football; Undo of the card brings them back. The engine would still take their goal, so this is the phone's.
 - Two running suspensions can share a team, class and player. The engine ends the first one that fits, and
   one with no player fits any player's. So the phone offers identical ones as one row, and a row whose event would end a
   different suspension is disabled and says which to end first ("End #7's first").

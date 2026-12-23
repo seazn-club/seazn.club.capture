@@ -8,6 +8,7 @@ import {
   goalHeight,
   headHeight,
   MARKS_HEIGHT,
+  TAG_HEIGHT,
   TIER_FACES,
 } from '@/ui/theme/columnBoard';
 import {
@@ -75,7 +76,7 @@ describe('a team’s column', () => {
   // Penalty takes the place of Card's and Corner's cells, one touch target too: the board is field hockey's height.
   it.each(['full', 'compact'] as const)('%s: the column is no taller than football’s', (tier) => {
     const { gap } = TIER_FACES[tier];
-    const head = headHeight(tier) - MARKS_HEIGHT + 2 * MARKS_HEIGHT;
+    const head = headHeight(tier) - MARKS_HEIGHT + 2 * TAG_HEIGHT;
     const play =
       2 * space.sm + layout.padSideBar + head + goalHeight(tier) + 2 * gap + layout.touch;
     expect(play).toBeLessThanOrEqual(columnHeight(tier));

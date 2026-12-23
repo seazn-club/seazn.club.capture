@@ -20,6 +20,8 @@ export const HOCKEY: PeriodSport = {
   clock: { clockType: 'hockey.clock', periodType: 'hockey.period.advance' },
   keeperPosition: 'GK',
   ladder: ['green', 'yellow', 'red'],
+  // Only a red card sends a player off, and the engine's config says so.
+  dismissing: [],
   markOf,
   // Its cards have colours, so no class has a short word.
   shortWordOf: () => null,

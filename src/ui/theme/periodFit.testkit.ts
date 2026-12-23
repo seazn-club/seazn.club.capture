@@ -43,7 +43,7 @@ export const tabular = (role: TypeRole) => (text: string) =>
         typeScale[role].fontSize,
     0,
   );
-export const markWidth = tabular('periodScore');
+export const markWidth = tabular('mark');
 export const nameWidth = (text: string) => barlow600.width(text, typeScale.matchName.fontSize);
 export const rowWidth = (text: string) => geist500.width(text, typeScale.controlInk.fontSize);
 export const noteWidth = (text: string) => geist500.width(text, typeScale.metricUnit.fontSize);

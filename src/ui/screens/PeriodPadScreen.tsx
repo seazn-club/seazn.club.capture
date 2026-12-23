@@ -26,7 +26,7 @@ import { SuspensionTag } from '@/ui/components/SuspensionTag';
 import { TeamColumn, type TeamAction, type TeamColumnView } from '@/ui/components/TeamColumn';
 import { Text } from '@/ui/components/Text';
 import { PeriodPadSheet } from '@/ui/screens/PeriodPadSheets';
-import { MARKS_HEIGHT } from '@/ui/theme/columnBoard';
+import { TAG_HEIGHT } from '@/ui/theme/columnBoard';
 import { colour, layout, space } from '@/ui/theme/tokens';
 
 /**
@@ -241,7 +241,7 @@ const SuspensionMarks = memo(function SuspensionMarks({ sport, cfg, side, now }:
                 key: `scoring.${sport.copy}.mark.more`,
                 vars: { count: more },
               })}
-              variant="periodScore"
+              variant="mark"
               numberOfLines={1}
               style={styles.more}
             >
@@ -276,7 +276,7 @@ const styles = StyleSheet.create({
   // The cards hug their content (owner ruling 152); a short board holds them to its height and their Goal squares give way.
   columns: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
   side: { flex: 1, minWidth: 0, maxHeight: '100%', gap: space.xs },
-  marks: { height: SHOWN_MARKS * MARKS_HEIGHT },
-  markRow: { height: MARKS_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  marks: { height: SHOWN_MARKS * TAG_HEIGHT },
+  markRow: { height: TAG_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   more: { flexShrink: 0, color: colour.ink2 },
 });

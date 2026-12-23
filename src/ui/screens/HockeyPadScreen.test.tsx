@@ -273,7 +273,7 @@ describe('the suspension marks', () => {
   it('keeps two lines’ room in both columns with no card given', async () => {
     await open(LIVE);
     const rooms = screen.getAllByTestId('suspension-marks');
-    expect(rooms.map((room) => declaredStyle(room, 'height'))).toEqual(['32px', '32px']);
+    expect(rooms.map((room) => declaredStyle(room, 'height'))).toEqual(['36px', '36px']);
   });
 
   it('a match with no suspensions has no Card button and no empty room for marks', async () => {

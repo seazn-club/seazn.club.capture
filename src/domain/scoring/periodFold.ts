@@ -238,8 +238,8 @@ function displayOf(
     phases: match.phases,
     context: match.context,
     sides: {
-      first: teamOf(match, state, detail, 'first'),
-      second: teamOf(match, state, detail, 'second'),
+      first: teamOf(sport, match, state, detail, 'first'),
+      second: teamOf(sport, match, state, detail, 'second'),
     },
     score: { first: scoreIn(perSide[0]?.line), second: scoreIn(perSide[1]?.line) },
     shootout: shootoutOf(state, detail),
@@ -281,6 +281,7 @@ const scoreIn = (line: string | undefined): number => Number.parseInt(line ?? ''
 
 /** One team, as its column draws it and its sheets list it. */
 function teamOf(
+  sport: PeriodSport,
   match: PeriodMatch,
   state: PeriodState,
   detail: unknown,
@@ -288,10 +289,13 @@ function teamOf(
 ): PeriodTeam {
   const { entrantId, name } = match.seats[side];
   const greens = field(detail, 'escalate');
+  const { sheet, players } = match.teams[side];
+  const off = sentOffIn(sport, match.engine.cfg, state);
   return {
     entrantId,
     name,
-    ...match.teams[side],
+    sheet,
+    players: players.filter(({ personId }) => !off.has(personId)),
     suspensions: state.suspensions
       .filter((running) => seatOf(running.side) === side)
       .map((running) => ({
@@ -304,6 +308,22 @@ function teamOf(
       (id: unknown): id is string => playerIn(match.people, side, id) !== null,
     ),
   };
+}
+
+/**
+ * Who was sent off, of either team, by the engine's card log, which keeps every card that stands whether its time is up or not.
+ * The engine itself still takes a goal by one of them, so leaving them out is the pad's, as football's is.
+ */
+function sentOffIn(
+  { dismissing }: PeriodSport,
+  cfg: PeriodCfg,
+  { cardLog }: PeriodState,
+): ReadonlySet<string> {
+  const classes = cfg.suspensions?.classes ?? {};
+  const off = cardLog.filter(
+    (card) => classes[card.classKey]?.permanent === true || dismissing.includes(card.classKey),
+  );
+  return new Set(off.flatMap(({ person }) => person ?? []));
 }
 
 /** The shoot-out, by seat: the attempts in order, whose is next and how many went in, both the engine's word. */

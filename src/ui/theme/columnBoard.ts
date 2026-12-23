@@ -34,6 +34,9 @@ export const TIER_FACES: Readonly<Record<BoardTier, TierFaces>> = {
 /** The marks' row: one line of the count's role, whatever it holds (fix-round ruling b). A card icon sits inside it. */
 export const MARKS_HEIGHT = typeScale.periodScore.lineHeight;
 
+/** A suspension's mark is words too, so its line is its own role's, tall enough for a descender. */
+export const TAG_HEIGHT = typeScale.mark.lineHeight;
+
 /** The period's line, under the time. */
 export const PERIOD_HEIGHT = typeScale.diagSection.lineHeight;
 

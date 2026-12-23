@@ -32,7 +32,10 @@ export type PeriodTeam = {
   readonly name: string;
   /** Whether the bootstrap carried the team sheet (§6.6): without it the pad names no player. */
   readonly sheet: boolean;
-  /** Everyone on the team sheet who plays, starters first, then the bench: line changes are not recorded (ruling 285). */
+  /**
+   * Everyone on the team sheet who plays and was not sent off, starters first, then the bench: line changes are not recorded
+   * (ruling 285). These are the only players a sheet lists and a tap may name.
+   */
   readonly players: readonly PeriodPlayer[];
   readonly suspensions: readonly PeriodRunning[];
   /** The persons the engine says already have a green card (ruling 293). */

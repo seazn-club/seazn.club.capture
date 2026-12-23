@@ -10,7 +10,7 @@ import {
   goalHeight,
   headHeight,
   MARKS_HEIGHT,
-  NOTE_HEIGHT,
+  TAG_HEIGHT,
   smallLabelFit,
   SMALL_WORD_WIDTH,
   TIER_FACES,
@@ -20,6 +20,7 @@ import {
   PLAYER,
   WIDTHS,
   barlow600,
+  barlow700,
   cell,
   clockWordsFit,
   column,
@@ -38,7 +39,7 @@ import {
   type Dictionary,
 } from '@/ui/theme/periodFit.testkit';
 import { layout, space } from '@/ui/theme/tokens';
-import { maxFontScale } from '@/ui/theme/type';
+import { maxFontScale, typeScale } from '@/ui/theme/type';
 import { HOME } from '../../../test/hockeyLedger';
 import { linesOf } from '../../../test/textFit';
 
@@ -101,10 +102,18 @@ describe('the suspension marks', () => {
   const beside = (time: string, more: string) =>
     layout.padCardWidth + 2 * space.xs + markWidth(time) + space.sm + markWidth(more);
 
-  it('a two-figure number, ten minutes and “+9” take one line, 16 dp, at 320', () => {
-    expect(MARKS_HEIGHT).toBe(16);
-    expect(layout.padCardHeight).toBeLessThanOrEqual(MARKS_HEIGHT);
+  it('a two-figure number, ten minutes and “+9” take one line, 18 dp, at 320', () => {
+    expect(TAG_HEIGHT).toBe(18);
+    expect(layout.padCardHeight).toBeLessThanOrEqual(TAG_HEIGHT);
     expect(beside('10:00', '+9') + markWidth('#99')).toBeLessThanOrEqual(teamText(320));
+  });
+
+  // The phone round's F1: Android cuts a descender on a line shorter than the face asks for. The room is fixed, so the text
+  // in it does not grow with the phone's setting either.
+  it('its line is as tall as the face asks, a g’s tail too, at any text size the phone is set to', () => {
+    expect(barlow700.lineEm * typeScale.mark.fontSize).toBeLessThanOrEqual(TAG_HEIGHT);
+    expect(barlow700.lineEm * typeScale.periodScore.fontSize).toBeGreaterThan(MARKS_HEIGHT);
+    expect(maxFontScale.mark).toBe(1);
   });
 
   it('a name with no number keeps room for its first letters: the name is cut, never the time', () => {
@@ -124,11 +133,10 @@ describe('the suspension marks', () => {
     '%s: with two marks and “+1” the column is never taller than football’s, both buttons 48 dp, in play and in the shoot-out',
     (tier) => {
       const { gap } = TIER_FACES[tier];
-      const head = headHeight(tier) - MARKS_HEIGHT + 2 * MARKS_HEIGHT;
+      const head = headHeight(tier) - MARKS_HEIGHT + 2 * TAG_HEIGHT;
       const frame = 2 * space.sm + layout.padSideBar + head + goalHeight(tier);
       const play = frame + 2 * gap + layout.touch;
-      expect(columnHeight(tier) - play).toBe(gap);
-      expect(NOTE_HEIGHT).toBe(MARKS_HEIGHT);
+      expect(columnHeight(tier) - play).toBe({ full: 4, compact: 0 }[tier]);
       // The shoot-out's Missed is one touch target in the cells' place, and a row of attempts stands under the column: that
       // much more board is kept in a match that can go to one (`PeriodPadScreen`), 16 dp.
       const attempts = space.xs + layout.kickMark;

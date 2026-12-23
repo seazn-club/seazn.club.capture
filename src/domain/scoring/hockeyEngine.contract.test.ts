@@ -459,3 +459,18 @@ describe('field hockey’s facts', () => {
     expect(HOCKEY.asksServer('green', null, false)).toBe(false);
   });
 });
+
+// A red card is for the rest of the match, and the engine does not hold a scorer to it: the pad is what leaves them out.
+it('a red card’s player stays in the state’s card log, and the engine still takes their goal and another card', () => {
+  const red = [start(), suspension({ by: 'H', class: 'red', person: 'H-p9' })];
+  expect(stateAfter(red).cardLog).toEqual([{ side: 'home', person: 'H-p9', classKey: 'red' }]);
+  expect(
+    HOCKEY_CLASSES.filter((key) => cfgOf(LEAGUE).suspensions?.classes[key]?.permanent),
+  ).toEqual(['red']);
+  for (const next of [
+    goal({ by: 'H', kind: 'fg', person: 'H-p9' }),
+    suspension({ by: 'H', class: 'green', person: 'H-p9' }),
+  ])
+    expect(refusalAfter([...red, next])).toBeNull();
+});
+const HOCKEY_CLASSES = ['green', 'yellow', 'red'];

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { describe, expect, it } from 'vitest';
 import { SuspensionTag } from '@/ui/components/SuspensionTag';
@@ -53,6 +53,16 @@ describe('SuspensionTag', () => {
     draw({ label: '', numbered: false, left: null });
     expect(screen.getByTestId('suspension-tag').textContent).toBe('');
     expect(screen.getByTestId('suspension-tag').children).toHaveLength(1);
+  });
+
+  // The phone round's F1: “Wangedr.” lost the tail of its g on the numerals' line.
+  it('a word, a name, a number and the time are all of the mark’s role', () => {
+    draw({ mark: 'word', word: 'Wangedr.', label: 'Gijs', numbered: false });
+    for (const part of ['Wangedr.', 'Gijs', '1:55'])
+      expect(declaredStyle(screen.getByText(part), 'line-height'), part).toBe('18px');
+    cleanup();
+    draw({ mark: 'word' });
+    expect(declaredStyle(screen.getByText('#7'), 'line-height')).toBe('18px');
   });
 
   it('a long name gives way and the time never does', () => {

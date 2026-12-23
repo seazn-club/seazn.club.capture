@@ -192,10 +192,12 @@ const styles = StyleSheet.create({
   off: { borderColor: colour.rule },
   pressedPlate: { opacity: pressedOpacity.plate },
   pressedOutline: { backgroundColor: colour.pressFill },
-  labelPrimary: { color: plateInk },
-  labelDestructive: { color: colour.caution },
-  labelOff: { color: colour.ink3 },
-  labelBright: { color: colour.ink },
+  // Every label is centred, on its second line too.
+  labelPlain: { textAlign: 'center' },
+  labelPrimary: { textAlign: 'center', color: plateInk },
+  labelDestructive: { textAlign: 'center', color: colour.caution },
+  labelOff: { textAlign: 'center', color: colour.ink3 },
+  labelBright: { textAlign: 'center', color: colour.ink },
 });
 
 /** Module-level so render allocates no function. Pressed: the plate dims, an outline fills, as Button and GhostButton. */
@@ -226,7 +228,7 @@ const HELD_OFF: StyleProp<ViewStyle> = [styles.cell, styles.off, styles.held];
 
 const LABEL: Readonly<Record<PadToolKind, StyleProp<TextStyle>>> = {
   primary: styles.labelPrimary,
-  standard: undefined,
+  standard: styles.labelPlain,
   destructive: styles.labelDestructive,
 };
 

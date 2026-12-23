@@ -167,6 +167,35 @@ describe('overtime and the shoot-out', () => {
   });
 });
 
+describe('a sheet’s steps (the phone round’s F2)', () => {
+  const list = () => screen.getByTestId('step-options');
+  /** Scrolls the step on screen, as a finger does, then presses one of its rows; the offset the sheet is left at. */
+  const after = async (app: LaunchedApp, name: string) => {
+    list().scrollTop = 90;
+    await press(app, name, screen.getByTestId('step-sheet'));
+    return list().scrollTop;
+  };
+
+  it('Penalty: the players and the reasons open at their top; a minute less keeps the place', async () => {
+    const app = await open(LIVE);
+    await press(app, `Penalty, ${HOME}`);
+    expect(await after(app, say('scoring.iceHockey.class.match'))).toBe(0);
+    expect(await after(app, say('scoring.iceHockey.sheet.dontKnow'))).toBe(0);
+    expect(await after(app, say('scoring.iceHockey.sheet.dontKnow'))).toBe(0);
+    expect(await after(app, say('scoring.iceHockey.sheet.minuteLess'))).toBe(90);
+  });
+
+  it('Goal: each assist’s list opens at its top; a tick of the clock keeps the place', async () => {
+    const app = await open(LIVE);
+    await press(app, `Goal, ${HOME}, 0`);
+    list().scrollTop = 90;
+    await pass(app, 3000);
+    expect(list().scrollTop).toBe(90);
+    expect(await after(app, '#9 R. Ito')).toBe(0);
+    expect(await after(app, '#7 R. Garcia')).toBe(0);
+  });
+});
+
 describe('a match with a result', () => {
   it.each(['en', 'es', 'fr', 'nl'] as const)(
     'in %s: Full time under the final time, and a screen reader hears it after the clock',

@@ -35,7 +35,7 @@ export const SuspensionTag = memo(function SuspensionTag({
   return (
     <View testID="suspension-tag" accessible accessibilityLabel={said} style={styles.tag}>
       {mark === 'word' ? (
-        <Text aria-hidden variant="periodScore" numberOfLines={1} style={styles.word}>
+        <Text aria-hidden variant="mark" numberOfLines={1} style={styles.word}>
           {word}
         </Text>
       ) : (
@@ -44,7 +44,7 @@ export const SuspensionTag = memo(function SuspensionTag({
       {label === '' ? null : (
         <Text
           aria-hidden
-          variant="periodScore"
+          variant="mark"
           numberOfLines={1}
           style={numbered ? styles.shirt : styles.label}
         >
@@ -52,7 +52,7 @@ export const SuspensionTag = memo(function SuspensionTag({
         </Text>
       )}
       {left === null ? null : (
-        <Text aria-hidden variant="periodScore" numberOfLines={1} style={styles.left}>
+        <Text aria-hidden variant="mark" numberOfLines={1} style={styles.left}>
           {left}
         </Text>
       )}

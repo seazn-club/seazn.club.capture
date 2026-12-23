@@ -126,6 +126,11 @@ export type PeriodSport = {
   readonly keeperPosition: string;
   /** The classes in the order the sheet lists them, mildest first. */
   readonly ladder: readonly string[];
+  /**
+   * The classes whose player is off for the rest of the match though the engine's config does not say `permanent`: it gives
+   * them a time, the team's to play short.
+   */
+  readonly dismissing: readonly string[];
   readonly markOf: (suspensionClass: string) => PeriodClassMark;
   /** How a class drawn as a word is shortened, or null for its own name (an organiser's class: its key). */
   readonly shortWordOf: (suspensionClass: string) => PeriodShortWord | null;

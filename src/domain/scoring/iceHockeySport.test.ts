@@ -428,3 +428,91 @@ describe('ice hockey’s words', () => {
       expect(keys.filter((key) => !(key in dictionary))).toEqual([]);
   });
 });
+
+describe('a player sent off (the phone round’s F4, as football leaves them out)', () => {
+  const off = (key: string, n = 9) => penalty('H', key, { person: `H-p${n}`, at: at('P1', 60) });
+  const offered = (id: string, choices: readonly string[], display: PeriodDisplay) =>
+    idsAfter(id, choices, display).includes(P('H', 9));
+  /** Every step that lists home's players, as the scorer reaches it. */
+  const STEPS: readonly (readonly [string, readonly string[]])[] = [
+    ['goal.first', []],
+    ['goal.first', [P('H', 7)]],
+    ['goal.first', [P('H', 7), P('H', 4)]],
+    ['goal.second', ['ownGoal']],
+    ['shot.first', ['outcome.saved']],
+    ['piece.first', ['outcome.saved']],
+    ['suspension.first', ['class.minor']],
+    ['suspension.first', ['class.bench_minor']],
+  ];
+
+  it.each(['game_misconduct', 'match'])('%s: is in no list, and the rest of the team is', (key) => {
+    const display = displayOf([...FACE_OFF, off(key)]);
+    for (const [id, choices] of STEPS) {
+      expect(offered(id, choices, LIVE), `${id} ${choices}`).toBe(true);
+      expect(offered(id, choices, display), `${id} ${choices}`).toBe(false);
+      expect(idsAfter(id, choices, display)).toContain(P('H', 8));
+    }
+    // The other team's own #9 is not theirs.
+    expect(idsAfter('goal.second', [], display)).toContain(P('A', 9));
+  });
+
+  it('takes no shot of the shoot-out', () => {
+    const shootout = [...TO_SHOOTOUT, off('match')];
+    expect(offered('scored.first', [], displayOf(TO_SHOOTOUT))).toBe(true);
+    expect(offered('scored.first', [], displayOf(shootout))).toBe(false);
+  });
+
+  it.each(['minor', 'double_minor', 'major', 'misconduct'])('%s: is still offered', (key) => {
+    expect(offered('goal.first', [], displayOf([...FACE_OFF, off(key)]))).toBe(true);
+  });
+
+  it('undoing the penalty brings the player back', () => {
+    const specs = [...FACE_OFF, off('match')];
+    const undone = { type: 'core.void', payload: { event_id: `ev-${specs.length}` } };
+    const ledger = ledgerOf(specs);
+    const fold = iceHockeySport.fold({
+      ...inputOf(specs),
+      ledger: [...ledger, { ...ledgerOf([...specs, undone]).at(-1)!, voids: ledger.at(-1)!.id }],
+    });
+    if (fold.kind !== 'folded') throw new Error(fold.reason);
+    expect(offered('goal.first', [], fold.display)).toBe(true);
+  });
+
+  it('a match penalty whose five minutes are over still keeps its player out', () => {
+    const later = [...FACE_OFF, off('match'), goal('A', { at: at('P1', 600) })];
+    expect(displayOf(later).sides.first.suspensions).toEqual([]);
+    expect(offered('goal.first', [], displayOf(later))).toBe(false);
+  });
+
+  it('its five minutes can still be ended early, and it still names the player', () => {
+    const display = displayOf([
+      ...FACE_OFF,
+      penalty('H', 'match', { person: 'H-p9', at: at('P1', 400) }),
+    ]);
+    expect(display.sides.first.suspensions[0]?.person?.personId).toBe('H-p9');
+    expect(sentAfter('end.first.match.H-p9', [], display)).toEqual({
+      type: 'icehockey.suspension.end',
+      payload: { by: 'ent-home', class: 'match', person: 'H-p9', at: STAMP },
+    });
+  });
+
+  // Another scorer's penalty lands while the sheet is up: the row pressed is no longer anybody the pad may name.
+  it('a goal whose scorer is sent off meanwhile records nothing', () => {
+    const move = walk('goal.first', [P('H', 9), 'noAssist']);
+    if (move.kind !== 'tap') throw new Error(move.kind);
+    const display = displayOf([...FACE_OFF, off('match')]);
+    expect(iceHockeySport.eventFor(move.tap, { bootstrap: MATCH, display })).toBeNull();
+  });
+
+  it('with no team sheet, or nobody named, nothing changes', () => {
+    const nobody = penalty('H', 'match', { at: at('P1', 60) });
+    expect(offered('goal.first', [], displayOf([...FACE_OFF, nobody]))).toBe(true);
+    const bare = displayOf([...FACE_OFF, off('match')], NO_SHEET);
+    expect(walk('suspension.first', ['class.minor'], bare)).toMatchObject({
+      flow: { step: 'reason' },
+    });
+    expect(walk('goal.first', [], bare)).toEqual(
+      walk('goal.first', [], displayOf(FACE_OFF, NO_SHEET)),
+    );
+  });
+});

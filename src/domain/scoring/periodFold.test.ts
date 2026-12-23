@@ -494,3 +494,19 @@ describe('a match that does not fold', () => {
     expect(folding({ ledger, queued })).toEqual({ kind: 'unfoldable', reason: 'ledger' });
   });
 });
+
+describe('a red card', () => {
+  const numbers = (specs: readonly Spec[]) =>
+    displayOf(specs).sides.first.players.map(({ number }) => number);
+  const card = (key: string) => suspension({ by: 'H', class: key, person: 'H-p9' });
+
+  it('leaves its player out of the lists for the rest of the match; a green or a yellow does not', () => {
+    expect(numbers(PUSH_BACK)).toContain(9);
+    for (const key of ['green', 'yellow'])
+      expect(numbers([...PUSH_BACK, card(key)]), key).toContain(9);
+    const red = [...PUSH_BACK, card('red')];
+    expect(numbers(red)).toEqual(numbers(PUSH_BACK).filter((number) => number !== 9));
+    expect(displayOf(red).sides.second.players).toHaveLength(16);
+    expect(numbers([...red, voiding(eventId(red.length))])).toContain(9);
+  });
+});

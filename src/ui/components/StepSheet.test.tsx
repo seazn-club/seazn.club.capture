@@ -311,6 +311,28 @@ describe('StepSheet: headings, toggles, a long list (S2-5; ruling 85)', () => {
     ).toBe('false');
   });
 
+  // The phone round's F2: the list kept the last step's offset, so the next one opened with its first rows out of sight.
+  it('a new step opens at its top; a change inside a step keeps the place', () => {
+    const step = (title: string, rows: readonly StepOption[]) => (
+      <StepSheet
+        title={title}
+        body={null}
+        options={rows}
+        cancelLabel={en['scoring.sheet.cancel']}
+        onChoose={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    );
+    const rows = Array.from({ length: 16 }, (_, at) => player(at + 1));
+    const { rerender } = renderWithPorts(step('Who scored?', rows));
+    const list = () => screen.getByTestId('step-options');
+    list().scrollTop = 120;
+    rerender(step('Who scored?', rows.slice(1)));
+    expect(list().scrollTop).toBe(120);
+    rerender(step('First assist?', rows));
+    expect(list().scrollTop).toBe(0);
+  });
+
   it('sixteen rows scroll and Cancel stays on screen', () => {
     const rows = Array.from({ length: 16 }, (_, at) => player(at + 1));
     renderRows(rows);

@@ -1,7 +1,8 @@
 # S2-9 — Remote Scoring, carrom: design
 
-Status: **draft for the owner to read.** The mockup (`mockups/2026-12-23-carrom-pad.html`) was approved by the owner on
-2026-12-23, with the score button square. §12 holds the open questions.
+Status: **approved by the owner, 2026-12-23.** The mockup (`mockups/2026-12-23-carrom-pad.html`) was approved the same
+day, with the score button square. §12 holds the owner's answers to this design's five questions; where the mockup and
+this text differ, this text holds.
 
 This design argues from the S2 design (`2026-11-01-s2-remote-scoring-design.md`), whose rulings hold here unless a line
 says otherwise. Rulings continue at 295. Facts were read on 2026-12-23 from `@seazn-club/seazn-engine` 12.1.0, whose
@@ -67,14 +68,19 @@ with the console agreeing board for board (§11).
 | 300 | The controller's | Approach A (§3): modules `carrom*`, a row in `sports.ts` and in `scoringScreens.ts`, its own screens, and the lint lists extended.                                                                                                                                                       |
 | 301 | The controller's | No carrom rule on the phone. A preview folds the would-be event through the engine and reads the result (§7.2).                                                                                                                                                                          |
 | 302 | The controller's | The phone sends `carrom.toss`, `core.start`, `carrom.board.summary`, `carrom.game.adjust` and Undo's `core.void`, and nothing else.                                                                                                                                                      |
-| 303 | The controller's | Undo is every pad's: this phone's own last event, the 3 s wait after each Undo, and 45 s once the match is decided. Undo of the start takes this phone's toss with it, as tennis's does.                                                                                                 |
-| 304 | The controller's | Nothing is hidden by recording level. S2 ruling 4 (the owner's: band 3 always, every sport) stands, and the phone could not learn a level anyway (§7.3).                                                                                                                                 |
+| 303 | The controller's | Undo is every pad's: this phone's own last event, the 3 s wait after each Undo, and 45 s once the match is decided (ruling 311). Undo of the start takes this phone's toss with it, as tennis's does.                                                                                    |
+| 304 | The controller's | Nothing is hidden by recording level. S2 ruling 4 (the owner's: band 3 always, every sport) stands (ruling 315), and the phone could not learn a level anyway (§7.3).                                                                                                                    |
 | 305 | The controller's | The points of an adjustment are picked on the coins' keypad, one key for each value the engine takes: 1 to the game's target to add, 1 to the side's score to deduct. It scrolls.                                                                                                        |
 | 306 | The controller's | A sheet belongs to the board it opened on. If another scorer's event or Undo changes the match while it is open, it closes with "Not recorded — the match has moved on."                                                                                                                 |
 | 307 | The controller's | Nobody covered the queen is sent by leaving `queenTo` out, as the website does. The engine reads that exactly as `null`.                                                                                                                                                                 |
 | 308 | The controller's | en, es, fr and nl in the house voice, using the website's carrom words (`pad.carrom.*`): _tablero, reina, fichas_; _plateau, reine, pions_; _bord, queen, schijven_.                                                                                                                     |
 | 309 | The controller's | A queen row's note sits at the right of the name, as the mockup draws it: an opt-in side note on `StepSheet`'s row, off for every other sport, with a test that their rows do not change. A fourth declared generic change (§8).                                                         |
 | 310 | The controller's | A match the organiser abandoned is headed "Abandoned", read from a standing `core.abandon` in the ledger as the hockeys' `calledOff` is, never "Match drawn", also where the division shares the points and the engine's outcome is a draw. The pad treats it as ended by the organiser. |
+| 311 | The owner's      | Undo stays open 45 s once the match is over, the same as every sport, not until the organiser takes the result (2026-12-23, §12 question 1).                                                                                                                                             |
+| 312 | The owner's      | Match over shows the kit's "Result recorded" card, headed "Meena Arora won 2–0", in the bar's place. There is no "Match over" bar (2026-12-23, §12 question 2).                                                                                                                          |
+| 313 | The owner's      | On an extra board the Break mark shows the engine's side, so the phone and the scorebug agree. Asking for the extra board's toss waits for a later engine release (2026-12-23, §12 question 3).                                                                                          |
+| 314 | The owner's      | The opponent's queen row says what the board scores, "board scores 4", the same as the Nobody row, never "no points" (2026-12-23, §12 question 4).                                                                                                                                       |
+| 315 | The owner's      | "Result only" is not followed on the phone: every detail is always offered, by S2 ruling 4 (2026-12-23, §12 question 5).                                                                                                                                                                 |
 
 ## 5. How a scorer meets it
 
@@ -102,7 +108,7 @@ Two lines on a panel: the place in the match, large, over the format.
 | In play                                             | Game 2 · Board 3                        | Best of 3 · First to 29 |
 | Every board of a game played, and the game is level | Game 2 · Extra board                    | Best of 3 · First to 29 |
 | Best of 1                                           | Game 1 · Board 3                        | One game · First to 29  |
-| Match over                                          | no bar: §6.5's card stands in its place | (open question 2)       |
+| Match over                                          | no bar: §6.5's card stands in its place | none (ruling 312)       |
 
 The game and board numbers are the engine's (`carrom.position(state)`, `carrom.js:159`): the `ordinal` of each segment,
 never its English label. The engine has no name for an extra board. The phone says it when the open game already holds
@@ -116,7 +122,7 @@ Side by side, the first side on the left with the lime top edge, the second with
 - **Name**, two lines, then an ellipsis. Doubles partners are joined by " / ".
 - **Break**, on the side whose break it is: "● Break". Its line keeps its height on both halves, so nothing moves. The
   side is the engine's `summary(state).detail.breaker`. The break alternates board by board, and each game opens with
-  the other side (`breakerOf`, `carrom.js:219`). The mockup's made-up match has it on the wrong side in game 2.
+  the other side (`breakerOf`, `carrom.js:219`). On an extra board it is still the engine's side (ruling 313). The mockup's made-up match has it on the wrong side in game 2.
 - **The square**: the game score, the games won in brackets, "Won board". A screen reader hears one button: "Won board,
   Meena Arora, 8 points, 1 game".
 
@@ -140,7 +146,7 @@ key is `carromPadRules.opponentCoinsMax`, never a 9 of ours.
 
 All three notes come from the preview (§7.2). So a winner already at the cap, a division whose queen is worth 0, two
 points a coin, and the house rule each read right with no case of ours. The mockup's opponent row said "no points", but
-the board still scores its coins, so it says so (open question 4).
+the board still scores its coins, so it says so (ruling 314).
 
 **More.** Title "More"; rows "Add points · Meena Arora", "Add points · Ravi Anand", "Deduct points · Meena Arora",
 "Deduct points · Ravi Anand". A deduct row is greyed at 0, with "No points to take off". The engine refuses a deduction
@@ -176,7 +182,8 @@ One coin is "1 coin" and one point "1 point", by the kit's plural keys. The line
 
 ### 6.5 The match over
 
-The kit's result card stands above the halves, headed with the result, with Undo counting down in it as on every pad.
+The kit's result card stands above the halves in the bar's place (ruling 312), headed with the result, with Undo counting
+down in it for 45 s as on every pad (ruling 311).
 The squares are off, keeping the last game's score and the games won.
 
 | How it ended                                                   | The card's title                                      |
@@ -261,7 +268,7 @@ The engine gives each event a band: the board is 0, the toss and the adjustment 
 On the website a band is a scorer's view choice, kept in that browser's `localStorage` per fixture and division
 (`pad-host.tsx:208`). It is not stored on the server, it is not in the bootstrap, and the server does not check it. So a
 "Result only" picked in a browser hides that browser's Toss and Adjustment tiles and says nothing to the phone. No sport
-on the phone reads a band. Carrom follows.
+on the phone reads a band. Carrom follows (ruling 315).
 
 ### 7.4 The rest of the config
 
@@ -359,21 +366,22 @@ On the owner's phone, against staging, each with build, commit and Pass, Partly 
 11. French and Dutch at 320 dp wide and at the phone's own size: the bar, the squares and every sheet.
 12. Football, one hockey and a tennis start with its Undo: as before (§8, changes 1 and 3).
 
-## 12. Open questions for the owner
+## 12. Answered by the owner, 2026-12-23
 
-Most important first. Each is built as recommended unless the owner says otherwise.
+The owner answered "yes" to every recommendation. Each answer is a ruling in §4.
 
-1. **How long is Undo open once the match is over?** The mockup's note says until the organiser takes the result. Every
-   other pad closes it after 45 s, by your ruling of 2026-11-03. _Recommended: 45 s, the same as every sport._
+1. **How long is Undo open once the match is over?** The mockup's note said until the organiser takes the result. Every
+   other pad closes it after 45 s, by the owner's ruling of 2026-11-03. **Answer: 45 s, the same as every sport** (ruling
+   311).
 2. **Match over: a bar or the card?** The mockup shows a "Match over" bar. Every pad shows the "Result recorded" card,
-   which holds the Undo countdown and tells the scorer what happens next. Both together say the result twice and crowd
-   the squares. _Recommended: the card, headed "Meena Arora won 2–0", in the bar's place._
+   which holds the Undo countdown and tells the scorer what happens next. Both together would say the result twice and
+   crowd the squares. **Answer: the card, headed "Meena Arora won 2–0", in the bar's place** (ruling 312).
 3. **The Break mark on an extra board.** In the ICF laws a fresh toss decides who breaks an extra board. The engine has no
-   event for that toss and simply goes on alternating, so the mark may be on the wrong side for that one board. The score
-   is not affected, and the scorebug shows the same side. _Recommended: show the engine's side, so the phone and the
-   scorebug agree, and ask for the toss in a later engine release._
-4. **The opponent's queen row.** The mockup says "no points", but the board still scores its coins. _Recommended: "board
-   scores 4", the same as the Nobody row._
+   event for that toss and goes on alternating, so the mark may be on the wrong side for that one board. The score is not
+   affected, and the scorebug shows the same side. **Answer: show the engine's side, so the phone and the scorebug agree,
+   and ask for the toss in a later engine release** (ruling 313).
+4. **The opponent's queen row.** The mockup says "no points", but the board still scores its coins. **Answer: "board
+   scores 4", the same as the Nobody row** (ruling 314).
 5. **"Result only" on the phone.** The website hides the toss and the adjustments at that level, but the choice stays in
-   that browser and never reaches the phone. By your S2 ruling 4 the phone always offers every detail. _Recommended: keep
-   that. Hiding them would need the website to store the level and send it._
+   that browser and never reaches the phone. **Answer: the phone does not follow it. It always offers every detail, by S2
+   ruling 4** (ruling 315). Hiding them would need the website to store the level and send it.

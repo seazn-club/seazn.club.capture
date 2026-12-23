@@ -159,6 +159,17 @@ describe('the organiser’s endings', () => {
     });
   });
 
+  it('an abandoned match the organiser settled stays abandoned, with the winner settled on', () => {
+    const settle: Spec = { type: 'core.settle', payload: { winner: AWAY, method: 'lot' } };
+    expect(displayOf([start(), board('H', 4), abandon(), settle])).toMatchObject({
+      phase: 'ended',
+      ending: { kind: 'abandoned', side: null },
+      winner: 'second',
+      gamesWon: { first: 0, second: 0 },
+      score: { first: 4, second: 0 },
+    });
+  });
+
   it('an abandon taken back leaves the match live, with no line for it', () => {
     expect(displayOf([start(), board('H', 4), abandon(), voiding(3)])).toMatchObject({
       phase: 'live',

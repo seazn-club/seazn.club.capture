@@ -298,8 +298,8 @@ function CardInstead({
 
 /**
  * The Start screen (owner, 2026-11-01, option A), in the halves' place until the match starts: the match card, who
- * serves first, then Start match, a tap and no hold (it is not destructive: Undo takes it back). It scrolls when it is
- * taller than the room. Start match is disabled, and says so, until a side is picked; a sport with no serve to pick
+ * serves first, then Start match, a tap and no hold (it is not destructive: Undo takes it back). What is above Start match
+ * scrolls when it is taller than the room, and Start match stays on screen under it (ruling R30). Start match is disabled, and says so, until a side is picked; a sport with no serve to pick
  * (`needsToss` false) has no question and no picker, and Start match is ready (plan S2-3 Task 2). Such a sport whose sides
  * carry plates shows the names with their plates as read-only rows (`StartSides`). A refusal on the pad's line (the
  * serve pick the disk refused twice: S2-4 Batch 2 re-review N1) is said under Start match, since the pad's own line is
@@ -322,25 +322,33 @@ const StartPanel = memo(function StartPanel({
   const words = usePadText();
   const options = useMemo(() => tossOptionsOf(start.sides), [start.sides]);
   return (
-    <ScrollView testID="start-screen" style={styles.body} contentContainerStyle={styles.start}>
-      <DetailsCard details={details} />
-      {start.needsToss ? (
-        <TossPicker
-          ask={words(start.ask)}
-          options={options}
-          picked={toss}
-          onPick={actions.pickServer}
+    <View testID="start-screen" style={styles.body}>
+      <ScrollView
+        testID="start-scroll"
+        style={styles.body}
+        contentContainerStyle={styles.startDetails}
+      >
+        <DetailsCard details={details} />
+        {start.needsToss ? (
+          <TossPicker
+            ask={words(start.ask)}
+            options={options}
+            picked={toss}
+            onPick={actions.pickServer}
+          />
+        ) : (
+          <StartSides sides={start.sides} />
+        )}
+      </ScrollView>
+      <View style={styles.startPinned}>
+        <Button
+          label={t('scoring.start.confirm')}
+          onPress={actions.start}
+          disabled={start.needsToss && toss === null}
         />
-      ) : (
-        <StartSides sides={start.sides} />
-      )}
-      <Button
-        label={t('scoring.start.confirm')}
-        onPress={actions.start}
-        disabled={start.needsToss && toss === null}
-      />
-      {line?.kind === 'refusal' ? <RefusalBanner text={t(line.key)} /> : null}
-    </ScrollView>
+        {line?.kind === 'refusal' ? <RefusalBanner text={t(line.key)} /> : null}
+      </View>
+    </View>
   );
 });
 
@@ -450,6 +458,8 @@ const styles = StyleSheet.create({
   end: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginLeft: 'auto' },
   sync: { width: layout.padSyncBox, alignItems: 'flex-end' },
   body: { flex: 1, gap: space.sm },
-  start: { gap: space.md, paddingBottom: space.md },
+  startDetails: { gap: space.md },
+  // Never given up to the details, however long they are; the navigation bar's room is `ShellFrame`'s.
+  startPinned: { flexShrink: 0, gap: space.sm },
   scrolled: { gap: space.sm, paddingBottom: space.md },
 });

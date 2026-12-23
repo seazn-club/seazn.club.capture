@@ -1103,6 +1103,36 @@ describe('the Start screen at 320 and 360 in four languages (owner, 2026-11-01)'
 });
 
 /**
+ * Start match under the scrolling details (ruling R30), in the shortest window the pads are held to: 320 × 560 dp, the
+ * app's own between the system bars (`ShellFrame` keeps the navigation bar's out). What is left to scroll in always holds
+ * the whole question of who serves first, so a scorer can reach both sides at once, a refusal showing too.
+ */
+describe('Start match pinned, at 320 × 560 in four languages (ruling R30)', () => {
+  const caps = (role: 'state' | 'action') => (text: string) =>
+    barlow700.width(text.toUpperCase(), typeScale[role].fontSize) +
+    typeScale[role].letterSpacing * [...text].length;
+
+  it.each(LANGUAGES)('%s: the scroll above it holds the whole serve pick', (_lang, dictionary) => {
+    const lines = linesOf(
+      dictionary['scoring.start.confirm'],
+      column(320) - 2 * space.xl,
+      caps('action'),
+    );
+    const button = Math.max(56, lines * typeScale.action.lineHeight);
+    expect(button).toBe(56);
+    const refusal = layout.padLineLines * typeScale.control.lineHeight;
+    const strip = layout.padStripLines * typeScale.metricUnit.lineHeight;
+    const above = 2 * space.md + layout.touch + space.sm + strip + space.sm;
+    const scroll = 560 - above - (space.sm + button + space.sm + refusal);
+    const ask = linesOf(dictionary['scoring.badminton.start.ask'], column(320), caps('state'));
+    // Side by side at 320 (`padTossMin`), each name at its most lines.
+    const side = layout.padTossNameLines * typeScale.label.lineHeight + 2 * space.sm + 2;
+    const pick = ask * typeScale.state.lineHeight + space.sm + Math.max(layout.padTossHeight, side);
+    expect(pick).toBeLessThanOrEqual(scroll);
+  });
+});
+
+/**
  * The recorded result's card and its Undo window (owner, 2026-11-03), on the pad at 320 and 360 in four languages: the
  * title, the sentence while Undo is open, the sentence once it is closed, and the countdown line. The card has no line
  * limit (it stands above the halves and they give way), so what can fail is a word wider than its room, and a card so tall

@@ -253,12 +253,16 @@ function displayOf(
     nextAdvance: typeof nextAdvance === 'string' ? nextAdvance : null,
     strengthAt: strengthOf(sport, match, state),
     settled: result.settlement === null ? null : settleDone(match.people, result.settlement),
+    calledOff: standing(stream.envelopes).some(({ type }) => CALLED_OFF.has(type)),
     lastTap: lastTapOf(stream.envelopes, recorded, (did) => (did.kind === 'start' ? null : did)),
     undoable: undoableOf(input, stream),
     kickedOff: kickedOffOf(stream.envelopes),
     ledgerTip: input.ledger.reduce((tip, event) => Math.max(tip, event.seq), 0),
   };
 }
+
+/** The organiser's events that end a match with no result played. The phone sends neither. */
+const CALLED_OFF: ReadonlySet<string> = new Set(['core.abandon', 'core.forfeit']);
 
 /** Before the start, the shoot-out, over; every other phase is a period in play. */
 const PAD_PHASE: Readonly<Record<string, PeriodPadPhase>> = {

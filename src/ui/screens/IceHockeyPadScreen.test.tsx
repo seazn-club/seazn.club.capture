@@ -31,6 +31,16 @@ afterEach(() => vi.useRealTimers());
 // it. Only what differs from field hockey is here: the two share `PeriodPadScreen`, whose ticks, marks' order, hold and
 // states are `HockeyPadScreen`'s two test files'. Every expectation is the dictionary's or written out by hand.
 
+const CLASSES = [
+  'minor',
+  'bench_minor',
+  'double_minor',
+  'major',
+  'misconduct',
+  'game_misconduct',
+  'match',
+] as const;
+
 const lastTap = () => screen.getByTestId('last-tap-sentence').textContent;
 const value = (side: Side) => within(column(side)).getByTestId('column-value').textContent;
 
@@ -90,6 +100,23 @@ describe.each(['en', 'es', 'fr', 'nl'] as const)('the board in %s', (lang) => {
       }),
     );
   });
+});
+
+describe('the Start screen', () => {
+  // Seven classes make the longest match card of any sport: they scroll, and Start match stays (ruling R30).
+  it.each(['en', 'es', 'fr', 'nl'] as const)(
+    'in %s: every penalty is a row of the scroll, and Start match, outside it, starts the match',
+    async (lang) => {
+      const app = await open(seedOf([]), lang);
+      const scroll = within(screen.getByTestId('start-scroll'));
+      for (const each of CLASSES)
+        expect(scroll.getByText(say(`scoring.iceHockey.class.${each}`))).toBeTruthy();
+      expect(scroll.queryByRole('button')).toBeNull();
+      await press(app, say('scoring.start.confirm'));
+      expect(screen.queryByTestId('start-screen')).toBeNull();
+      expect(within(clockBar()).getByText('20:00')).toBeTruthy();
+    },
+  );
 });
 
 describe('the clock counts down (ruling 287)', () => {

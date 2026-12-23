@@ -167,6 +167,22 @@ describe('overtime and the shoot-out', () => {
   });
 });
 
+describe('a match with a result', () => {
+  it.each(['en', 'es', 'fr', 'nl'] as const)(
+    'in %s: Full time under the final time, and a screen reader hears it after the clock',
+    async (lang) => {
+      const goalInOvertime = goal('H', { at: at('OT', 100) });
+      await open(seedOf([...TO_OVERTIME, clock(true, at('OT', 0)), goalInOvertime]), lang);
+      const word = say('scoring.iceHockey.end.fullTime');
+      expect(within(clockBar()).getByText('3:20')).toBeTruthy();
+      expect(within(clockBar()).getByText(word)).toBeTruthy();
+      expect(screen.getByTestId('clock-face').getAttribute('aria-label')).toBe(
+        `${say('scoring.iceHockey.clock.said', { time: '3:20' })}, ${word}`,
+      );
+    },
+  );
+});
+
 describe('a view-only link', () => {
   it('says so, every button is off and the screen may sleep', async () => {
     await open({ ...LIVE, screen: 'viewOnly' });

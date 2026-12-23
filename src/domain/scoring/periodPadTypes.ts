@@ -101,6 +101,8 @@ export type PeriodDisplay = {
    * stays `abandoned` after a settle, so nothing says the match was cancelled before asking this.
    */
   readonly settled: PeriodSettled | null;
+  /** The organiser's abandon or forfeit stands, whatever followed it (a settle): the match was not played to a result. */
+  readonly calledOff: boolean;
   readonly lastTap: PeriodLastTap | null;
   /** This phone's Undo has something to take back. */
   readonly undoable: boolean;

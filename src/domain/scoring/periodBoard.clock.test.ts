@@ -12,11 +12,13 @@ import {
   advance,
   at,
   clock,
+  eventId,
   forfeit,
   goal,
   settle,
   start,
   suspension,
+  voiding,
   withCfg,
   type At,
   type Spec,
@@ -135,14 +137,14 @@ describe('the clock bar once no period is in play (ruling R18)', () => {
     expect(upAndDown(TO_SHOOTOUT, bootstrap)).toEqual(['15:00', '0:00']);
   });
 
-  it('names the shoot-out, and nothing at full time, with no button', () => {
+  it('names the shoot-out, and Full time after it (ruling R29), with no button', () => {
     expect(periodClockBar(HOCKEY, displayOf(played(905)), 0)).toMatchObject({
       period: { key: 'scoring.hockey.period.SHOOTOUT' },
       paused: null,
       action: null,
     });
     expect(periodClockBar(HOCKEY, displayOf(played(905), league), 0)).toMatchObject({
-      period: null,
+      period: { key: 'scoring.hockey.end.fullTime' },
       paused: null,
       action: null,
     });
@@ -187,6 +189,61 @@ describe('the clock bar once no period is in play (ruling R18)', () => {
   it('a settle after the end does not move it', () => {
     const settled = [...played(905), settle('H', 'higher_seed')];
     expect(upAndDown(settled, league)).toEqual(['15:05', '0:00']);
+  });
+});
+
+describe('the word under a final time (ruling R29)', () => {
+  const OVERTIME = { overtime: { kind: 'sudden_death', minutes: 5 } };
+  const FULL_TIME = { key: 'scoring.hockey.end.fullTime' };
+  const wordOf = (specs: readonly Spec[], cfg: object) => {
+    const display = displayOf(specs, withCfg(MATCH, cfg));
+    const { period, said } = periodClockBar(HOCKEY, display, 0);
+    // The face says the time and the bar reads the word after it: the sentence itself names no phase.
+    expect(said.key).toBe('scoring.hockey.clock.said');
+    return [display.phase, period];
+  };
+  const played = [start(), advance('Q2'), advance('Q3'), advance('Q4')];
+  const won = [...played, goal({ by: 'H', kind: 'fg' }), advance('FT')];
+  const drawn = [...played, advance('FT')];
+  // Home scores three and Away misses three: a best of five is over with Away's third miss.
+  const shot = [1, 2, 3].flatMap((): readonly Spec[] => [
+    { type: 'hockey.shootout.attempt', payload: { by: 'ent-home', scored: true } },
+    { type: 'hockey.shootout.attempt', payload: { by: 'ent-away', scored: false } },
+  ]);
+
+  it.each<[string, readonly Spec[], object]>([
+    ['won in regulation', won, LEAGUE],
+    ['drawn', drawn, LEAGUE],
+    ['drawn, then settled', [...drawn, settle('H', 'lot')], LEAGUE],
+    ['won by a sudden-death goal', [...drawn, goal({ by: 'H', kind: 'fg' })], OVERTIME],
+    ['won in the shoot-out', [...TO_SHOOTOUT, ...shot], HOCKEY_SO],
+    [
+      'abandoned by mistake, taken back and played out',
+      [start(), abandon('weather'), voiding(eventId(2)), ...won.slice(1)],
+      LEAGUE,
+    ],
+    ['finalized', [...won, { type: 'core.finalize', payload: {} }], LEAGUE],
+  ])('%s: Full time', (_how, specs, cfg) => {
+    expect(wordOf(specs, cfg)).toEqual(['decided', FULL_TIME]);
+  });
+
+  it.each<[string, readonly Spec[], object]>([
+    ['abandoned', [...PUSH_BACK, abandon('weather')], LEAGUE],
+    ['abandoned, standing as a draw', [start(), abandon('weather')], { abandonPolicy: 'award' }],
+    [
+      'abandoned, then settled',
+      [...PUSH_BACK, abandon('weather'), settle('H', 'organiser')],
+      LEAGUE,
+    ],
+    ['forfeited before the start', [forfeit('A', 'walkover')], LEAGUE],
+    ['forfeited in play', [...PUSH_BACK, forfeit('A', 'retired')], LEAGUE],
+    ['drawn, then forfeited', [...drawn, forfeit('H', 'withdrew')], LEAGUE],
+  ])('%s: no word', (_how, specs, cfg) => {
+    expect(wordOf(specs, cfg)).toEqual(['decided', null]);
+  });
+
+  it('a break after the last period is overtime’s, not Full time', () => {
+    expect(wordOf(drawn, OVERTIME)).toEqual(['play', { key: 'scoring.hockey.period.OT' }]);
   });
 });
 

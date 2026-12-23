@@ -236,7 +236,7 @@ export function strengthLine(display: PeriodDisplay, now: GameTime | null): stri
  * The clock bar: the face as the sport counts it at `readingNow`, the seconds played in the period (ruling 287). Out of
  * play the face is where the last period stopped (`stoppedAt`, ruling R18), and before the start it is the first period's
  * with nothing played. Between two periods it is the one to come, stopped at its start, with no word for the break. Start,
- * Pause or Resume only while a period is in play; the period unnamed before and after the match.
+ * Pause or Resume only while a period is in play.
  */
 export function periodClockBar(
   sport: PeriodSport,
@@ -255,11 +255,24 @@ export function periodClockBar(
   const paused = !running && clock.started;
   return {
     time,
-    period: inPlay || phase === 'shootout' ? periodText(sport, enginePhase) : null,
+    period: phaseWord(sport, display),
     said: { key: `scoring.${copy}.clock.said`, vars: { time } },
     paused: paused ? { key: `scoring.${copy}.clock.paused` } : null,
     action: inPlay ? plateOf(sport, running ? 'pause' : paused ? 'resume' : 'start') : null,
   };
+}
+
+/**
+ * The word under the time: the period or the shoot-out by name, Full time once the match has a result (ruling R29), however
+ * it came. None before the start, and none for a match the organiser abandoned or forfeited.
+ */
+function phaseWord(
+  sport: PeriodSport,
+  { phase, enginePhase, calledOff }: PeriodDisplay,
+): Text | null {
+  if (phase === 'notStarted') return null;
+  if (phase !== 'decided') return periodText(sport, enginePhase);
+  return calledOff ? null : { key: `scoring.${sport.copy}.end.fullTime` };
 }
 
 /** The first period's start. The engine's order begins with `pre`. */

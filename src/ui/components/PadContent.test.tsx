@@ -9,6 +9,7 @@ import dutch from '@/i18n/nl.json';
 import en from '@/i18n/en.json';
 import { PadContent, type PadContentActions } from '@/ui/components/PadContent';
 import { Text } from '@/ui/components/Text';
+import { declaredStyle } from '../../../test/declaredStyle';
 import { renderWithPorts } from '../../../test/renderWithPorts';
 
 // The Start screen of the set-based kit (plan S2-3 Task 2): a sport with a serve pick asks who serves first and keeps
@@ -109,6 +110,23 @@ function renderStart(
   return { start, pickServer };
 }
 
+function renderSaid(line: PadLineWords, needsToss = true) {
+  const { actions } = actionsOf();
+  renderWithPorts(
+    <PadContent
+      model={{
+        view: viewNeeding(needsToss),
+        line,
+        cardNote: null,
+        flash: null,
+        toss: 'first',
+        actions,
+      }}
+      covered={false}
+    />,
+  );
+}
+
 const startButton = (name: string = en['scoring.start.confirm']) =>
   screen.getByRole('button', { name });
 
@@ -132,6 +150,27 @@ describe('PadContent: the Start screen of a sport with a serve pick', () => {
     expect(start).toHaveBeenCalledTimes(1);
   });
 
+  // Ruling R30: a long match card scrolls above it, so Start match is never below the fold.
+  it.each([true, false])(
+    'keeps Start match, and a refusal under it, out of the scroll the details are in (a serve pick: %s)',
+    (needsToss) => {
+      renderSaid({ kind: 'refusal', key: 'scoring.refusal.choiceNotSaved' }, needsToss);
+      const [scroll, pinned, ...rest] = [...screen.getByTestId('start-screen').children];
+      expect(rest).toEqual([]);
+      if (!(scroll instanceof HTMLElement) || !(pinned instanceof HTMLElement))
+        throw new Error('no start screen');
+      expect(within(scroll).getByText('Spring Open 2026')).toBeTruthy();
+      expect(within(scroll).queryAllByRole('radio')).toHaveLength(needsToss ? 2 : 0);
+      expect(within(scroll).queryByRole('button')).toBeNull();
+      expect(pinned.contains(startButton())).toBe(true);
+      expect(within(pinned).getByTestId('refusal')).toBeTruthy();
+      // The scroll gives way to the button, never the button to it.
+      expect(declaredStyle(scroll, 'overflow-y')).toBe('auto');
+      expect(declaredStyle(scroll, 'flex-shrink')).toBe('1');
+      expect(declaredStyle(pinned, 'flex-shrink')).toBe('0');
+    },
+  );
+
   it('hands a tap on a side to pickServer, which starts nothing by itself', () => {
     const { start, pickServer } = renderStart(true, null);
     fireEvent.click(screen.getByRole('radio', { name: 'L. Chen' }));
@@ -143,23 +182,6 @@ describe('PadContent: the Start screen of a sport with a serve pick', () => {
 // Batch 2 re-review N1: a serve pick the disk refused twice is said on the Start screen, where the scorer is; the pad's
 // line is not drawn there. A note ("Counted once") is no news before Start and stays off it.
 describe('PadContent: the Start screen says a pick that was not saved', () => {
-  function renderSaid(line: PadLineWords, needsToss = true) {
-    const { actions } = actionsOf();
-    renderWithPorts(
-      <PadContent
-        model={{
-          view: viewNeeding(needsToss),
-          line,
-          cardNote: null,
-          flash: null,
-          toss: 'first',
-          actions,
-        }}
-        covered={false}
-      />,
-    );
-  }
-
   it('shows the refusal under Start match, in the operator’s words', () => {
     renderSaid({ kind: 'refusal', key: 'scoring.refusal.choiceNotSaved' });
     const refusal = within(screen.getByTestId('start-screen')).getByTestId('refusal');

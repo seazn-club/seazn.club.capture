@@ -105,6 +105,9 @@ export function clockWordsFit({ said, under }: Words, strength: string) {
         const text = fill(said(dictionary, word), { period: 'OT12' });
         expect(caps('diagSection')(text) + beside, text).toBeLessThanOrEqual(column(320));
       }
+      expect(caps('diagSection')(said(dictionary, 'end.fullTime'))).toBeLessThanOrEqual(
+        column(320),
+      );
       for (const word of ['start', 'pause', 'resume'])
         expect(
           caps('actionSecondary')(said(dictionary, `clock.${word}`)) + 14 + 2 * space.sm,

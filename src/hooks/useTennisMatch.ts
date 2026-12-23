@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { refusalLine, type PadOutcome } from '@/domain/scoring/padLine';
 import type { PadSide, PadView } from '@/domain/scoring/padView';
 import type { MatchPad } from '@/domain/scoring/scoringMatchView';
@@ -11,13 +11,8 @@ import type { PadActions, PadScreenModel, ScoringMatch } from '@/hooks/padScreen
 import type { RunnerSnapshot, ScoringRunner } from '@/hooks/scoringRunner';
 import { useBackCloses } from '@/hooks/useBackCloses';
 import { useAskActions, useClosedByDeadLink, usePeopleSheet } from '@/hooks/usePadMatchParts';
-import {
-  START_TAP,
-  useGuardedTool,
-  useSettle,
-  useTaps,
-  type PadTapDriver,
-} from '@/hooks/usePadTaps';
+import { useGuardedTool, useSettle, useTaps, type PadTapDriver } from '@/hooks/usePadTaps';
+import { useTossStart, useUndoWithToss } from '@/hooks/usePadToss';
 import { usePointCallFault } from '@/hooks/usePointCallFault';
 import type { Ports } from '@/hooks/usePorts';
 import { useLinks, useScoringMatch, useSender, type MatchSender } from '@/hooks/useScoringMatch';
@@ -84,7 +79,14 @@ function useTennisPad(
   const [flash, setFlash] = useState<HalfFlash>(null);
   const [cardNote, setCardNote] = useState<MessageKey | null>(null);
   const settle = useSettle(sender.say);
-  const undoStart = useUndoWithToss(sender, pad?.display, ports.logger);
+  const undoStart = useUndoWithToss(
+    sender,
+    {
+      startIsLast: pad?.display.lastTap?.kind === 'start',
+      notStarted: pad?.display.phase === 'notStarted',
+    },
+    ports.logger,
+  );
   const details = useTennisPointDetails(ports, runner);
   const rally = usePoint(sender, details, pad?.display);
   const driver = useMemo<PadTapDriver>(() => ({ rally, undo: undoStart }), [rally, undoStart]);
@@ -154,36 +156,6 @@ function withChips(
   if (chips === null) return view;
   const { toolSlots: _slots, ...rest } = view;
   return { ...rest, tools: chipTools(chips) };
-}
-
-/**
- * Undo, which takes the toss under the start with it (ruling 233): the Start screen then asks who serves first again. A toss
- * left held would stay, since the engine takes one and the Start screen has no Undo, so the scorer who picked the wrong side
- * could never pick again. The toss's Undo follows once the start's has taken effect (the match shows the Start screen), never
- * in the same breath: a start whose fate is unknown is voided when its answer comes, and the toss waits for that. Whose toss it
- * is, is the match's to judge as it is for every Undo (`undoTarget`): another scorer's toss is not this phone's to void, and
- * an Undo with nothing of ours to take back is refused and changes nothing.
- */
-function useUndoWithToss(
-  sender: Sender,
-  display: TennisDisplay | undefined,
-  logger: Ports['logger'],
-): () => PadOutcome {
-  const startIsLast = display?.lastTap?.kind === 'start';
-  const [owed, setOwed] = useState(false);
-  const undo = useCallback((): PadOutcome => {
-    const outcome = sender.undo();
-    // Owed only when the start's Undo was taken: a refused one (a race with another scorer's tap) leaves the toss alone.
-    if (startIsLast && outcome.ok) setOwed(true);
-    return outcome;
-  }, [sender, startIsLast]);
-  const due = owed && display?.phase === 'notStarted';
-  useEffect(() => {
-    if (!due) return;
-    setOwed(false);
-    if (!sender.undo().ok) logger.warn('scoring.toss-undo-refused');
-  }, [due, sender, logger]);
-  return undo;
 }
 
 /**
@@ -282,7 +254,13 @@ type Parts = {
 function useActions(parts: Parts): TennisPadActions {
   const { taps, sheets, sender, runner, pad, details, logger } = parts;
   const home = useBackToHome();
-  const { pickServer, start } = useStart(runner, sender, pad, taps.opening, logger);
+  const { pickServer, start } = useTossStart(
+    runner,
+    sender,
+    { toss: pad?.toss ?? null, needsToss: pad?.view.start?.needsToss ?? false },
+    taps.opening,
+    logger,
+  );
   const asked = useAskActions(
     sender.answer,
     taps.opening,
@@ -335,39 +313,4 @@ function useToolOrChip(
     },
     [open, chip],
   );
-}
-
-/**
- * The Start screen's actions (ruling 233; the controller's rulings 1 and 3). With a serve to pick, Start match waits for the
- * pick and then queues `tennis.toss` BEFORE `core.start`, both from the one action: a toss queued after the start with
- * nothing scored would count as play (ruling 112) and block a walkover. With a toss already held (another scorer's, or
- * this phone's), there is nothing to ask and Start match sends the start alone. The toss is judged against the match as it
- * is when the tap lands (`tennisEventFor`), so a match another scorer started meanwhile refuses it and takes nothing over.
- */
-function useStart(
-  runner: ScoringRunner | null,
-  sender: Sender,
-  pad: PadFacts | null,
-  opening: ReturnType<typeof useTaps>['opening'],
-  logger: Ports['logger'],
-) {
-  const toss = pad?.toss ?? null;
-  const needsToss = pad?.view.start?.needsToss ?? false;
-  const pickServer = useCallback(
-    (side: PadSide) => void runner?.dispatch({ kind: 'pickServer', side }),
-    [runner],
-  );
-  const start = useCallback(() => {
-    if (!needsToss) opening(START_TAP, () => startWith(sender, logger));
-    else if (toss !== null) opening(START_TAP, () => startWith(sender, logger, toss));
-  }, [opening, sender, logger, toss, needsToss]);
-  return useMemo(() => ({ pickServer, start }), [pickServer, start]);
-}
-
-/** The toss (when there is a side) and then the start, as two taps of one action: the start's answer is the action's. */
-function startWith(sender: Sender, logger: Ports['logger'], server?: PadSide): PadOutcome {
-  // A refused toss (the match moved on, or a toss landed first) is said in the record; the start goes on and is judged alone.
-  if (server !== undefined && !sender.tap({ kind: 'toss', side: server }).ok)
-    logger.warn('scoring.toss-refused');
-  return sender.tap({ kind: 'start' });
 }

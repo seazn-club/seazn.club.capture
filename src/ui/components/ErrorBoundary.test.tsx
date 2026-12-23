@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { ReactElement } from 'react';
-import { Text as RNText } from 'react-native';
+import type { ReactElement, ReactNode } from 'react';
+import { Text as RNText, View } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useReopenGate } from '@/hooks/useReopenGate';
 import { ErrorBoundary } from '@/ui/components/ErrorBoundary';
@@ -25,15 +25,48 @@ describe('ErrorBoundary', () => {
     vi.restoreAllMocks();
   });
 
-  it('hides the splash when a render error is caught, so the message is visible (R15)', () => {
+  it('hides the splash when a render error is caught, so the crash screen is visible (R15)', () => {
     const { splash } = createFakePorts();
     render(
       <ErrorBoundary onCatch={splash.hide}>
         <Boom />
       </ErrorBoundary>,
     );
-    expect(screen.getByText('render failed')).toBeTruthy();
+    expect(screen.getByText('Something broke')).toBeTruthy();
     expect(splash.hides).toBe(1);
+  });
+
+  // The owner met the raw error on a phone, 2026-12-23: a customer gets a heading, a line and a way back.
+  it('says nothing of the error unless asked: the heading, the note and Try again are all there is', () => {
+    const view = render(
+      <ErrorBoundary label="It broke" note="A line." retryLabel="Try again">
+        <Boom />
+      </ErrorBoundary>,
+    );
+    expect(view.container.textContent).toBe('It brokeA line.Try again');
+  });
+
+  it('adds the message and the component stack with `details`', () => {
+    const view = render(
+      <ErrorBoundary label="It broke" note="A line." retryLabel="Try again" details>
+        <Boom />
+      </ErrorBoundary>,
+    );
+    expect(screen.getByText('render failed')).toBeTruthy();
+    expect(view.container.textContent).toMatch(/^It brokeA line\.Try againrender failed.*at Boom/s);
+  });
+
+  it('draws all of it in the frame it is given', () => {
+    const Frame = ({ children }: { children: ReactNode }) => <View testID="frame">{children}</View>;
+    const view = render(
+      <ErrorBoundary frame={Frame} retryLabel="Try again" details>
+        <Boom />
+      </ErrorBoundary>,
+    );
+    expect(screen.getByTestId('frame').textContent).toMatch(
+      /^Something brokeTry againrender failed/,
+    );
+    expect(screen.getByTestId('frame').textContent).toBe(view.container.textContent);
   });
 
   it('shows the given fallback instead of the full-screen message', () => {
@@ -96,7 +129,7 @@ describe('ErrorBoundary', () => {
         </ErrorBoundary>,
       );
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-      expect(screen.getByText('render failed')).toBeTruthy();
+      expect(screen.getByText('Something broke')).toBeTruthy();
       expect(onCatch).toHaveBeenCalledTimes(2);
       crash.on = false;
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -109,7 +142,7 @@ describe('ErrorBoundary', () => {
           <Boom />
         </ErrorBoundary>,
       );
-      expect(screen.getByText('render failed')).toBeTruthy();
+      expect(screen.getByText('Something broke')).toBeTruthy();
       expect(screen.queryByRole('button')).toBeNull();
     });
   });
@@ -125,7 +158,7 @@ describe('ErrorBoundary', () => {
       },
     });
     render(
-      <ErrorBoundary onCatch={fakes.splash.hide}>
+      <ErrorBoundary onCatch={fakes.splash.hide} details>
         <Gate />
       </ErrorBoundary>,
       { wrapper: wrapperFor(fakes) },

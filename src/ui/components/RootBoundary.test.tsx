@@ -1,12 +1,13 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SessionState } from '@/domain/session/SessionState';
 import { selectAudioLevel, selectStateKind } from '@/hooks/engineSelectors';
 import { useEngineSelector } from '@/hooks/useCaptureEngine';
 import { noteLanguage, resetLastLanguage } from '@/hooks/lastLanguage';
 import { STORE_KEYS } from '@/services/modeStore';
 import { RootBoundary } from '@/ui/components/RootBoundary';
-import { createFakePorts, readRecord, TEST_NOW } from '../../../test/fakePorts';
+import { createFakePorts, readRecord, TEST_NOW, type FakePorts } from '../../../test/fakePorts';
 import { captureRaw, epochSeconds } from '../../../test/fixtures/wire';
 import { pressIn, pressOut } from '../../../test/press';
 import {
@@ -17,11 +18,19 @@ import {
   scanFromHome,
 } from '../../../test/routedApp';
 
+vi.mock('react-native-safe-area-context', () => import('../../../test/safeArea'));
+vi.mock('expo-status-bar', () => ({ StatusBar: () => null }));
+
 function Boom(): ReactElement {
   throw new Error('render failed at fake-token-0001');
 }
 
+function Fine(): null {
+  return null;
+}
+
 const MAY_BE_LIVE = 'The broadcast may still be live. Try again to get back to Stop.';
+const SCORES_SAVED = 'Your scores are saved. Try again to carry on.';
 const GO_LIVE = 'Go live. Press and hold for 3 seconds.';
 const STOP = 'Hold to stop and unpair';
 
@@ -82,48 +91,139 @@ describe('RootBoundary', () => {
     expect(fakes.splash.hides).toBe(1);
   });
 
-  it('says the broadcast may still be live, and offers Try again', () => {
+  it('says the scores are saved, offers Try again, and nothing of the error', () => {
     const fakes = createFakePorts();
-    render(
+    const view = render(
       <RootBoundary ports={fakes.ports}>
         <Boom />
       </RootBoundary>,
     );
-    expect(screen.getByText('Something broke')).toBeTruthy();
-    expect(screen.getByText(MAY_BE_LIVE)).toBeTruthy();
+    expect(view.container.textContent).toBe(`Something broke${SCORES_SAVED}Try again`);
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
+  // On the phone (2026-12-23) the heading was half under the status bar.
+  it('keeps clear of the system bars on every side', () => {
+    const view = render(
+      <RootBoundary ports={createFakePorts().ports}>
+        <Boom />
+      </RootBoundary>,
+    );
+    const frame = screen.getByTestId('safe-area');
+    expect(frame.dataset.edges).toBe('top right bottom left');
+    expect(frame.textContent).toBe(view.container.textContent);
+  });
+
+  it('shows a developer the error too, with `details`', () => {
+    const fakes = createFakePorts();
+    render(
+      <RootBoundary ports={fakes.ports} details>
+        <Boom />
+      </RootBoundary>,
+    );
+    expect(screen.getByText('render failed at fake-token-0001')).toBeTruthy();
+    expect(fakes.record.lines().join('')).not.toContain('render failed');
+  });
+
+  describe('which line it says', () => {
+    /** The app crashes with the engine in `state`, which the boundary did not see it mount in. */
+    function crashIn(state: SessionState): FakePorts {
+      const fakes = createFakePorts();
+      const view = (child: ReactElement) => (
+        <RootBoundary ports={fakes.ports}>{child}</RootBoundary>
+      );
+      const { rerender } = render(view(<Fine />));
+      act(() => fakes.engine.forceState(state));
+      rerender(view(<Boom />));
+      return fakes;
+    }
+    const AT = TEST_NOW.getTime();
+
+    it.each<[SessionState['kind'], SessionState]>([
+      ['arming', { kind: 'arming', cause: 'operator', retrying: false }],
+      ['armed', { kind: 'armed', cause: 'organiser', notReady: null }],
+      ['connecting', { kind: 'connecting', transport: 'srt' }],
+      ['publishing', { kind: 'publishing', transport: 'srt', sinceEpochMs: AT }],
+    ])('%s: the broadcast may still be live', (_kind, state) => {
+      crashIn(state);
+      expect(screen.getByText(MAY_BE_LIVE)).toBeTruthy();
+      expect(screen.queryByText(SCORES_SAVED)).toBeNull();
+    });
+
+    it.each<[SessionState['kind'], SessionState]>([
+      ['idle', { kind: 'idle' }],
+      ['pairing', { kind: 'pairing' }],
+      ['paired', { kind: 'paired' }],
+      ['ended', { kind: 'ended', reason: 'operator-stopped', durationMs: 60_000 }],
+    ])('%s holds no broadcast: the scores are saved', (_kind, state) => {
+      crashIn(state);
+      expect(screen.getByText(SCORES_SAVED)).toBeTruthy();
+      expect(screen.queryByText(MAY_BE_LIVE)).toBeNull();
+    });
+
+    it('is the broadcast’s when the engine cannot be read, and the crash is still recorded', () => {
+      const fakes = createFakePorts();
+      vi.spyOn(fakes.ports.engine, 'getSnapshot').mockImplementation(() => {
+        throw new Error('no engine');
+      });
+      render(
+        <RootBoundary ports={fakes.ports}>
+          <Boom />
+        </RootBoundary>,
+      );
+      expect(screen.getByText(MAY_BE_LIVE)).toBeTruthy();
+      expect(readRecord(fakes.record).map((line) => line.event)).toEqual(['ui.crash']);
+      expect(fakes.splash.hides).toBe(1);
+    });
+
+    it('is asked again at the next crash', () => {
+      const fakes = crashIn({ kind: 'publishing', transport: 'srt', sinceEpochMs: AT });
+      act(() =>
+        fakes.engine.forceState({ kind: 'ended', reason: 'fatal-error', durationMs: 60_000 }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(screen.getByText(SCORES_SAVED)).toBeTruthy();
+    });
   });
 
   // Outside every provider, it reads in the phone's language.
   it.each([
-    [
-      'es',
-      'Algo falló',
-      'Puede que la emisión siga en directo. Toca Reintentar para volver al botón Detener.',
-      'Reintentar',
-    ],
-    [
-      'fr',
-      'Un problème est survenu',
-      'Le direct est peut-être encore en cours. Touchez Réessayer pour revenir au bouton Arrêter.',
-      'Réessayer',
-    ],
-    [
-      'nl',
-      'Er ging iets mis',
-      'De stream is mogelijk nog live. Tik op Opnieuw proberen om terug te gaan naar de knop Stoppen.',
-      'Opnieuw proberen',
-    ],
-  ])('reads in the phone’s language: %s', (lang, title, note, retry) => {
-    const fakes = createFakePorts({ deviceLanguages: [lang] });
-    render(
-      <RootBoundary ports={fakes.ports}>
-        <Boom />
-      </RootBoundary>,
-    );
-    expect(screen.getByText(title)).toBeTruthy();
-    expect(screen.getByText(note)).toBeTruthy();
-    expect(screen.getByRole('button', { name: retry })).toBeTruthy();
+    {
+      lang: 'es',
+      title: 'Algo falló',
+      saved: 'Tu marcador está guardado. Toca Reintentar para continuar.',
+      live: 'Puede que la emisión siga en directo. Toca Reintentar para volver al botón Detener.',
+      retry: 'Reintentar',
+    },
+    {
+      lang: 'fr',
+      title: 'Un problème est survenu',
+      saved: 'Vos scores sont enregistrés. Touchez Réessayer pour continuer.',
+      live: 'Le direct est peut-être encore en cours. Touchez Réessayer pour revenir au bouton Arrêter.',
+      retry: 'Réessayer',
+    },
+    {
+      lang: 'nl',
+      title: 'Er ging iets mis',
+      saved: 'Je scores zijn opgeslagen. Tik op Opnieuw proberen om verder te gaan.',
+      live: 'De stream is mogelijk nog live. Tik op Opnieuw proberen om terug te gaan naar de knop Stoppen.',
+      retry: 'Opnieuw proberen',
+    },
+  ])('reads in the phone’s language: $lang', ({ lang, title, saved, live, retry }) => {
+    for (const [scene, note] of [
+      ['paired-ready', saved],
+      ['live', live],
+    ] as const) {
+      const fakes = createFakePorts({ deviceLanguages: [lang] });
+      fakes.engine.scene(scene);
+      const view = render(
+        <RootBoundary ports={fakes.ports}>
+          <Boom />
+        </RootBoundary>,
+      );
+      expect(view.container.textContent).toBe(`${title}${note}${retry}`);
+      view.unmount();
+    }
   });
 
   it('P1 a crash after the operator picked French reads in French, though the phone is English', () => {
@@ -264,7 +364,7 @@ describe('RootBoundary', () => {
       await scanFromHome(app, CODE);
       crash.on = true;
       act(() => app.engine.patch({ audioLevel: 0.31 }));
-      expect(screen.getByText(MAY_BE_LIVE)).toBeTruthy();
+      expect(screen.getByText(SCORES_SAVED)).toBeTruthy();
       crash.on = false;
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
       await flush();

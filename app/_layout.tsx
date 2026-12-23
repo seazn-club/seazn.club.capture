@@ -29,9 +29,9 @@ export default function RootLayout() {
   const [ports] = useState(() => createNativePorts({ recordSend: FEATURES.recordSend, router }));
   const fonts = useAppFonts();
   if (fonts === 'loading') return null;
-  // A crash lifts the splash (R15), is recorded, and offers Try again (M4).
+  // A crash lifts the splash (R15), is recorded, and offers Try again (M4); only a developer build shows what broke.
   return (
-    <RootBoundary ports={ports}>
+    <RootBoundary ports={ports} details={__DEV__}>
       <ShellProviders ports={ports}>
         {fonts === 'failed' ? <BootFailureShown /> : <Shell />}
       </ShellProviders>

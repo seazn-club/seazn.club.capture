@@ -1,5 +1,4 @@
 import { act, render, screen, type RenderResult } from '@testing-library/react';
-import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeSavedCode, type SavedCode } from '@/domain/mode/savedCode';
 import { pendingLink } from '@/hooks/pendingLink';
@@ -35,10 +34,7 @@ vi.mock('expo-linking', () => ({
 vi.mock('expo-router', () => import('./expoRouterRoot'));
 vi.mock('expo-splash-screen', () => ({ preventAutoHideAsync: async () => true }));
 vi.mock('expo-status-bar', () => ({ StatusBar: () => null }));
-vi.mock('react-native-safe-area-context', () => {
-  const Through = ({ children }: { children: ReactNode }) => children;
-  return { SafeAreaProvider: Through, SafeAreaView: Through };
-});
+vi.mock('react-native-safe-area-context', () => import('./safeArea'));
 vi.mock('@/hooks/useAppFonts', () => ({ useAppFonts: () => 'ready' }));
 vi.mock('@/hooks/nativePorts', () => ({
   createNativePorts: (options: { router: RouterMoves }) => phone.createPorts(options),
@@ -170,6 +166,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("Expo Router's own router across a relaunch (the cause, pinned)", () => {
@@ -248,7 +245,12 @@ describe('the root relaunched in one process', () => {
     expect(next.text()).toBe('at /scoring');
   });
 
-  it('gets back from a crash on Try again', async () => {
+  // `__DEV__` is false in a release build (vitest.config.mts defines it true): only a developer is shown the error.
+  it.each([
+    ['a developer build', true],
+    ['a release build', false],
+  ])('gets back from a crash on Try again: %s', async (_build, dev) => {
+    vi.stubGlobal('__DEV__', dev);
     const old = startRoot(inMatch());
     await flush();
     const next = startRoot(diskOf(old));
@@ -258,7 +260,10 @@ describe('the root relaunched in one process', () => {
       throw new Error('the landing failed');
     });
     await flush();
-    expect(next.text()).toContain('the landing failed');
+    expect(next.text()).toMatch(
+      /^Something brokeYour scores are saved\. Try again to carry on\.Try again/,
+    );
+    expect(next.text()?.includes('the landing failed')).toBe(dev);
     act(() => screen.getByRole('button', { name: 'Try again' }).click());
     await flush();
     expect(next.text()).toBe('at /scoring');

@@ -3,6 +3,7 @@
   "boot.fontsFailed": "The app's typefaces failed to load. Close the app and open it again.",
   "crash.heading": "Something broke",
   "crash.mayBeLive": "The broadcast may still be live. Try again to get back to Stop.",
+  "crash.scoresSaved": "Your scores are saved. Try again to carry on.",
   "mode.stream": "Live Stream",
   "mode.scoring": "Remote Scoring",
   "home.status.idle": "Tap a mode, then scan its code.",

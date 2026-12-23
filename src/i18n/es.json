@@ -3,6 +3,7 @@
   "boot.fontsFailed": "No se pudieron cargar las tipografías de la app. Cierra la app y vuelve a abrirla.",
   "crash.heading": "Algo falló",
   "crash.mayBeLive": "Puede que la emisión siga en directo. Toca Reintentar para volver al botón Detener.",
+  "crash.scoresSaved": "Tu marcador está guardado. Toca Reintentar para continuar.",
   "mode.stream": "Emisión en directo",
   "mode.scoring": "Anotación remota",
   "home.status.idle": "Toca un modo y escanea su código.",

@@ -3,6 +3,7 @@
   "boot.fontsFailed": "De lettertypen van de app konden niet worden geladen. Sluit de app en open hem opnieuw.",
   "crash.heading": "Er ging iets mis",
   "crash.mayBeLive": "De stream is mogelijk nog live. Tik op Opnieuw proberen om terug te gaan naar de knop Stoppen.",
+  "crash.scoresSaved": "Je scores zijn opgeslagen. Tik op Opnieuw proberen om verder te gaan.",
   "mode.stream": "Livestream",
   "mode.scoring": "Scoren op afstand",
   "home.status.idle": "Tik op een modus en scan de bijbehorende code.",

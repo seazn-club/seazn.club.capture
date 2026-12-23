@@ -1,4 +1,4 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Component, Fragment, type ComponentType, type ErrorInfo, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text as RNText, View } from 'react-native';
 import { colour, plateInk, status } from '@/ui/theme/tokens';
 
@@ -13,6 +13,10 @@ import { colour, plateInk, status } from '@/ui/theme/tokens';
  *
  * The system face is used deliberately — if the failure is in font loading or
  * the theme, the scale cannot be trusted to render the message.
+ *
+ * What broke is a developer's to read, not a customer's (the controller's
+ * ruling, 2026-12-23, after the owner met the raw error on a phone): a release
+ * build shows the heading, one plain line and the button.
  */
 type Props = {
   children: ReactNode;
@@ -25,7 +29,7 @@ type Props = {
   onCatch?: () => void;
   /** Rendered instead of the full-screen message. */
   fallback?: ReactNode;
-  /** A line under the heading: at the root, that the broadcast may still be live (M4). */
+  /** The line under the heading: at the root, what still stands and what to do (M4). */
   note?: string;
   /**
    * Offers a button that remounts the children (M4). At the root it is the way
@@ -35,6 +39,10 @@ type Props = {
   retryLabel?: string;
   /** Called on Try again, before the children remount (I-A: the navigation port restarts). */
   onRetry?: () => void;
+  /** What the full-screen message is drawn in, to keep clear of the system bars; nothing unless given. */
+  frame?: ComponentType<{ children: ReactNode }>;
+  /** Adds the error's message and the component stack, for a developer. Off unless asked. */
+  details?: boolean;
 };
 type State = { error: Error | null; stack: string | null };
 
@@ -60,26 +68,37 @@ export class ErrorBoundary extends Component<Props, State> {
     const { error, stack } = this.state;
     if (error === null) return this.props.children;
     if (this.props.fallback !== undefined) return this.props.fallback;
-    const { label, note, retryLabel } = this.props;
+    const { label, note, retryLabel, frame: Frame = Fragment, details = false } = this.props;
 
     return (
-      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-        <RNText style={styles.heading}>{label ?? 'Something broke'}</RNText>
-        {note === undefined ? null : <RNText style={styles.note}>{note}</RNText>}
-        {retryLabel === undefined ? null : (
-          <Pressable accessibilityRole="button" onPress={this.retry} style={styles.retry}>
-            <RNText style={styles.retryLabel}>{retryLabel}</RNText>
-          </Pressable>
-        )}
-        <RNText style={styles.message}>{error.message}</RNText>
-        {stack === null ? null : (
-          <View style={styles.stackBox}>
-            <RNText style={styles.stack}>{stack.trim()}</RNText>
-          </View>
-        )}
-      </ScrollView>
+      <Frame>
+        <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+          <RNText style={styles.heading}>{label ?? 'Something broke'}</RNText>
+          {note === undefined ? null : <RNText style={styles.note}>{note}</RNText>}
+          {retryLabel === undefined ? null : (
+            <Pressable accessibilityRole="button" onPress={this.retry} style={styles.retry}>
+              <RNText style={styles.retryLabel}>{retryLabel}</RNText>
+            </Pressable>
+          )}
+          {details ? <Details message={error.message} stack={stack} /> : null}
+        </ScrollView>
+      </Frame>
     );
   }
+}
+
+/** What broke, and where: a developer build only. */
+function Details({ message, stack }: { message: string; stack: string | null }) {
+  return (
+    <>
+      <RNText style={styles.message}>{message}</RNText>
+      {stack === null ? null : (
+        <View style={styles.stackBox}>
+          <RNText style={styles.stack}>{stack.trim()}</RNText>
+        </View>
+      )}
+    </>
+  );
 }
 
 const styles = StyleSheet.create({

@@ -3,6 +3,7 @@ import type { PadOutcome } from '@/domain/scoring/padLine';
 import { matchKnown, type PadSide, type PadView } from '@/domain/scoring/padView';
 import type { ScoringRunner } from '@/hooks/scoringRunner';
 import { START_TAP, type Opening } from '@/hooks/usePadTaps';
+import { usePorts } from '@/hooks/usePorts';
 
 /**
  * What every sport's match hook does alike (badminton, table tennis and chess's; plan S2-2 Task 7, lifted from
@@ -97,4 +98,13 @@ export function useClosedByDeadLink(
   useEffect(() => {
     if (dead && open) cancel();
   }, [dead, open, cancel]);
+}
+
+/** A sheet goes with the app to the background: a choice left open on a locked phone is stale when it comes back. */
+export function useClosedInBackground(open: boolean, cancel: () => void): void {
+  const { foreground } = usePorts();
+  useEffect(() => {
+    if (!open) return;
+    return foreground.subscribeBackground(cancel);
+  }, [foreground, open, cancel]);
 }

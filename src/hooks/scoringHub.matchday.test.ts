@@ -38,9 +38,17 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
+/** A launch that finds no day code: Exit had cleared it before the app died. */
+const NO_DAY: Record<string, string> = {};
+
+const savedDay = (fakes: FakePorts) => {
+  const snapshot = fakes.ports.modeStore.getSnapshot();
+  return snapshot.status === 'ready' ? snapshot.saved.codes.matchday : undefined;
+};
+
 /** A match left behind with nothing to send: its link, an empty queue file, its ledger and its boot cache. */
-async function leftover(id: string): Promise<FakePorts> {
-  const fakes = createFakePorts({ clock: timerClock, kvSeed: DAY_SEED });
+async function leftover(id: string, seed: Record<string, string> = DAY_SEED): Promise<FakePorts> {
+  const fakes = createFakePorts({ clock: timerClock, kvSeed: seed });
   await saveScoringLink(fakes.kv, id, LINK, HOST, 'badminton');
   const read = await fakes.scoring.bootstrap(LINK);
   if (read.kind !== 'ok') throw new Error('the fake serves the match');
@@ -125,9 +133,7 @@ describe('a match Match Day opened is spared by the hub’s sweep', () => {
 
 describe('a list with no day behind it spares nothing (Exit that died or was refused between its steps)', () => {
   it('opened ids and no day code: the empty queue is swept, and the stale list is cleared at the same resume', async () => {
-    const fakes = await leftover(FIXTURE);
-    await fakes.kv.delete(STORE_KEYS.code('matchday'));
-    await fakes.ports.modeStore.load();
+    const fakes = await leftover(FIXTURE, NO_DAY);
     await fakes.ports.matchDayStore.addOpened(FIXTURE);
     await scoringHubOf(fakes.ports).resume();
     expect((await readScoringLink(fakes.kv, FIXTURE, HOST)).kind).toBe('none');
@@ -135,9 +141,7 @@ describe('a list with no day behind it spares nothing (Exit that died or was ref
   });
 
   it('a stale list that cannot be cleared is recorded, and still spares nothing', async () => {
-    const fakes = await leftover(FIXTURE);
-    await fakes.kv.delete(STORE_KEYS.code('matchday'));
-    await fakes.ports.modeStore.load();
+    const fakes = await leftover(FIXTURE, NO_DAY);
     await fakes.ports.matchDayStore.addOpened(FIXTURE);
     vi.spyOn(fakes.ports.matchDayStore, 'forgetOpened').mockRejectedValue(new Error('refused'));
     await scoringHubOf(fakes.ports).resume();
@@ -270,8 +274,9 @@ describe('the heal lets go of a match Match Day opened that was never tapped (fi
     await vi.advanceTimersByTimeAsync(1_000);
     // The day still holds it: nothing goes.
     expect((await readScoringLink(fakes.kv, FIXTURE, HOST)).kind).toBe('link');
-    await fakes.kv.delete(STORE_KEYS.code('matchday'));
-    await fakes.ports.modeStore.load();
+    const day = savedDay(fakes);
+    if (day === undefined) throw new Error('the day is saved');
+    expect(await fakes.ports.modeStore.forget(day)).toBe(true);
     await hub.resume();
     expect(await goneAll(fakes)).toBe(true);
     expect(await fakes.ports.matchDayStore.opened()).toEqual([]);

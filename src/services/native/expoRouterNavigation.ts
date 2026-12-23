@@ -2,7 +2,7 @@ import { isStreamSubRoute, type NavigationPort, type Route } from '@/services/de
 
 export type Path = '/' | '/stream' | '/stream/settings' | '/settings' | '/scoring' | '/matchday';
 
-/** The three moves this adapter makes: Expo Router's `router` in production, a double in tests. */
+/** The three moves this adapter makes: the root's own `useRouter()` in production, a double in tests. */
 export type RouterMoves = {
   push(path: Path): void;
   back(): void;

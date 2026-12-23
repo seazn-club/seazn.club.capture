@@ -2752,3 +2752,88 @@ the keyframes are in place and the buffer was empty at each Stop.
    `SEGMENT_DROPPED_AV_DESYNC` or `INPUT_GOP_OUT_OF_RANGE` is there. This is the first step; it tests hypothesis 1.
 2. A tap that covers every edge and every broadcast, so that B2's loss is placed.
 3. A Cloudflare-side comparison for the lock: a second recording path, or Cloudflare's own ingest stats.
+
+### N78 — A relaunched activity crashed the app: Expo Router's shared router dies with the old root
+
+**Status:** fixed (2026-12-23), to be confirmed on the phone.
+**Where:** `app/_layout.tsx`, `src/hooks/nativePorts.ts`, `src/services/native/expoRouterNavigation.ts`,
+`src/services/incomingLink.ts`; the order is pinned in `test/rootRelaunch.test.tsx`.
+
+**Seen:** build `b00c54c4`, 2026-12-23, started from the launcher with no link. One font size change was fine, the next
+showed "The imperative router is unavailable before the first render has finished."
+
+**Cause:** a font size, display size or language change is in none of the activity's `configChanges`, so Android
+relaunches it. The JavaScript process stays, and the new activity's React root starts before the old one has gone: Expo
+posts the old activity's `onDestroy` and runs the new one's `onCreate` at once (`ReactActivityDelegateWrapper.kt`).
+`expo-router` 58.0.32's exported `router` is one object for the process. The new root binds it, then the old root's
+cleanup unbinds it, for good (`ImperativeRoutingQueueBridge` in `routingQueueContext.js`). Which of the two comes first
+is a race, so it crashed on some relaunches and not on others.
+
+**Fix:** a root moves with its own router, from `useRouter()`, and never with the exported one.
+
+**What else two roots shared:** the links. An old root could hear or take the new one's, and a link already opened could
+open again. Only the last root to begin hears a link now, and each root parks its own. A link the old root heard goes to
+the new one only if the old one's Home had not taken it, so one tap is acted on once (`claim`, `IncomingLinkPort`).
+
+**Recents after Back:** the activity is opened on the link it was first opened with, and the link opened again. Android
+marks that launch (`FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`), and the native part of N79 now takes the link off it.
+
+**Owed on a phone:** ten font size changes in a row, and a link opened from Recents after Back.
+
+### N79 — A link that restarted a killed app was lost, and the last match came up instead
+
+**Status:** fixed with its neighbour below (2026-12-23), to be confirmed on the phone.
+**Where:** `src/domain/mode/linkInbox.ts`, `src/services/incomingLink.ts`, `src/hooks/useLanded.ts`,
+`SpentLinkPackage.kt` in `modules/capture-engine`; `test/rootRelaunch.test.tsx` ("a link that restarts
+an app Android had killed").
+
+**Seen:** build `b00c54c4`, 2026-12-23. The process was killed in the background with its task still in Recents, then an
+app link was opened. The phone showed the match it had been killed in, with nothing said, so a scorer could score the
+wrong one. Once by itself, then in 1 of 2 forced tries (`am kill`, then `am start -a android.intent.action.VIEW`).
+
+**Cause:** Android creates the activity again on the intent it first had, here the launcher's, and hands the link to
+`onNewIntent` on its own. React Native's `getInitialURL` reads the activity's intent (`IntentModule.kt`), so it answered
+null. Its `url` event for `onNewIntent` is dropped when there is no context yet (`ReactHostImpl.kt`), and unheard when
+JavaScript has not listened yet. Which of the two comes first is a race, so some tries worked.
+
+**Fix:** `expo-linking`'s native side notes the URL of every intent as it comes (`LinkingReactActivityLifecycleListener`),
+and `getLinkingURL()` reads the last. The first root of a process takes that one. A link is also
+heard only once the router shows where the reopen gate sent the app (`useLanded`): before that the Home about to go took
+it, and its answer ("Link not valid", "Unpair & open") went with that Home.
+
+**The neighbour:** an activity first opened BY a link keeps that link as its intent. Kill the app, then open it from the
+launcher or from Recents, and Android creates the activity on the old link again: it read as a new one and opened, over
+whatever match came after it. JavaScript cannot tell it from a new tap on the same link. `SpentLinkPackage.kt` can: at
+`onActivityPreCreated`, with a saved state (or the Recents mark of N78), it takes the link off the activity's intent
+before React Native or `expo-linking` reads it, so `getInitialURL` answers null and the current match reopens. Expo's own
+listeners cannot, since `MainActivity` hands `super.onCreate` null. A new link that wakes the activity comes through
+`onNewIntent` on an intent of its own and still opens.
+
+**A second one:** with the activity destroyed and the process alive, `getInitialURL` answered the first link after a new
+one was tapped, and took its place. A launch URL never replaces or follows a link that came by event now, whichever is
+heard first; that part is JavaScript's and holds without the native one.
+
+**Limits:** a link that starts the app and is not opened before Android kills it is not opened when the app comes back. A
+link the old root's Home took just before a relaunch is acted on there: its match is saved and comes up, or waits on
+Home's Continue card, but a refusal ("Link not valid") goes with the old Home.
+
+**Owed on a phone**, on a fresh prebuild: first open by link A and scan match B, then (1) `am kill` and the launcher: B
+comes up; (2) `am kill` and link C: C opens; (3) "Don't keep activities", the launcher: B; (4) the same, link C: C; (5)
+Back from Home, then Recents: no link opens; (6) the app closed and link A tapped: A opens.
+
+### N80 — A relaunch with unsent taps could lose one the pad had shown, and send another twice
+
+**Status:** fixed (2026-12-23). Found by reading, after N78; proved in `src/hooks/rootPorts.test.ts`, not on the phone.
+**Where:** `src/hooks/rootPorts.ts`, `src/hooks/nativePorts.ts`, `src/hooks/scoringHub.ts`, `src/services/modeStore.ts`.
+
+**Cause:** each React root built its own ports, so after a relaunch (N78) two tap queue stores wrote the same files, each
+keeping only its own order of writes, and two hubs ran the same match. With taps unsent, the old root's hub went on
+sending in the background while the new pad played the match. It sent the first tap a second time, and when its answer
+came it wrote its own, shorter queue over the file. A tap made since was gone from the disk, and lost if the app was then
+killed. The old hub's clean-up also read an old copy of the saved codes, and could delete the link of a match the new root
+had just saved. Match Day's store had the same fault: two roots noting a match each kept one.
+
+**Fix:** what guards a file lives as long as the process. The ports are built once (`portsForRoots`) and each root adds
+only what is its own: its router, its links, its scan, its notices, its window's brightness, the phone's language and
+zone. The hub is one per tap queue store. Handing over from the old hub was rejected: the new root cannot tell when the
+old one has gone.

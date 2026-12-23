@@ -31,6 +31,8 @@ export type Font = {
    * and for a font whose `post` table carries no names (format 2).
    */
   advanceOfName(name: string): number;
+  /** What the font asks of a line, in ems: its ascent and its descent (`hhea`). A shorter line cuts a “g” on Android. */
+  readonly lineEm: number;
   /** The width of a string at a font size, in dp, summing advances (no kerning: monospace has none, and
    * a proportional label is measured without it, which can only over-state a width slightly). */
   width(text: string, fontSize: number): number;
@@ -67,8 +69,10 @@ function parse(buffer: Buffer): Font {
   const glyphOf = cmapReader(view, table('cmap'));
   const advance = (codePoint: number): number => advanceOfGlyph(glyphOf(codePoint));
   let names: ReadonlyMap<string, number> | null = null;
+  const hhea = table('hhea');
   return {
     advance,
+    lineEm: (view.getInt16(hhea + 4) - view.getInt16(hhea + 6)) / unitsPerEm,
     has: (codePoint) => glyphOf(codePoint) !== 0,
     advanceOfName: (name) => {
       names ??= postNames(buffer, view, table('post'));

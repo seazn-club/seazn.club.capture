@@ -1,5 +1,5 @@
-import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
-import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
+import { memo, useMemo, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 import {
   binOver,
   footballBoard,
@@ -20,6 +20,7 @@ import type { FootballSheetView } from '@/hooks/useFootballSheets';
 import { useT } from '@/hooks/useLanguage';
 import { usePadText } from '@/hooks/usePadText';
 import { AskSheet } from '@/ui/components/AskSheet';
+import { useBoardFaces } from '@/ui/components/boardFaces';
 import { ClockBar } from '@/ui/components/ClockBar';
 import { ClockCorrectSheet, type ClockCorrectWords } from '@/ui/components/ClockCorrectSheet';
 import { KeepScreenOn } from '@/ui/components/KeepScreenOn';
@@ -33,9 +34,7 @@ import {
 } from '@/ui/components/PadSheets';
 import { TeamColumn, type TeamAction, type TeamColumnView } from '@/ui/components/TeamColumn';
 import { Text } from '@/ui/components/Text';
-import { boardTier, clockHeroSize } from '@/ui/theme/columnBoard';
 import { colour, layout, space } from '@/ui/theme/tokens';
-import { typeScale } from '@/ui/theme/type';
 
 /**
  * The football pad (S2-5 design §6; plan P Task 12; owner ruling 38: a screen per sport), drawn from the model of
@@ -131,26 +130,6 @@ function SideColumns({ board, halves, display, readingNow, compact, actions }: S
       ))}
     </View>
   );
-}
-
-type BoardFaces = { readonly compact: boolean; readonly heroSize: number };
-const FIRST_FACES: BoardFaces = { compact: false, heroSize: typeScale.clockHero.fontSize };
-
-/**
- * Whether the board is compact and how big the full tier's clock digits are, from the board's own size as laid out (full,
- * at the least size, until the phone lays it out). Set on layout only; the state keeps its object while neither moves.
- */
-function useBoardFaces(): [BoardFaces, (event: LayoutChangeEvent) => void] {
-  const [faces, setFaces] = useState<BoardFaces>(FIRST_FACES);
-  const measured = useCallback((event: LayoutChangeEvent) => {
-    const { width, height } = event.nativeEvent.layout;
-    const compact = boardTier(height) === 'compact';
-    const heroSize = compact ? FIRST_FACES.heroSize : clockHeroSize({ width, height });
-    setFaces((was) =>
-      was.compact === compact && was.heroSize === heroSize ? was : { compact, heroSize },
-    );
-  }, []);
-  return [faces, measured];
 }
 
 type ClockLeafProps = {

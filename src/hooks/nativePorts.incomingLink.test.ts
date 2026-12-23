@@ -15,6 +15,10 @@ describe('createNativePorts wiring', () => {
     expect(source).toContain("from '@/services/incomingLink'");
   });
 
+  it('gives each root a slot of its own for the link it parks', () => {
+    expect(source).toMatch(/pendingLink:\s*createPendingLink\(\)/);
+  });
+
   it('never wires the fake', () => {
     expect(source).not.toContain('fakeIncomingLink');
   });

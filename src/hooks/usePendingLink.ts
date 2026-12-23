@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import type { Mode } from '@/domain/mode/Mode';
-import { pendingLink } from '@/hooks/pendingLink';
 import { ignoreUnexpected, isReady, type SetPanel } from '@/hooks/useCodeCheck';
 import type { SetStatusKey } from '@/hooks/useHome';
 import { usePorts } from '@/hooks/usePorts';
@@ -17,13 +16,13 @@ export function usePendingLink(
   setPanel: SetPanel,
   setStatusKey: SetStatusKey,
 ): void {
-  const { scanFlight, modeStore, endedNotice } = usePorts();
+  const { pendingLink, scanFlight, modeStore, endedNotice } = usePorts();
   useEffect(() => {
     const drain = (): void => {
       if (scanFlight.active() || !isReady(modeStore)) return;
       const link = pendingLink.take();
       if (link === null) return;
-      if (!scanFlight.begin()) return void pendingLink.put(link);
+      if (!scanFlight.begin()) return void pendingLink.put({ mode: link.mode, raw: link.raw });
       setPanel(null);
       setStatusKey(null);
       endedNotice.clear();
@@ -41,5 +40,5 @@ export function usePendingLink(
       offFlight();
       offStore();
     };
-  }, [handleRecognised, setPanel, setStatusKey, scanFlight, modeStore, endedNotice]);
+  }, [handleRecognised, setPanel, setStatusKey, pendingLink, scanFlight, modeStore, endedNotice]);
 }

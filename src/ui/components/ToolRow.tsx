@@ -32,6 +32,8 @@ type ToolRowProps = {
    * End of period, owner ruling 160). Default none: other sports' tools are taps.
    */
   readonly holdTool?: string;
+  /** What a screen reader hears for the held tool ("Hold for {label}"), in the sport's own words; default football's. */
+  readonly holdName?: MessageKey;
   /**
    * How many cells the row is divided into, when a sport keeps them fixed (volleyball): the slots a tool is not offered in
    * are empty, after the tools, so the others keep their place and width. Default none: the tools share the row.
@@ -52,6 +54,7 @@ export const ToolRow = memo(function ToolRow({
   testID = 'tool-row',
   brightInk = false,
   holdTool,
+  holdName = 'scoring.football.hold.name',
   slots,
 }: ToolRowProps) {
   const empty = tools.length === 0 || slots === undefined ? 0 : Math.max(0, slots - tools.length);
@@ -60,7 +63,13 @@ export const ToolRow = memo(function ToolRow({
       {tools.map((tool) => {
         const button =
           tool.id === holdTool ? (
-            <HeldToolButton key={tool.id} tool={tool} onTool={onTool} brightInk={brightInk} />
+            <HeldToolButton
+              key={tool.id}
+              tool={tool}
+              name={holdName}
+              onTool={onTool}
+              brightInk={brightInk}
+            />
           ) : (
             <ToolButton key={tool.id} tool={tool} onTool={onTool} brightInk={brightInk} />
           );
@@ -126,10 +135,12 @@ const ToolButton = memo(function ToolButton({
  */
 const HeldToolButton = memo(function HeldToolButton({
   tool,
+  name,
   onTool,
   brightInk,
 }: {
   readonly tool: PadTool<MessageKey>;
+  readonly name: MessageKey;
   readonly onTool: (id: string) => void;
   readonly brightInk: boolean;
 }) {
@@ -142,7 +153,7 @@ const HeldToolButton = memo(function HeldToolButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t('scoring.football.hold.name', { label: spoken })}
+      accessibilityLabel={t(name, { label: spoken })}
       disabled={!tool.enabled}
       onPressIn={hold.pressIn}
       onPressOut={hold.pressOut}
@@ -181,10 +192,12 @@ const styles = StyleSheet.create({
   off: { borderColor: colour.rule },
   pressedPlate: { opacity: pressedOpacity.plate },
   pressedOutline: { backgroundColor: colour.pressFill },
-  labelPrimary: { color: plateInk },
-  labelDestructive: { color: colour.caution },
-  labelOff: { color: colour.ink3 },
-  labelBright: { color: colour.ink },
+  // Every label is centred, on its second line too.
+  labelPlain: { textAlign: 'center' },
+  labelPrimary: { textAlign: 'center', color: plateInk },
+  labelDestructive: { textAlign: 'center', color: colour.caution },
+  labelOff: { textAlign: 'center', color: colour.ink3 },
+  labelBright: { textAlign: 'center', color: colour.ink },
 });
 
 /** Module-level so render allocates no function. Pressed: the plate dims, an outline fills, as Button and GhostButton. */
@@ -215,7 +228,7 @@ const HELD_OFF: StyleProp<ViewStyle> = [styles.cell, styles.off, styles.held];
 
 const LABEL: Readonly<Record<PadToolKind, StyleProp<TextStyle>>> = {
   primary: styles.labelPrimary,
-  standard: undefined,
+  standard: styles.labelPlain,
   destructive: styles.labelDestructive,
 };
 

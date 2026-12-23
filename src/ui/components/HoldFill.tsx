@@ -36,12 +36,22 @@ export const HoldFill = memo(function HoldFill({
     cancelAnimation(progress);
     progress.value = holding ? withTiming(1, FILL) : 0;
   }, [holding, progress]);
-  const width = useAnimatedStyle(() => ({ width: `${progress.value * 100}%` }));
-  return <Animated.View pointerEvents="none" style={[TONE[tone], width]} />;
+  const grown = useAnimatedStyle(() => ({ transform: [{ scaleX: progress.value }] }));
+  return <Animated.View pointerEvents="none" style={[TONE[tone], grown]} />;
 });
 
 const styles = StyleSheet.create({
-  fill: { position: 'absolute', left: 0, top: 0, bottom: 0, opacity: 0.35 },
+  // Edge to edge and scaled from the left, never a percent width: native takes a percent of the button's room inside its
+  // padding, so a finished hold stopped about 90% across (React Native 0.88.1's Yoga, `AbsolutePercentAgainstInnerSize`).
+  fill: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    opacity: 0.35,
+    transformOrigin: 'left',
+  },
   go: { backgroundColor: colour.lime },
   stop: { backgroundColor: colour.ink },
 });

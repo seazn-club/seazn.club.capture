@@ -1602,7 +1602,7 @@ describe('BadmintonPadScreen: the Start screen', () => {
   const follows = (a: Node, b: Node) =>
     (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
-  it('shows the match card, who serves first, then Start match, in a scroll where the halves are', () => {
+  it('shows the match card, who serves first, then Start match under them, where the halves are', () => {
     renderStart();
     const start = screen.getByTestId('start-screen');
     const parts = [
@@ -1616,7 +1616,9 @@ describe('BadmintonPadScreen: the Start screen', () => {
     ]);
     expect(rowsIn(start)).toEqual(rowsSaid(en));
     expect(start.contains(startButton())).toBe(true);
-    expect(getComputedStyle(start).overflowY).not.toBe('visible');
+    const scroll = screen.getByTestId('start-scroll');
+    expect(getComputedStyle(scroll).overflowY).not.toBe('visible');
+    expect(scroll.contains(startButton())).toBe(false);
     expect(screen.queryByTestId('half-first')).toBeNull();
     expect(screen.queryByTestId('last-tap')).toBeNull();
     expect(tool(en['scoring.badminton.tool.setScore'])).toBeNull();

@@ -8,7 +8,13 @@ import { SINGLES_SEED } from '@/services/fakeScoringPort';
 import { readScoringLink, saveScoringLink } from '@/services/scoringLinkStore';
 import { ledgerOf, queuedOf, rally, start } from '../../test/badmintonLedger';
 import { FAKE_SCORING_SECRET } from '../../test/fakeScoringLinkPort';
-import { createFakePorts, readRecord, timerClock, type FakePorts } from '../../test/fakePorts';
+import {
+  createFakePorts,
+  readRecord,
+  restartedQueue,
+  timerClock,
+  type FakePorts,
+} from '../../test/fakePorts';
 
 // Who runs which match (plan S2-1 Task 9) over the real runners, the real queue store on an in-memory folder and the
 // fake server. A runner subscribes to the foreground once, and the live owner once more, so "who is running" is read
@@ -461,7 +467,7 @@ describe('resuming the senders (a launch, a return)', () => {
       clock: timerClock,
       scoring: fakes.scoring,
       kv: fakes.kv,
-      tapQueue: fakes.tapQueue,
+      tapQueue: restartedQueue(fakes),
     });
     fakes.scoring.goOffline(false);
     await scoringHubOf(cold.ports).resume();
@@ -827,7 +833,7 @@ describe('a background queue that drains', () => {
       clock: timerClock,
       scoring: fakes.scoring,
       kv: fakes.kv,
-      tapQueue: fakes.tapQueue,
+      tapQueue: restartedQueue(fakes),
     });
     if (loaded) await cold.ports.modeStore.load();
     if (saved !== null) await cold.ports.modeStore.open(savedAs(saved));
@@ -875,7 +881,7 @@ describe('a background queue that drains', () => {
       clock: timerClock,
       scoring: fakes.scoring,
       kv: fakes.kv,
-      tapQueue: fakes.tapQueue,
+      tapQueue: restartedQueue(fakes),
     });
     await cold.ports.modeStore.load();
     fakes.scoring.revoke();
@@ -895,11 +901,11 @@ describe('a background queue that drains', () => {
       clock: timerClock,
       scoring: fakes.scoring,
       kv: fakes.kv,
-      tapQueue: fakes.tapQueue,
+      tapQueue: restartedQueue(fakes),
     });
     await cold.ports.modeStore.load();
     // The last save of the drained queue is held, so the sender is still stopping when the pad opens.
-    const save = fakes.tapQueue.save.bind(fakes.tapQueue);
+    const save = cold.ports.tapQueue.save.bind(cold.ports.tapQueue);
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => (release = resolve));
     vi.spyOn(cold.ports.tapQueue, 'save').mockImplementation(async (queue) => {
@@ -923,7 +929,7 @@ describe('a background queue that drains', () => {
       clock: timerClock,
       scoring: fakes.scoring,
       kv: fakes.kv,
-      tapQueue: fakes.tapQueue,
+      tapQueue: restartedQueue(fakes),
     });
     await cold.ports.modeStore.load();
     vi.spyOn(cold.ports.tapQueue, 'leave').mockRejectedValue(new Error('disk gone'));
@@ -993,7 +999,11 @@ describe('resume sweeps what nothing wants', () => {
 
   it('cleans nothing before the store has loaded, and a later resume cleans what that left', async () => {
     const fakes = await leftover();
-    const cold = createFakePorts({ clock: timerClock, kv: fakes.kv, tapQueue: fakes.tapQueue });
+    const cold = createFakePorts({
+      clock: timerClock,
+      kv: fakes.kv,
+      tapQueue: restartedQueue(fakes),
+    });
     await scoringHubOf(cold.ports).resume();
     expect((await readScoringLink(fakes.kv, FIXTURE, HOST)).kind).toBe('link');
     expect(readRecord(cold.record).map((line) => line.event)).not.toContain('scoring.tidy-refused');
@@ -1072,7 +1082,7 @@ describe('a scan claims its match', () => {
       clock: timerClock,
       scoring: fakes.scoring,
       kv: fakes.kv,
-      tapQueue: fakes.tapQueue,
+      tapQueue: restartedQueue(fakes),
     });
     await cold.ports.modeStore.load();
     const release = scoringHubOf(cold.ports).claim(FIXTURE);

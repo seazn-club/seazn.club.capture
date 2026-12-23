@@ -116,6 +116,8 @@ const SPORT_MODULES = {
     '**/*football*',
     '**/*volleyball*',
     '**/*tennis*',
+    // Both hockeys: this rule's globs ignore case, so `iceHockey*` and the engine's own modules are in it too.
+    '**/*hockey*',
     '**/usePadSheets',
   ],
   message:
@@ -134,6 +136,11 @@ const SPORT_GENERIC_FILES = [
   'src/hooks/*coring*.{ts,tsx}',
   'src/hooks/usePad*.{ts,tsx}',
   'src/hooks/padScreenModel.ts',
+  // The clock every timed sport shares, and the hooks the two hockeys share (S2-8 design §7).
+  'src/hooks/useMatchClock*.{ts,tsx}',
+  'src/hooks/usePeriod*.{ts,tsx}',
+  // The two hockeys' fake match, built from one's facts.
+  'src/services/fakePeriod*.{ts,tsx}',
   // The ports and stores the match runtime reads and writes through: the server's, the link's, the queue's. A name does
   // not hold them (`tapQueueStore` has no "scoring" in it), so they are listed.
   'src/services/scoringPort.ts',
@@ -169,12 +176,35 @@ const SPORT_OWN_FILES = [
   '**/*Volleyball*',
   '**/*tennis*',
   '**/*Tennis*',
+  '**/*hockey*',
+  '**/*Hockey*',
   'src/hooks/usePadSheets.ts',
   'src/domain/scoring/sports.ts',
 ];
 
 /** The screens every sport shares: the sport picker and the states. Held to the ui import rule as well (see below). */
-const SPORT_GENERIC_SCREENS = ['src/ui/screens/Scoring*.{ts,tsx}'];
+const SPORT_GENERIC_SCREENS = [
+  'src/ui/screens/Scoring*.{ts,tsx}',
+  // The pad the two hockeys share, on one's facts (S2-8 plan Task 8).
+  'src/ui/screens/Period*.{ts,tsx}',
+];
+
+/**
+ * Field hockey's own files never name ice hockey's: the two share the `period*` files alone (S2-8 plan Task 8). An import
+ * pattern matches without regard to case, so the engine's `icehockey` is in it too; a file's glob does not.
+ */
+const ICE_HOCKEY_MODULES = {
+  group: ['**/*iceHockey*'],
+  message: 'Field hockey names no ice hockey module: what the two share is `period*` (S2-8).',
+};
+const FIELD_HOCKEY_FILES = ['src/**/{hockey,Hockey,useHockey,fakeHockey}*.{ts,tsx}'];
+
+/** Ice hockey's own files never name field hockey's (S2-8 plan Task 9): the mirror. The pattern takes no `icehockey`. */
+const FIELD_HOCKEY_MODULES = {
+  group: ['**/hockey*', '**/useHockey*', '**/fakeHockey*'],
+  message: 'Ice hockey names no field hockey module: what the two share is `period*` (S2-8).',
+};
+const ICE_HOCKEY_FILES = ['src/**/{iceHockey,IceHockey,useIceHockey,fakeIceHockey}*.{ts,tsx}'];
 
 /** The ui import rule, for a given list of services the files may not import, and any further groups. */
 function uiRestrictedImports(services, message, ...more) {
@@ -395,6 +425,40 @@ export default [
     files: SPORT_GENERIC_FILES,
     ignores: ['**/*.test.ts', '**/*.test.tsx', ...SPORT_OWN_FILES],
     rules: { 'no-restricted-imports': ['error', { patterns: [SPORT_MODULES] }] },
+  },
+  {
+    files: FIELD_HOCKEY_FILES,
+    ignores: ['src/ui/**', '**/*.test.ts', '**/*.test.tsx'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [ICE_HOCKEY_MODULES] }] },
+  },
+  {
+    // Field hockey's screens: the same, with the ui rule this block would replace.
+    files: ['src/ui/**/Hockey*.{ts,tsx}'],
+    ignores: ['**/*.test.tsx'],
+    rules: {
+      'no-restricted-imports': uiRestrictedImports(
+        '@/services/*',
+        'Screens reach native capabilities through ports (spec §9)',
+        ICE_HOCKEY_MODULES,
+      ),
+    },
+  },
+  {
+    files: ICE_HOCKEY_FILES,
+    ignores: ['src/ui/**', '**/*.test.ts', '**/*.test.tsx'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [FIELD_HOCKEY_MODULES] }] },
+  },
+  {
+    // Ice hockey's screens: the same, with the ui rule this block would replace.
+    files: ['src/ui/**/IceHockey*.{ts,tsx}'],
+    ignores: ['**/*.test.tsx'],
+    rules: {
+      'no-restricted-imports': uiRestrictedImports(
+        '@/services/*',
+        'Screens reach native capabilities through ports (spec §9)',
+        FIELD_HOCKEY_MODULES,
+      ),
+    },
   },
   {
     // Colour comes from the theme and nowhere else (AGENTS §5). Repeats NO_ANY:

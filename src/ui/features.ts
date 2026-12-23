@@ -12,7 +12,7 @@ export const FEATURES: { readonly recordSend: boolean } = {
    * the web's record contract (the D3 web brief §1). A production build answers "Can't send this record" (a 404)
    * until production has the endpoint. Off, Stream Settings
    * shows Share record alone, and the upload credential is never stored (the D3 fixes plan's ruling P10): the
-   * composition root passes this to `createNativePorts`.
+   * composition root passes this to `nativePortsFor`.
    */
   recordSend: true,
 };

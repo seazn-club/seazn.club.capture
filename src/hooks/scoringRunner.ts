@@ -16,7 +16,7 @@ import { isAsking } from '@/domain/scoring/sync';
 import type { LedgerEvent } from '@/domain/scoring/wire';
 import { createReads } from '@/hooks/scoringRunnerReads';
 import { createSaver } from '@/hooks/scoringRunnerSaves';
-import type { Ports } from '@/hooks/usePorts';
+import type { ProcessPorts } from '@/hooks/usePorts';
 import { readScoringLink } from '@/services/scoringLinkStore';
 import type { ScoringLink } from '@/services/scoringPort';
 import type { LogFields } from '@/services/scrub';
@@ -34,7 +34,7 @@ import type { LogFields } from '@/services/scrub';
  */
 
 export type RunnerPorts = Pick<
-  Ports,
+  ProcessPorts,
   'scoring' | 'tapQueue' | 'kv' | 'foreground' | 'clock' | 'steadyClock' | 'logger' | 'hosts'
 >;
 

@@ -2,6 +2,8 @@ import { badmintonSport } from '@/domain/scoring/badmintonSport';
 import { chessSport } from '@/domain/scoring/chessSport';
 import { cricketSport } from '@/domain/scoring/cricketSport';
 import { footballSport } from '@/domain/scoring/footballSport';
+import { hockeySport } from '@/domain/scoring/hockeySport';
+import { iceHockeySport } from '@/domain/scoring/iceHockeySport';
 import type { AnySport } from '@/domain/scoring/scoringSport';
 import { tableTennisSport } from '@/domain/scoring/tableTennisSport';
 import { tennisSport } from '@/domain/scoring/tennisSport';
@@ -20,6 +22,8 @@ const SPORTS: ReadonlyMap<string, AnySport> = new Map<string, AnySport>([
   [footballSport.key, footballSport],
   [volleyballSport.key, volleyballSport],
   [tennisSport.key, tennisSport],
+  [hockeySport.key, hockeySport],
+  [iceHockeySport.key, iceHockeySport],
 ]);
 
 /** The sport a bootstrap's `sport_key` names, or null for one this build does not score. Own rows only. */

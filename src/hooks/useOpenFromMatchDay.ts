@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { Row } from '@/domain/matchday/matchDay';
 import { dayCodeOf, type SavedDayCode } from '@/domain/mode/dayCode';
 import { recognise } from '@/domain/mode/recognise';
@@ -8,6 +8,7 @@ import { usePorts, type Ports } from '@/hooks/usePorts';
 import type { MessageKey } from '@/i18n/messages';
 import { readScoringLink } from '@/services/scoringLinkStore';
 import type { PortAnswer } from '@/services/matchDayPort';
+import type { MatchDayStore } from '@/services/matchDayStore';
 import type { OpenAnswer } from '@/domain/matchday/openWire';
 
 /** What the list does with the answer: say one line on it (null clears the last), or read the day again. */
@@ -20,20 +21,26 @@ type Opening = {
   readonly row: Row;
   readonly courtName: string;
   readonly code: SavedDayCode;
-  /** False once Exit has run since this open began (final review M1): the open then writes nothing and goes nowhere. */
+  /**
+   * False once Exit has run since this open began (final review M1), or its list has gone: the open then writes nothing
+   * and goes nowhere.
+   */
   readonly live: () => boolean;
 };
 
-/** How many times Exit has run on these ports: an open begun under one count is cancelled when it moves. */
-const exits = new WeakMap<Ports, number>();
-const exitsOf = (ports: Ports): number => exits.get(ports) ?? 0;
+/**
+ * How many times Exit has run on this day's store: an open begun under one count is cancelled when it moves, whichever
+ * root began it.
+ */
+const exits = new WeakMap<MatchDayStore, number>();
+const exitsOf = (ports: Ports): number => exits.get(ports.matchDayStore) ?? 0;
 
 /**
  * Exit has begun (final review M1): every open in flight is cancelled. Its late answer keeps no link, notes no match,
  * records no `matchday.open` and never navigates; a part it already wrote is taken back. An open begun after is not.
  */
 export function cancelOpens(ports: Ports): void {
-  exits.set(ports, exitsOf(ports) + 1);
+  exits.set(ports.matchDayStore, exitsOf(ports) + 1);
 }
 
 /**
@@ -48,13 +55,21 @@ export function cancelOpens(ports: Ports): void {
  * - Offline opens a link already stored, else says "Offline" on the list.
  *
  * A second tap while one is out is ignored. The port never rejects, and one that does is read as offline and recorded.
- * Exit cancels an open in flight (`cancelOpens`).
+ * Exit cancels an open in flight (`cancelOpens`), and so does the list going while it is out: Android may replace the
+ * root (a font size), whose router is then dead, and an open match the next root never showed must not be set.
  */
 export function useOpenFromMatchDay(
   sink: OpenSink,
 ): (row: Row, courtName: string) => Promise<void> {
   const ports = usePorts();
   const flying = useRef(false);
+  const shown = useRef(true);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
   const { say, refresh } = sink;
   return useCallback(
     async (row, courtName) => {
@@ -69,7 +84,7 @@ export function useOpenFromMatchDay(
           return say('matchday.cantOpen');
         }
         const begun = exitsOf(ports);
-        const live = (): boolean => exitsOf(ports) === begun;
+        const live = (): boolean => shown.current && exitsOf(ports) === begun;
         const answer = await askOpen(ports, code, row.fixtureId);
         if (!live()) return ports.logger.info('matchday.open-cancelled');
         await settle(ports, { row, courtName, code, live }, answer, { say, refresh });

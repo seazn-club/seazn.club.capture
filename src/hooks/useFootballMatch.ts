@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { footballSubsJoining, subJoinsNow } from '@/domain/scoring/footballBoard';
 import { stoppageClosesIn } from '@/domain/scoring/footballClock';
-import { NO_RESYNC, resyncStep } from '@/domain/scoring/footballResync';
+import { resyncStep } from '@/domain/scoring/footballResync';
 import { footballSport } from '@/domain/scoring/footballSport';
 import type {
   FootballDisplay,
@@ -12,7 +12,7 @@ import { refusing, type PadOutcome } from '@/domain/scoring/padLine';
 import type { PadSide } from '@/domain/scoring/padView';
 import type { MatchPad } from '@/domain/scoring/scoringMatchView';
 import type { PadActions, PadScreenModel, ScoringMatch } from '@/hooks/padScreenModel';
-import type { RunnerSnapshot, ScoringRunner } from '@/hooks/scoringRunner';
+import type { ScoringRunner } from '@/hooks/scoringRunner';
 import { useBackCloses } from '@/hooks/useBackCloses';
 import { useFootballClock, type FootballClockRead } from '@/hooks/useFootballClock';
 import {
@@ -22,9 +22,11 @@ import {
   type FootballSheetSnapshot,
   type FootballSheetView,
 } from '@/hooks/useFootballSheets';
+import { useMatchClockResync } from '@/hooks/useMatchClockResync';
 import {
   useAskActions,
   useClosedByDeadLink,
+  useClosedInBackground,
   usePeopleSheet,
   useStartActions,
 } from '@/hooks/usePadMatchParts';
@@ -110,7 +112,12 @@ function useFootballPad(
   const settle = useSettle(sender.say);
   const driver = useFootballDriver(sender);
   const taps = useTaps(driver, settle, sender.say, ignoreFlash);
-  useResync(ports, runner, sender, display?.enginePhase ?? '');
+  useMatchClockResync(ports, runner, {
+    watch: resyncStep,
+    event: CLOCK_EVENT,
+    tap: sender.tap,
+    phase: display?.enginePhase ?? '',
+  });
   const sheets = useSheets(ports, sender, runner, taps, pad, clock);
   const armed = usePeriodArm(periodLabelOf(pad));
   const parts = { ports, sender, runner, pad, taps, sheets, clock, setCardNote, armed };
@@ -206,43 +213,6 @@ function useFootballDriver(sender: Sender): PadTapDriver {
   return useMemo(() => ({ rally: () => NOT_NOW, undo }), [undo]);
 }
 
-const LOADING: RunnerSnapshot = { kind: 'loading' };
-const noSubscribe = (): (() => void) => () => undefined;
-const loading = (): RunnerSnapshot => LOADING;
-
-/**
- * The resync after a Start accepted late (ruling 2): the watch (`resyncStep`) over every state the runner publishes, at
- * the time then, on the clock each Start was stamped on. Each Start is decided once (its memory is this mount's); a resync is tapped like any clock tap
- * and said in the record. A runner that dies first makes none (ruling 10).
- */
-function useResync(
-  ports: Ports,
-  runner: ScoringRunner | null,
-  sender: Sender,
-  phase: string,
-): void {
-  const snapshot = useSyncExternalStore(
-    runner?.subscribe ?? noSubscribe,
-    runner?.snapshot ?? loading,
-  );
-  const memory = useRef(NO_RESYNC);
-  const { steadyClock, serverClock, logger } = ports;
-  const { tap } = sender;
-  useEffect(() => {
-    if (snapshot.kind !== 'ready') return;
-    // Now on both clocks a Start's own tap may be stamped on (`tapStampNow`, ruling 149): each is read on its own.
-    // A server stamp's wait waits for a fresh offset (ruling 151), never a stale one or 0.
-    const now = { deviceMs: steadyClock.nowMs(), offsetMs: serverClock.freshOffsetMs() };
-    const stepped = resyncStep(memory.current, snapshot.state, now);
-    memory.current = stepped.memory;
-    for (const made of stepped.taps) {
-      const action = tap(made).ok ? 'resync' : 'resyncRefused';
-      logger.info(CLOCK_EVENT, { action, phase });
-    }
-    // A new phase runs the watch again over the same state: each Start is decided once, so it asks for nothing again.
-  }, [snapshot, steadyClock, serverClock, logger, tap, phase]);
-}
-
 /** The sheets over the pad, closed at once when the link dies, since the bad-link card then shows. */
 function useSheets(
   ports: Ports,
@@ -300,15 +270,6 @@ function useSheetSnapshot(pad: PadFacts | null): FootballSheetSnapshot | null {
           },
     [pad],
   );
-}
-
-/** A sheet goes with the app to the background (brief test 15): a choice left open on a locked phone is stale when it comes back. */
-function useClosedInBackground(open: boolean, cancel: () => void): void {
-  const { foreground } = usePorts();
-  useEffect(() => {
-    if (!open) return;
-    return foreground.subscribeBackground(cancel);
-  }, [foreground, open, cancel]);
 }
 
 type Parts = {

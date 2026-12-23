@@ -76,6 +76,8 @@ type PadContentProps = {
   readonly brightTools?: boolean;
   /** The id of the one tool that is a 3 s hold, not a tap (football's End of period, owner ruling 160); default none. */
   readonly holdTool?: string;
+  /** What a screen reader hears for it, in the sport's own words (`ToolRow`); default football's. */
+  readonly holdName?: MessageKey;
   /**
    * The wait after an Undo, from a screen that draws an Undo of its own besides the line's (cricket's key and over-end
    * sheet), so all of them wait together; default, the pad's own.
@@ -105,6 +107,7 @@ export const PadContent = memo(function PadContent({
   scrolls = false,
   brightTools = false,
   holdTool,
+  holdName,
   undoCooldown,
 }: PadContentProps) {
   const { view, line, cardNote, flash, toss, actions } = model;
@@ -139,6 +142,7 @@ export const PadContent = memo(function PadContent({
         lineUndo={lineUndo}
         brightTools={brightTools}
         holdTool={holdTool}
+        holdName={holdName}
         cooldown={cooldown}
       />
     </View>
@@ -292,14 +296,20 @@ function CardInstead({
   );
 }
 
+/** What the Start screen shows: the match's start, its details, and the side picked to serve first. */
+type StartShown = {
+  readonly start: PadStart<MessageKey>;
+  readonly details: PadMatchDetails<MessageKey>;
+  readonly toss: PadSide | null;
+};
+
 /**
- * The Start screen (owner, 2026-11-01, option A), in the halves' place until the match starts: the match card, who
- * serves first, then Start match, a tap and no hold (it is not destructive: Undo takes it back). It scrolls when it is
- * taller than the room. Start match is disabled, and says so, until a side is picked; a sport with no serve to pick
- * (`needsToss` false) has no question and no picker, and Start match is ready (plan S2-3 Task 2). Such a sport whose sides
- * carry plates shows the names with their plates as read-only rows (`StartSides`). A refusal on the pad's line (the
- * serve pick the disk refused twice: S2-4 Batch 2 re-review N1) is said under Start match, since the pad's own line is
- * not drawn before the start; a note is not news there.
+ * The Start screen (owner, 2026-11-01, option A), in the halves' place until the match starts: the match card and who
+ * serves first (`StartDetails`), then Start match, a tap and no hold (it is not destructive: Undo takes it back). What is
+ * above Start match scrolls when it is taller than the room, and Start match stays on screen under it (ruling R30). It is
+ * disabled, and says so, until a side is picked; a sport with no serve to pick (`needsToss` false) has it ready (plan
+ * S2-3 Task 2). A refusal on the pad's line (the serve pick the disk refused twice: S2-4 Batch 2 re-review N1) is said
+ * under Start match, since the pad's own line is not drawn before the start; a note is not news there.
  */
 const StartPanel = memo(function StartPanel({
   start,
@@ -307,35 +317,47 @@ const StartPanel = memo(function StartPanel({
   toss,
   line,
   actions,
-}: {
-  readonly start: PadStart<MessageKey>;
-  readonly details: PadMatchDetails<MessageKey>;
-  readonly toss: PadSide | null;
-  readonly line: PadLineWords;
-  readonly actions: PadContentActions;
-}) {
+}: StartShown & { readonly line: PadLineWords; readonly actions: PadContentActions }) {
   const { t } = useT();
+  return (
+    <View testID="start-screen" style={styles.body}>
+      <StartDetails start={start} details={details} toss={toss} onPick={actions.pickServer} />
+      <View style={styles.startPinned}>
+        <Button
+          label={t('scoring.start.confirm')}
+          onPress={actions.start}
+          disabled={start.needsToss && toss === null}
+        />
+        {line?.kind === 'refusal' ? <RefusalBanner text={t(line.key)} /> : null}
+      </View>
+    </View>
+  );
+});
+
+/**
+ * What is above Start match, in a scroll of its own: the match card, then who serves first, or, with no serve to pick, the
+ * sides with their plates as read-only rows (`StartSides`), where the sport has plates.
+ */
+const StartDetails = memo(function StartDetails({
+  start,
+  details,
+  toss,
+  onPick,
+}: StartShown & { readonly onPick: PadContentActions['pickServer'] }) {
   const words = usePadText();
   const options = useMemo(() => tossOptionsOf(start.sides), [start.sides]);
   return (
-    <ScrollView testID="start-screen" style={styles.body} contentContainerStyle={styles.start}>
+    <ScrollView
+      testID="start-scroll"
+      style={styles.body}
+      contentContainerStyle={styles.startDetails}
+    >
       <DetailsCard details={details} />
       {start.needsToss ? (
-        <TossPicker
-          ask={words(start.ask)}
-          options={options}
-          picked={toss}
-          onPick={actions.pickServer}
-        />
+        <TossPicker ask={words(start.ask)} options={options} picked={toss} onPick={onPick} />
       ) : (
         <StartSides sides={start.sides} />
       )}
-      <Button
-        label={t('scoring.start.confirm')}
-        onPress={actions.start}
-        disabled={start.needsToss && toss === null}
-      />
-      {line?.kind === 'refusal' ? <RefusalBanner text={t(line.key)} /> : null}
     </ScrollView>
   );
 });
@@ -363,6 +385,7 @@ const PadControls = memo(function PadControls({
   lineUndo,
   brightTools,
   holdTool,
+  holdName,
   cooldown,
 }: {
   readonly view: PadView<MessageKey>;
@@ -372,6 +395,7 @@ const PadControls = memo(function PadControls({
   readonly lineUndo: boolean;
   readonly brightTools: boolean;
   readonly holdTool: string | undefined;
+  readonly holdName: MessageKey | undefined;
   readonly cooldown: UndoCooldown;
 }) {
   const { t } = useT();
@@ -395,6 +419,7 @@ const PadControls = memo(function PadControls({
         onTool={actions.tool}
         brightInk={brightTools}
         holdTool={holdTool}
+        holdName={holdName}
         slots={view.toolSlots}
       />
     </>
@@ -443,6 +468,8 @@ const styles = StyleSheet.create({
   end: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginLeft: 'auto' },
   sync: { width: layout.padSyncBox, alignItems: 'flex-end' },
   body: { flex: 1, gap: space.sm },
-  start: { gap: space.md, paddingBottom: space.md },
+  startDetails: { gap: space.md },
+  // Never given up to the details, however long they are; the navigation bar's room is `ShellFrame`'s.
+  startPinned: { flexShrink: 0, gap: space.sm },
   scrolled: { gap: space.sm, paddingBottom: space.md },
 });

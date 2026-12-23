@@ -287,6 +287,17 @@ export const typeScale = {
     fontVariant: ['tabular-nums'],
   },
   /**
+   * A running suspension's mark (S2-8 design §6.2): `periodScore`'s face and size on an 18 dp line, the whole height the
+   * face asks for, because a mark has words: on 16 Android cut the tail of a g ("Wangedr."). Its room is a fixed line
+   * (`TAG_HEIGHT`), so it does not grow with the phone's scale (`maxFontScale`).
+   */
+  mark: {
+    fontFamily: font.displayBold,
+    fontSize: 15,
+    lineHeight: 18,
+    fontVariant: ['tabular-nums'],
+  },
+  /**
    * The games in a tennis half's scoreboard box (S2-7 Task 18, ruling 240): the score's face, tabular, at 20 on a 22 dp
    * line. Its room is a box measured at its own size, so it does not grow with the phone's scale (`maxFontScale`).
    */
@@ -396,12 +407,15 @@ export type TypeRole = keyof typeof typeScale;
  *   badge's words are the screen reader's and are not drawn, so nothing is lost to a larger setting.
  * - `boardScore`, `boardLabel`, `dotNumber`, `finalScore`: tennis's scoreboard boxes, labels, dots and final board are sized
  *   from the type at its own size (`tennisFit.test.ts`), in rows that must stay one line at 320 dp.
+ * - `mark`: a suspension's mark stands in one fixed line of two under a team's name (`TAG_HEIGHT`, `hockeyFit.test.ts`): a
+ *   larger one would lose its tails, and move the buttons if the line grew.
  */
 export const maxFontScale: Partial<Record<TypeRole, number>> = {
   tally: 1.15,
   tallyCompact: 1.15,
   clockHero: 1,
   syncCount: 1,
+  mark: 1,
   boardScore: 1,
   boardLabel: 1,
   dotNumber: 1,

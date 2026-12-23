@@ -498,3 +498,80 @@ describe('a generic scoring file names no tennis module either', { timeout: 180_
     expect(await refusals(TENNIS_VALUE, 'src/domain/scoring/tennisFold.test.ts')).toEqual([]);
   });
 });
+
+/**
+ * The hockeys (S2-8 plan Tasks 8 and 9): what they share is `period*` and names neither, and neither's own files name the
+ * other's, nor the engine's module for it.
+ */
+const HOCKEY_VALUE =
+  "import { hockeySport } from '@/domain/scoring/hockeySport';\nexport const s = hockeySport;\n";
+const ICE = [
+  "import { ICE_HOCKEY } from '@/domain/scoring/iceHockeyFacts';\nexport const f = ICE_HOCKEY;\n",
+  "import { icehockey } from '@seazn/engine/sports/icehockey';\nexport const m = icehockey;\n",
+] as const;
+
+const FIELD_HOCKEY = [
+  HOCKEY_VALUE,
+  "import { HOCKEY } from '@/domain/scoring/hockeyFacts';\nexport const f = HOCKEY;\n",
+  "import { useHockeyMatch } from '@/hooks/useHockeyMatch';\nexport const u = useHockeyMatch;\n",
+  "import { hockeySeed } from '@/services/fakeHockeyPad';\nexport const p = hockeySeed;\n",
+  "import { hockey } from '@seazn/engine/sports/hockey';\nexport const m = hockey;\n",
+] as const;
+
+describe('the hockeys’ shared files name neither, and neither names the other', () => {
+  const SHARED = [
+    'src/domain/scoring/periodProbe.ts',
+    'src/hooks/usePeriodProbe.ts',
+    'src/services/fakePeriodProbe.ts',
+    'src/ui/screens/PeriodProbe.tsx',
+    'src/ui/components/Probe.tsx',
+  ];
+  const FIELD = [
+    'src/domain/scoring/hockeyProbe.ts',
+    'src/hooks/useHockeyProbe.ts',
+    'src/services/fakeHockeyProbe.ts',
+    'src/ui/screens/HockeyProbe.tsx',
+  ];
+  const counts = (source: string, files: readonly string[]) =>
+    Promise.all(files.map(async (file) => (await refusals(source, file)).length));
+
+  it('a shared file naming either hockey is refused', { timeout: 180_000 }, async () => {
+    for (const source of [HOCKEY_VALUE, ...ICE])
+      expect(await counts(source, SHARED)).toEqual([1, 1, 1, 1, 1]);
+  });
+
+  it(
+    'field hockey’s own files take its modules and are refused ice hockey’s',
+    { timeout: 180_000 },
+    async () => {
+      expect(await counts(HOCKEY_VALUE, FIELD)).toEqual([0, 0, 0, 0]);
+      for (const source of ICE) expect(await counts(source, FIELD)).toEqual([1, 1, 1, 1]);
+    },
+  );
+
+  it(
+    'ice hockey’s own files take its modules and the shared ones, and are refused field hockey’s',
+    { timeout: 180_000 },
+    async () => {
+      const OWN = [
+        'src/domain/scoring/iceHockeyProbe.ts',
+        'src/hooks/useIceHockeyProbe.ts',
+        'src/services/fakeIceHockeyProbe.ts',
+        'src/ui/screens/IceHockeyProbe.tsx',
+      ];
+      const shared =
+        "import { periodSportOf } from '@/domain/scoring/periodSportOf';\nexport const s = periodSportOf;\n";
+      for (const source of [...ICE, shared])
+        expect(await counts(source, OWN)).toEqual([0, 0, 0, 0]);
+      // On a screen the fake breaks two rules, since a screen takes no value from a service either.
+      for (const source of FIELD_HOCKEY)
+        expect((await counts(source, OWN)).map((found) => found > 0)).toEqual(OWN.map(() => true));
+    },
+  );
+
+  it('both sports’ screens keep the ui rule', { timeout: 180_000 }, async () => {
+    const native = "import { store } from '@/services/tapQueueStore';\nexport const s = store;\n";
+    const screens = ['src/ui/screens/HockeyProbe.tsx', 'src/ui/screens/IceHockeyProbe.tsx'];
+    expect(await counts(native, screens)).toEqual([1, 1]);
+  });
+});

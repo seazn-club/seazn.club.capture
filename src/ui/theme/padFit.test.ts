@@ -230,6 +230,8 @@ describe('the header fits on one row at 320 and 360 (owner ruling 20)', () => {
 
     // The compact tally (football's compact board) takes the tally's cap too (the final review's fix-now, 2026-11-08), and
     // football's clock hero does not grow at all (footballFit.test.ts: 120+15:00 fills 0.86 of a 320 dp face at its size).
+    // A suspension's mark (S2-8) stands in one fixed 18 dp line of two (hockeyFit.test.ts): grown, it would lose its tails.
+    // The clock's caption line caps its texts itself, since their roles grow elsewhere (ClockBarFit.test.tsx).
     it('caps no other role: everything else follows the phone’s scale, as the rest of the app does', () => {
       expect(Object.keys(maxFontScale).sort()).toEqual([
         'boardLabel',
@@ -237,6 +239,7 @@ describe('the header fits on one row at 320 and 360 (owner ruling 20)', () => {
         'clockHero',
         'dotNumber',
         'finalScore',
+        'mark',
         'syncCount',
         'tally',
         'tallyCompact',
@@ -1100,6 +1103,36 @@ describe('the Start screen at 320 and 360 in four languages (owner, 2026-11-01)'
       }
     },
   );
+});
+
+/**
+ * Start match under the scrolling details (ruling R30), in the shortest window the pads are held to: 320 × 560 dp, the
+ * app's own between the system bars (`ShellFrame` keeps the navigation bar's out). What is left to scroll in always holds
+ * the whole question of who serves first, so a scorer can reach both sides at once, a refusal showing too.
+ */
+describe('Start match pinned, at 320 × 560 in four languages (ruling R30)', () => {
+  const caps = (role: 'state' | 'action') => (text: string) =>
+    barlow700.width(text.toUpperCase(), typeScale[role].fontSize) +
+    typeScale[role].letterSpacing * [...text].length;
+
+  it.each(LANGUAGES)('%s: the scroll above it holds the whole serve pick', (_lang, dictionary) => {
+    const lines = linesOf(
+      dictionary['scoring.start.confirm'],
+      column(320) - 2 * space.xl,
+      caps('action'),
+    );
+    const button = Math.max(56, lines * typeScale.action.lineHeight);
+    expect(button).toBe(56);
+    const refusal = layout.padLineLines * typeScale.control.lineHeight;
+    const strip = layout.padStripLines * typeScale.metricUnit.lineHeight;
+    const above = 2 * space.md + layout.touch + space.sm + strip + space.sm;
+    const scroll = 560 - above - (space.sm + button + space.sm + refusal);
+    const ask = linesOf(dictionary['scoring.badminton.start.ask'], column(320), caps('state'));
+    // Side by side at 320 (`padTossMin`), each name at its most lines.
+    const side = layout.padTossNameLines * typeScale.label.lineHeight + 2 * space.sm + 2;
+    const pick = ask * typeScale.state.lineHeight + space.sm + Math.max(layout.padTossHeight, side);
+    expect(pick).toBeLessThanOrEqual(scroll);
+  });
 });
 
 /**

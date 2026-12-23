@@ -1,12 +1,13 @@
-import { Stack, usePathname, useRootNavigationState } from 'expo-router';
+import { Stack, usePathname, useRootNavigationState, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState, type ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { createNativePorts } from '@/hooks/nativePorts';
+import { nativePortsFor } from '@/hooks/nativePorts';
 import { useAppFonts } from '@/hooks/useAppFonts';
 import { useEngineFollow } from '@/hooks/useEngineFollow';
 import { useIncomingLink } from '@/hooks/useIncomingLink';
 import { useEngineSync } from '@/hooks/useEngineSync';
+import { useLanded } from '@/hooks/useLanded';
 import { LanguageProvider } from '@/hooks/useLanguage';
 import { routeTarget, useOrientationGate } from '@/hooks/useOrientationGate';
 import { PortsProvider, usePorts, type Ports } from '@/hooks/usePorts';
@@ -23,13 +24,17 @@ import { FEATURES } from '@/ui/features';
 void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  // This root's own router: the shared imperative one goes dead when Android relaunches the activity (N78).
+  const router = useRouter();
   // P10: Send record's switch reaches the ports here; off, no upload credential is stored.
-  const [ports] = useState(() => createNativePorts({ recordSend: FEATURES.recordSend }));
+  const [ports] = useState(() => nativePortsFor({ recordSend: FEATURES.recordSend, router }));
+  // The next root must know whether it replaces this one, whatever this one is showing: a crash screen is still up.
+  useEffect(() => () => ports.incomingLink.end(), [ports]);
   const fonts = useAppFonts();
   if (fonts === 'loading') return null;
-  // A crash lifts the splash (R15), is recorded, and offers Try again (M4).
+  // A crash lifts the splash (R15), is recorded, and offers Try again (M4); only a developer build shows what broke.
   return (
-    <RootBoundary ports={ports}>
+    <RootBoundary ports={ports} details={__DEV__}>
       <ShellProviders ports={ports}>
         {fonts === 'failed' ? <BootFailureShown /> : <Shell />}
       </ShellProviders>
@@ -61,10 +66,12 @@ function Shell() {
   // Taps left in a match's queue go on being sent while nobody looks at the match (plan S2-1, ruling 29).
   useScoringBackground();
   // The one orientation controller (spec §5); its card covers the stack (R25).
-  const { card } = useOrientationGate(routeTarget(usePathname()));
+  const path = usePathname();
+  const { card } = useOrientationGate(routeTarget(path));
+  const landed = useLanded(settled, path);
   return (
     <ShellFrame>
-      {settled ? <IncomingLinks /> : null}
+      {landed ? <IncomingLinks /> : null}
       <OrientationGate card={card}>
         <Stack screenOptions={{ headerShown: false, animation: 'none', gestureEnabled: false }} />
       </OrientationGate>
@@ -72,7 +79,7 @@ function Shell() {
   );
 }
 
-/** Open in app (spec 2026-11-25): listens for tapped links once the gate has decided where the app is. */
+/** Open in app (spec 2026-11-25): listens for tapped links once the app is where the gate sent it. */
 function IncomingLinks() {
   useIncomingLink();
   return null;

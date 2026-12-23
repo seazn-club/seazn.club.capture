@@ -1,7 +1,7 @@
 import { POLL_MS, resubscribeWaitMs } from '@/domain/scoring/liveBackoff';
 import { deadOf } from '@/domain/scoring/scoringMatchState';
 import type { ScoringRunner } from '@/hooks/scoringRunner';
-import type { Ports } from '@/hooks/usePorts';
+import type { ProcessPorts } from '@/hooks/usePorts';
 
 /**
  * The one owner of a focused match's Realtime channel (plan S2-1 Task 9; the Task 8 review). A ping is only ever a
@@ -17,7 +17,7 @@ import type { Ports } from '@/hooks/usePorts';
  *
  * Only a focused runner has one. A headless sender never calls this: a second subscription would close the first.
  */
-export type LivePorts = Pick<Ports, 'scoring' | 'realtime' | 'foreground'>;
+export type LivePorts = Pick<ProcessPorts, 'scoring' | 'realtime' | 'foreground'>;
 export type LiveRunner = Pick<ScoringRunner, 'fixtureId' | 'link' | 'dispatch'> &
   Partial<Pick<ScoringRunner, 'snapshot'>>;
 

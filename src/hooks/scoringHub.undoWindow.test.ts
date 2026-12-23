@@ -4,7 +4,7 @@ import { scoringHubOf, type FocusHandle } from '@/hooks/scoringHub';
 import { SINGLES_SEED } from '@/services/fakeScoringPort';
 import { readScoringLink, saveScoringLink } from '@/services/scoringLinkStore';
 import { FAKE_SCORING_SECRET } from '../../test/fakeScoringLinkPort';
-import { createFakePorts, timerClock, type FakePorts } from '../../test/fakePorts';
+import { createFakePorts, restartedQueue, timerClock, type FakePorts } from '../../test/fakePorts';
 
 // Owner, 2026-11-03: Undo closes 45 s after a match is decided by this phone's own tap. The start of that window is
 // the reducer's (`scoringMatchWindow.test.ts`: the dispatched tap that decides); the hub keeps it between screens, per
@@ -136,7 +136,9 @@ describe('the Undo window’s start, kept by the hub', () => {
     handle.release();
     await flush();
     await wait(1_000);
-    const relaunched = scoringHubOf({ ...fakes.ports }).focus(FIXTURE);
+    const relaunched = scoringHubOf({ ...fakes.ports, tapQueue: restartedQueue(fakes) }).focus(
+      FIXTURE,
+    );
     await flush();
     expect(decidedAtOf(relaunched)).toBeNull();
     expect(relaunched.runner.dispatch({ ...UNDO })).toEqual({ ok: false, refusal: 'notNow' });

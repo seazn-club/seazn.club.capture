@@ -9,7 +9,6 @@ import {
   type ReopenTarget,
   type SavedState,
 } from '@/domain/mode/reopen';
-import { pendingLink } from '@/hooks/pendingLink';
 import { selectEngineStatus, selectUnpairedName } from '@/hooks/engineSelectors';
 import { usePairing } from '@/hooks/usePairing';
 import { usePorts } from '@/hooks/usePorts';
@@ -28,7 +27,7 @@ import type { ModeStore } from '@/services/modeStore';
  * spec 2026-11-25 §6) starts then.
  */
 export function useReopenGate(navigatorReady: boolean): boolean {
-  const { modeStore, foreground, splash, scanFlight } = usePorts();
+  const { modeStore, foreground, splash, scanFlight, pendingLink } = usePorts();
   // Only the status: Shell must not re-render on every store publish.
   const status = useSyncExternalStore(modeStore.subscribe, () => modeStore.getSnapshot().status);
   const settingsLoaded = useSettingsLoaded();
@@ -62,7 +61,7 @@ export function useReopenGate(navigatorReady: boolean): boolean {
         const links = pendingLink.claimsReturn();
         if (!scans && !links && decided.current) settle(false);
       }),
-    [foreground, settle, scanFlight],
+    [foreground, settle, scanFlight, pendingLink],
   );
   useEffect(() => foreground.subscribeBackground(scanFlight.appLeft), [foreground, scanFlight]);
   return settled;
@@ -105,7 +104,8 @@ function useSettingsLoaded(): boolean {
  * same tick, so no session that moved on is cleared.
  */
 function useSettle(): (coldStart: boolean) => void {
-  const { modeStore, engine, navigation, clock, logger, probeFlight, matchDayStore } = usePorts();
+  const { modeStore, engine, navigation, clock, logger, probeFlight, matchDayStore, pendingLink } =
+    usePorts();
   const unpair = useUnpair();
   const pair = usePairing();
   return useCallback(
@@ -148,7 +148,18 @@ function useSettle(): (coldStart: boolean) => void {
         navigation.go(target.go);
       }
     },
-    [modeStore, clock, engine, navigation, logger, unpair, pair, probeFlight, matchDayStore],
+    [
+      modeStore,
+      clock,
+      engine,
+      navigation,
+      logger,
+      unpair,
+      pair,
+      probeFlight,
+      matchDayStore,
+      pendingLink,
+    ],
   );
 }
 

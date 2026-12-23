@@ -31,7 +31,7 @@ import {
   times,
   type Spec,
 } from '../../test/cricketLedger';
-import { createFakePorts, timerClock, type FakePorts } from '../../test/fakePorts';
+import { createFakePorts, restartedQueue, timerClock, type FakePorts } from '../../test/fakePorts';
 import { wrapperFor } from '../../test/renderWithPorts';
 
 beforeEach(() => vi.useFakeTimers());
@@ -350,7 +350,7 @@ describe('the reconnect question (owner ruling 43)', () => {
 
 /** A restart: a new `Ports` over the same disk and the same server, so nothing of the launch's memory is left. */
 async function reopened(fakes: FakePorts, seed: FakeMatchSeed) {
-  const ports: Ports = { ...fakes.ports };
+  const ports: Ports = { ...fakes.ports, tapQueue: restartedQueue(fakes) };
   function Wrapper({ children }: { children: ReactNode }) {
     return (
       <PortsProvider ports={ports}>

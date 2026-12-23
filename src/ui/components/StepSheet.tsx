@@ -73,7 +73,13 @@ export const StepSheet = memo(function StepSheet({
       <View testID="step-sheet" accessibilityViewIsModal aria-modal style={padSheet.sheet}>
         <Text variant="title">{title}</Text>
         {body === null ? null : <Text variant="body">{body}</Text>}
-        <ScrollView testID="step-options" style={styles.list} contentContainerStyle={styles.rows}>
+        {/* A step is its title: a new one is a new list, which opens at its top; a row or a tick in it keeps its place. */}
+        <ScrollView
+          key={title}
+          testID="step-options"
+          style={styles.list}
+          contentContainerStyle={styles.rows}
+        >
           {options.map((option) => (
             <StepRow key={option.id} option={option} onChoose={onChoose} />
           ))}

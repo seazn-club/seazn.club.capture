@@ -280,7 +280,10 @@ function steadyWiringOf(source: string): SteadyWiring {
     }
     ts.forEachChild(node, visit);
   };
-  visit(file);
+  // The process's builder alone: a root's ports are built in the same file and return an object of their own.
+  for (const statement of file.statements)
+    if (ts.isFunctionDeclaration(statement) && statement.name?.text === 'createNativePorts')
+      visit(statement);
   return found;
 }
 

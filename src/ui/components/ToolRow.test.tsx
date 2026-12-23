@@ -65,6 +65,23 @@ describe('ToolRow', () => {
     expect(edge(en['scoring.badminton.tool.setScore'])).toBe(edgeOf(colour.ink3));
   });
 
+  // The phone round's F3: a label on two lines ("FIN DE LA PROLONGATION") hung from its left edge.
+  it('centres every label, on one line or two, held or tapped, live or off', () => {
+    const kinds = ['primary', 'standard', 'destructive'] as const;
+    const all = kinds.flatMap((kind) => [
+      { ...setScore, id: kind, kind },
+      { ...setScore, id: `${kind}-off`, kind, enabled: false },
+    ]);
+    for (const props of [{}, { brightInk: true }, { holdTool: 'standard' }]) {
+      const { unmount } = renderWithPorts(<ToolRow tools={all} onTool={vi.fn()} {...props} />);
+      const labels = screen.getAllByText(en['scoring.badminton.tool.setScore']);
+      expect(labels.map((label) => getComputedStyle(label).textAlign)).toEqual(
+        Array.from({ length: 6 }, () => 'center'),
+      );
+      unmount();
+    }
+  });
+
   it('lets a label take its reserved lines and the side one line', () => {
     renderWithPorts(<ToolRow tools={tools} onTool={vi.fn()} />);
     expect(linesAllowed(screen.getByText(en['scoring.badminton.tool.setScore']))).toBe(
@@ -160,6 +177,19 @@ describe('ToolRow with a held tool', () => {
     expect(onTool).not.toHaveBeenCalled();
     pressOut(button);
     expect(onTool).toHaveBeenCalledExactlyOnceWith('period');
+  });
+
+  it('says the held tool in the sport’s own words when it is given them', () => {
+    renderWithPorts(
+      <ToolRow
+        tools={[period]}
+        onTool={vi.fn()}
+        holdTool="period"
+        holdName="scoring.sheet.cancel"
+      />,
+    );
+    expect(screen.getByRole('button', { name: en['scoring.sheet.cancel'] })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: heldName })).toBeNull();
   });
 
   it('abandons a hold in progress when the tool goes off, with nothing sent', () => {

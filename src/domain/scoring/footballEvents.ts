@@ -18,6 +18,7 @@ import {
   type FootballTap,
   type FootballTypes,
 } from '@/domain/scoring/footballTypes';
+import { standingEvents } from '@/domain/scoring/ledgerStream';
 import type { QueuedEvent } from '@/domain/scoring/queue';
 import {
   withdrawal,
@@ -319,7 +320,7 @@ export function footballPayloadForSend(
   ) {
     return withdrawnOf(queued);
   }
-  const standing = standingOf(ledger);
+  const standing = standingEvents(ledger);
   const floor = newestStamp(standing);
   const folded = send.bootstrap === null ? null : footballLedgerPhase(send.bootstrap, ledger);
   const phase = folded ?? floor?.period ?? 'pre';
@@ -333,9 +334,3 @@ const withdrawnOf = (queued: QueuedEvent): SendWithdrawal =>
     event: WITHDRAWN_EVENT,
     fields: { phase: gameTimeOf(queued.payload)?.period ?? '' },
   });
-
-/** The ledger's events still in the match: no void, and nothing a void takes back. */
-function standingOf(ledger: readonly LedgerEvent[]): readonly LedgerEvent[] {
-  const voided = new Set(ledger.flatMap((event) => (event.voids === null ? [] : [event.voids])));
-  return ledger.filter((event) => event.voids === null && !voided.has(event.id));
-}

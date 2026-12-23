@@ -85,6 +85,56 @@ describe('modeStore', () => {
     expect(await relaunch(backing)).toEqual({ active: 'stream', codes: { stream: code } });
   });
 
+  // The store outlives a React root (`rootPorts.ts`), and each root's gate asks it to load.
+  it('reads the phone once, however often it is asked: what it holds since is the newer', async () => {
+    const kv = createMemoryKeyValueStore({
+      [STORE_KEYS.active]: 'stream',
+      [STORE_KEYS.code('stream')]: encodeSavedCode(code),
+    });
+    const get = vi.spyOn(kv, 'get');
+    const store = createModeStore(kv);
+    await Promise.all([store.load(), store.load()]);
+    const reads = get.mock.calls.length;
+    const held = store.getSnapshot();
+    await store.load();
+    expect(get).toHaveBeenCalledTimes(reads);
+    // The three codes, and which mode was active.
+    expect(reads).toBe(4);
+    expect(store.getSnapshot()).toBe(held);
+  });
+
+  it('reads again when the phone had refused, and a second refusal keeps what was opened since', async () => {
+    const kv = createMemoryKeyValueStore({
+      [STORE_KEYS.active]: 'stream',
+      [STORE_KEYS.code('stream')]: encodeSavedCode(code),
+    });
+    const get = vi.spyOn(kv, 'get').mockRejectedValueOnce(new Error('busy'));
+    const store = createModeStore(kv);
+    await store.load();
+    expect(ready(store).saved).toEqual({ active: null, codes: {} });
+    await store.load();
+    expect(ready(store).saved).toEqual({ active: 'stream', codes: { stream: code } });
+
+    get.mockRejectedValue(new Error('busy'));
+    const refused = createModeStore(kv);
+    await refused.load();
+    await refused.open(code);
+    await refused.load();
+    expect(ready(refused).saved).toEqual({ active: 'stream', codes: { stream: code } });
+  });
+
+  it('never reads half of an open: a load waits for the writes asked before it', async () => {
+    const kv = createMemoryKeyValueStore();
+    vi.spyOn(kv, 'get').mockRejectedValueOnce(new Error('busy'));
+    const store = createModeStore(kv);
+    await store.load();
+    const seen: unknown[] = [];
+    store.subscribe(() => seen.push(ready(store).saved));
+    await Promise.all([store.open(code), store.load()]);
+    const whole = { active: 'stream', codes: { stream: code } };
+    expect(seen).toEqual([whole, whole]);
+  });
+
   it('drops a record filed under another mode', async () => {
     const kv = createMemoryKeyValueStore({ [STORE_KEYS.code('scoring')]: encodeSavedCode(code) });
     const store = createModeStore(kv);

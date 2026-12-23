@@ -412,7 +412,8 @@ describe('createNativePorts keeps the upload credential on the app’s own mode 
   it('the real createNativePorts: one mode store for the app and the credential store, the switch passed, the upload port on fetch, the app’s logger and the build’s host, and one send flight over them', () => {
     const source = readFileSync(join(__dirname, 'nativePorts.ts'), 'utf8');
     expect(recordWiringOf(source)).toEqual({
-      options: '{ recordSend: false }',
+      // No default: the root layout states the switch.
+      options: null,
       modeStoreBinding: 'createModeStore(kv)',
       modeStoreProperty: 'modeStore',
       uploadCredentialDeps: UPLOAD_DEPS,
@@ -435,13 +436,13 @@ describe('createNativePorts keeps the upload credential on the app’s own mode 
       if (
         ts.isCallExpression(node) &&
         ts.isIdentifier(node.expression) &&
-        node.expression.text === 'createNativePorts'
+        node.expression.text === 'nativePortsFor'
       )
         calls.push(node.arguments.map((arg) => arg.getText(file)).join(', '));
       ts.forEachChild(node, visit);
     };
     visit(file);
-    expect(calls).toEqual(['{ recordSend: FEATURES.recordSend }']);
+    expect(calls).toEqual(['{ recordSend: FEATURES.recordSend, router }']);
     expect(FEATURES.recordSend).toBe(true);
   });
 });

@@ -741,11 +741,9 @@ describe('Home: a different day code lets go of the first one’s opened matches
   });
 
   it('code B left at A7’s Cancel lets go of nothing: A stays saved with its matches', async () => {
-    const { stream, seed } = pairedStream();
+    const { stream } = pairedStream();
     const home = await openedUnderA();
-    await home.kv.set(STORE_KEYS.code('stream'), seed[STORE_KEYS.code('stream')]);
-    await home.kv.set(STORE_KEYS.active, 'stream');
-    await act(() => home.ports.modeStore.load());
+    await act(() => home.ports.modeStore.open(stream));
     pairCode(home.engine, stream);
     await scanFromStream(home, OTHER_TOKEN);
     await screen.findByRole('button', { name: 'Unpair & open' });
@@ -760,8 +758,9 @@ describe('Home: a different day code lets go of the first one’s opened matches
 
   it('a first code with a list an Exit left behind (no code saved) lets go of it too', async () => {
     const home = await openedUnderA();
-    await home.kv.delete(STORE_KEYS.code('matchday'));
-    await act(() => home.ports.modeStore.load());
+    const dayA = savedModeCodes(home)?.matchday;
+    if (dayA === undefined) throw new Error('code A is saved');
+    expect(await act(() => home.ports.modeStore.forget(dayA))).toBe(true);
     scanDay(home);
     await waitFor(() => expect(home.navigation.current()).toBe('matchday'));
     await waitFor(async () => expect(await linkOf(home, VIEWED)).toBe('none'));

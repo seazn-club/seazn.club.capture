@@ -3,6 +3,7 @@ import type { EngineStatus } from '@/domain/mode/reopen';
 import { roundLine } from '@/domain/session/stageLine';
 import { pastConfirmWindow, type ViewersFacts } from '@/domain/session/viewersConfirmed';
 import type { EngineSnapshot } from '@/engine/CaptureEnginePort';
+import { UNREPORTED } from '@/engine/unreported';
 
 /**
  * Pure readers over the engine snapshot. They live here rather than in
@@ -54,6 +55,13 @@ export function selectHoldsOrientation(snapshot: EngineSnapshot): boolean {
  */
 export const selectBroadcastHeld = (snapshot: EngineSnapshot): boolean =>
   selectEngineStatus(snapshot) === 'live';
+
+/**
+ * Whether the crash screen must allow for a broadcast: one is held, or native has said nothing yet that reads. The
+ * adapter then answers `UNREPORTED`, which is idle at rest and no news of a broadcast.
+ */
+export const selectBroadcastMayBeHeld = (snapshot: EngineSnapshot): boolean =>
+  snapshot.reportedAtMs === UNREPORTED.reportedAtMs || selectBroadcastHeld(snapshot);
 
 /**
  * Declared at module scope so their identity is stable across renders.

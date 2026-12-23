@@ -15,6 +15,7 @@ import {
   type BoardTier,
   clockHeroLine,
   faceHeight,
+  PERIOD_FONT_SCALE,
   PERIOD_HEIGHT,
   TIER_FACES,
 } from '@/ui/theme/columnBoard';
@@ -28,6 +29,11 @@ type ClockBarProps = {
   readonly compact?: boolean;
   /** The full tier's digits in dp, grown into a tall phone's spare height (ruling 150, `clockHeroSize`); default `clockHero`'s. */
   readonly heroSize?: number;
+  /**
+   * How many players each team has now ("11 v 10"), beside the period, or null while there is nothing to say; a sport
+   * without it leaves it out. It stands on the period's own line, so its coming and going moves no button.
+   */
+  readonly strength?: string | null;
 };
 
 /**
@@ -45,6 +51,7 @@ export const ClockBar = memo(function ClockBar({
   onAction,
   compact,
   heroSize,
+  strength = null,
 }: ClockBarProps) {
   const words = usePadText();
   const tier: BoardTier = compact === true ? 'compact' : 'full';
@@ -57,6 +64,7 @@ export const ClockBar = memo(function ClockBar({
         heroSize={heroSize}
         period={view.period === null ? null : words(view.period)}
         paused={view.paused === null ? null : words(view.paused)}
+        strength={strength}
       />
       {view.action === null ? null : (
         <ClockPlate action={view.action} onPress={onAction} tier={tier} />
@@ -90,6 +98,7 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   period: { flexShrink: 1, color: colour.ink3 },
+  strength: { flexShrink: 0, color: colour.ink },
   pausedTag: {
     flexShrink: 0,
     paddingHorizontal: layout.pausedTagPadX,
@@ -144,6 +153,7 @@ type ClockFaceProps = {
   readonly tier: BoardTier;
   readonly period: string | null;
   readonly paused: string | null;
+  readonly strength: string | null;
   readonly heroSize: number | undefined;
 };
 
@@ -154,6 +164,7 @@ const ClockFace = memo(function ClockFace({
   tier,
   period,
   paused,
+  strength,
   heroSize,
 }: ClockFaceProps) {
   const grown = useMemo(
@@ -163,7 +174,7 @@ const ClockFace = memo(function ClockFace({
         : { fontSize: heroSize, lineHeight: clockHeroLine(heroSize) },
     [heroSize, tier],
   );
-  const label = [said, period, paused].filter((part) => part !== null).join(', ');
+  const label = [said, period, paused, strength].filter((part) => part !== null).join(', ');
   return (
     <View
       testID="clock-face"
@@ -181,32 +192,50 @@ const ClockFace = memo(function ClockFace({
       >
         {time}
       </Text>
-      <PeriodRow period={period} paused={paused} />
+      <PeriodRow period={period} paused={paused} strength={strength} />
     </View>
   );
 });
 
-/** The period's one line, and beside it the PAUSED tag while the clock is stopped. */
+/** The period's one line, and beside it the PAUSED tag while the clock is stopped, and the players each team has. */
 function PeriodRow({
   period,
   paused,
+  strength,
 }: {
   readonly period: string | null;
   readonly paused: string | null;
+  readonly strength: string | null;
 }) {
   return (
     <View aria-hidden style={styles.periodRow}>
       {period === null ? null : (
-        <Text variant="diagSection" numberOfLines={1} style={styles.period}>
+        <Text
+          variant="diagSection"
+          maxFontSizeMultiplier={PERIOD_FONT_SCALE}
+          numberOfLines={1}
+          style={styles.period}
+        >
           {period}
         </Text>
       )}
       {paused === null ? null : (
         <View testID="clock-paused" style={styles.pausedTag}>
-          <Text variant="pausedTag" numberOfLines={1}>
+          <Text variant="pausedTag" maxFontSizeMultiplier={PERIOD_FONT_SCALE} numberOfLines={1}>
             {paused}
           </Text>
         </View>
+      )}
+      {strength === null ? null : (
+        <Text
+          testID="clock-strength"
+          variant="periodScore"
+          maxFontSizeMultiplier={PERIOD_FONT_SCALE}
+          numberOfLines={1}
+          style={styles.strength}
+        >
+          {strength}
+        </Text>
       )}
     </View>
   );

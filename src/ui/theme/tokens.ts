@@ -62,6 +62,8 @@ export const colour = {
    */
   cardCaution: '#d97706',
   cardDismissal: '#dc2626',
+  /** The green card, with the two above and under their rule: the web's `--sport-advisory` (S2-8 design §6.2). */
+  cardAdvisory: '#16a34a',
   /** Behind the camera frame. True black so the letterbox is not a grey slab. */
   stage: '#000000',
   /** A QR needs a white quiet zone to scan; the only white in the app. */
@@ -387,6 +389,9 @@ const base = {
   padSubHead: 5,
   padSubHalf: 4,
   padSubGap: 2,
+  /** The corner's glyph: a flag, its pole this wide and this tall; its pennant is Sub's arrow head. */
+  padFlagPole: 2,
+  padFlagHeight: 13,
   /**
    * The word under the mark in a small square: Barlow's 0.6 letterspacing is 4.8 dp over "Amarilla"; at 0.2 it holds in a
    * 37.3 dp square at 320 dp at the label floor (footballFit.test.ts).

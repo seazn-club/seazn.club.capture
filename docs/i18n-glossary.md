@@ -795,6 +795,72 @@ dp), one word with `rules.extraTimeSubs` in the row under it; nl `rules.shootout
 "Strafschoppenreeks", 142.8 dp). The fit test now holds every rules label, in all four languages, to 112 dp. Drafts, not
 yet reviewed.
 
+### Hockey pad words (S2-8 Task 3, 2026-12-22)
+
+The words for both hockeys' History and last-tap line, under `scoring.hockey.*` and `scoring.iceHockey.*`. Both prefixes
+hold every key, since the pair's shared files name a key under either. The terms follow the web's overlay and its table.
+
+| English                                           | Español                                                              | Français                                                               | Nederlands                                                       | Notes                                                 |
+| ------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------- |
+| Card / Penalty                                    | Tarjeta / Penalidad                                                  | Carton / Pénalité                                                      | Kaart / Straf                                                    | `class.any`: field hockey's word, then ice hockey's.  |
+| Green card                                        | Tarjeta verde                                                        | Carton vert                                                            | Groene kaart                                                     | `class.green`; yellow and red as football's.          |
+| Minor / Bench minor / Double minor                | Penalidad menor / Menor de banquillo / Doble menor                   | Pénalité mineure / Mineure de banc / Double mineure                    | Kleine straf / Bankstraf / Dubbele kleine straf                  | `class.*`                                             |
+| Major / Match penalty                             | Penalidad mayor / Penalidad de partido                               | Pénalité majeure / Pénalité de match                                   | Grote straf / Matchstraf                                         | `class.*`                                             |
+| Misconduct / Game misconduct                      | Mala conducta / Mala conducta de partido                             | Inconduite / Inconduite de match                                       | Wangedrag / Wangedrag wedstrijd                                  | `class.*`                                             |
+| Penalty corner                                    | Córner corto                                                         | Penalty corner                                                         | Strafcorner                                                      | `piece.pc`, `goalKind.pc`                             |
+| Penalty stroke / Penalty shot                     | Penalti                                                              | Penalty stroke / Tir de pénalité                                       | Strafbal / Strafschot                                            | `piece.stroke`, `piece.ps`                            |
+| Power play / Short-handed                         | Superioridad / Inferioridad                                          | Supériorité / Infériorité                                              | Powerplay / Ondertal                                             | `goalKind.pp`, `goalKind.sh`                          |
+| Shoot-out                                         | Shoot-out / Tanda de penaltis                                        | Shoot-out / Tirs au but                                                | Shoot-out                                                        | `period.SHOOTOUT`: field hockey's, then ice hockey's. |
+| Attempt / Retake                                  | Intento / Repetición                                                 | Tentative / Reprise                                                    | Poging / Herkansing                                              | `last.attempt*`: the shoot-out's.                     |
+| Overtime                                          | Prórroga                                                             | Prolongation                                                           | Verlenging                                                       | `period.OT`                                           |
+| Match abandoned                                   | Partido suspendido                                                   | Match arrêté                                                           | Wedstrijd gestaakt                                               | `ending.abandoned`; fr "Abandon" is a retirement.     |
+| won · by lot / higher seed / organiser's decision | Gana · por sorteo / mejor cabeza de serie / decisión del organizador | gagne · par tirage au sort / mieux classé / décision de l'organisateur | wint · na loting / hoogst geplaatst / besluit van de organisator | `settled.*`: the organiser's settle.                  |
+
+### Hockey sheet words (S2-8 Task 5, 2026-12-22)
+
+The step sheets' words, `sheet.*` and `reason.*`, under both prefixes. Those football's sheets also have are football's.
+The reasons are the web overlay's (`overlay.reason.*`), but for nl _tripping_: the web's _Struikelen_ is to stumble. es, fr
+and nl say _card_ or _penalty_ by gender, so `whoServes`, `endFirst` and `endAgain` differ between the prefixes in fr.
+
+| English                        | Español                                     | Français                                                                         | Nederlands                             | Notes                                              |
+| ------------------------------ | ------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------- | -------------------------------------------------- |
+| Field goal                     | Gol de jugada                               | But de jeu                                                                       | Velddoelpunt                           | `fieldGoal`: from open play.                       |
+| Empty net                      | Portería vacía                              | But vide                                                                         | Leeg doel                              | `emptyNet`: a switch; the web pad's word.          |
+| First assist? / Second assist? | ¿Primera asistencia? / ¿Segunda asistencia? | Première passe décisive ? / Seconde passe décisive ?                             | Eerste assist? / Tweede assist?        | `firstAssist`, `secondAssist`                      |
+| Which card? / Which penalty?   | ¿Qué tarjeta? / ¿Qué penalidad?             | Quel carton ? / Quelle pénalité ?                                                | Welke kaart? / Welke straf?            | `whichClass`: field hockey's, then ice hockey's.   |
+| Who serves it?                 | ¿Quién la cumple?                           | Qui le purge ? / Qui la purge ?                                                  | Wie zit hem uit?                       | `whoServes`                                        |
+| Already has a green card       | Ya tiene una tarjeta verde                  | A déjà un carton vert                                                            | Heeft al een groene kaart              | `escalated`                                        |
+| End early                      | Fin anticipado                              | Fin anticipée                                                                    | Eerder beëindigen                      | `endEarly`: a suspension released before its time. |
+| End #7's first                 | Termina antes la de #7                      | Terminez d'abord celui de #7 / celle de #7                                       | Beëindig eerst die van #7              | `endFirst`                                         |
+| If it stays, end it again      | Si sigue ahí, termínala de nuevo            | S'il reste affiché, terminez-le / Si elle reste affichée, terminez-la de nouveau | Blijft hij staan, beëindig hem opnieuw | `endAgain`                                         |
+| Retake                         | Repetición                                  | Reprise                                                                          | Herkansing                             | `retake`: as `last.attemptRetake`.                 |
+| Tripping                       | Zancadilla                                  | Croc-en-jambe                                                                    | Laten struikelen                       | `reason.tripping`                                  |
+
+### Hockey pad view words (S2-8 Task 6, 2026-12-22)
+
+The pad's own words, `clock.*`, `column.*`, `mark.*`, `more.*`, `rules.*`, `start.ask`, `tool.more`, `tallySaid` and `hint`,
+under both prefixes. Those football's pad also has are football's. A mark's short word is drawn where a class has no card
+colour; a screen reader hears the class's full name.
+
+| English                | Español                          | Français                     | Nederlands                  | Notes                                                                |
+| ---------------------- | -------------------------------- | ---------------------------- | --------------------------- | -------------------------------------------------------------------- |
+| Card / Penalty         | Tarjeta / Penalidad              | Carton / Pénalité            | Kaart / Straf               | `column.suspension`: field hockey's button, then ice hockey's.       |
+| Cards / Penalties      | Tarjetas / Penalidades           | Cartons / Pénalités          | Kaarten / Straffen          | `rules.suspensions`: the row of a match that tracks none.            |
+| Corner                 | Córner                           | Corner                       | Corner                      | `column.corner`; a screen reader hears Penalty corner.               |
+| Misc. / Game / Match   | M. cond. / M. c. part. / Partido | Incond. / Inc. match / Match | Wangedr. / Wang. w. / Match | `mark.*`: misconduct, game misconduct, match penalty, cut to a mark. |
+| 5 min, first goal wins | 5 min, gana el primer gol        | 5 min, le premier but gagne  | 5 min, eerste doelpunt wint | `rules.suddenDeath`: overtime.                                       |
+| 5 attempts each        | 5 intentos por equipo            | 5 tentatives par équipe      | 5 pogingen per team         | `rules.shootoutAttempts.*`                                           |
+| Rest of match          | Resto del partido                | Reste du match               | Rest van de wedstrijd       | `rules.restOfMatch`: a red card, a game misconduct.                  |
+
+### Hockey screen words (S2-8 Task 8, 2026-12-22)
+
+`correct.*` and `hold.name` under both prefixes are football's, word for word, but that the floor line names a time (`{time}`,
+"0:30") where football's names a minute. One word is new.
+
+| English  | Español | Français    | Nederlands | Notes                                                                  |
+| -------- | ------- | ----------- | ---------- | ---------------------------------------------------------------------- |
+| {n} more | {n} más | {n} de plus | nog {n}    | `mark.more`: heard for the "+1" after a column's two suspension marks. |
+
 ### Tennis pad words (S2-7, 2026-11-12)
 
 The words for the tennis pad, its sheets, History and the final board (`scoring.tennis.*`), read from the dictionaries.

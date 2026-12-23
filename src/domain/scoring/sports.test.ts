@@ -3,6 +3,8 @@ import { badmintonSport } from '@/domain/scoring/badmintonSport';
 import { chessSport } from '@/domain/scoring/chessSport';
 import { cricketSport } from '@/domain/scoring/cricketSport';
 import { footballSport } from '@/domain/scoring/footballSport';
+import { hockeySport } from '@/domain/scoring/hockeySport';
+import { iceHockeySport } from '@/domain/scoring/iceHockeySport';
 import { sportFor } from '@/domain/scoring/sports';
 import { tableTennisSport } from '@/domain/scoring/tableTennisSport';
 import { tennisSport } from '@/domain/scoring/tennisSport';
@@ -38,7 +40,16 @@ describe('sportFor', () => {
     expect(sportFor('Tennis')).toBeNull();
   });
 
-  it.each(['hockey', '', 'Badminton', 'constructor', 'toString'])(
+  it('names field hockey by its key', () => {
+    expect(sportFor('hockey')).toBe(hockeySport);
+  });
+
+  it('names ice hockey by its key, never as field hockey', () => {
+    expect(sportFor('icehockey')).toBe(iceHockeySport);
+    expect(sportFor('iceHockey')).toBeNull();
+  });
+
+  it.each(['carrom', '', 'Badminton', 'constructor', 'toString'])(
     'is null for %j: a sport this build does not score, or no row of the table',
     (key) => {
       expect(sportFor(key)).toBeNull();

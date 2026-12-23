@@ -9,6 +9,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import type { PadBar } from '@/domain/scoring/padView';
+import { ColumnSquare, nameOf, type ColumnButtonProps } from '@/ui/components/ColumnSquare';
 import { NameText } from '@/ui/components/NameText';
 import { Text } from '@/ui/components/Text';
 import {
@@ -18,8 +19,6 @@ import {
   goalSide,
   MARKS_HEIGHT,
   NOTE_HEIGHT,
-  cardSwatchSize,
-  smallLabelFit,
   TIER_FACES,
 } from '@/ui/theme/columnBoard';
 import { colour, layout, plateInk, pressedOpacity, radius, space } from '@/ui/theme/tokens';
@@ -29,8 +28,8 @@ import { type TypeRole, typeScale } from '@/ui/theme/type';
  * One button in a team's column, in the operator's words already (the sport's screen translates its own board): its id
  * goes back to the caller; the primary one is the lime Goal square, which carries the column's score; a disabled one may
  * say why, on the line under the squares. `said` is what a screen reader hears when it is more than the word ("Goal, Home
- * FC, 2"); `mark` is what a small square draws over its word (a card's swatch, or the two arrows of Sub) and puts the
- * button in the row of three.
+ * FC, 2"); `mark` is what a small square draws (a card's swatch alone, or over its word Sub's two arrows, three cards for
+ * any card, or the corner's flag; `word` its word alone) and puts the button in the row under the Goal square.
  */
 export type TeamAction = {
   readonly id: string;
@@ -39,7 +38,7 @@ export type TeamAction = {
   readonly primary: boolean;
   readonly enabled: boolean;
   readonly note: string | null;
-  readonly mark: 'caution' | 'dismissal' | 'sub' | null;
+  readonly mark: 'caution' | 'dismissal' | 'sub' | 'card' | 'corner' | 'word' | null;
 };
 
 /** What a team's column draws: nothing here is decided, only drawn (S2-5 design §6.2). */
@@ -50,11 +49,17 @@ export type TeamColumnView = {
   readonly bar: PadBar;
   /** The score, drawn as the big numeral inside the primary button (owner ruling 132). */
   readonly value: string;
-  readonly cards: { readonly yellow: number; readonly red: number };
+  /** The marks' row's card counts; null for a sport that counts none, whose column then has no such row. */
+  readonly cards: { readonly yellow: number; readonly red: number } | null;
   /** What a screen reader hears for the marks, in the sport's words; the marks themselves are drawings. */
   readonly said: readonly string[];
   /** A sport's own marks after the cards (a sin-bin's player, ticking on its own): drawn as given. */
   readonly tags: readonly ReactNode[];
+  /**
+   * A sport's own rows under the name, for one with no card counts: they keep their own height, whatever they hold, and
+   * say themselves to a screen reader, since the head is heard as one and would be read again at every tick.
+   */
+  readonly rows?: ReactNode;
   readonly actions: readonly TeamAction[];
 };
 
@@ -97,6 +102,7 @@ export const TeamColumn = memo(function TeamColumn({
   return (
     <View testID="team-column" style={columnStyle(view.bar, tier)}>
       <ColumnHead view={view} tier={tier} />
+      {view.rows}
       {view.actions.map((action) =>
         action.primary ? (
           <GoalSquare
@@ -112,7 +118,7 @@ export const TeamColumn = memo(function TeamColumn({
         <>
           <View testID="column-cards" style={styles.smallRow}>
             {squares.map((square) => (
-              <SmallSquare key={square.id} action={square} onAction={onAction} />
+              <ColumnSquare key={square.id} action={square} onAction={onAction} />
             ))}
           </View>
           {note === null && !reserveNote ? null : (
@@ -162,9 +168,11 @@ const ColumnHead = memo(function ColumnHead({ view, tier }: ColumnHeadProps) {
       >
         {view.label}
       </NameText>
-      <View testID="column-marks-room" style={styles.marksRoom}>
-        <ColumnMarks cards={view.cards} tags={view.tags} />
-      </View>
+      {view.cards === null ? null : (
+        <View testID="column-marks-room" style={styles.marksRoom}>
+          <ColumnMarks cards={view.cards} tags={view.tags} />
+        </View>
+      )}
     </View>
   );
 });
@@ -174,7 +182,7 @@ const ColumnMarks = memo(function ColumnMarks({
   cards,
   tags,
 }: {
-  readonly cards: TeamColumnView['cards'];
+  readonly cards: NonNullable<TeamColumnView['cards']>;
   readonly tags: readonly ReactNode[];
 }) {
   if (cards.yellow === 0 && cards.red === 0 && tags.length === 0) return null;
@@ -207,14 +215,6 @@ const CardCount = memo(function CardCount({
     </View>
   );
 });
-
-type ColumnButtonProps = { readonly action: TeamAction; readonly onAction: (id: string) => void };
-
-/** What a screen reader hears: the sport's words if it gave them, else the label, then the note under it. */
-const nameOf = (action: TeamAction): string => {
-  const base = action.said ?? action.label;
-  return action.note === null ? base : `${base}, ${action.note}`;
-};
 
 type GoalSquareProps = ColumnButtonProps & {
   readonly value: string;
@@ -280,98 +280,6 @@ const GoalSquare = memo(function GoalSquare({ action, value, tier, onAction }: G
           {action.label}
         </Text>
       </Pressable>
-    </View>
-  );
-});
-
-/**
- * Yellow, Red or Sub: one of three equal squares outlined on the column's surface. Yellow and Red are the card colour
- * alone, a portrait card as large as the square holds (`cardSwatchSize`, owner ruling 163): no word, the screen-reader name
- * says it. Sub is its two arrows over its word, whose size is computed from the square (`smallLabelFit`). A disabled one is
- * dimmed whole.
- */
-const SmallSquare = memo(function SmallSquare({ action, onAction }: ColumnButtonProps) {
-  const press = useCallback(() => onAction(action.id), [onAction, action.id]);
-  const off = !action.enabled;
-  // Sized from the square as laid out, not left to the runtime's shrink, which did not run on the NE2211 (build 1060:
-  // "YELLO"); 0 until the first layout.
-  const [room, setRoom] = useState({ width: 0, height: 0 });
-  const measured = useCallback((event: LayoutChangeEvent) => {
-    const { width, height } = event.nativeEvent.layout;
-    setRoom({ width: Math.round(width * 10) / 10, height: Math.round(height * 10) / 10 });
-  }, []);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={nameOf(action)}
-      disabled={off}
-      onPress={press}
-      onLayout={measured}
-      style={off ? smallOff : smallOn}
-    >
-      {action.mark === 'sub' ? (
-        <SubMark label={action.label} side={room.width} />
-      ) : (
-        <CardSwatch mark={action.mark} room={room} />
-      )}
-    </Pressable>
-  );
-});
-
-/** Yellow's or Red's card, in the pad's card colours (AGENTS section 5), sized from its square. */
-const CardSwatch = memo(function CardSwatch({
-  mark,
-  room,
-}: {
-  readonly mark: TeamAction['mark'];
-  readonly room: { readonly width: number; readonly height: number };
-}) {
-  const style = useMemo(
-    () => [
-      mark === 'dismissal' ? styles.dismissal : styles.caution,
-      styles.swatch,
-      cardSwatchSize(room),
-    ],
-    [mark, room],
-  );
-  return <View testID="card-swatch" style={style} />;
-});
-
-/** Sub: the two arrows over its word, the word sized from the square. */
-const SubMark = memo(function SubMark({
-  label,
-  side,
-}: {
-  readonly label: string;
-  readonly side: number;
-}) {
-  const fit = smallLabelFit(side, label);
-  const word = useMemo(
-    () => [styles.smallLabel, { fontSize: fit.fontSize, paddingHorizontal: fit.inset }],
-    [fit.fontSize, fit.inset],
-  );
-  return (
-    <>
-      <SubGlyph />
-      <Text variant="diagSection" numberOfLines={1} style={word}>
-        {label}
-      </Text>
-    </>
-  );
-});
-
-/** Sub's glyph: an arrow right over an arrow left, each a bar and a head made from a box with no width. */
-const SubGlyph = memo(function SubGlyph() {
-  return (
-    <View testID="sub-glyph" style={styles.subGlyph}>
-      <View style={styles.subArrow}>
-        <View style={styles.subBar} />
-        <View style={styles.subHeadRight} />
-      </View>
-      <View style={styles.subArrow}>
-        <View style={styles.subHeadLeft} />
-        <View style={styles.subBar} />
-      </View>
     </View>
   );
 });
@@ -464,56 +372,9 @@ const styles = StyleSheet.create({
   squareOff: { backgroundColor: colour.surface2 },
   // No Android font padding over the big digits (it is an empty band above them; device-only).
   numeral: { flexShrink: 1, includeFontPadding: false },
-  // Three equal squares: a third of the column each, as tall as they are wide, but never under a touch target, so a column
-  // under about 160 dp keeps 48 dp and they are near-square (controller ruling 145).
+  // The marked buttons' row: equal cells (`ColumnSquare`).
   smallRow: { flexDirection: 'row', gap: space.xs },
-  small: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: layout.touch,
-    aspectRatio: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: layout.padSubGap,
-    borderRadius: radius.card,
-    // Outlined as the mockup's `.pb.outl`, on the column's own surface (owner ruling 152).
-    borderWidth: layout.iconBorder,
-    borderColor: colour.ink3,
-  },
-  // A disabled square is the whole square dimmed (the mockup's `.pb.dim`), by the token.
-  smallDim: { opacity: layout.disabledMark },
-  swatch: { borderRadius: layout.padCardRadius },
-  smallLabel: {
-    alignSelf: 'stretch',
-    textAlign: 'center',
-    letterSpacing: layout.padSquareLabelSpacing,
-    color: colour.ink,
-  },
   noteRoom: { height: NOTE_HEIGHT, justifyContent: 'center' },
-  subGlyph: { gap: layout.padSubGap },
-  subArrow: { flexDirection: 'row', alignItems: 'center' },
-  subBar: { width: layout.padSubBar, height: layout.padSubThickness, backgroundColor: colour.ink },
-  // An arrow's head: a box with no width whose one side's border is the point and whose top and bottom are clear.
-  subHeadRight: {
-    width: 0,
-    height: 0,
-    borderTopWidth: layout.padSubHalf,
-    borderBottomWidth: layout.padSubHalf,
-    borderLeftWidth: layout.padSubHead,
-    borderTopColor: colour.clear,
-    borderBottomColor: colour.clear,
-    borderLeftColor: colour.ink,
-  },
-  subHeadLeft: {
-    width: 0,
-    height: 0,
-    borderTopWidth: layout.padSubHalf,
-    borderBottomWidth: layout.padSubHalf,
-    borderRightWidth: layout.padSubHead,
-    borderTopColor: colour.clear,
-    borderBottomColor: colour.clear,
-    borderRightColor: colour.ink,
-  },
   button: {
     minHeight: layout.touch,
     alignItems: 'center',
@@ -560,7 +421,5 @@ const GOAL_ROOM: Record<BoardTier, StyleProp<ViewStyle>> = {
 
 const cautionCard = [styles.card, styles.caution];
 const dismissalCard = [styles.card, styles.dismissal];
-const smallOn = pressable(styles.small, styles.pressedOther);
-const smallOff: StyleProp<ViewStyle> = [styles.small, styles.smallDim];
 const otherButton = pressable(styles.button, styles.pressedOther);
 const otherOff: StyleProp<ViewStyle> = styles.button;

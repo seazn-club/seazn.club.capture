@@ -81,6 +81,10 @@ describe('carromCfgOf', () => {
     });
   });
 
+  it('has Club 29’s numbers as the engine ships them', () => {
+    expect(CLUB29_CFG).toEqual(carrom.variants['club-29']);
+  });
+
   it.each([
     ['an even number of games', { bestOf: 2 }],
     ['nothing', null],
@@ -128,6 +132,15 @@ describe('what the queen is worth', () => {
     expect(lastBoard(SINGLES, board('H', 4, 'H'))).toMatchObject({ points: 9, queenScored: true });
   });
 
+  it.each([
+    [23, { points: 6, queenScored: true }],
+    [24, { points: 1, queenScored: false }],
+    [28, { points: 1, queenScored: false }],
+  ])('to a winner already at %i, against the cap of 24', (at, scored) => {
+    const specs = [...OPEN, adjust('H', at, 'other'), board('H', 1, 'H')];
+    expect(stateOf(SINGLES, specs).games[0]?.boards[0]).toMatchObject(scored);
+  });
+
   it('to the opponent, the coins alone score', () => {
     expect(lastBoard(SINGLES, board('H', 4, 'A'))).toMatchObject({ points: 4, queenScored: false });
   });
@@ -144,7 +157,8 @@ describe('the ledger builders', () => {
     expect(stateOf(SINGLES, [toss('A'), start(), board('H', 1)]).games[0]?.boards[0]?.breaker).toBe(
       'away',
     );
-    expect(stateOf(DOUBLES, OPEN).firstBreak).toBe('home');
+    // Tossed to the second side: the first breaks with no toss at all, so a toss to it would prove nothing.
+    expect(stateOf(DOUBLES, [toss('A'), start()]).firstBreak).toBe('away');
   });
 
   it('ends a match against the side at fault, and by an abandon', () => {

@@ -113,8 +113,9 @@ The phone scores badminton (S2-1), table tennis (S2-2), chess (S2-3,
 `docs/specs/2026-11-07-s2-4-cricket-design.md`, rulings 64–85) football (S2-5,
 `docs/specs/2026-11-07-s2-5-football-design.md`, rulings 100–169), volleyball (S2-6,
 `docs/specs/2026-11-11-s2-6-volleyball-design.md`, rulings 170–189), tennis (S2-7,
-`docs/specs/2026-11-12-s2-7-tennis-design.md`, rulings 215–237, and 238–242 in `docs/specs/2026-11-13-s2-7-results.md`), and field hockey and ice hockey
-(S2-8, `docs/specs/2026-12-22-s2-8-hockey-design.md`, rulings 280–294). Chess records one
+`docs/specs/2026-11-12-s2-7-tennis-design.md`, rulings 215–237, and 238–242 in `docs/specs/2026-11-13-s2-7-results.md`), field hockey and ice hockey
+(S2-8, `docs/specs/2026-12-22-s2-8-hockey-design.md`, rulings 280–294), and carrom
+(S2-9, `docs/specs/2026-12-23-s2-9-carrom-design.md`, rulings 295–315). Chess records one
 game's result only (57, 58), and for a drawn knockout game also its tie-break
 (ruling 63, `docs/specs/2026-11-05-s2-3b-chess-tiebreak-design.md`). Its key is the engine's shared `boardgame`, and
 every `boardgame` match is treated as chess (61). Forfeit, walkover, abandon
@@ -144,6 +145,13 @@ a goal's kind, always, penalty corners, strokes and the green, yellow and red ca
 kind only when it is chosen, penalty shots, its seven penalty classes and who serves one (282, 289, 292). Line and goalkeeper changes are not recorded, so after a
 goalkeeper change the engine still credits saves and goals against to the one who started (285). They never send a forfeit,
 a settle, an abandon or a lineup event.
+Carrom, singles and doubles, records a board in three taps with no Confirm: the square of the side that won it, the coins its
+opponent has left, and who covered the queen, the winner, the opponent or nobody (296). Each queen row says what the board will
+score, read from the engine by folding the would-be board, never worked out here (301, 314). It asks Who breaks first? before
+the start, unless a toss already stands, and sends the toss before the start (302); the Break mark is the engine's side, on an
+extra board too (313). More holds the umpire's adjustment of the open game, points added or deducted with a reason (298). A step
+still open when another scorer's event or Undo lands closes and records nothing (306). No person is recorded on a board, a
+queen or an adjustment (299), and it never sends a forfeit, a settle or an abandon (302).
 
 **Match Day** is the third mode (S4; design
 `docs/specs/2026-11-07-s4-match-day-design.md`, plan MD-2). It replaces the
@@ -266,9 +274,9 @@ src/
     policy/        # fallback strategy, degradation ladder
     scoring/       # Remote Scoring: wire shapes, the tap queue, sync, the match reducer, and one
                    # module set per sport (`badminton*`, `tableTennis*`, `chess*`, `cricket*`, `football*`, `volleyball*`, `tennis*`,
-                   # `hockey*`, `iceHockey*`) behind `ScoringSport`
+                   # `hockey*`, `iceHockey*`, `carrom*`) behind `ScoringSport`
                    # (`sportFor`, a table keyed by the bootstrap's `sport_key`: `badminton`, `tabletennis`,
-                   # `boardgame`, `cricket`, `football`, `volleyball`, `tennis`, `hockey`, `icehockey`). Generic files never import a sport's:
+                   # `boardgame`, `cricket`, `football`, `volleyball`, `tennis`, `hockey`, `icehockey`, `carrom`). Generic files never import a sport's:
                    # lint (`SPORT_MODULES`, `SPORT_OWN_FILES`, both casings) enforces it. `matchClock*` is the clock football and
                    # the hockeys share, `period*` what the two hockeys share over a `PeriodSport` of facts; both name no sport
   i18n/            # en/es/fr/nl dictionaries, t()/tp(), formatTime(). Pure.
@@ -277,7 +285,8 @@ src/
     screens/       # one per route
     theme/         # tokens — the only source of colour
   hooks/           # the bridge from ports to screens: usePorts, useHome,
-                   # useReopenGate, useOrientationGate, useCaptureEngine, …
+                   # useReopenGate, useOrientationGate, useCaptureEngine, …; `usePadToss` is the toss tennis and
+                   # carrom queue before the start, and the Undo of the start that takes it back; it names no sport
   services/        # ports (key-value store, device ports) + implementations; Remote Scoring's:
                    # the scoring port (the web's capture API), the tap queue store (a file per
                    # match), the scoring link store (secure store) and the Realtime port;

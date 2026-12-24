@@ -5,6 +5,7 @@ import { carromSport } from '@/domain/scoring/carromSport';
 import { chessSport } from '@/domain/scoring/chessSport';
 import { cricketSport } from '@/domain/scoring/cricketSport';
 import { footballSport } from '@/domain/scoring/footballSport';
+import { genericSport } from '@/domain/scoring/genericSport';
 import { hockeySport } from '@/domain/scoring/hockeySport';
 import { iceHockeySport } from '@/domain/scoring/iceHockeySport';
 import { tableTennisSport } from '@/domain/scoring/tableTennisSport';
@@ -59,5 +60,11 @@ describe('the engine’s epochs are the ones each sport sends', () => {
   it('carrom 5, as at engine 12.1.0', () => {
     expect(foldEpochOf('carrom')).toBe(5);
     expect(carromSport.epoch).toBe(5);
+  });
+
+  // Literal 5, copied by hand from the release.
+  it('generic 5, as at engine 12.1.0', () => {
+    expect(foldEpochOf('generic')).toBe(5);
+    expect(genericSport.epoch).toBe(5);
   });
 });

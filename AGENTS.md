@@ -114,8 +114,9 @@ The phone scores badminton (S2-1), table tennis (S2-2), chess (S2-3,
 `docs/specs/2026-11-07-s2-5-football-design.md`, rulings 100–169), volleyball (S2-6,
 `docs/specs/2026-11-11-s2-6-volleyball-design.md`, rulings 170–189), tennis (S2-7,
 `docs/specs/2026-11-12-s2-7-tennis-design.md`, rulings 215–237, and 238–242 in `docs/specs/2026-11-13-s2-7-results.md`), field hockey and ice hockey
-(S2-8, `docs/specs/2026-12-22-s2-8-hockey-design.md`, rulings 280–294), and carrom
-(S2-9, `docs/specs/2026-12-23-s2-9-carrom-design.md`, rulings 295–315). Chess records one
+(S2-8, `docs/specs/2026-12-22-s2-8-hockey-design.md`, rulings 280–294), carrom
+(S2-9, `docs/specs/2026-12-23-s2-9-carrom-design.md`, rulings 295–315), and generic
+(S2-10, `docs/specs/2026-12-23-s2-10-generic-design.md`, rulings 316–346). Chess records one
 game's result only (57, 58), and for a drawn knockout game also its tie-break
 (ruling 63, `docs/specs/2026-11-05-s2-3b-chess-tiebreak-design.md`). Its key is the engine's shared `boardgame`, and
 every `boardgame` match is treated as chess (61). Forfeit, walkover, abandon
@@ -152,6 +153,14 @@ the start, unless a toss already stands, and sends the toss before the start (30
 extra board too (313). More holds the umpire's adjustment of the open game, points added or deducted with a reason (298). A step
 still open when another scorer's event or Undo lands closes and records nothing (306). No person is recorded on a board, a
 queen or an adjustment (299), and it never sends a forfeit, a settle or an abandon (302).
+Generic is the engine's sport for a game it has no rules for, and the match's config picks one of its two pads. A scored
+match adds 1, 2, 3 or 5 points to a side with one tap (316). Its More takes one point off a side, or records a typed final
+score (331, 332). End match is held for 3 s and states no score: the engine settles from its own tally (317, 328). It is off
+at 0–0, and at a level score when no draw is allowed (327, 329). If the tally moved after the hold began, the result is not
+sent and the pad says so, unless the server already has it (346). A match that is only won or lost asks Who won?, confirms
+the answer and sends no score (319, 333). The phone cannot know a knockout, so when the server refuses a level result there
+the tap is dropped and the pad says "This match needs a winner" (330). No person is recorded on a point (320), and it never
+sends a forfeit, a settle, an abandon or a Time (337).
 
 **Match Day** is the third mode (S4; design
 `docs/specs/2026-11-07-s4-match-day-design.md`, plan MD-2). It replaces the
@@ -274,11 +283,13 @@ src/
     policy/        # fallback strategy, degradation ladder
     scoring/       # Remote Scoring: wire shapes, the tap queue, sync, the match reducer, and one
                    # module set per sport (`badminton*`, `tableTennis*`, `chess*`, `cricket*`, `football*`, `volleyball*`, `tennis*`,
-                   # `hockey*`, `iceHockey*`, `carrom*`) behind `ScoringSport`
+                   # `hockey*`, `iceHockey*`, `carrom*`, `generic*`) behind `ScoringSport`
                    # (`sportFor`, a table keyed by the bootstrap's `sport_key`: `badminton`, `tabletennis`,
-                   # `boardgame`, `cricket`, `football`, `volleyball`, `tennis`, `hockey`, `icehockey`, `carrom`). Generic files never import a sport's:
+                   # `boardgame`, `cricket`, `football`, `volleyball`, `tennis`, `hockey`, `icehockey`, `carrom`, `generic`). Files of no sport never import a sport's:
                    # lint (`SPORT_MODULES`, `SPORT_OWN_FILES`, both casings) enforces it. `matchClock*` is the clock football and
-                   # the hockeys share, `period*` what the two hockeys share over a `PeriodSport` of facts; both name no sport
+                   # the hockeys share, `period*` what the two hockeys share over a `PeriodSport` of facts; both name no sport.
+                   # A sport's `staleTap` refuses a tap made on a score that has moved, and its `payloadForSend` may answer
+                   # `withdrawal(line, said)`, which drops a queued tap at its send; `said` is the pad's words for it
   i18n/            # en/es/fr/nl dictionaries, t()/tp(), formatTime(). Pure.
   ui/
     components/    # Text, Button, StatusLine, Tile, CodePanel, TurnCard, …
@@ -633,7 +644,8 @@ Three rules travel with these tokens:
   each extra-time period, quarter, third or overtime; S2-8 ruling 284; owner
   ruling 160, 2026-11-11: "half time and full time, we need to hold for 3 seconds
   to confirm otherwise it just ending straightaway"): the same 3 s under the same fill (`useHold`, `HoldFill`),
-  its plate saying "Hold 3 s", and no other sport's tool is held. A fourth is
+  its plate saying "Hold 3 s". Generic's End match is held in the same way, and the line under its tools says
+  "Hold 3 s" or why it is off (S2-10 rulings 317, 327, 329). No other sport's tool is held. A fourth is
   Match Day's approval of a Swiss round or a knockout draw (S4 design §7;
   decision record ruling 14): the same 3 s under the same fill, its plate saying
   "Hold 3 s". A fifth is Match Day's call of a match to a court (S4 design §7a;

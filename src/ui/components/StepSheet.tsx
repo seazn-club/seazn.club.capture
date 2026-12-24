@@ -2,7 +2,13 @@ import { memo, useCallback } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { GhostButton } from '@/ui/components/GhostButton';
 import { padSheet } from '@/ui/components/padSheet';
-import { sheetRow, sheetRowLabel, sheetRowStyles, sheetRowTone } from '@/ui/components/sheetRow';
+import {
+  sheetRow,
+  sheetRowLabel,
+  sheetRowStyles,
+  sheetRowTone,
+  type SheetRowTone,
+} from '@/ui/components/sheetRow';
 import { SwitchTrack } from '@/ui/components/SwitchTrack';
 import { Text } from '@/ui/components/Text';
 import { colour, layout, space } from '@/ui/theme/tokens';
@@ -22,6 +28,11 @@ export type StepOption = {
    * row that can is ("Retired").
    */
   readonly note?: string | null;
+  /**
+   * At the right of the label, on its line, in the inert caption: what the choice comes to ("+5 · board scores 9", S2-9
+   * ruling 309). A choice's only; a row with none is drawn as if this were not here.
+   */
+  readonly sideNote?: string | null;
   /**
    * The choice already made, or the one suggested, on a list whose tap acts: the heavier lime border on surface, said
    * selected.
@@ -123,15 +134,39 @@ export const StepRow = memo(function StepRow({
       onPress={choose}
       style={ROW[tone]}
     >
-      <Text variant="controlInk" style={sheetRowLabel[tone]}>
-        {option.label}
-      </Text>
+      {option.sideNote == null ? (
+        <Text variant="controlInk" style={sheetRowLabel[tone]}>
+          {option.label}
+        </Text>
+      ) : (
+        <NotedLabel label={option.label} sideNote={option.sideNote} tone={tone} />
+      )}
       {option.note != null ? <Text variant="metricUnit">{option.note}</Text> : null}
     </Pressable>
   );
 });
 
 const ROW = sheetRowStyles(sheetRow.row);
+
+type NotedLabelProps = {
+  readonly label: string;
+  readonly sideNote: string;
+  readonly tone: SheetRowTone;
+};
+
+/** A label with its side note at the right, on one line; either wraps in its own share rather than be cut. */
+const NotedLabel = memo(function NotedLabel({ label, sideNote, tone }: NotedLabelProps) {
+  return (
+    <View style={styles.noted}>
+      <Text variant="controlInk" style={[styles.notedLabel, sheetRowLabel[tone]]}>
+        {label}
+      </Text>
+      <Text variant="metricUnit" style={styles.sideNote}>
+        {sideNote}
+      </Text>
+    </View>
+  );
+});
 
 /** The name of the group under it ("Bench"): lilac caps, no border, no press. */
 const HeadingRow = memo(function HeadingRow({ label }: { readonly label: string }) {
@@ -171,6 +206,10 @@ const ToggleRow = memo(function ToggleRow({ label, checked, onPress }: ToggleRow
 const styles = StyleSheet.create({
   list: { flexGrow: 0, maxHeight: layout.sheetListMax },
   rows: { gap: space.sm },
+  noted: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  notedLabel: { flex: 1, minWidth: 0 },
+  // The note takes its own width first, so its cap is what keeps a share of the row for the name.
+  sideNote: { flexShrink: 1, maxWidth: '60%', textAlign: 'right' },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   toggleLabel: { flex: 1, minWidth: 0 },
   heading: { color: colour.ink3, paddingTop: space.xs, paddingHorizontal: space.md },

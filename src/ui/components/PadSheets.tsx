@@ -35,6 +35,8 @@ export type StepSheetFacts = {
     /** Not offered now: greyed, with its reason (`note`) under it (owner ruling 82). */
     readonly disabled?: boolean;
     readonly note?: PadVar<MessageKey> | null;
+    /** At the right of the label, on its line (S2-9 ruling 309). */
+    readonly sideNote?: PadVar<MessageKey> | null;
     /** The choice made, or the one suggested: the heavier lime border (owner ruling 82). */
     readonly chosen?: boolean;
     /** A heading between groups or a toggle; a choice when absent (`StepOption`). */
@@ -60,6 +62,7 @@ export const StepSheetView = memo(function StepSheetView({
         ...option,
         label: words(option.label),
         note: option.note == null ? null : words(option.note),
+        sideNote: option.sideNote == null ? null : words(option.sideNote),
       })),
     [sheet.options, words],
   );

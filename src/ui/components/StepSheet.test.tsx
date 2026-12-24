@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import en from '@/i18n/en.json';
+import { type StepSheetFacts, StepSheetView } from '@/ui/components/PadSheets';
 import { StepSheet, type StepOption } from '@/ui/components/StepSheet';
 import { colour, layout, plateInk, pressedOpacity } from '@/ui/theme/tokens';
 import { declaredStyle } from '../../../test/declaredStyle';
@@ -347,5 +348,77 @@ describe('StepSheet: headings, toggles, a long list (S2-5; ruling 85)', () => {
         name: en['scoring.sheet.cancel'],
       }),
     ).toBe(cancel);
+  });
+});
+
+// S2-9 ruling 309: a row may say something at the right of its label ("+5 · board scores 9"). It is opt-in: a row that
+// gives none is drawn as it was, in every sport's sheets.
+describe('StepSheet: a note at the right of the label (S2-9 ruling 309)', () => {
+  function renderRow(extra: Partial<StepOption>) {
+    const onChoose = vi.fn();
+    renderWithPorts(
+      <StepSheet
+        title="Who covered the queen?"
+        body={null}
+        options={[{ id: 'winner', label: 'Ravi Anand', tone: 'standard', ...extra }]}
+        cancelLabel={en['scoring.sheet.cancel']}
+        onChoose={onChoose}
+        onCancel={vi.fn()}
+      />,
+    );
+    return { onChoose, row: screen.getByRole('button', { name: /^Ravi Anand/ }) };
+  }
+
+  it('is drawn on the label’s line, read after it, and the row still hands its id back', () => {
+    const { onChoose, row } = renderRow({ sideNote: '+5 · board scores 9' });
+    const line = within(row).getByText('Ravi Anand').parentElement as HTMLElement;
+    expect([...line.children].map((each) => each.textContent)).toEqual([
+      'Ravi Anand',
+      '+5 · board scores 9',
+    ]);
+    expect(declaredStyle(line, 'flex-direction')).toBe('row');
+    expect(screen.getByRole('button', { name: /^Ravi Anand\s*\+5 · board scores 9$/ })).toBe(row);
+    act(() => fireEvent.click(row));
+    expect(onChoose.mock.calls).toEqual([['winner']]);
+  });
+
+  it('leaves a note under the label on its own line below', () => {
+    const { row } = renderRow({ sideNote: 'board scores 4', note: 'Retired' });
+    expect([...row.children].map((each) => each.textContent)).toEqual([
+      'Ravi Anandboard scores 4',
+      'Retired',
+    ]);
+  });
+
+  it.each([
+    ['absent', {}],
+    ['null', { sideNote: null }],
+  ])('%s: one text child in the row as it was', (_, extra) => {
+    const { row } = renderRow(extra);
+    expect(row.children).toHaveLength(1);
+    expect(row.firstElementChild).toBe(within(row).getByText('Ravi Anand'));
+    expect(declaredStyle(row, 'min-height')).toBe('48px');
+    expect(declaredStyle(row, 'justify-content')).toBe('center');
+    expect(declaredStyle(row, 'flex-direction')).not.toBe('row');
+  });
+
+  it('is translated for a sport’s step, and a row with none stays one text', () => {
+    const sheet: StepSheetFacts = {
+      title: { key: 'scoring.sanction.title' },
+      body: null,
+      options: [
+        {
+          id: 'a',
+          label: 'Ravi Anand',
+          tone: 'standard',
+          sideNote: { key: 'scoring.sanction.warning' },
+        },
+        { id: 'b', label: 'Meena Arora', tone: 'standard' },
+      ],
+    };
+    renderWithPorts(<StepSheetView sheet={sheet} onChoose={vi.fn()} onCancel={vi.fn()} />);
+    const [first, second] = within(screen.getByTestId('step-options')).getAllByRole('button');
+    expect(within(first!).getByText(en['scoring.sanction.warning'])).toBeTruthy();
+    expect(second!.children).toHaveLength(1);
   });
 });

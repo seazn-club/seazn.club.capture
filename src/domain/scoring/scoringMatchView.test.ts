@@ -48,9 +48,9 @@ describe('the states that take the pad’s place', () => {
   });
 
   it('a sport this build does not score, named', () => {
-    expect(viewOf(ready({ bootstrap: { ...SINGLES, sportKey: 'carrom' } }))).toEqual({
+    expect(viewOf(ready({ bootstrap: { ...SINGLES, sportKey: 'generic' } }))).toEqual({
       kind: 'unsupportedSport',
-      sportKey: 'carrom',
+      sportKey: 'generic',
     });
   });
 

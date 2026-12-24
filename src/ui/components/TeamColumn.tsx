@@ -49,6 +49,11 @@ export type TeamColumnView = {
   readonly bar: PadBar;
   /** The score, drawn as the big numeral inside the primary button (owner ruling 132). */
   readonly value: string;
+  /**
+   * A second, smaller line in the primary button, between the score and its word: the games won in brackets, "(1)". Hidden
+   * from a screen reader as the score is, so the action's `said` carries it. None, or null, draws nothing.
+   */
+  readonly second?: string | null;
   /** The marks' row's card counts; null for a sport that counts none, whose column then has no such row. */
   readonly cards: { readonly yellow: number; readonly red: number } | null;
   /** What a screen reader hears for the marks, in the sport's words; the marks themselves are drawings. */
@@ -109,6 +114,7 @@ export const TeamColumn = memo(function TeamColumn({
             key={action.id}
             action={action}
             value={view.value}
+            second={view.second ?? null}
             tier={tier}
             onAction={onAction}
           />
@@ -216,17 +222,28 @@ const CardCount = memo(function CardCount({
   );
 });
 
+/** The second line's room in the square: its role's line, which does not grow with the phone's font scale. */
+const SECOND_HEIGHT = typeScale.boardScore.lineHeight;
+
 type GoalSquareProps = ColumnButtonProps & {
   readonly value: string;
+  readonly second: string | null;
   readonly tier: BoardTier;
 };
 
 /**
  * The primary button, the lime plate with night ink (AGENTS §5): a square as wide as the column, its height permitting
  * (`goalSide`), centred in the room the column leaves it, with the team's score as its numeral and the word under it.
- * The numeral scales with the measured square and shrinks to fit its line, down to `layout.scoreFloor`, never cut.
+ * The numeral scales with the measured square and shrinks to fit its line, down to `layout.scoreFloor`, never cut. A second
+ * line under it takes its own height: from the numeral's share of the square, and on top of the square's least height.
  */
-const GoalSquare = memo(function GoalSquare({ action, value, tier, onAction }: GoalSquareProps) {
+const GoalSquare = memo(function GoalSquare({
+  action,
+  value,
+  second,
+  tier,
+  onAction,
+}: GoalSquareProps) {
   const press = useCallback(() => onAction(action.id), [onAction, action.id]);
   const off = !action.enabled;
   const [room, setRoom] = useState({ width: goalHeight(tier), height: goalHeight(tier) });
@@ -236,9 +253,10 @@ const GoalSquare = memo(function GoalSquare({ action, value, tier, onAction }: G
   }, []);
   // The room is as tall as it is wide and gives way (flexShrink) when the column is held shorter than that, so a column
   // hugs its square and the spare height sits outside the card (owner ruling 152); its height follows its width only.
-  const roomStyle = useMemo(() => [GOAL_ROOM[tier], { height: room.width }], [tier, room.width]);
+  const rooms = second === null ? GOAL_ROOM : GOAL_ROOM_SECOND;
+  const roomStyle = useMemo(() => [rooms[tier], { height: room.width }], [rooms, tier, room.width]);
   const side = goalSide(room);
-  const size = goalNumeralSize(tier, side);
+  const size = goalNumeralSize(tier, second === null ? side : side - SECOND_HEIGHT);
   const fit = useMemo(() => ({ fontSize: size, lineHeight: Math.round(size * 1.06) }), [size]);
   const box = useMemo(() => ({ width: side, height: side }), [side]);
   const style = useCallback(
@@ -271,6 +289,16 @@ const GoalSquare = memo(function GoalSquare({ action, value, tier, onAction }: G
         >
           {value}
         </Text>
+        {second === null ? null : (
+          <Text
+            aria-hidden
+            variant="boardScore"
+            numberOfLines={1}
+            style={off ? styles.labelOff : styles.labelPrimary}
+          >
+            {second}
+          </Text>
+        )}
         <Text
           aria-hidden
           variant="goalWord"
@@ -362,6 +390,8 @@ const styles = StyleSheet.create({
   },
   goalRoomFull: { minHeight: goalHeight('full') },
   goalRoomCompact: { minHeight: goalHeight('compact') },
+  goalRoomFullSecond: { minHeight: goalHeight('full') + SECOND_HEIGHT },
+  goalRoomCompactSecond: { minHeight: goalHeight('compact') + SECOND_HEIGHT },
   square: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -417,6 +447,11 @@ const headStyle = (tier: BoardTier) => HEAD[tier];
 const GOAL_ROOM: Record<BoardTier, StyleProp<ViewStyle>> = {
   full: [styles.goalRoom, styles.goalRoomFull],
   compact: [styles.goalRoom, styles.goalRoomCompact],
+};
+/** The same rooms, a line taller, for a square with a second line. */
+const GOAL_ROOM_SECOND: Record<BoardTier, StyleProp<ViewStyle>> = {
+  full: [styles.goalRoom, styles.goalRoomFullSecond],
+  compact: [styles.goalRoom, styles.goalRoomCompactSecond],
 };
 
 const cautionCard = [styles.card, styles.caution];

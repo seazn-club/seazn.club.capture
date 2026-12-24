@@ -1,6 +1,7 @@
 import { foldEpochOf } from '@seazn/engine/sport';
 import { describe, expect, it } from 'vitest';
 import { badmintonSport } from '@/domain/scoring/badmintonSport';
+import { carromSport } from '@/domain/scoring/carromSport';
 import { chessSport } from '@/domain/scoring/chessSport';
 import { cricketSport } from '@/domain/scoring/cricketSport';
 import { footballSport } from '@/domain/scoring/footballSport';
@@ -52,5 +53,11 @@ describe('the engine’s epochs are the ones each sport sends', () => {
   it('ice hockey 3, as at engine 12.1.0', () => {
     expect(foldEpochOf('icehockey')).toBe(3);
     expect(iceHockeySport.epoch).toBe(3);
+  });
+
+  // Literal 5, copied by hand from the release.
+  it('carrom 5, as at engine 12.1.0', () => {
+    expect(foldEpochOf('carrom')).toBe(5);
+    expect(carromSport.epoch).toBe(5);
   });
 });

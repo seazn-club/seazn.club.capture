@@ -443,3 +443,69 @@ describe('TeamColumn', () => {
     expect(button('Substitution, Riverside FC, No subs left')).toBeTruthy();
   });
 });
+
+// Carrom's square shows the games won in brackets under the score (S2-9 design §8, change 1). A sport that gives none is
+// drawn as it was: football and both hockeys.
+describe('TeamColumn: a second line in the square', () => {
+  const BOARD = action('board.first', 'Goal', { primary: true, said: 'Goal, Riverside FC, 8, 1' });
+  const column = (extra: Partial<TeamColumnView>): TeamColumnView => ({
+    ...VIEW,
+    value: '8',
+    actions: [BOARD],
+    ...extra,
+  });
+  const square = () => screen.getByTestId('goal-square');
+  const lines = () => [...square().children].map((line) => line.textContent);
+  const leastHeight = () => declaredStyle(screen.getByTestId('goal-room'), 'min-height');
+
+  it('stands between the score and the word, and the button’s own words are what is read', () => {
+    renderColumn(column({ second: '(1)' }));
+    expect(lines()).toEqual(['8', '(1)', 'Goal']);
+    expect(button('Goal, Riverside FC, 8, 1')).toBe(square());
+    expect(within(square()).getByText('(1)').getAttribute('aria-hidden')).toBe('true');
+    expect(getComputedStyle(within(square()).getByText('(1)')).color).toBe(edgeOf(colour.ground));
+  });
+
+  it.each([
+    ['absent', {}],
+    ['null', { second: null }],
+  ])('%s: the score and the word only, in the least height the square had', (_, extra) => {
+    renderColumn(column(extra));
+    expect(within(square()).queryByText('(1)')).toBeNull();
+    expect(lines()).toEqual(['8', 'Goal']);
+    // The full tier's numeral line (68), the word's room (16) and a little air (16).
+    expect(leastHeight()).toBe('100px');
+  });
+
+  // Its role's line is 22 dp: 100 + 22 in the full tier, the 48 dp touch target + 22 in the compact one.
+  it.each([
+    ['full', false, '122px'],
+    ['compact', true, '70px'],
+  ])('%s: the least height is one line more', (_, compact, least) => {
+    renderColumn(column({ second: '(1)' }), compact);
+    expect(leastHeight()).toBe(least);
+  });
+
+  it('comes with the first game won and goes with its Undo, the score staying put', () => {
+    const { rendered } = renderColumn(column({ second: null }));
+    const redraw = (second: string | null) =>
+      rendered.rerender(<TeamColumn view={column({ second })} onAction={vi.fn()} />);
+    redraw('(1)');
+    expect(lines()).toEqual(['8', '(1)', 'Goal']);
+    redraw(null);
+    expect(lines()).toEqual(['8', 'Goal']);
+    expect(leastHeight()).toBe('100px');
+  });
+
+  // A compact numeral is 0.4375 of the square; the second line's 22 dp come off the square first: (120 - 22) x 0.4375.
+  it('a compact numeral makes room for it', () => {
+    renderColumn(column({ second: '(1)' }), true);
+    layOut(screen.getByTestId('goal-room'), { width: 120, height: 120 });
+    expect(declaredStyle(screen.getByTestId('column-value'), 'font-size')).toBe('43px');
+  });
+
+  it('greys with a square that is off', () => {
+    renderColumn(column({ second: '(1)', actions: [{ ...BOARD, enabled: false }] }));
+    expect(getComputedStyle(within(square()).getByText('(1)')).color).toBe(edgeOf(colour.ink3));
+  });
+});

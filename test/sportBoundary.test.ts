@@ -500,6 +500,53 @@ describe('a generic scoring file names no tennis module either', { timeout: 180_
 });
 
 /**
+ * Carrom is held the same way (S2-9 plan Task 3): its modules are `carrom*` (domain, services) and `*Carrom*` (hooks,
+ * screens, its bar), both case spellings since the globs are case sensitive. The later tasks' files are held already.
+ */
+const CARROM_VALUE =
+  "import { foldCarrom } from '@/domain/scoring/carromFold';\nexport const f = foldCarrom;\n";
+const CARROM_TYPE =
+  "import type { CarromDisplay } from '@/domain/scoring/carromTypes';\nexport type D = CarromDisplay;\n";
+const CARROM_CAPITAL =
+  "import { useCarromMatch } from '@/hooks/useCarromMatch';\nexport const h = useCarromMatch;\n";
+
+const CARROM_OWN = [
+  'src/domain/scoring/carromFold.ts',
+  'src/domain/scoring/carromPad.ts',
+  'src/domain/scoring/carromSport.ts',
+  'src/hooks/useCarromMatch.ts',
+  'src/hooks/useCarromSheets.ts',
+  'src/ui/screens/CarromPadScreen.tsx',
+  'src/ui/components/CarromBar.tsx',
+  'src/services/fakeCarromPad.ts',
+  // held by `usePad*` and exempt only by `*Carrom*`
+  'src/hooks/usePadCarromProbe.ts',
+] as const;
+
+describe('a generic scoring file names no carrom module either', { timeout: 180_000 }, () => {
+  it.each([
+    ['by value', CARROM_VALUE],
+    ['by type', CARROM_TYPE],
+    ['in the capitalised spelling (a hook or a screen)', CARROM_CAPITAL],
+  ])('refuses a carrom import %s, from a path of every glob', async (_name, source) => {
+    const counts = await Promise.all(
+      GENERIC.map(async (file) => (await refusals(source, file)).length),
+    );
+    expect(counts).toEqual(GENERIC.map(() => 1));
+  });
+
+  it('stays silent in carrom’s own files, and in a test', async () => {
+    const own = await Promise.all(
+      CARROM_OWN.flatMap((file) =>
+        [CARROM_VALUE, CARROM_CAPITAL].map(async (src) => (await refusals(src, file)).length),
+      ),
+    );
+    expect(own).toEqual(CARROM_OWN.flatMap(() => [0, 0]));
+    expect(await refusals(CARROM_VALUE, 'src/domain/scoring/carromFold.test.ts')).toEqual([]);
+  });
+});
+
+/**
  * The hockeys (S2-8 plan Tasks 8 and 9): what they share is `period*` and names neither, and neither's own files name the
  * other's, nor the engine's module for it.
  */

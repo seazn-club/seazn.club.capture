@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carrom pad mockup</title>
+<style>
+@font-face{font-family:BC;font-weight:600;src:url(bc600.ttf)}
+@font-face{font-family:BC;font-weight:700;src:url(bc700.ttf)}
+@font-face{font-family:G;font-weight:400;src:url(g400.ttf)}
+@font-face{font-family:G;font-weight:500;src:url(g500.ttf)}
+:root{--ground:#150b36;--surface:#1d1145;--surface2:#241650;--ink:#f5f0e8;--ink2:rgba(245,240,232,.8);--ink3:#b7aede;--lime:#9ae600}
+*{box-sizing:border-box;margin:0}
+body{background:#0c0620;color:var(--ink);font-family:G,sans-serif;padding:28px}
+h1{font:700 30px BC;letter-spacing:.06em;text-transform:uppercase}
+.lead{color:var(--ink3);margin:6px 0 26px;max-width:760px;line-height:1.45}
+.row{display:flex;flex-wrap:wrap;gap:28px}
+figure{width:360px}
+figcaption{margin-bottom:10px}
+figcaption b{font:700 17px BC;letter-spacing:.08em;text-transform:uppercase;color:var(--lime)}
+figcaption span{display:block;color:var(--ink3);font-size:13px;line-height:1.4;margin-top:3px;min-height:36px}
+.phone{position:relative;width:360px;height:760px;background:var(--ground);border-radius:26px;border:1px solid #3a2c6c;overflow:hidden;padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px}
+.top{display:flex;gap:8px}.ib{width:48px;height:48px;border:1.5px solid var(--ink3);border-radius:12px;display:grid;place-items:center;color:var(--ink);font-size:20px}.sp{flex:1}
+.bar{background:var(--surface);border-radius:14px;border-bottom:2px solid var(--lime);padding:10px 12px;text-align:center}
+.bar .big{font:700 30px BC;letter-spacing:.04em;color:var(--lime);text-transform:uppercase}
+.bar .cap{font:600 14px BC;letter-spacing:.12em;color:var(--ink3);text-transform:uppercase;margin-top:2px}
+.halves{display:flex;gap:10px;flex:1;min-height:0;align-items:flex-start}
+.half{flex:1;background:var(--surface);border-radius:14px;padding:10px;display:flex;flex-direction:column;border-top:4px solid var(--ink3)}
+.half.a{border-top-color:var(--lime)}
+.name{font:600 23px BC;line-height:1.1;min-height:52px}
+.tag{font:600 14px BC;letter-spacing:.1em;text-transform:uppercase;color:var(--lime);min-height:20px}
+.sq{aspect-ratio:1;width:100%;margin-top:8px;background:var(--lime);border-radius:14px;color:var(--ground);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.sq .n{font:700 76px BC;line-height:.9}.sq .g{font:700 19px BC;opacity:.75}
+.sq .w{font:700 17px BC;letter-spacing:.2em;text-transform:uppercase;margin-top:2px}
+.sq.off{background:var(--surface2);color:var(--ink3)}
+.line{display:flex;align-items:center;gap:10px;min-height:52px}
+.line p{flex:1;color:var(--ink2);font-size:15px;line-height:1.3}
+.btn{border:1.5px solid var(--ink3);border-radius:12px;height:52px;padding:0 16px;display:grid;place-items:center;font:700 17px BC;letter-spacing:.1em;text-transform:uppercase}
+.tools{display:flex;gap:10px}.tools .btn{flex:1}
+.dim{position:absolute;inset:0;background:rgba(21,11,54,.72)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface2);border-radius:22px 22px 0 0;padding:20px 16px 16px;display:flex;flex-direction:column;gap:10px}
+.sheet h2{font:700 25px BC;letter-spacing:.05em;text-transform:uppercase;line-height:1.1}
+.sheet .sub{color:var(--ink2);font-size:15px}
+.keys{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.key{height:60px;border:1.5px solid var(--lime);border-radius:12px;display:grid;place-items:center;font:700 28px BC}
+.opt{min-height:56px;border:1.5px solid var(--lime);border-radius:12px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:17px;font-weight:500}
+.opt small{color:var(--ink3);font-size:14px;font-weight:400}
+.cancel{min-height:52px;border:1.5px solid var(--ink3);border-radius:12px;display:grid;place-items:center;color:var(--ink2);font-size:16px}
+.card{background:var(--surface2);border-radius:16px;padding:16px}
+.vs{font:600 26px BC;line-height:1.15}.vs i{display:block;font:400 13px G;color:var(--ink2);margin:2px 0}
+.rules{font-size:15px}.rules div{display:flex;padding:9px 0;border-bottom:1px solid #33265f}.rules span{width:120px;color:var(--ink3)}
+.lab{font:700 15px BC;letter-spacing:.12em;color:var(--ink3);text-transform:uppercase}
+.pick{display:flex;gap:10px}.pick div{flex:1;min-height:60px;border:1.5px solid var(--ink3);border-radius:12px;display:grid;place-items:center;font:600 20px BC;text-align:center;padding:4px}
+.pick .on{border-color:var(--lime);background:var(--lime);color:var(--ground)}
+.go{margin-top:auto;height:64px;background:var(--lime);color:var(--ground);display:grid;place-items:center;font:700 23px BC;letter-spacing:.1em;text-transform:uppercase}
+.note{margin-top:26px;color:var(--ink3);font-size:13px;max-width:760px;line-height:1.5}
+</style></head><body>
+<h1>Carrom pad · mockup</h1>
+<p class="lead">A board is three taps: the side that won it, the coins its opponent has left, and the queen. Made-up names. Words and sizes are a sketch, not final.</p>
+<div class="row">
+
+<figure><figcaption><b>1 · Start</b><span>Asks who breaks first, once. Start match is ready after a pick.</span></figcaption>
+<div class="phone"><div class="top"><div class="ib">‹</div><div class="sp"></div><div class="ib">ⓘ</div><div class="ib">↺</div></div>
+<div class="card"><div class="vs">Meena Arora<i>v</i>Ravi Anand</div></div>
+<div class="lab">Rules</div>
+<div class="rules"><div><span>Match</span>Best of 3 games</div><div><span>Game</span>First to 29</div><div><span>Queen</span>5 points, until 24</div><div><span>Boards</span>At most 8 a game</div></div>
+<div class="lab" style="margin-top:6px">Who breaks first?</div>
+<div class="pick"><div class="on">Meena Arora</div><div>Ravi Anand</div></div>
+<div class="go">Start match</div></div></figure>
+
+<figure><figcaption><b>2 · The pad</b><span>Tap the half of the side that won the board. The halves show the game score and games won.</span></figcaption>
+<div class="phone"><div class="top"><div class="ib">‹</div><div class="sp"></div><div class="ib">ⓘ</div><div class="ib">↺</div></div>
+<div class="bar"><div class="big">Game 2 · Board 3</div><div class="cap">Best of 3 · First to 29</div></div>
+<div class="halves"><div class="half a"><div class="name">Meena Arora</div><div class="tag"></div><div class="sq"><div class="n">8</div><div class="g">(1)</div><div class="w">Won board</div></div></div>
+<div class="half"><div class="name">Ravi Anand</div><div class="tag">● Break</div><div class="sq"><div class="n">2</div><div class="g">(0)</div><div class="w">Won board</div></div></div></div>
+<div class="line"><p>Board · Meena Arora · 3 coins + queen · 8 points</p><div class="btn">↶ Undo</div></div>
+<div class="tools"><div class="btn">More</div></div></div></figure>
+
+<figure><figcaption><b>3 · Coins left</b><span>One tap on the number of coins the other side has left.</span></figcaption>
+<div class="phone"><div class="top"><div class="ib">‹</div><div class="sp"></div><div class="ib">ⓘ</div><div class="ib">↺</div></div>
+<div class="bar"><div class="big">Game 2 · Board 3</div><div class="cap">Best of 3 · First to 29</div></div>
+<div class="halves"><div class="half a"><div class="name">Meena Arora</div><div class="tag"></div><div class="sq"><div class="n">8</div></div></div><div class="half"><div class="name">Ravi Anand</div><div class="tag">● Break</div><div class="sq"><div class="n">2</div></div></div></div>
+<div class="dim"></div><div class="sheet"><h2>Board to Ravi Anand</h2><div class="sub">How many coins has Meena Arora left?</div>
+<div class="keys"><div class="key">0</div><div class="key">1</div><div class="key">2</div><div class="key">3</div><div class="key">4</div><div class="key">5</div><div class="key">6</div><div class="key">7</div><div class="key">8</div><div class="key">9</div></div>
+<div class="cancel">Cancel</div></div></div></figure>
+
+<figure><figcaption><b>4 · The queen</b><span>Who covered the queen. The points it is worth, or why it is worth none, are said on the row.</span></figcaption>
+<div class="phone"><div class="top"><div class="ib">‹</div><div class="sp"></div><div class="ib">ⓘ</div><div class="ib">↺</div></div>
+<div class="bar"><div class="big">Game 2 · Board 3</div><div class="cap">Best of 3 · First to 29</div></div>
+<div class="halves"><div class="half a"><div class="name">Meena Arora</div><div class="tag"></div><div class="sq"><div class="n">8</div></div></div><div class="half"><div class="name">Ravi Anand</div><div class="tag">● Break</div><div class="sq"><div class="n">2</div></div></div></div>
+<div class="dim"></div><div class="sheet"><h2>Who covered the queen?</h2><div class="sub">Board to Ravi Anand · 4 coins left</div>
+<div class="opt">Ravi Anand<small>+5 · board scores 9</small></div><div class="opt">Meena Arora<small>board scores 4</small></div><div class="opt">Nobody<small>board scores 4</small></div>
+<div class="cancel">Cancel</div></div></div></figure>
+
+<figure><figcaption><b>5 · More</b><span>The umpire's adjustment: side, points, then a reason (due coins, foul, other).</span></figcaption>
+<div class="phone"><div class="top"><div class="ib">‹</div><div class="sp"></div><div class="ib">ⓘ</div><div class="ib">↺</div></div>
+<div class="bar"><div class="big">Game 2 · Board 4</div><div class="cap">Best of 3 · First to 29</div></div>
+<div class="halves"><div class="half a"><div class="name">Meena Arora</div><div class="tag">● Break</div><div class="sq"><div class="n">8</div></div></div><div class="half"><div class="name">Ravi Anand</div><div class="tag"></div><div class="sq"><div class="n">11</div></div></div></div>
+<div class="dim"></div><div class="sheet"><h2>More</h2>
+<div class="opt">Add points · Meena Arora</div><div class="opt">Add points · Ravi Anand</div><div class="opt">Deduct points · Meena Arora</div><div class="opt">Deduct points · Ravi Anand</div>
+<div class="cancel">Cancel</div></div></div></figure>
+
+<figure><figcaption><b>6 · Match over</b><span>The halves go quiet. Undo stays until the organiser's page takes the result.</span></figcaption>
+<div class="phone"><div class="top"><div class="ib">‹</div><div class="sp"></div><div class="ib">ⓘ</div><div class="ib">↺</div></div>
+<div class="bar"><div class="big">Match over</div><div class="cap">Meena Arora wins 2–0</div></div>
+<div class="halves"><div class="half a"><div class="name">Meena Arora</div><div class="tag"></div><div class="sq off"><div class="n">29</div><div class="g">(2)</div></div></div>
+<div class="half"><div class="name">Ravi Anand</div><div class="tag"></div><div class="sq off"><div class="n">17</div><div class="g">(0)</div></div></div></div>
+<div class="line"><p>Board · Meena Arora · 6 coins · game and match</p><div class="btn">↶ Undo</div></div></div></figure>
+</div>
+<p class="note">Not in this version: naming the player who broke or who covered the queen in doubles.</p>
+</body></html>

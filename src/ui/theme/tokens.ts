@@ -490,6 +490,8 @@ const base = {
    * wraps inside its button (padFit.test.ts).
    */
   padTossMin: 120,
+  /** A key of a number grid: the control of every carrom board, so the mockup's height, over a touch target (S2-9). */
+  padNumberKey: 60,
   /** A side's button on the Start screen: a big target, half again the touch height and more. */
   padTossHeight: 64,
   /** The most lines a name wraps to in a Start-screen choice button, then it shrinks, then an ellipsis. */
@@ -594,7 +596,7 @@ const base = {
   /**
    * A step sheet's rows scroll past this height (S2-5 design §6.3: a team's players and its bench can be 16 rows and
    * more), while the title and Cancel stay put: five 48 dp rows, their gaps and half of a sixth row, so a list that
-   * scrolls shows that it does.
+   * scrolls shows that it does. A number grid's rows are `padNumberKey` tall: four, their gaps and about half of a fifth.
    */
   sheetListMax: 5 * 48 + 5 * 8 + 24,
   /** A shootout kick's mark under its team's column (S2-5 design §6.5): a lime dot when scored, a lilac ring when not. */

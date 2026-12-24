@@ -11,7 +11,7 @@ import { STORE_KEYS } from '@/services/modeStore';
 import { HomeScreen } from '@/ui/screens/HomeScreen';
 import { readRecord, TEST_NOW } from '../../../test/fakePorts';
 import { savedStreamCode } from '../../../test/fixtures/savedStream';
-import { captureRaw, epochSeconds } from '../../../test/fixtures/wire';
+import { captureRaw, epochSeconds, FIXTURE_TOKEN } from '../../../test/fixtures/wire';
 import { renderWithPorts } from '../../../test/renderWithPorts';
 
 /**
@@ -94,11 +94,18 @@ describe('Home on a phone that cannot stream', () => {
 
   it('does the same for a tapped stream link, and records it without the token', async () => {
     const home = await renderHome(NO_STREAM);
-    await act(() => home.incomingLink.deliver(streamLink()));
+    const link = streamLink();
+    const fragment = link.slice(link.indexOf('#') + 1);
+    await act(() => home.incomingLink.deliver(link));
     expect(await screen.findByText(TITLE)).toBeTruthy();
     expectNothingStarted(home);
     const lines = readRecord(home.record).filter((entry) => entry.event === 'link-opened');
     expect(lines).toHaveLength(1);
+    // The whole record, not the one line: the link's fragment is the code in base64, so either form leaks the token.
+    const written = home.record.lines().join('\n');
+    expect(fragment.length).toBeGreaterThan(0);
+    expect(written).not.toContain(fragment);
+    expect(written).not.toContain(FIXTURE_TOKEN);
   });
 
   it('leaves one panel when a second stream link arrives over the first', async () => {

@@ -106,7 +106,8 @@ const NO_COLOUR_LITERALS = [
  * to case, so one spelling holds both; `SPORT_OWN_FILES` below needs both), and chess's (`chess*`, and the services,
  * hooks and screens named `*Chess*`, by the same rule), and cricket's (`cricket*` and `*Cricket*`, S2-4), and football's (`football*`, and the hooks,
  * services and screens named `*Football*`, by the same rule), and volleyball's (`volleyball*` and `*Volleyball*`, S2-6), and tennis's (`tennis*` and `*Tennis*`, S2-7), and carrom's
- * (`carrom*` and `*Carrom*`, S2-9). Tests are free to.
+ * (`carrom*` and `*Carrom*`, S2-9), and the engine's `generic` sport's (`generic*` and `*Generic*`, S2-10: a sport by that
+ * name, not the shared files this rule holds). Tests are free to.
  */
 const SPORT_MODULES = {
   group: [
@@ -118,6 +119,7 @@ const SPORT_MODULES = {
     '**/*volleyball*',
     '**/*tennis*',
     '**/*carrom*',
+    '**/*generic*',
     // Both hockeys: this rule's globs ignore case, so `iceHockey*` and the engine's own modules are in it too.
     '**/*hockey*',
     '**/usePadSheets',
@@ -180,6 +182,8 @@ const SPORT_OWN_FILES = [
   '**/*Tennis*',
   '**/*carrom*',
   '**/*Carrom*',
+  '**/*generic*',
+  '**/*Generic*',
   '**/*hockey*',
   '**/*Hockey*',
   'src/hooks/usePadSheets.ts',

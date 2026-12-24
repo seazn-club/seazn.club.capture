@@ -5,6 +5,7 @@ import { CarromMatchScreen } from '@/ui/screens/CarromMatchScreen';
 import { ChessMatchScreen } from '@/ui/screens/ChessMatchScreen';
 import { CricketMatchScreen } from '@/ui/screens/CricketMatchScreen';
 import { FootballMatchScreen } from '@/ui/screens/FootballMatchScreen';
+import { GenericMatchScreen } from '@/ui/screens/GenericMatchScreen';
 import { HockeyMatchScreen } from '@/ui/screens/HockeyMatchScreen';
 import { IceHockeyMatchScreen } from '@/ui/screens/IceHockeyMatchScreen';
 import { screenFor } from '@/ui/screens/scoringScreens';
@@ -66,6 +67,11 @@ describe('the sports screens table', () => {
     expect(screenFor('carrom')).not.toBe(screenFor('tennis'));
   });
 
+  it('the engine’s sport `generic` is drawn by its own screens, never carrom’s (S2-10 Task 9)', () => {
+    expect(screenFor('generic')).toBe(GenericMatchScreen);
+    expect(screenFor('generic')).not.toBe(screenFor('carrom'));
+  });
+
   it('every sport the runtime scores has a screen: the table cannot fall behind the sports', () => {
     for (const key of [
       'badminton',
@@ -77,6 +83,7 @@ describe('the sports screens table', () => {
       'hockey',
       'icehockey',
       'carrom',
+      'generic',
     ]) {
       expect(sportFor(key), key).not.toBeNull();
       expect(screenFor(key), key).not.toBeNull();
@@ -87,6 +94,7 @@ describe('the sports screens table', () => {
     'padel',
     '',
     'Carrom',
+    'Generic',
     'Badminton',
     'chess',
     'Football',

@@ -54,7 +54,7 @@ describe('the last-tap line’s words', () => {
     [en, 'This match needs a winner', 'Score changed · hold again'],
     [es, 'Este partido necesita un ganador', 'Marcador cambiado · mantén otra vez'],
     [fr, 'Ce match doit avoir un vainqueur', 'Score changé · maintenez encore'],
-    [nl, 'Er moet een winnaar zijn', 'Stand veranderd · houd opnieuw'],
+    [nl, 'Er moet een winnaar zijn', 'Nieuwe stand · houd opnieuw'],
   ])('says why a result did not count, in each language', (dictionary, winner, changed) => {
     const words = dictionary as Record<string, string>;
     expect(words['scoring.refusal.needsWinner']).toBe(winner);

@@ -1678,7 +1678,7 @@
   "scoring.generic.sheet.final": "Saisir le score final",
   "scoring.generic.final.title": "Score final",
   "scoring.generic.final.save": "Enregistrer le résultat",
-  "scoring.generic.final.level": "À égalité · ce match doit avoir un vainqueur",
+  "scoring.generic.final.level": "À égalité · il faut un vainqueur",
   "scoring.generic.confirm.won": "Enregistrer la victoire de {team}\u00a0?",
   "scoring.generic.confirm.draw": "Enregistrer un match nul\u00a0?",
   "scoring.generic.confirm.record": "Enregistrer",

@@ -19,9 +19,12 @@ export type BoardChoice = {
   /** `plate` is a side's lime plate; `outline` the choice that is neither side's (a draw), 0.6 of a plate's height. */
   readonly tone: 'plate' | 'outline';
   readonly enabled: boolean;
-  /** Why a choice is off, on a second line and in its spoken name; nothing while it is on. */
+  /** Why a choice is off, under its label (two lines at most) and in its spoken name; nothing while it is on. */
   readonly note: string | null;
 };
+
+/** Why a choice is off is a sentence: whole in two lines of a plate at 320 dp, in four languages (genericFit.test.ts). */
+const NOTE_LINES = 2;
 
 type ChoiceBoardProps = {
   readonly choices: readonly BoardChoice[];
@@ -69,7 +72,7 @@ const ChoiceButton = memo(function ChoiceButton({ choice, onChoose }: ChoiceButt
         {label}
       </NameText>
       {note === null ? null : (
-        <Text variant="control" numberOfLines={1} style={styles.note}>
+        <Text variant="control" numberOfLines={NOTE_LINES} style={styles.note}>
           {note}
         </Text>
       )}
@@ -91,8 +94,8 @@ const styles = StyleSheet.create({
   },
   plate: { flex: 1, borderColor: colour.lime, backgroundColor: colour.lime },
   plateOff: { flex: 1, borderColor: colour.surface2, backgroundColor: colour.surface2 },
-  outline: { flex: 0.6, borderColor: colour.ink3 },
-  outlineOff: { flex: 0.6, borderColor: colour.rule },
+  outline: { flex: 0.6, borderColor: colour.ink3, backgroundColor: colour.surface },
+  outlineOff: { flex: 0.6, borderColor: colour.rule, backgroundColor: colour.surface },
   pressedPlate: { opacity: pressedOpacity.plate },
   pressedOutline: { backgroundColor: colour.pressFill },
   labelPlate: { textAlign: 'center', color: plateInk },

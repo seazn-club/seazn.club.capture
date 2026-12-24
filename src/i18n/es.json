@@ -1678,7 +1678,7 @@
   "scoring.generic.sheet.final": "Introducir resultado final",
   "scoring.generic.final.title": "Resultado final",
   "scoring.generic.final.save": "Guardar resultado",
-  "scoring.generic.final.level": "Empatados · este partido necesita un ganador",
+  "scoring.generic.final.level": "Empatados · hace falta un ganador",
   "scoring.generic.confirm.won": "¿Registrar que gana {team}?",
   "scoring.generic.confirm.draw": "¿Registrar un empate?",
   "scoring.generic.confirm.record": "Registrar",

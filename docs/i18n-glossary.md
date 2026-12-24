@@ -919,6 +919,10 @@ web's own carrom pad (`pad.carrom.*`, ruling 308). A deduction is written with t
 The words for the pad of a sport with no pad of its own (`scoring.generic.*`; Task 4, 2026-12-24). They follow the web's own
 generic pad (`pad.generic.*`, ruling 342). A point taken off is written with the minus sign U+2212, "−1", never a hyphen.
 
+Shortened to fit at 320 dp (Task 9, `genericFit.test.ts`): `final.level` is one line over Save at its own size, so es says _hace
+falta un ganador_, fr _il faut un vainqueur_ and nl _er moet een winnaar zijn_, not "this match needs"; and nl's
+`refusal.scoreChanged` says _Nieuwe stand_, since _Stand veranderd_ took a fourth line beside the Dutch Undo.
+
 | English                                  | Español                                      | Français                                 | Nederlands                                    | Notes                                                                                                                               |
 | ---------------------------------------- | -------------------------------------------- | ---------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | In play / Who won?                       | En juego / ¿Quién ganó?                      | En cours / Qui a gagné ?                 | Bezig / Wie won?                              | `bar.inPlay`, `bar.whoWon`: the bar's large line.                                                                                   |
@@ -933,7 +937,7 @@ generic pad (`pad.generic.*`, ruling 342). A point taken off is written with the
 | No result yet                            | Sin resultado aún                            | Pas encore de résultat                   | Nog geen uitslag                              | `tallyNone`: said of the header in a match only won or lost, until it has a result.                                                 |
 | By score / Win or loss only              | Por puntuación / Solo victoria o derrota     | Au score / Victoire ou défaite seulement | Op score / Alleen winst of verlies            | `rules.byScore`, `rules.winLoss`                                                                                                    |
 | Allowed / Not allowed                    | Permitido / No permitido                     | Autorisé / Non autorisé                  | Toegestaan / Niet toegestaan                  | `rules.allowed`, `rules.notAllowed`: of a draw.                                                                                     |
-| Score changed · hold again               | Marcador cambiado · mantén otra vez          | Score changé · maintenez encore          | Stand veranderd · houd opnieuw                | `refusal.scoreChanged`: the score moved while End match was held or waiting to be sent.                                             |
+| Score changed · hold again               | Marcador cambiado · mantén otra vez          | Score changé · maintenez encore          | Nieuwe stand · houd opnieuw                   | `refusal.scoreChanged`: the score moved while End match was held or waiting to be sent.                                             |
 
 ## App settings (2026-11-02)
 

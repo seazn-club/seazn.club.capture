@@ -54,13 +54,15 @@ describe('ChoiceBoard', () => {
     const away = button('Riverside Bulls won, The score is 2–0');
     const draw = button('Draw, The score is 2–0');
     for (const off of [away, draw]) {
-      expect(within(off).getByText('The score is 2–0')).toBeTruthy();
+      const why = within(off).getByText('The score is 2–0');
+      expect(declaredStyle(why, '-webkit-line-clamp')).toBe('2');
       expect(off.getAttribute('aria-disabled')).toBe('true');
       act(() => fireEvent.click(off));
     }
     expect(onChoose).not.toHaveBeenCalled();
     expect(getComputedStyle(away).backgroundColor).toBe(fillOf(colour.surface2));
     expect(getComputedStyle(draw).borderTopColor).toBe(edgeOf(colour.rule));
+    expect(getComputedStyle(draw).backgroundColor).toBe(fillOf(colour.surface));
     expect(getComputedStyle(within(away).getByText('Riverside Bulls won')).color).toBe(
       edgeOf(colour.ink3),
     );
@@ -83,6 +85,7 @@ describe('ChoiceBoard', () => {
       edgeOf(colour.ground),
     );
     expect(getComputedStyle(draw).borderTopColor).toBe(edgeOf(colour.ink3));
+    expect(getComputedStyle(draw).backgroundColor).toBe(fillOf(colour.surface));
     expect(getComputedStyle(within(draw).getByText('Draw')).color).toBe(edgeOf(colour.ink));
     expect([home, draw].map((each) => declaredStyle(each, 'flex-grow'))).toEqual(['1', '0.6']);
     expect(declaredStyle(draw, 'min-height')).toBe(`${layout.touch}px`);

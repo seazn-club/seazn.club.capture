@@ -4,6 +4,7 @@ import { carromSport } from '@/domain/scoring/carromSport';
 import { chessSport } from '@/domain/scoring/chessSport';
 import { cricketSport } from '@/domain/scoring/cricketSport';
 import { footballSport } from '@/domain/scoring/footballSport';
+import { genericSport } from '@/domain/scoring/genericSport';
 import { hockeySport } from '@/domain/scoring/hockeySport';
 import { iceHockeySport } from '@/domain/scoring/iceHockeySport';
 import { tableTennisSport } from '@/domain/scoring/tableTennisSport';
@@ -14,6 +15,7 @@ import { CarromMatchScreen } from '@/ui/screens/CarromMatchScreen';
 import { ChessMatchScreen } from '@/ui/screens/ChessMatchScreen';
 import { CricketMatchScreen } from '@/ui/screens/CricketMatchScreen';
 import { FootballMatchScreen } from '@/ui/screens/FootballMatchScreen';
+import { GenericMatchScreen } from '@/ui/screens/GenericMatchScreen';
 import { HockeyMatchScreen } from '@/ui/screens/HockeyMatchScreen';
 import { IceHockeyMatchScreen } from '@/ui/screens/IceHockeyMatchScreen';
 import { TableTennisMatchScreen } from '@/ui/screens/TableTennisMatchScreen';
@@ -40,6 +42,7 @@ const SCREENS: ReadonlyMap<string, SportScreen> = new Map<string, SportScreen>([
   [hockeySport.key, HockeyMatchScreen],
   [iceHockeySport.key, IceHockeyMatchScreen],
   [carromSport.key, CarromMatchScreen],
+  [genericSport.key, GenericMatchScreen],
 ]);
 
 export function screenFor(sportKey: string): SportScreen | null {

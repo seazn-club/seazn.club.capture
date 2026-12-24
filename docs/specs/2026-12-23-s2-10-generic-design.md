@@ -100,7 +100,7 @@ Match details and Rules, then Start match. Rules rows: Result ("By score" or "Re
 - Bar: "In play" over the rules line (334).
 - Two halves, each: the side's name, the square with the score and "+1", the keys +2, +3, +5.
 - The last-tap line and Undo (338).
-- Tools: End match (held, "Hold 3 s" plate as every hold), More.
+- Tools: End match (held, an outline with the fill and the note "Hold 3 s" under the tools), More.
 - Before the first point End match is off (327).
 
 ### 6.3 Ending

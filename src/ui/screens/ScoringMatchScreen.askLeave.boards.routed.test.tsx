@@ -4,12 +4,15 @@ import { scored } from '@/hooks/useGenericMatch.testkit';
 import en from '@/i18n/en.json';
 import { AWAY_ENTRANT, HOME_ENTRANT, singlesSeed } from '@/services/fakeCarromPad';
 import { teamsSeed } from '@/services/fakeGenericPad';
+import { hockeySeed } from '@/services/fakeHockeyPad';
+import { iceHockeySeed } from '@/services/fakeIceHockeyPad';
+import { AWAY_ENTRANT as AWAY_CLUB } from '@/services/fakePeriodPad';
 import type { FakeMatchSeed, FakeSeedEvent } from '@/services/fakeScoringPort';
 import { TEST_NOW } from '../../../test/fakePorts';
 import { flush, launchApp, type LaunchedApp } from '../../../test/routedApp';
 import { LINK, RAW } from '../../../test/scoringHomeFixtures';
 
-// The reconnect question's way back on carrom's and generic's pads, routed (iPhone design §5.5a): the sheet covers the
+// The reconnect question's way back on carrom's, generic's and both hockeys' pads, routed (iPhone design §5.5a): the sheet covers the
 // pad's Back and an iPhone has no system Back, so its Home leaves as Android's Back does, sends and discards nothing,
 // and the question stands on the return. The other sports' twin is ScoringMatchScreen.askLeave.routed.
 
@@ -72,6 +75,18 @@ const SPORTS: readonly Sport[] = [
     seed: teamsSeed({ events: [{ type: 'core.start', payload: {} }] }),
     tapped: (app) => press(app, 'Add 1, Northgate Raiders, 0'),
     theirs: scored('second', 1),
+  },
+  {
+    name: 'field hockey',
+    seed: hockeySeed({ events: [{ type: 'core.start', payload: {} }] }),
+    tapped: (app) => press(app, 'Penalty corner, Riverside HC'),
+    theirs: { type: 'hockey.goal', payload: { by: AWAY_CLUB, kind: 'fg' } },
+  },
+  {
+    name: 'ice hockey',
+    seed: iceHockeySeed({ events: [{ type: 'core.start', payload: {} }] }),
+    tapped: (app) => press(app, en['scoring.iceHockey.clock.start']),
+    theirs: { type: 'icehockey.goal', payload: { by: AWAY_CLUB } },
   },
 ];
 

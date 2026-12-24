@@ -2860,15 +2860,22 @@ What was done instead is a type check, not a build: both files pass `swiftc -emi
    still be false just after the first yes: `startScanning()` decides once the sheet is up. Refused, or refused earlier,
    Home says `scanner.denied`.
 5. A second `scan` while one is up, or while iOS is asking, answers `cancelled` and shows no second sheet.
-6. The scanner still reads after the app goes to the background and comes back with the sheet up. The sheet starts it
-   again when the app is active and `isScanning` is false; whether iOS then says false is not known.
+6. The app going to the background with the sheet up ends the scan as `cancelled` and takes the sheet down, so Home is
+   showing on the return and takes a link tapped meanwhile (it is dropped after 10 s). This replaces an earlier rule that
+   started the camera again on the return. Home's half is tested with the fake scanner; the sheet's is not. Not covered:
+   leaving while iOS's own camera question is up, before there is a sheet.
 7. The Cancel item and VisionKit's guidance in es, fr and nl. They are the system's own, in a language the app's
    Info.plist lists; `CFBundleLocalizations` now lists all four. They follow the phone's language, not the app's own
-   pick. iOS 26 may draw Cancel as a cross.
+   pick. iOS 26 may draw Cancel as a cross. The camera question's own text (`NSCameraUsageDescription`) is English only
+   until Expo's `locales` are set.
 8. A tapped `/app/` link opens the app. That also needs the web's `apple-app-site-association` and the Apple team.
 9. A `present` or `dismiss` that UIKit drops still answers, `cancelled`, and the next scan opens. The answer sits in a box
    (`ScanAnswer`) that tells it once and, let go unanswered, says `cancelled`; Home waits with no time limit, so a scan
    that never answered would lock scanning until a restart. It works only if UIKit lets the dropped sheet go.
+
+**The motion text:** the generated Info.plist carries `NSMotionUsageDescription`, which expo-sensors' plugin adds, although
+the app's accelerometer path (`nativeMotion.ts`) never asks for motion permission. `app.config.ts` sets the words, "Reads
+how the phone is held, to turn the screen.", so the library's default never ships. English only, as above.
 
 **Phones that cannot scan:** `DataScannerViewController` needs an A12 chip. An iPhone 8, 8 Plus or X runs iOS 16.4 and
 says `isSupported` false. The scan answers `noPlayServices` there, Android's word, because its line, "This phone can't open

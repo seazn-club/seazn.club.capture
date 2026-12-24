@@ -22,7 +22,7 @@ jsdom), Expo Modules API (Swift).
 - No `Platform.OS` in `src/ui`, `src/domain` or `app/`. The capability is never read from it.
 - No new dependency. `expo-camera` is never installed.
 - Exactly one new string key, `scanner.denied`, in en, es, fr, nl. en: "Allow camera access in
-  Settings to scan a code."
+  your iPhone's Settings to scan a code."
 - Test ports default to `liveStream: true`.
 - House rules in `AGENTS.md` hold: no barrels, `type` in domain, tokens only, no snapshot tests, no
   expected value derived from the code under test, mutate each guard once.
@@ -190,4 +190,5 @@ export function associatedDomains(env: string | undefined): string[];
 
 `release.yml` and `eas.json` iOS wiring, the Simulator and BrowserStack rounds, the web's
 association file and review demo codes, the mockup. Each needs Xcode, an Apple membership or
-another repo.
+another repo. Also `docs/release.md` and AGENTS §11's TestFlight text (spec §9), unwritten because the
+release wiring they describe is unbuilt.

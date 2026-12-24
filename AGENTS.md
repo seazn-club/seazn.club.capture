@@ -203,10 +203,11 @@ pressable and reads "Coming soon" (owner, 2026-12-24: "Design iPhone App for
 Scoring and MatchDay alone, say LiveStreaming but coming soon, also relvant
 setting hide it for now"; spec
 `docs/specs/2026-12-24-iphone-scoring-matchday-design.md`). A stream or court
-code that has not expired, scanned or opened by link, is named and told "coming soon", never paired
-or saved, and the app's Settings is General only: Language, Share record and
-Licences (the controller's, 2026-12-24). The iPhone app is otherwise the
-Android app (owner, 2026-12-24: "Want to have similar exp from Andriod").
+code, scanned or opened by link, is named and told "coming soon", except that an
+expired code and one that needs a newer app keep their own lines; none is ever
+paired or saved. The app's Settings is General only: Language, Share record and
+Licences (the controller's, 2026-12-24). The iPhone app is otherwise the Android
+app (owner, 2026-12-24: "Want to have similar exp from Andriod").
 
 Adding a fourth mode, or a screen outside a mode, is a product decision, not
 an implementation detail. Raise it; don't build it.
@@ -722,9 +723,10 @@ Three rules travel with these tokens:
   no Send record, Licences moves to the end of General and leaves out what only
   the engine ships, and the screen is one column in both orientations (the
   controller's, 2026-12-24; spec 2026-12-24 §5.2).
-- A scan refused the camera reads "Allow camera access in Settings to scan a
-  code." (`scanner.denied`). Only iOS asks for that permission (the
-  controller's, 2026-12-24).
+- A scan refused the camera reads "Allow camera access in your iPhone's
+  Settings to scan a code." (`scanner.denied`): the phone's Settings, since
+  Home's gear is called Settings too. Only iOS asks for the camera to scan
+  (the controller's, 2026-12-24); Android asks for it at pairing (§9).
 - **Every Remote Scoring and Match Day screen, sheet and overlay has an
   on-screen way out** (the controller's, 2026-12-24): iOS has no system Back,
   and the edge swipe is off (`gestureEnabled: false`). A sheet that covers the

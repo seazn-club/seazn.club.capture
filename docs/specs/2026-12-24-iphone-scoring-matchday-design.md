@@ -1,6 +1,8 @@
 # iPhone: Remote Scoring and Match Day — design
 
-Date: 2026-12-24. Status: draft, awaiting the owner's approval.
+Date: 2026-12-24. Status: built 2026-12-24 on
+`feat/iphone-scoring-matchday` under the owner's "if all ok, then start the Build"; awaiting the owner's
+read. Not pushed.
 
 Owner's words (2026-12-24): "Design iPhone App for Scoring and MatchDay alone, say LiveStreaming
 but coming soon, also relvant setting hide it for now"; "Apply rec"; "I don't have iPHone for nw";
@@ -162,11 +164,15 @@ Accepted for now **(controller)**; a record file written from JS for scoring is 
 - Camera permission denied or restricted → `unavailable` with a new reason, `denied`
   **(controller)**: one word added to `ScanUnavailableReason`, the fake, `toScanResult` and
   `SCANNER_MESSAGE`, and one string, `scanner.denied`, in four languages: "Allow camera access in
-  Settings to scan a code." Android never sends it. The line does not open Settings itself: that
+  your iPhone's Settings to scan a code." It names the phone's Settings because Home's gear is called
+  Settings too. Android never sends it. The line does not open Settings itself: that
   would be a new control on Home, raised only if the device round shows operators stuck.
 - `NSCameraUsageDescription`: "Scan a Seazn code to score a match." Set by config. No microphone
   string.
 - Minimum iOS is whatever Expo SDK 58 requires, at or above VisionKit's iOS 16.
+- The app going to the background with the sheet up ends the scan as `cancelled` and takes the sheet
+  down **(controller)**. The sheet is inside our own app, so a link tapped elsewhere would otherwise
+  wait behind the camera until it is dropped (10 s, `pendingLink.ts`).
 - A second `scan` while one is presented resolves `cancelled`, never two sheets.
 - `expo-camera` is not added. VisionKit runs its own capture session in its own controller; ours
   has none on iOS, so AGENTS §11 holds as it does for Play services' scanner.
@@ -221,10 +227,11 @@ three were sheets over the pad's top bar that Android could still leave by Back,
 | Court's day                                                                  | Court card head                      | Header back (`mode.matchday`)                                              | `screens/CourtDayScreen.tsx:58`                                  | Yes     |
 | Call screen, every step                                                      | Call on a free court                 | Header back (`mode.matchday`)                                              | `screens/CallScreen.tsx:66`                                      | Yes     |
 | Undo call question                                                           | A called match                       | Keep (`matchday.call.keep`), dim; off while the request is out, as Back is | `components/UndoCallSheet.tsx:70`                                | Yes     |
-| Code panel, other-mode sheet, A7 sheet                                       | A scan                               | Dim (`panel.close`); A7: Cancel (`sheet.unpair.cancel`), dim               | `components/CodePanel.tsx:280`                                   | Yes     |
-| Not-open sheet                                                               | A Match Day scan                     | Close (`panel.close`), dim hides                                           | `components/CodePanel.tsx:291`                                   | Yes     |
-| Home's Dismiss question                                                      | A card's Dismiss                     | Keep (`home.scoring.confirm.keep`), dim                                    | `components/CodePanel.tsx:292`                                   | Yes     |
-| Checking panel                                                               | A scan                               | None on either platform: it closes by itself                               | `components/CodePanel.tsx:280`                                   | Same    |
+| Code panel, other-mode sheet, A7 sheet                                       | A scan                               | Dim (`panel.close`); A7: Cancel (`sheet.unpair.cancel`), dim               | `components/CodePanel.tsx:284`                                   | Yes     |
+| Coming-soon panel                                                            | A scan or a link                     | Close (`panel.close`), dim                                                 | `components/CodePanel.tsx:295`                                   | Yes     |
+| Not-open sheet                                                               | A Match Day scan                     | Close (`panel.close`), dim hides                                           | `components/CodePanel.tsx:295`                                   | Yes     |
+| Home's Dismiss question                                                      | A card's Dismiss                     | Keep (`home.scoring.confirm.keep`), dim                                    | `components/CodePanel.tsx:296`                                   | Yes     |
+| Checking panel                                                               | A scan                               | None on either platform: it closes by itself                               | `components/CodePanel.tsx:284`                                   | Same    |
 | App Settings                                                                 | Home's gear                          | Header back (`stream.home`)                                                | `screens/AppSettingsScreen.tsx:50`                               | Yes     |
 | Language list, licences list                                                 | Their rows                           | The same row again                                                         | `components/LanguageRow.tsx:41`, `components/LicencesRow.tsx:22` | Yes     |
 

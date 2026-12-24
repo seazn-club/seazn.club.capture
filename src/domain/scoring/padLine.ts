@@ -5,8 +5,12 @@
  * back from `en.json`).
  */
 
-/** Why a tap was not taken: not at this point of the match, a score no game in progress has, nothing of the scorer's to undo. */
-export type PadRefusal = 'notNow' | 'invalidScore' | 'invalidSetScore' | 'nothingToUndo';
+/**
+ * Why a tap was not taken: not at this point of the match, a score no game in progress has, nothing of the scorer's to
+ * undo, a score that moved under the finger holding a result.
+ */
+export type PadRefusal =
+  'notNow' | 'invalidScore' | 'invalidSetScore' | 'nothingToUndo' | 'scoreChanged';
 
 /** What a tap came to on the phone, at once: taken into the queue, or refused with a reason. */
 export type PadOutcome =
@@ -26,6 +30,8 @@ export type PadLineKey =
   | 'scoring.refusal.nothingToUndo'
   | 'scoring.refusal.notCounted'
   | 'scoring.refusal.playersChanged'
+  | 'scoring.refusal.needsWinner'
+  | 'scoring.generic.refusal.scoreChanged'
   | 'scoring.refusal.notSaved'
   | 'scoring.refusal.savePending'
   | 'scoring.refusal.choiceNotSaved'
@@ -44,6 +50,7 @@ export const REFUSAL_WORDS: Readonly<Record<PadRefusal, PadLineKey>> = {
   invalidScore: 'scoring.refusal.invalidScore',
   invalidSetScore: 'scoring.tennis.refusal.invalidScore',
   nothingToUndo: 'scoring.refusal.nothingToUndo',
+  scoreChanged: 'scoring.generic.refusal.scoreChanged',
 };
 
 export const refusalLine = (key: PadLineKey): PadLineWords => ({ kind: 'refusal', key });

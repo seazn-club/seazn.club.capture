@@ -57,9 +57,16 @@ function effectsOf(effects: readonly SyncEffect[]): {
   return { effects: out, said: saidOf(dropped) };
 }
 
-/** What the line says of the taps a step refused, by their words: the players moved, or the match did. None, nothing. */
+/** The web's word for a level result in a stage that must have a winner (409): the phone cannot know the stage (ruling 330). */
+const LEVEL_IN_BRACKET = 'LEVEL_RESULT_IN_BRACKET';
+
+/**
+ * What the line says of the taps a step refused, by their words: the players moved, the match needs a winner, or the
+ * match moved on. None, nothing.
+ */
 function saidOf(dropped: ReadonlyMap<string, number>): PadLineKey | null {
   if (dropped.has(PLAYERS_CHANGED)) return 'scoring.refusal.playersChanged';
+  if (dropped.has(LEVEL_IN_BRACKET)) return 'scoring.refusal.needsWinner';
   return dropped.size > 0 ? 'scoring.refusal.notCounted' : null;
 }
 

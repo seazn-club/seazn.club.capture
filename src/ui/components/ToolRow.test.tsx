@@ -1,4 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react';
+import { View } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HOLD_MS } from '@/hooks/useHold';
 import { pressIn, pressOut } from '../../../test/press';
@@ -7,6 +8,7 @@ import en from '@/i18n/en.json';
 import type { MessageKey } from '@/i18n/messages';
 import { ToolRow } from '@/ui/components/ToolRow';
 import { colour, layout } from '@/ui/theme/tokens';
+import { declaredStyle } from '../../../test/declaredStyle';
 import { linesAllowed } from '../../../test/linesAllowed';
 import { edgeOf } from '../../../test/pressState';
 import { renderWithPorts } from '../../../test/renderWithPorts';
@@ -210,5 +212,75 @@ describe('ToolRow with a held tool', () => {
     renderWithPorts(<ToolRow tools={[period]} onTool={onTool} />);
     act(() => fireEvent.click(screen.getByRole('button', { name: en['scoring.football.end.HT'] })));
     expect(onTool).toHaveBeenCalledExactlyOnceWith('period');
+  });
+});
+
+// S2-10 plan P7: one line under the row, for a held tool that must say how, or why it is off. Any real key's words do.
+describe('ToolRow with a note', () => {
+  const NOTE = en['scoring.sheet.cancel'];
+  const LABEL = en['scoring.football.end.HT'];
+  const plain: PadTool<MessageKey> = {
+    id: 'end',
+    label: { key: 'scoring.football.end.HT' },
+    detail: null,
+    kind: 'standard',
+    enabled: true,
+  };
+  const held: PadTool<MessageKey> = { ...plain, note: { key: 'scoring.sheet.cancel' } };
+  const row = (...tools: PadTool<MessageKey>[]) => (
+    <ToolRow tools={tools} onTool={vi.fn()} holdTool="end" />
+  );
+  const names = () =>
+    screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'));
+
+  it('draws the words on one line of fixed height under the row', () => {
+    renderWithPorts(row(held, setScore));
+    const note = screen.getByTestId('tool-note');
+    expect(note.textContent).toBe(NOTE);
+    expect(linesAllowed(note)).toBe(1);
+    expect(declaredStyle(note, 'height')).toBe('16px');
+    expect(note.previousElementSibling).toBe(screen.getByTestId('tool-row'));
+    expect(declaredStyle(note.parentElement!, 'gap')).toBe('4px');
+    // The tool's name carries it; the line itself is not read again.
+    expect(note.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('draws the first one found, whichever tool has it', () => {
+    renderWithPorts(
+      row(setScore, held, { ...setScore, id: 'other', note: { key: 'scoring.football.end.HT' } }),
+    );
+    expect(screen.getAllByTestId('tool-note').map((note) => note.textContent)).toEqual([NOTE]);
+  });
+
+  it('a held tool says its note only while it is off', () => {
+    const view = renderWithPorts(row(held));
+    expect(names()).toEqual([`Hold for ${LABEL}`]);
+    view.rerender(row({ ...held, enabled: false }));
+    expect(names()).toEqual([`Hold for ${LABEL}, ${NOTE}`]);
+    expect(screen.getByTestId('tool-note').textContent).toBe(NOTE);
+  });
+
+  // The line is hidden from a screen reader, so a tapped tool's name has to carry its note as well.
+  it('a tapped tool says its note only while it is off, after its side', () => {
+    const tapped = { ...held, id: 'tap', detail: 'L. Chen' };
+    const view = renderWithPorts(row(tapped));
+    expect(names()).toEqual([`${LABEL}, L. Chen`]);
+    view.rerender(row({ ...tapped, enabled: false }));
+    expect(names()).toEqual([`${LABEL}, L. Chen, ${NOTE}`]);
+  });
+
+  it('a held tool with no note is named as before, on and off', () => {
+    const view = renderWithPorts(row(plain));
+    expect(names()).toEqual([`Hold for ${LABEL}`]);
+    view.rerender(row({ ...plain, enabled: false }));
+    expect(names()).toEqual([`Hold for ${LABEL}`]);
+  });
+
+  it('with no note the row is the root, as it was', () => {
+    renderWithPorts(<View testID="around">{row(plain, setScore)}</View>);
+    const around = screen.getByTestId('around');
+    expect(around.children).toHaveLength(1);
+    expect(around.firstElementChild).toBe(screen.getByTestId('tool-row'));
+    expect(screen.queryByTestId('tool-note')).toBeNull();
   });
 });

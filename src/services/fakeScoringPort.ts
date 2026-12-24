@@ -1,6 +1,7 @@
 import {
   foldMatchWithStoppage,
   outcomeOf,
+  type MatchOutcome,
   type EventEnvelope,
   type FoldableModule,
   type LineupPair,
@@ -9,6 +10,7 @@ import { boardgame } from '@seazn/engine/sports/boardgame';
 import { carrom } from '@seazn/engine/sports/carrom';
 import { cricket } from '@seazn/engine/sports/cricket';
 import { football } from '@seazn/engine/sports/football';
+import { generic } from '@seazn/engine/sports/generic';
 import { badminton, tabletennis, volleyball } from '@seazn/engine/sports/setbased';
 import { tennis } from '@seazn/engine/sports/tennis';
 import { badmintonCfg, refusalOf } from '@/domain/scoring/badmintonEngine';
@@ -17,6 +19,7 @@ import { carromRefusalOf, type CarromEngineMatch } from '@/domain/scoring/carrom
 import { chessCfg, chessRefusalOf } from '@/domain/scoring/chessEngine';
 import { cricketRefusalOf, type CricketEngineMatch } from '@/domain/scoring/cricketEngine';
 import { footballRefusalOf, type FootballEngineMatch } from '@/domain/scoring/footballEngine';
+import { genericRefusalOf, type GenericEngineMatch } from '@/domain/scoring/genericEngine';
 import { HOCKEY } from '@/domain/scoring/hockeyFacts';
 import { ICE_HOCKEY } from '@/domain/scoring/iceHockeyFacts';
 import type { PadSide } from '@/domain/scoring/padView';
@@ -51,16 +54,17 @@ import type { ScoringPort } from '@/services/scoringPort';
  * the web answers them for one match, folded with the REAL engine, so a tap the engine refuses is refused here with
  * the engine's own word. The match is badminton unless the seed names another sport (`FakeMatchSeed.sport`; table tennis's
  * seeds are `fakeTableTennisPad`'s, chess's `fakeChessPad`'s, cricket's `fakeCricketPad`'s, football's `fakeFootballPad`'s, field hockey's
- * `fakeHockeyPad`'s, ice hockey's `fakeIceHockeyPad`'s, carrom's `fakeCarromPad`'s). It judges an append as the web does, with the engine and nothing
+ * `fakeHockeyPad`'s, ice hockey's `fakeIceHockeyPad`'s, carrom's `fakeCarromPad`'s, generic's `fakeGenericPad`'s). It judges an append as the web does, with the engine and nothing
  * else: never the phone's own checks (`legalQueued`), or it would refuse what staging accepts. It keeps the server's order of questions (design §6.3, §7.3): the network, the
  * link, the fixture, a replayed key (answered from the ledger, even after the seq or the epoch has moved), the engine
- * epoch (the key is not consumed), the rules version (before the seq), the seq, and last the engine's fold.
+ * epoch (the key is not consumed), the rules version (before the seq), the seq, the engine's fold, and last the bracket's
+ * rule on what that fold leaves (`bracket`).
  *
  * Not copied from the web: its undo target rules (`UNDO_*`), which the pad's own Undo never offends (design §6.2).
  */
 export type FakeSeedEvent = { readonly type: string; readonly payload: unknown };
 
-/** The sports the fake can serve: the set-based ones the phone scores, chess (the engine's `boardgame`), cricket, football, the two hockeys, volleyball, tennis and carrom. */
+/** The sports the fake can serve: the set-based ones the phone scores, chess (the engine's `boardgame`), cricket, football, the two hockeys, volleyball, tennis, carrom and generic. */
 export type FakeSportKey =
   | 'badminton'
   | 'tabletennis'
@@ -71,7 +75,8 @@ export type FakeSportKey =
   | 'icehockey'
   | 'volleyball'
   | 'tennis'
-  | 'carrom';
+  | 'carrom'
+  | 'generic';
 
 /** What the fake hands a sport's judge: the match's id, its config as the sport's schema read it and its two lineups. */
 type FakeEngineMatch = {
@@ -94,7 +99,7 @@ type FakeSport = {
   lineupsOf(sides: FakeMatchSeed['sides']): LineupPair;
 };
 
-/** Every row starting: the lineups of the set-based sports, of chess and of carrom (`lineupOf`). */
+/** Every row starting: the lineups of the set-based sports, of chess, of carrom and of generic (`lineupOf`). */
 const startingLineups = (sides: FakeMatchSeed['sides']): LineupPair => ({
   home: lineupOf(sides.home),
   away: lineupOf(sides.away),
@@ -154,6 +159,13 @@ const SPORTS: Readonly<Record<FakeSportKey, FakeSport>> = {
     // A seed's config is the fake's own: one the schema refuses is a bad seed, and throws.
     cfg: (raw) => carrom.configSchema.parse(raw),
     refusalOf: (match: CarromEngineMatch, events) => carromRefusalOf(match, events),
+    lineupsOf: startingLineups,
+  },
+  generic: {
+    module: generic,
+    // A seed's config is the fake's own: one the schema refuses is a bad seed, and throws.
+    cfg: (raw) => generic.configSchema.parse(raw),
+    refusalOf: (match: GenericEngineMatch, events) => genericRefusalOf(match, events),
     lineupsOf: startingLineups,
   },
   cricket: {
@@ -239,6 +251,14 @@ export type FakeServerControls = {
    */
   carryForward(on: boolean): void;
   /**
+   * The match is in a knockout stage; false puts it back. While on, an event that leaves a generic match drawn is refused
+   * 409 `LEVEL_RESULT_IN_BRACKET` (web append-event.ts), and nothing is written. A void is taken whatever it uncovers, or a
+   * wrong point under a stored result could never be removed. Generic's alone here: another sport's level result is taken and
+   * held for the organiser, whose status word (`needs_decision`) is not modelled. The web also refuses a `core.finalize`
+   * with this code, for any sport whose level match still needs a decision; the fake refuses generic's only.
+   */
+  bracket(on: boolean): void;
+  /**
    * The organiser saved a side's team sheet on the web after the pad opened: the next bootstrap answers `side`, and the
    * engine judges later taps with its lineup. The ledger is not touched, so an event naming a person the new side
    * dropped is still judged.
@@ -295,6 +315,7 @@ type Server = {
   decidedStatus: boolean;
   forbidden: string | null;
   carried: boolean;
+  bracket: boolean;
   limitMs: number | null;
   /** The match the link was moved to (`moveLink`), else null. */
   movedTo: string | null;
@@ -337,6 +358,7 @@ export function createFakeScoringPort(
     decidedStatus: false,
     forbidden: null,
     carried: false,
+    bracket: false,
     limitMs: null,
     movedTo: null,
     stamp: options.stamp ?? null,
@@ -406,6 +428,9 @@ function controls(server: Server): FakeServerControls {
     carryForward: (on) => {
       server.carried = on;
     },
+    bracket: (on) => {
+      server.bracket = on;
+    },
     setSide: (which, side) => {
       server.sides = { ...server.sides, [which]: side };
       server.lineups = server.sport.lineupsOf(server.sides);
@@ -448,9 +473,18 @@ function judged(server: Server, fixtureId: string, body: AppendBody): AppendAnsw
   const refusal = locked(server) ?? preflight(server, body);
   if (refusal !== null) return refusal;
   const written = write(server, body.type, body.payload, server.seed.linkId, body.idempotency_key);
-  if ('refused' in written) return { kind: 'refused', status: 422, code: written.refused };
+  if ('refused' in written) return refusedWrite(written.refused);
   return accepted(server, written.seq, written.id);
 }
+
+/** The one word a write is refused with that is a conflict on the web (`http.ts`); the engine's own are all 422. */
+const LEVEL_IN_BRACKET = 'LEVEL_RESULT_IN_BRACKET';
+
+const refusedWrite = (code: string): Failure => ({
+  kind: 'refused',
+  status: code === LEVEL_IN_BRACKET ? 409 : 422,
+  code,
+});
 
 /**
  * What the web refuses before the epoch, the rules and the seq: a forbidden writer (403), a locked fixture (422
@@ -493,7 +527,7 @@ const accepted = (server: Server, seq: number, eventId: string): AppendAnswer =>
   rulesVersion: server.rulesVersion,
 });
 
-/** Writes an event at the tip if the engine takes it: the event, or the engine's code. */
+/** Writes an event at the tip if the engine takes it, and then the bracket: the event, or the code that refused it. */
 function write(
   server: Server,
   type: string,
@@ -512,13 +546,23 @@ function write(
     voids,
     deviceLinkId,
   };
-  const code = engineRefusal(server, [...server.ledger, event]);
+  const ledger = [...server.ledger, event];
+  const code = engineRefusal(server, ledger);
   if (code !== null) return { refused: code };
+  const outcome = foldOutcome(server, ledger);
+  if (levelInBracket(server, type, outcome)) return { refused: LEVEL_IN_BRACKET };
   server.ledger.push(event);
-  server.decidedStatus = foldDecided(server);
+  server.decidedStatus = outcome !== null;
   if (key !== undefined) server.keys.set(key, { seq, eventId: event.id });
   return event;
 }
+
+/** The web's bracket rule, asked of the outcome the event leaves, after the engine has taken it (`bracket`). */
+const levelInBracket = (server: Server, type: string, outcome: MatchOutcome | null): boolean =>
+  server.bracket &&
+  server.sportKey === 'generic' &&
+  type !== 'core.void' &&
+  outcome?.kind === 'draw';
 
 /** An event from another scorer, which the engine must take: a refusal is the test's or the seed's mistake. */
 function writeOther(
@@ -584,19 +628,20 @@ function statusOf(server: Server): string {
 }
 
 /**
- * The match is decided: the engine's effective outcome (`outcomeOf`, the one reader of a fold's outcome) is not null, so an
- * organiser's settle over a level game, which the module's own state never sees, counts as the web counts it.
+ * How a ledger leaves the match, null while nothing decides it: the engine's effective outcome (`outcomeOf`, the one reader
+ * of a fold's outcome), so an organiser's settle over a level game, which the module's own state never sees, counts as the
+ * web counts it.
  */
-const foldDecided = (server: Server): boolean => {
+function foldOutcome(server: Server, ledger: readonly LedgerEvent[]): MatchOutcome | null {
   const { module } = server.sport;
   const folded = foldMatchWithStoppage(
     module,
     server.cfg,
     server.lineups,
-    server.ledger.map((event) => envelopeOf(server.seed.fixtureId, event)),
+    ledger.map((event) => envelopeOf(server.seed.fixtureId, event)),
   );
-  return outcomeOf(module, folded) !== null;
-};
+  return outcomeOf(module, folded);
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // The preview's two matches, as seeds

@@ -351,6 +351,12 @@ describe('every path the navigation moves to has its route file, and each Settin
       // Carrom (plan S2-9 Task 9): its route row and its pad.
       'src/ui/screens/CarromMatchScreen.tsx',
       'src/ui/screens/CarromPadScreen.tsx',
+      // Generic (plan S2-10 Task 9): its route row, which picks by how the match is recorded, its score pad, the sheets both
+      // pads draw, and its win/loss pad.
+      'src/ui/screens/GenericMatchScreen.tsx',
+      'src/ui/screens/GenericPadScreen.tsx',
+      'src/ui/screens/GenericSheets.tsx',
+      'src/ui/screens/GenericResultScreen.tsx',
     ]);
   });
 

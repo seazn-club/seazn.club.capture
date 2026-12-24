@@ -9,6 +9,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import type { PadBar } from '@/domain/scoring/padView';
+import { ColumnKeys } from '@/ui/components/ColumnKeys';
 import { ColumnSquare, nameOf, type ColumnButtonProps } from '@/ui/components/ColumnSquare';
 import { NameText } from '@/ui/components/NameText';
 import { Text } from '@/ui/components/Text';
@@ -41,6 +42,14 @@ export type TeamAction = {
   readonly mark: 'caution' | 'dismissal' | 'sub' | 'card' | 'corner' | 'word' | null;
 };
 
+/** One key under the square, worth more than the square's one tap: "+3", said as "Add 3, Northgate Raiders, 24". */
+export type TeamKey = {
+  readonly id: string;
+  readonly label: string;
+  readonly said: string;
+  readonly enabled: boolean;
+};
+
 /** What a team's column draws: nothing here is decided, only drawn (S2-5 design §6.2). */
 export type TeamColumnView = {
   /** The team's name as typed. */
@@ -65,6 +74,8 @@ export type TeamColumnView = {
    * say themselves to a screen reader, since the head is heard as one and would be read again at every tick.
    */
   readonly rows?: ReactNode;
+  /** One row of keys under the primary button; an id goes back as an action's does. None, or no keys, draws no row. */
+  readonly keys?: readonly TeamKey[];
   readonly actions: readonly TeamAction[];
 };
 
@@ -83,9 +94,10 @@ type TeamColumnProps = {
 /**
  * A team's column on a pad whose score is not a tap (S2-5 design §6.2, rulings 105, 132 and 144): the name as typed heads it
  * (two lines, then an ellipsis, a fixed height so two columns line up), then one line of marks (a card icon per colour
- * with its count, then the sport's tags), then the buttons, every one a square: the lime Goal square as wide as the column
+ * with its count, then the sport's tags), then the buttons: the lime Goal square as wide as the column
  * (its height permitting, else the square shrinks to the height and is centred) with the score as its numeral and its word
- * under it, a row of three small squares (Yellow, Red and Sub, each a mark over its word) and the note line a disabled
+ * under it, a row of keys worth more than its one tap where the sport has them (`keys`, S2-10 ruling 339), a row of three
+ * small squares where it has those (Yellow, Red and Sub, each a mark over its word) and the note line a disabled
  * one may use. A column too narrow for three touch targets (under about 160 dp) keeps the squares' 48 dp height, so they
  * are near-square (ruling 145). Any other button (Missed) is a full-width row. A kit part with no sport named (the
  * controller's ruling 5). A screen reader hears the name and the marks as one, then each button; the square says its score.
@@ -119,6 +131,9 @@ export const TeamColumn = memo(function TeamColumn({
             onAction={onAction}
           />
         ) : null,
+      )}
+      {view.keys === undefined || view.keys.length === 0 ? null : (
+        <ColumnKeys keys={view.keys} onAction={onAction} />
       )}
       {squares.length === 0 ? null : (
         <>

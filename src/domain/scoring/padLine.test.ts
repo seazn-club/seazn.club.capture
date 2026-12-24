@@ -24,6 +24,8 @@ const KEYS: readonly PadLineKey[] = [
   'scoring.refusal.savePending',
   'scoring.pad.countedOnce',
   'scoring.pad.otherScorerSince',
+  'scoring.refusal.needsWinner',
+  'scoring.generic.refusal.scoreChanged',
 ];
 
 describe('the last-tap line’s words', () => {
@@ -43,7 +45,20 @@ describe('the last-tap line’s words', () => {
       invalidScore: 'scoring.refusal.invalidScore',
       invalidSetScore: 'scoring.tennis.refusal.invalidScore',
       nothingToUndo: 'scoring.refusal.nothingToUndo',
+      scoreChanged: 'scoring.generic.refusal.scoreChanged',
     });
+  });
+
+  // S2-10 plan Task 1, as pre-flight ruling PF3 words it (three lines beside Undo at 320 dp): a level result a bracket refused, and a result held at a score that has since moved.
+  it.each([
+    [en, 'This match needs a winner', 'Score changed · hold again'],
+    [es, 'Este partido necesita un ganador', 'Marcador cambiado · mantén otra vez'],
+    [fr, 'Ce match doit avoir un vainqueur', 'Score changé · maintenez encore'],
+    [nl, 'Er moet een winnaar zijn', 'Nieuwe stand · houd opnieuw'],
+  ])('says why a result did not count, in each language', (dictionary, winner, changed) => {
+    const words = dictionary as Record<string, string>;
+    expect(words['scoring.refusal.needsWinner']).toBe(winner);
+    expect(words['scoring.generic.refusal.scoreChanged']).toBe(changed);
   });
 
   it('builds a refusal and a note, and a tap’s outcome', () => {

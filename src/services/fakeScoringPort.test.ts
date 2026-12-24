@@ -2,6 +2,8 @@ import { foldMatch, type EventEnvelope } from '@seazn/engine/core';
 import { badminton } from '@seazn/engine/sports/setbased';
 import { describe, expect, it } from 'vitest';
 import type { AppendBody, Bootstrap, BootstrapSide, LedgerEvent } from '@/domain/scoring/wire';
+import { chessSeed } from '@/services/fakeChessPad';
+import { WIN_LOSS_CFG, teamsSeed } from '@/services/fakeGenericPad';
 import {
   DOUBLES_SEED,
   SINGLES_SEED,
@@ -10,6 +12,7 @@ import {
   type FakeMatchSeed,
 } from '@/services/fakeScoringPort';
 import type { ScoringLink } from '@/services/scoringPort';
+import { draw, points, settle, start as started, won } from '../../test/genericLedger';
 import { FAKE_SCORING_SECRET } from '../../test/fakeScoringLinkPort';
 
 const LINK: ScoringLink = { origin: 'https://stg.seaznsports.com', token: FAKE_SCORING_SECRET };
@@ -885,6 +888,87 @@ describe('the seed’s sport (plan S2-2 Task 7): none is badminton, as it was', 
     expect(await createFakeScoringPort(decided()).bootstrap(LINK)).toMatchObject({
       bootstrap: { sportKey: 'badminton', status: 'decided' },
     });
+  });
+});
+
+describe('generic’s seed (plan S2-10 Task 3)', () => {
+  it('is two teams of several players, each side called by its team’s name', async () => {
+    const answer = await createFakeScoringPort(teamsSeed()).bootstrap(LINK);
+    if (answer.kind !== 'ok') throw new Error(`no bootstrap: ${answer.kind}`);
+    const { sportKey, cfg, sides } = answer.bootstrap;
+    expect([sportKey, cfg]).toEqual(['generic', { resultMode: 'score', allowDraws: true }]);
+    expect([sides.home?.name, sides.home?.members.length]).toEqual(['Northgate Raiders', 3]);
+    expect([sides.away?.name, sides.away?.members.length]).toEqual(['Riverside Bulls', 3]);
+  });
+
+  it('takes a config and an id, and one the engine refuses is a bad seed, and throws', async () => {
+    const seed = teamsSeed({ cfg: WIN_LOSS_CFG, fixtureId: 'fx-wl', events: [started()] });
+    expect(await createFakeScoringPort(seed).bootstrap(LINK)).toMatchObject({
+      bootstrap: { cfg: WIN_LOSS_CFG, fixtureId: 'fx-wl', lastSeq: 1, status: 'in_play' },
+    });
+    expect(() => createFakeScoringPort(teamsSeed({ cfg: {} }))).toThrow(/resultMode/);
+  });
+});
+
+describe('bracket: a knockout takes no level result (409 LEVEL_RESULT_IN_BRACKET, plan S2-10 Task 3)', () => {
+  const LEVEL = { kind: 'refused', status: 409, code: 'LEVEL_RESULT_IN_BRACKET' };
+  const TIED = [started(), points('H', 30), points('A', 30)];
+  const sending = (port: ReturnType<typeof createFakeScoringPort>, seed: FakeMatchSeed) => {
+    return (expected_seq: number, { type, payload }: { type: string; payload: unknown }) =>
+      port.append(LINK, seed.fixtureId, {
+        ...tap({ expected_seq, type, payload }),
+        engine_epoch: seed.epochRequired,
+        rules_version: seed.rulesVersion,
+      });
+  };
+  const bracketOf = (seed: FakeMatchSeed) => {
+    const port = createFakeScoringPort(seed);
+    port.bracket(true);
+    return { port, send: sending(port, seed) };
+  };
+
+  it('refuses End match at 30–30 and writes nothing; one point later it is taken', async () => {
+    const { send } = bracketOf(teamsSeed({ events: TIED }));
+    expect(await send(3, settle())).toEqual(LEVEL);
+    expect(await send(3, points('H', 1))).toMatchObject({ kind: 'accepted', seq: 4 });
+    expect(await send(4, settle())).toMatchObject({ kind: 'accepted', seq: 5 });
+  });
+
+  it('refuses a draw in a win/loss match, and takes a winner', async () => {
+    const { send } = bracketOf(teamsSeed({ cfg: WIN_LOSS_CFG, events: [started()] }));
+    expect(await send(1, draw())).toEqual(LEVEL);
+    expect(await send(1, won('A'))).toMatchObject({ kind: 'accepted', seq: 2 });
+  });
+
+  it('takes a void that uncovers a level result: a wrong point must stay removable', async () => {
+    const { port, send } = bracketOf(teamsSeed({ events: TIED }));
+    const point = await send(3, points('H', 1));
+    if (point.kind !== 'accepted') throw new Error('the point was not taken');
+    await send(4, settle());
+    const undo = { type: 'core.void', payload: { event_id: point.eventId } };
+    expect(await send(5, undo)).toMatchObject({ kind: 'accepted', seq: 6 });
+    expect(await port.bootstrap(LINK)).toMatchObject({ bootstrap: { lastSeq: 6 } });
+  });
+
+  it('holds another scorer to it too: a level result of theirs is the test’s mistake, thrown', () => {
+    const { port } = bracketOf(teamsSeed({ events: TIED }));
+    expect(() => port.addOtherScorerEvent('generic.result', {})).toThrow(/LEVEL_RESULT_IN_BRACKET/);
+  });
+
+  it('takes the draw when it is off, never set or put back', async () => {
+    const seed = teamsSeed({ events: TIED });
+    expect(await sending(createFakeScoringPort(seed), seed)(3, settle())).toMatchObject({
+      kind: 'accepted',
+    });
+    const { port, send } = bracketOf(seed);
+    port.bracket(false);
+    expect(await send(3, settle())).toMatchObject({ kind: 'accepted', seq: 4 });
+  });
+
+  it('is generic’s alone: the web holds another sport’s level result for the organiser', async () => {
+    const { send } = bracketOf(chessSeed({ events: [started()] }));
+    const drawn = { type: 'boardgame.result', payload: { winner: null, method: 'agreement' } };
+    expect(await send(1, drawn)).toMatchObject({ kind: 'accepted' });
   });
 });
 

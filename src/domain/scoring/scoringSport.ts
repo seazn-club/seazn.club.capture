@@ -1,4 +1,4 @@
-import type { PadRefusal } from '@/domain/scoring/padLine';
+import type { PadLineKey, PadRefusal } from '@/domain/scoring/padLine';
 import type { PendingPicks } from '@/domain/scoring/pendingPicks';
 import type { PadHistoryGroup, PadSide, PadSync, PadView } from '@/domain/scoring/padView';
 import type { QueuedEvent, TapReading } from '@/domain/scoring/queue';
@@ -123,6 +123,12 @@ export interface ScoringSport<S extends SportTypes> {
   // A tap.
   /** The side a tap picks to serve first (the Start tap's), which the match keeps; null for every other tap. */
   tossOf(tap: S['tap']): PadSide | null;
+  /**
+   * Why a tap is stale on the display it lands on, asked before `eventFor`, or null when it is not: generic's End match
+   * held at a score that moved under the finger (S2-10 plan ruling P4), which is worth more words than `notNow`. A sport
+   * whose taps carry nothing that can go stale has no `staleTap`.
+   */
+  staleTap?(tap: S['tap'], display: S['display']): PadRefusal | null;
   /** What a tap the fold does not take is refused with. */
   refusalFor(tap: S['tap']): PadRefusal;
 
@@ -169,10 +175,19 @@ const WITHDRAWN: unique symbol = Symbol('withdrawn');
  * What `payloadForSend` answers for a queued tap the sport takes back at its send: it is never sent, it leaves the
  * queue (an Undo that waits on it goes with it), and the record says `line`. Football's clock tap another screen
  * overtook is one (the controller's ruling, final review, 2026-11-08). No payload is a symbol, so none is mistaken for it.
+ * `said` is what the pad's last-tap line says of it, for a tap the scorer must make again; null says nothing.
  */
-export type SendWithdrawal = { readonly withdrawn: typeof WITHDRAWN; readonly line: SportLine };
+export type SendWithdrawal = {
+  readonly withdrawn: typeof WITHDRAWN;
+  readonly line: SportLine;
+  readonly said: PadLineKey | null;
+};
 
-export const withdrawal = (line: SportLine): SendWithdrawal => ({ withdrawn: WITHDRAWN, line });
+export const withdrawal = (line: SportLine, said: PadLineKey | null = null): SendWithdrawal => ({
+  withdrawn: WITHDRAWN,
+  line,
+  said,
+});
 
 export const isWithdrawal = (answer: unknown): answer is SendWithdrawal =>
   typeof answer === 'object' &&

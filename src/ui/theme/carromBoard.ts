@@ -1,4 +1,10 @@
-import { type BoardTier, goalHeight, TAG_HEIGHT, TIER_FACES } from '@/ui/theme/columnBoard';
+import {
+  BOARD_BAR_HEIGHT,
+  type BoardTier,
+  goalHeight,
+  TAG_HEIGHT,
+  TIER_FACES,
+} from '@/ui/theme/columnBoard';
 import { layout, space } from '@/ui/theme/tokens';
 import { typeScale } from '@/ui/theme/type';
 
@@ -8,12 +14,8 @@ import { typeScale } from '@/ui/theme/type';
  * carromFit.test.ts writes them out.
  */
 
-/** The bar: the place over the format, its padding, and the lime hairline under it. */
-export const CARROM_BAR_HEIGHT =
-  2 * space.sm +
-  typeScale.panelTitle.lineHeight +
-  typeScale.diagSection.lineHeight +
-  layout.clockHairline;
+/** The bar: the kit's (`BoardBar`), with the place over the format. */
+export const CARROM_BAR_HEIGHT = BOARD_BAR_HEIGHT;
 
 /** The square's least: the shared tier's, and the line the games won take in it. */
 const squareHeight = (tier: BoardTier): number =>

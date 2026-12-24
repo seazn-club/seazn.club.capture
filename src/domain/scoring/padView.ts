@@ -278,6 +278,12 @@ export type PadTool<K extends string> = {
   readonly detail: string | null;
   readonly kind: PadToolKind;
   readonly enabled: boolean;
+  /**
+   * A line under the row about this tool (S2-10 plan P7): how a held one is used, or why it is off. A screen
+   * reader hears it after the tool's name, only while the tool is off. The row draws the first one it finds, so a sport
+   * gives one tool a note, and gives it always: one that comes or goes moves the board and drops a hold in progress.
+   */
+  readonly note?: PadText<K>;
 };
 
 /**

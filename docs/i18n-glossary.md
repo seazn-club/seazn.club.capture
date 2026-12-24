@@ -914,6 +914,35 @@ web's own carrom pad (`pad.carrom.*`, ruling 308). A deduction is written with t
 | House rule                          | Regla de la casa                        | Règle maison                                 | Huisregel                             | `rules.house`                                                                                                  |
 | Level game / Drawn                  | Partida igualada / Empate               | Manche à égalité / Nulle                     | Gelijke partij / Gelijkspel           | `rules.level`, `rules.levelDrawn`                                                                              |
 
+### Generic pad words (S2-10)
+
+The words for the pad of a sport with no pad of its own (`scoring.generic.*`; Task 4, 2026-12-24). They follow the web's own
+generic pad (`pad.generic.*`, ruling 342). A point taken off is written with the minus sign U+2212, "−1", never a hyphen.
+
+Shortened to fit at 320 dp (Task 9, `genericFit.test.ts`): `final.level` is one line over Save at its own size, so es says _hace
+falta un ganador_, fr _il faut un vainqueur_ and nl _er moet een winnaar zijn_, not "this match needs"; and nl's
+`refusal.scoreChanged` says _Nieuwe stand_, since _Stand veranderd_ took a fourth line beside the Dutch Undo.
+
+nl's `ending.disqualified` and `ending.withdrew` differ from the other sports' _Gediskwalificeerd_ and _Teruggetrokken_ on
+purpose: beside the Dutch Undo the last-tap line has 101 dp at 320, and either word breaks in it.
+
+| English                                  | Español                                      | Français                                 | Nederlands                                    | Notes                                                                                                                               |
+| ---------------------------------------- | -------------------------------------------- | ---------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| In play / Who won?                       | En juego / ¿Quién ganó?                      | En cours / Qui a gagné ?                 | Bezig / Wie won?                              | `bar.inPlay`, `bar.whoWon`: the bar's large line.                                                                                   |
+| Running score / Result only              | Puntuación acumulada / Solo resultado        | Score cumulé / Résultat seulement        | Lopende stand / Alleen uitslag                | `mode.*`: the web pad's words.                                                                                                      |
+| Draws allowed / No draws                 | Con empates / Sin empates                    | Nuls autorisés / Pas de match nul        | Gelijkspel toegestaan / Geen gelijkspel       | `draws.*`. The bar's rules line has 272 dp at 320: the web's es _Se permiten empates_ makes it 297, fr _Matchs nuls autorisés_ 296. |
+| End match                                | Fin de partido                               | Terminer                                 | Einde wedstrijd                               | `tool.end`, held 3 s.                                                                                                               |
+| Take a point off / No points to take off | Restar un punto / No hay puntos que restar   | Retirer un point / Aucun point à retirer | Punt aftrekken / Geen punten om af te trekken | `sheet.takeOff`, `sheet.nothingOff`. es _restar_, as the web's _Puntos a restar_; carrom's _quitar_ is its own pad's.               |
+| Enter final score / Final score          | Introducir resultado final / Resultado final | Saisir le score final / Score final      | Eindstand invoeren / Eindstand                | `sheet.final`, `final.title`: the web pad's words.                                                                                  |
+| Level                                    | Empatados                                    | À égalité                                | Gelijk                                        | `end.level`, `final.level`: the web's strip word, before what to do about it.                                                       |
+| Record / Save result                     | Registrar / Guardar resultado                | Enregistrer / Enregistrer le résultat    | Vastleggen / Uitslag opslaan                  | `confirm.record`, `final.save`.                                                                                                     |
+| Match ended / Result undone              | Partido terminado / Resultado deshecho       | Match terminé / Résultat annulé          | Wedstrijd beëindigd / Uitslag ongedaan        | `last.ended`, `last.undone.result`. nl drops _gemaakt_, as carrom's.                                                                |
+| No result yet                            | Sin resultado aún                            | Pas encore de résultat                   | Nog geen uitslag                              | `tallyNone`: said of the header in a match only won or lost, until it has a result.                                                 |
+| By score / Result only                   | Por puntuación / Solo resultado              | Au score / Résultat seulement            | Op score / Alleen uitslag                     | `rules.byScore`, `rules.winLoss`: the bar's words (`mode.winLoss`).                                                                 |
+| Allowed / Not allowed                    | Permitido / No permitido                     | Autorisé / Non autorisé                  | Toegestaan / Niet toegestaan                  | `rules.allowed`, `rules.notAllowed`: of a draw.                                                                                     |
+| Score changed · hold again               | Marcador cambiado · mantén otra vez          | Score changé · maintenez encore          | Nieuwe stand · houd opnieuw                   | `refusal.scoreChanged`: the score moved while End match was held or waiting to be sent.                                             |
+| Disqualified / Withdrew                  | Descalificación / Baja                       | Disqualification / Retrait               | Uitgesloten / Afgemeld                        | `ending.*`: nl's own words, to fit; the rest are carrom's.                                                                          |
+
 ## App settings (2026-11-02)
 
 The app's own Settings, from the gear in Home's top-right corner (owner, 2026-11-02: "we should have common setting in a top

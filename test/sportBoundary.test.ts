@@ -501,7 +501,7 @@ describe('a generic scoring file names no tennis module either', { timeout: 180_
 
 /**
  * Carrom is held the same way (S2-9 plan Task 3): its modules are `carrom*` (domain, services) and `*Carrom*` (hooks,
- * screens, its bar), both case spellings since the globs are case sensitive. The later tasks' files are held already.
+ * screens), both case spellings since the globs are case sensitive. The later tasks' files are held already.
  */
 const CARROM_VALUE =
   "import { foldCarrom } from '@/domain/scoring/carromFold';\nexport const f = foldCarrom;\n";
@@ -517,7 +517,6 @@ const CARROM_OWN = [
   'src/hooks/useCarromMatch.ts',
   'src/hooks/useCarromSheets.ts',
   'src/ui/screens/CarromPadScreen.tsx',
-  'src/ui/components/CarromBar.tsx',
   'src/services/fakeCarromPad.ts',
   // held by `usePad*` and exempt only by `*Carrom*`
   'src/hooks/usePadCarromProbe.ts',
@@ -545,6 +544,64 @@ describe('a generic scoring file names no carrom module either', { timeout: 180_
     expect(await refusals(CARROM_VALUE, 'src/domain/scoring/carromFold.test.ts')).toEqual([]);
   });
 });
+
+/**
+ * The sport the engine calls `generic` is held the same way (S2-10 plan Task 3): its modules are `generic*` (domain,
+ * services) and `*Generic*` (hooks, screens), both case spellings since the globs are case sensitive. It is a sport of its
+ * own here, not the shared files, which are `GENERIC` above. The later tasks' files are held already.
+ */
+const GENERIC_SPORT_VALUE =
+  "import { foldGeneric } from '@/domain/scoring/genericFold';\nexport const f = foldGeneric;\n";
+const GENERIC_SPORT_TYPE =
+  "import type { GenericDisplay } from '@/domain/scoring/genericTypes';\nexport type D = GenericDisplay;\n";
+const GENERIC_SPORT_CAPITAL =
+  "import { useGenericMatch } from '@/hooks/useGenericMatch';\nexport const h = useGenericMatch;\n";
+
+const GENERIC_SPORT_OWN = [
+  'src/domain/scoring/genericFold.ts',
+  'src/domain/scoring/genericPad.ts',
+  'src/domain/scoring/genericSport.ts',
+  'src/hooks/useGenericMatch.ts',
+  'src/hooks/useGenericSheets.ts',
+  'src/ui/screens/GenericPadScreen.tsx',
+  'src/ui/screens/GenericResultScreen.tsx',
+  'src/services/fakeGenericPad.ts',
+  // held by `usePad*` and exempt only by `*Generic*`
+  'src/hooks/usePadGenericProbe.ts',
+] as const;
+
+describe(
+  'a shared scoring file names no module of the sport `generic`',
+  { timeout: 180_000 },
+  () => {
+    it.each([
+      ['by value', GENERIC_SPORT_VALUE],
+      ['by type', GENERIC_SPORT_TYPE],
+      ['in the capitalised spelling (a hook or a screen)', GENERIC_SPORT_CAPITAL],
+    ])('refuses a generic import %s, from a path of every glob', async (_name, source) => {
+      const counts = await Promise.all(
+        GENERIC.map(async (file) => (await refusals(source, file)).length),
+      );
+      expect(counts).toEqual(GENERIC.map(() => 1));
+    });
+
+    it('stays silent in generic’s own files, and in a test', async () => {
+      // A path dropped from the list would leave its glob unproved, and this green.
+      expect(GENERIC_SPORT_OWN).toHaveLength(9);
+      const own = await Promise.all(
+        GENERIC_SPORT_OWN.flatMap((file) =>
+          [GENERIC_SPORT_VALUE, GENERIC_SPORT_CAPITAL].map(
+            async (src) => (await refusals(src, file)).length,
+          ),
+        ),
+      );
+      expect(own).toEqual(GENERIC_SPORT_OWN.flatMap(() => [0, 0]));
+      expect(await refusals(GENERIC_SPORT_VALUE, 'src/domain/scoring/genericFold.test.ts')).toEqual(
+        [],
+      );
+    });
+  },
+);
 
 /**
  * The hockeys (S2-8 plan Tasks 8 and 9): what they share is `period*` and names neither, and neither's own files name the

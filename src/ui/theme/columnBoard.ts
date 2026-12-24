@@ -82,6 +82,16 @@ export function goalHeight(tier: BoardTier): number {
  */
 export const NOTE_HEIGHT = typeScale.metricUnit.lineHeight;
 
+/** The row of keys under a column's square (`ColumnKeys`): a touch target tall whatever its width (S2-10 plan P8). */
+export const KEYS_HEIGHT = layout.touch;
+
+/** The bar over a board with no clock (`BoardBar`): its title over its line, its padding, and the lime hairline under it. */
+export const BOARD_BAR_HEIGHT =
+  2 * space.sm +
+  typeScale.panelTitle.lineHeight +
+  typeScale.diagSection.lineHeight +
+  layout.clockHairline;
+
 /**
  * The Goal square's side (ruling 144): the column's whole text width, capped by the height the column leaves it. A
  * square that does not fit the height shrinks to it and is centred.

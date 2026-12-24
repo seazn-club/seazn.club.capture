@@ -1,7 +1,8 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '@/i18n/en.json';
 import { ScoreEntrySheet } from '@/ui/components/ScoreEntrySheet';
+import { declaredStyle } from '../../../test/declaredStyle';
 import { renderWithPorts } from '../../../test/renderWithPorts';
 
 const label = (side: string) => en['scoring.setScore.field'].replace('{side}', side);
@@ -114,5 +115,84 @@ describe('ScoreEntrySheet', () => {
     type('A. Sharma', '999');
     act(() => fireEvent.click(confirm()));
     expect(onSave).toHaveBeenCalledExactlyOnceWith('999', '0');
+  });
+});
+
+// S2-10: a sport may refuse two readable numbers (a level score where the match needs a winner), and say why.
+describe('ScoreEntrySheet with a refusal', () => {
+  const LEVEL = 'Level · this match needs a winner';
+  const refusalOf = vi.fn((first: number, second: number) => (first === second ? LEVEL : null));
+  beforeEach(() => {
+    refusalOf.mockClear();
+  });
+
+  function renderChecked(initial: readonly [number, number] = [0, 1], bound?: number) {
+    const onSave = vi.fn();
+    renderWithPorts(
+      <ScoreEntrySheet
+        title={TITLE}
+        labels={[label('A. Sharma'), label('L. Chen')]}
+        initial={initial}
+        bound={bound}
+        confirmLabel={en['scoring.setScore.confirm']}
+        cancelLabel={en['scoring.sheet.cancel']}
+        onSave={onSave}
+        onCancel={vi.fn()}
+        refusalOf={refusalOf}
+      />,
+    );
+    return onSave;
+  }
+  const line = () => screen.getByTestId('score-refusal');
+
+  it('says why and turns Confirm off at 3 and 3, and neither at 4 and 3', () => {
+    const onSave = renderChecked();
+    type('A. Sharma', '3');
+    type('L. Chen', '3');
+    expect(line().textContent).toBe(LEVEL);
+    expect(confirm().getAttribute('aria-disabled')).toBe('true');
+    act(() => fireEvent.click(confirm()));
+    expect(onSave).not.toHaveBeenCalled();
+    type('A. Sharma', '4');
+    expect(line().textContent).toBe('');
+    expect(confirm().getAttribute('aria-disabled')).not.toBe('true');
+    act(() => fireEvent.click(confirm()));
+    expect(onSave).toHaveBeenCalledExactlyOnceWith('4', '3');
+  });
+
+  it('judges the numbers the sheet opens on, before a key is typed', () => {
+    renderChecked([30, 30]);
+    expect(line().textContent).toBe(LEVEL);
+    expect(confirm().getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it.each([
+    ['A. Sharma', ''],
+    ['L. Chen', ''],
+    ['A. Sharma', '32'],
+    ['L. Chen', '32'],
+  ])('is not asked, and says nothing, while %s’s field reads %j', (side, value) => {
+    renderChecked([3, 3], 31);
+    refusalOf.mockClear();
+    type(side, value);
+    expect(refusalOf).not.toHaveBeenCalled();
+    expect(line().textContent).toBe('');
+    expect(confirm().getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('keeps its line’s height, with words and with none', () => {
+    renderChecked();
+    expect(line().textContent).toBe('');
+    expect(declaredStyle(line(), 'height')).toBe('18px');
+    type('A. Sharma', '1');
+    expect(line().textContent).toBe(LEVEL);
+    expect(declaredStyle(line(), 'height')).toBe('18px');
+  });
+
+  it('without the prop there is no line, and equal numbers save', () => {
+    const { onSave } = renderSheet();
+    expect(screen.queryByTestId('score-refusal')).toBeNull();
+    act(() => fireEvent.click(confirm()));
+    expect(onSave).toHaveBeenCalledExactlyOnceWith('0', '0');
   });
 });

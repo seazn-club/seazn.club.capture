@@ -188,6 +188,52 @@ visible way out, and one is added where it is missing, in the app's own style an
 platforms' code path (it is harmless on Android). Home's code panel and other-mode sheet are in
 the audit too.
 
+### 5.5a The audit
+
+Every surface reachable in Remote Scoring, Match Day, Home and the app's Settings, and its on-screen way out, read from
+the code on 2026-12-24. Live Stream is left out (§5.2). Paths are under `src/ui/`. "Added" marks what had none; all
+three were sheets over the pad's top bar that Android could still leave by Back, to Home.
+
+| Surface                                                                      | Opens from                           | On-screen way out (label key)                                              | file:line                                                        | Had it? |
+| ---------------------------------------------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------- |
+| Pad, every sport (card, update banner, Start screen, cricket setup and toss) | Scan, link, Home card, Match Day row | Top bar back (`stream.home`, `matchday.backTo`)                            | `components/PadContent.tsx:172`                                  | Yes     |
+| Match not a pad (loading, dead link, offline, unsupported)                   | Same                                 | Top bar back                                                               | `screens/ScoringStateScreen.tsx:52`                              | Yes     |
+| Cricket setup, bowler step                                                   | Order step                           | Back (`scoring.cricket.setup.back`), and the top bar                       | `screens/CricketSetup.tsx:172`                                   | Yes     |
+| Step sheets (cards, sanctions, subs, More, serving, breaks, goals, shots)    | Pad tools                            | Cancel (`scoring.sheet.cancel`), dim                                       | `components/StepSheet.tsx:87`                                    | Yes     |
+| Cricket step sheets                                                          | Keys, More                           | Cancel, dim                                                                | `screens/CricketSheets.tsx:59`                                   | Yes     |
+| Cricket over-end sheet                                                       | An over's last ball                  | Home or Back to court (`stream.home`, `matchday.backTo`)                   | `screens/CricketSheets.tsx:59`                                   | Added   |
+| Cricket Players                                                              | Board tap, over-end sheet            | Close (`panel.close`), dim                                                 | `screens/CricketPlayersSheet.tsx:57`                             | Yes     |
+| Cricket typed numbers                                                        | More                                 | Cancel, dim                                                                | `screens/CricketEntrySheet.tsx:63`                               | Yes     |
+| Set score                                                                    | Tool                                 | Cancel, dim                                                                | `components/ScoreEntrySheet.tsx:64`                              | Yes     |
+| Correct clock                                                                | More                                 | Cancel, dim                                                                | `components/ClockCorrectSheet.tsx:60`                            | Yes     |
+| Chess How                                                                    | Half tap                             | Cancel, dim                                                                | `components/HowSheet.tsx:52`                                     | Yes     |
+| Chess tie-break, every step                                                  | A drawn knockout game                | Cancel, dim                                                                | `components/TieBreakSheet.tsx:67`                                | Yes     |
+| Match details, with cricket's scorecard                                      | Info icon                            | Close (`panel.close`), dim                                                 | `components/MatchDetailsSheet.tsx:33`                            | Yes     |
+| History                                                                      | History icon, send badge             | Back arrow (`panel.close`)                                                 | `components/HistoryCover.tsx:58`                                 | Yes     |
+| Reconnect question, every sport                                              | Data returns                         | Home or Back to court; the question stands                                 | `components/AskSheet.tsx:45`                                     | Added   |
+| Discard confirm                                                              | Reconnect question                   | Keep (`scoring.ask.confirm.keep`), dim, to the question                    | `components/DismissSheet.tsx:43`                                 | Yes     |
+| Badminton ending prompt                                                      | A disqualification                   | Home or Back to court; the prompt stands                                   | `components/EndingPrompt.tsx:41`                                 | Added   |
+| Dismiss question on a match not a pad                                        | Its card                             | Keep (`home.scoring.confirm.keep`), dim                                    | `components/DismissSheet.tsx:43`                                 | Yes     |
+| Match Day list, loading, offline                                             | Home tile or card                    | Header back (`stream.home`)                                                | `screens/MatchDayScreen.tsx:132`                                 | Yes     |
+| Exit question                                                                | ⋯ on the list                        | Stay (`matchday.exit.stay`), dim                                           | `components/ExitMatchDaySheet.tsx:41`                            | Yes     |
+| Approval review                                                              | Banner                               | Header back (`mode.matchday`)                                              | `screens/ApprovalScreen.tsx:63`                                  | Yes     |
+| Court's day                                                                  | Court card head                      | Header back (`mode.matchday`)                                              | `screens/CourtDayScreen.tsx:58`                                  | Yes     |
+| Call screen, every step                                                      | Call on a free court                 | Header back (`mode.matchday`)                                              | `screens/CallScreen.tsx:66`                                      | Yes     |
+| Undo call question                                                           | A called match                       | Keep (`matchday.call.keep`), dim; off while the request is out, as Back is | `components/UndoCallSheet.tsx:70`                                | Yes     |
+| Code panel, other-mode sheet, A7 sheet                                       | A scan                               | Dim (`panel.close`; A7 `sheet.unpair.cancel`)                              | `components/CodePanel.tsx:280`                                   | Yes     |
+| Not-open sheet                                                               | A Match Day scan                     | Close (`panel.close`), dim hides                                           | `components/CodePanel.tsx:291`                                   | Yes     |
+| Home's Dismiss question                                                      | A card's Dismiss                     | Keep (`home.scoring.confirm.keep`), dim                                    | `components/CodePanel.tsx:292`                                   | Yes     |
+| Checking panel                                                               | A scan                               | None on either platform: it closes by itself                               | `components/CodePanel.tsx:280`                                   | Same    |
+| App Settings                                                                 | Home's gear                          | Header back (`stream.home`)                                                | `screens/AppSettingsScreen.tsx:50`                               | Yes     |
+| Language list, licences list                                                 | Their rows                           | The same row again                                                         | `components/LanguageRow.tsx:41`, `components/LicencesRow.tsx:22` | Yes     |
+
+Home has nothing to leave, and its cards are not overlays. The turn card leaves by turning the phone, on both. The
+scanner is the system's own screen, with its own Cancel (§5.3).
+
+One difference remains, with a way out in place: in tennis's Violation, Award game, Break and Set score sheets,
+Android's Back steps back one step (`hooks/useTennisSheets.ts:268`), while on screen there is only Cancel, which closes
+the sheet.
+
 ### 5.6 Where iPhone differs from Android, in full
 
 | Thing             | Android               | iPhone                        |

@@ -254,7 +254,8 @@ describe('the score under the question at 320 and 360', () => {
 describe('the sheet’s height, at the narrowest and the longest', () => {
   /**
    * Padding (2 × 16), the title's lines at 29, the score block (a caption of 19, two rows of the capped `tally`'s line, a
-   * gap of 4 between each), the sentence's lines at 22, the plate (56) and the outline (48), and four gaps of 8.
+   * gap of 4 between each), the sentence's lines at 22, the plate (56), the outline and the way back (48 each), and five
+   * gaps of 8.
    */
   const heightAt = (titleLines: number, bodyLines: number): number => {
     const row = Math.max(
@@ -268,13 +269,13 @@ describe('the sheet’s height, at the narrowest and the longest', () => {
       score +
       bodyLines * typeScale.body.lineHeight +
       56 +
-      layout.touch +
-      4 * space.sm
+      2 * layout.touch +
+      5 * space.sm
     );
   };
 
-  it('is 458 dp at 320 in Spanish, the tallest (3 lines of title and 3 of sentence), in a screen of 568 or more', () => {
-    expect(Math.round(heightAt(3, 3))).toBe(458);
+  it('is 514 dp at 320 in Spanish, the tallest (3 lines of title and 3 of sentence), in a screen of 568 or more', () => {
+    expect(Math.round(heightAt(3, 3))).toBe(514);
     expect(heightAt(3, 3)).toBeLessThanOrEqual(568);
   });
 });

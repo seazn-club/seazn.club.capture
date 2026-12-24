@@ -32,9 +32,12 @@ const LANGUAGES = [
 ] as const;
 
 const render = (over: Partial<Parameters<typeof AskSheet>[0]> = {}, language = 'en') =>
-  renderWithPorts(<AskSheet ask={ASK} onSend={vi.fn()} onDiscard={vi.fn()} {...over} />, {
-    deviceLanguages: [language],
-  });
+  renderWithPorts(
+    <AskSheet ask={ASK} onSend={vi.fn()} onDiscard={vi.fn()} onLeave={vi.fn()} {...over} />,
+    {
+      deviceLanguages: [language],
+    },
+  );
 
 describe('AskSheet', () => {
   it('says how many were scored elsewhere, in the plural, and how many taps wait', () => {
@@ -61,11 +64,12 @@ describe('AskSheet', () => {
     expect(screen.getByText(en['scoring.ask.score'])).toBeTruthy();
   });
 
-  it('offers Send my taps and Discard them, each its own answer, and no third', () => {
+  it('offers Send my taps and Discard them, each its own answer, and no third: the other button only leaves', () => {
     const onSend = vi.fn();
     const onDiscard = vi.fn();
     render({ onSend, onDiscard });
-    expect(screen.getAllByRole('button')).toHaveLength(2);
+    expect(screen.getAllByRole('button')).toHaveLength(3);
+    expect(screen.getByRole('button', { name: en['stream.home'] })).toBeTruthy();
     act(() => fireEvent.click(screen.getByRole('button', { name: en['scoring.ask.send'] })));
     expect([onSend.mock.calls.length, onDiscard.mock.calls.length]).toEqual([1, 0]);
     act(() => fireEvent.click(screen.getByRole('button', { name: en['scoring.ask.discard'] })));

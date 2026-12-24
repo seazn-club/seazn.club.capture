@@ -129,6 +129,7 @@ describe('the over-end sheet’s Undo while the pad waits', () => {
         onUndo={onUndo}
         onPlayers={vi.fn()}
         onMore={vi.fn()}
+        onLeave={vi.fn()}
       />,
     );
     const button = screen.getByRole('button', { name: en['scoring.pad.undo'] });

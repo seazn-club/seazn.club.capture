@@ -18,6 +18,8 @@ export type WiredEngine = {
   readonly devEngine: FakeCaptureEngine | null;
   /** The bridge, for the dev probe's `settled()` and the routed record's `forward`. */
   readonly native: NativeCaptureEngine | null;
+  /** False only for the absent engine: this phone cannot stream (iPhone design §5.1). */
+  readonly liveStream: boolean;
 };
 
 /**
@@ -45,17 +47,18 @@ export function chooseEngine(input: {
 function wiredEngine(input: Parameters<typeof chooseEngine>[0]): WiredEngine {
   if (input.dev && input.fakeFlag === '1') {
     const fake = createFakeCaptureEngine(input.now);
-    return { engine: fake, devEngine: fake, native: null };
+    return { engine: fake, devEngine: fake, native: null, liveStream: true };
   }
   if (input.native === null) {
-    return { engine: createAbsentCaptureEngine(input.now), devEngine: null, native: null };
+    const engine = createAbsentCaptureEngine(input.now);
+    return { engine, devEngine: null, native: null, liveStream: false };
   }
   const native = createNativeCaptureEngine(input.native, {
     onRecordLine: input.onRecordLine,
     onRecordPins: input.onRecordPins,
     now: input.now,
   });
-  return { engine: native, devEngine: null, native };
+  return { engine: native, devEngine: null, native, liveStream: true };
 }
 
 /**

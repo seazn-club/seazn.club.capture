@@ -130,6 +130,7 @@ export function createNativePorts(options: { readonly recordSend: boolean }): Pr
     scanner,
     code,
     environment: seaznEnvironment(env),
+    capabilities: { liveStream: wired.liveStream },
     kv,
     modeStore,
     probeFlight: createProbeFlight(),

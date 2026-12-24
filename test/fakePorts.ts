@@ -1,6 +1,7 @@
 import type { EngineIntent } from '@/engine/CaptureEnginePort';
 import { createFakeCaptureEngine, type FakeCaptureEngine } from '@/engine/FakeCaptureEngine';
 import type { UploadCredential } from '@/domain/credentials/uploadCredential';
+import { ALL_CAPABILITIES } from '@/domain/mode/capabilities';
 import type { Gravity, Target } from '@/domain/orientation/orientation';
 import { createPendingLink } from '@/hooks/pendingLink';
 import type { Ports, RootPorts } from '@/hooks/usePorts';
@@ -219,6 +220,7 @@ export function createFakePorts(overrides: FakePortsOverrides = {}): FakePorts {
     clock: () => now,
     hosts: ['stg.seaznsports.com'],
     environment: 'staging',
+    capabilities: ALL_CAPABILITIES,
     deviceLanguages: ['en'],
     phoneZone: 'Europe/London',
     appVersion: '0.0.0-test',

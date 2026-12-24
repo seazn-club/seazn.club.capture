@@ -7,7 +7,7 @@ import type { CarromSheetView } from '@/hooks/useCarromSheets';
 import { useT } from '@/hooks/useLanguage';
 import { usePadText } from '@/hooks/usePadText';
 import { AskSheet } from '@/ui/components/AskSheet';
-import { CarromBar } from '@/ui/components/CarromBar';
+import { BoardBar } from '@/ui/components/BoardBar';
 import { KeepScreenOn } from '@/ui/components/KeepScreenOn';
 import { NumberKeysSheet } from '@/ui/components/NumberKeysSheet';
 import { PadContent } from '@/ui/components/PadContent';
@@ -60,7 +60,9 @@ const CarromBoardView = memo(function CarromBoardView({ board, over, onSquare }:
   const { bar, columns } = board;
   return (
     <View testID="carrom-board" onLayout={measured} style={over ? styles.boardWhole : styles.board}>
-      {bar === null ? null : <CarromBar place={words(bar.place)} format={words(bar.format)} />}
+      {bar === null ? null : (
+        <BoardBar title={words(bar.place)} line={words(bar.format)} testID="carrom-bar" />
+      )}
       <View style={over ? styles.columnsWhole : styles.columns}>
         {columns.map((column) => (
           <SideColumn

@@ -9,6 +9,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import type { PadBar } from '@/domain/scoring/padView';
+import { ColumnKeys } from '@/ui/components/ColumnKeys';
 import { ColumnSquare, nameOf, type ColumnButtonProps } from '@/ui/components/ColumnSquare';
 import { NameText } from '@/ui/components/NameText';
 import { Text } from '@/ui/components/Text';
@@ -41,6 +42,14 @@ export type TeamAction = {
   readonly mark: 'caution' | 'dismissal' | 'sub' | 'card' | 'corner' | 'word' | null;
 };
 
+/** One key under the square, worth more than the square's one tap: "+3", said as "Add 3, Northgate Raiders, 24". */
+export type TeamKey = {
+  readonly id: string;
+  readonly label: string;
+  readonly said: string;
+  readonly enabled: boolean;
+};
+
 /** What a team's column draws: nothing here is decided, only drawn (S2-5 design §6.2). */
 export type TeamColumnView = {
   /** The team's name as typed. */
@@ -65,6 +74,8 @@ export type TeamColumnView = {
    * say themselves to a screen reader, since the head is heard as one and would be read again at every tick.
    */
   readonly rows?: ReactNode;
+  /** One row of keys under the primary button; an id goes back as an action's does. None, or no keys, draws no row. */
+  readonly keys?: readonly TeamKey[];
   readonly actions: readonly TeamAction[];
 };
 
@@ -119,6 +130,9 @@ export const TeamColumn = memo(function TeamColumn({
             onAction={onAction}
           />
         ) : null,
+      )}
+      {view.keys === undefined || view.keys.length === 0 ? null : (
+        <ColumnKeys keys={view.keys} onAction={onAction} />
       )}
       {squares.length === 0 ? null : (
         <>

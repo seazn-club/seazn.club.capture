@@ -2,8 +2,13 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { Text } from 'react-native';
 import { describe, expect, it, vi } from 'vitest';
-import { TeamColumn, type TeamAction, type TeamColumnView } from '@/ui/components/TeamColumn';
-import { goalHeight, NOTE_HEIGHT } from '@/ui/theme/columnBoard';
+import {
+  TeamColumn,
+  type TeamAction,
+  type TeamColumnView,
+  type TeamKey,
+} from '@/ui/components/TeamColumn';
+import { goalHeight, KEYS_HEIGHT, NOTE_HEIGHT } from '@/ui/theme/columnBoard';
 import { layOut } from '../../../test/layOut';
 import { colour, layout, radius, space } from '@/ui/theme/tokens';
 import { typeScale } from '@/ui/theme/type';
@@ -507,5 +512,88 @@ describe('TeamColumn: a second line in the square', () => {
   it('greys with a square that is off', () => {
     renderColumn(column({ second: '(1)', actions: [{ ...BOARD, enabled: false }] }));
     expect(getComputedStyle(within(square()).getByText('(1)')).color).toBe(edgeOf(colour.ink3));
+  });
+});
+
+// A pad whose tap can be worth more than one has keys under the square (S2-10 plan P8). Any words, no sport.
+describe('TeamColumn: a row of keys under the square', () => {
+  const POINT = action('add.1', '+1', { primary: true, said: 'Add 1, Riverside FC, 24' });
+  const KEYS: readonly TeamKey[] = [2, 3, 5].map((points) => ({
+    id: `add.${points}`,
+    label: `+${points}`,
+    said: `Add ${points}, Riverside FC, 24`,
+    enabled: true,
+  }));
+  const column = (keys?: readonly TeamKey[], actions = [POINT]): TeamColumnView => ({
+    ...VIEW,
+    value: '24',
+    cards: null,
+    actions,
+    ...(keys === undefined ? {} : { keys }),
+  });
+  const names = () => screen.getAllByRole('button').map((each) => each.getAttribute('aria-label'));
+
+  it('draws them in order under the square, each named by its words and handing back its id once', () => {
+    const { onAction } = renderColumn(column(KEYS));
+    expect(names()).toEqual([
+      'Add 1, Riverside FC, 24',
+      'Add 2, Riverside FC, 24',
+      'Add 3, Riverside FC, 24',
+      'Add 5, Riverside FC, 24',
+    ]);
+    const row = screen.getByTestId('column-keys');
+    expect(within(row).getAllByRole('button')).toHaveLength(3);
+    expect(row.previousElementSibling).toBe(screen.getByTestId('goal-room'));
+    expect(row.textContent).toBe('+2+3+5');
+    act(() => fireEvent.click(button('Add 3, Riverside FC, 24')));
+    expect(onAction).toHaveBeenCalledExactlyOnceWith('add.3');
+  });
+
+  it('counts two taps as two: nothing here swallows a second one', () => {
+    const { onAction } = renderColumn(column(KEYS));
+    act(() => fireEvent.click(button('Add 5, Riverside FC, 24')));
+    act(() => fireEvent.click(button('Add 5, Riverside FC, 24')));
+    expect(onAction.mock.calls).toEqual([['add.5'], ['add.5']]);
+  });
+
+  it('an off key keeps its place, greyed, and hands back nothing', () => {
+    const { onAction } = renderColumn(column(KEYS.map((key) => ({ ...key, enabled: false }))));
+    const key = button('Add 2, Riverside FC, 24');
+    act(() => fireEvent.click(key));
+    expect(onAction).not.toHaveBeenCalled();
+    expect(key.getAttribute('aria-disabled')).toBe('true');
+    expect(getComputedStyle(key).borderTopColor).toBe(edgeOf(colour.rule));
+    expect(getComputedStyle(within(key).getByText('+2')).color).toBe(edgeOf(colour.ink3));
+  });
+
+  it('are equal shares of the column, a touch target tall, 4 dp apart, outlined in lilac', () => {
+    renderColumn(column(KEYS));
+    const row = screen.getByTestId('column-keys');
+    expect(KEYS_HEIGHT).toBe(48);
+    expect(declaredStyle(row, 'flex-direction')).toBe('row');
+    expect(declaredStyle(row, 'gap')).toBe('4px');
+    for (const key of within(row).getAllByRole('button')) {
+      expect(declaredStyle(key, 'height')).toBe('48px');
+      expect(declaredStyle(key, 'flex-grow')).toBe('1');
+      expect(getComputedStyle(key).borderTopColor).toBe(edgeOf(colour.ink3));
+    }
+    expect(getComputedStyle(within(row).getByText('+2')).color).toBe(edgeOf(colour.ink));
+  });
+
+  it('stand before a column’s own small squares', () => {
+    renderColumn(column(KEYS, [POINT, SUB]));
+    expect(screen.getByTestId('column-keys').nextElementSibling).toBe(
+      screen.getByTestId('column-cards'),
+    );
+  });
+
+  it.each([
+    ['absent', undefined],
+    ['empty', []],
+  ])('%s: no row, and the column holds what it did', (_, keys) => {
+    renderColumn(column(keys));
+    expect(screen.queryByTestId('column-keys')).toBeNull();
+    expect(screen.getByTestId('team-column').children).toHaveLength(2);
+    expect(names()).toEqual(['Add 1, Riverside FC, 24']);
   });
 });

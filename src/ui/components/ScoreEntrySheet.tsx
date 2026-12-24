@@ -5,6 +5,7 @@ import { Button } from '@/ui/components/Button';
 import { GhostButton } from '@/ui/components/GhostButton';
 import { padSheet } from '@/ui/components/padSheet';
 import { Text } from '@/ui/components/Text';
+import { PERIOD_FONT_SCALE } from '@/ui/theme/columnBoard';
 import { colour, layout, radius, space } from '@/ui/theme/tokens';
 import { typeScale } from '@/ui/theme/type';
 
@@ -27,13 +28,19 @@ type ScoreEntrySheetProps = {
   /** The two fields as typed. Confirm is enabled only while both read as whole numbers; the pad judges the rest. */
   readonly onSave: (first: string, second: string) => void;
   readonly onCancel: () => void;
+  /**
+   * Why two readable numbers are no score here ("Level · this match needs a winner"), or null: a word turns Confirm off
+   * and stands over it, on a line whose room is there with no word too. Asked only when both fields read within the bound.
+   * Unset, there is no line.
+   */
+  readonly refusalOf?: (first: number, second: number) => string | null;
 };
 
 /**
  * Two whole-number fields, one per side, over the pad. A field that does not read as a whole number (empty, a sign, a
  * decimal), or reads above the sport's bound, keeps Confirm disabled; whether the numbers are a score a game can have is
- * the pad's to say. Cancel, the dim
- * and Back (the caller's) close it with nothing changed. A plain View, as every pad sheet (`padSheet.ts`), in a
+ * the pad's to say, here through `refusalOf` or after the save. Cancel, the dim and Back (the caller's) close it with
+ * nothing changed. A plain View, as every pad sheet (`padSheet.ts`), in a
  * KeyboardAvoidingView: the number pad comes up over the bottom of the screen, and on an edge-to-edge Android window
  * nothing resizes for it, so the sheet is padded up by the keyboard's height (RN 0.86.3's `KeyboardAvoidingView`,
  * `keyboardDidShow` on Android). Whether the fields clear the keyboard on a phone is a device check.
@@ -47,12 +54,16 @@ export const ScoreEntrySheet = memo(function ScoreEntrySheet({
   cancelLabel,
   onSave,
   onCancel,
+  refusalOf,
 }: ScoreEntrySheetProps) {
   const [first, setFirst] = useState(() => String(initial[0]));
   const [second, setSecond] = useState(() => String(initial[1]));
   const digits = String(bound).length;
   const save = useCallback(() => onSave(first, second), [onSave, first, second]);
-  const readable = within(first, bound) && within(second, bound);
+  const top = readWithin(first, bound);
+  const bottom = readWithin(second, bound);
+  const readable = top !== null && bottom !== null;
+  const refusal = readable && refusalOf !== undefined ? refusalOf(top, bottom) : null;
   return (
     <KeyboardAvoidingView testID="score-sheet-frame" behavior="padding" style={padSheet.overlay}>
       <Pressable aria-hidden onPress={onCancel} style={padSheet.dim} />
@@ -60,18 +71,38 @@ export const ScoreEntrySheet = memo(function ScoreEntrySheet({
         <Text variant="title">{title}</Text>
         <PointsField label={labels[0]} value={first} digits={digits} onChange={setFirst} />
         <PointsField label={labels[1]} value={second} digits={digits} onChange={setSecond} />
-        <Button label={confirmLabel} onPress={save} disabled={!readable} />
+        {refusalOf === undefined ? null : <RefusalLine words={refusal} />}
+        <Button label={confirmLabel} onPress={save} disabled={!readable || refusal !== null} />
         <GhostButton label={cancelLabel} onPress={onCancel} />
       </View>
     </KeyboardAvoidingView>
   );
 });
 
-/** Whether a field reads as a whole number no greater than the bound. */
-function within(text: string, bound: number): boolean {
+/** The whole number a field reads as, or null when it reads as none or as more than the bound. */
+function readWithin(text: string, bound: number): number | null {
   const number = parseWholeNumber(text);
-  return number !== null && number <= bound;
+  return number !== null && number <= bound ? number : null;
 }
+
+/** Why Confirm is off, over it: read out as it comes, since the finger is on a field and not on Confirm. */
+const RefusalLine = memo(function RefusalLine({ words }: { readonly words: string | null }) {
+  return (
+    <View testID="score-refusal" accessibilityLiveRegion="polite" style={styles.refusal}>
+      {words === null ? null : (
+        <Text
+          variant="control"
+          maxFontSizeMultiplier={PERIOD_FONT_SCALE}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={layout.noteFloor}
+        >
+          {words}
+        </Text>
+      )}
+    </View>
+  );
+});
 
 /** A labelled whole-number field (the number pad, `digits` at most): cricket's typed numbers use it too (S2-4 Task 15). */
 export const PointsField = memo(function PointsField({
@@ -106,6 +137,7 @@ export const PointsField = memo(function PointsField({
 const styles = StyleSheet.create({
   field: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   fieldLabel: { flex: 1 },
+  refusal: { height: typeScale.control.lineHeight },
   /** The points in the display face at the panel title's size, with tabular figures, as every score on the pad. */
   input: {
     ...typeScale.panelTitle,

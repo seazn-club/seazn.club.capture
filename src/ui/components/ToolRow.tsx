@@ -8,13 +8,14 @@ import {
   View,
   type ViewStyle,
 } from 'react-native';
-import type { PadTool, PadToolKind } from '@/domain/scoring/padView';
+import type { PadText, PadTool, PadToolKind } from '@/domain/scoring/padView';
 import { useHold } from '@/hooks/useHold';
 import { useT } from '@/hooks/useLanguage';
 import { usePadText } from '@/hooks/usePadText';
 import type { MessageKey } from '@/i18n/messages';
 import { HoldFill } from '@/ui/components/HoldFill';
 import { Text } from '@/ui/components/Text';
+import { NOTE_HEIGHT, PERIOD_FONT_SCALE } from '@/ui/theme/columnBoard';
 import { colour, layout, plateInk, pressedOpacity, radius, space } from '@/ui/theme/tokens';
 
 type ToolRowProps = {
@@ -46,7 +47,8 @@ type ToolRowProps = {
  * lime plate (primary), an outline (standard), or the caution outline (destructive: never red, AGENTS §5). A per-side
  * tool says its side on a second line, as typed; a screen reader hears both. The row draws the tools the pad offers
  * now: one the pad stops offering is not in the list and its cell goes (badminton's Set score, after a game's first
- * rally), while one offered but not usable now (`enabled` false) keeps its place, disabled.
+ * rally), while one offered but not usable now (`enabled` false) keeps its place, disabled. A tool with a `note` puts one
+ * line under the row, at its own height; with none the row is all there is.
  */
 export const ToolRow = memo(function ToolRow({
   tools,
@@ -58,7 +60,8 @@ export const ToolRow = memo(function ToolRow({
   slots,
 }: ToolRowProps) {
   const empty = tools.length === 0 || slots === undefined ? 0 : Math.max(0, slots - tools.length);
-  return (
+  const note = tools.find((tool) => tool.note !== undefined)?.note;
+  const row = (
     <View testID={testID} style={styles.row}>
       {tools.map((tool) => {
         const button =
@@ -89,7 +92,40 @@ export const ToolRow = memo(function ToolRow({
       ))}
     </View>
   );
+  if (note === undefined) return row;
+  return (
+    <View style={styles.noted}>
+      {row}
+      <ToolNote note={note} />
+    </View>
+  );
 });
+
+/** The line under the row. Hidden from a screen reader: the tool it is about says it in its own name while it is off. */
+const ToolNote = memo(function ToolNote({ note }: { readonly note: PadText<MessageKey> }) {
+  const words = usePadText();
+  return (
+    <Text
+      testID="tool-note"
+      aria-hidden
+      variant="metricUnit"
+      maxFontSizeMultiplier={PERIOD_FONT_SCALE}
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      minimumFontScale={layout.noteFloor}
+      style={styles.note}
+    >
+      {words(note)}
+    </Text>
+  );
+});
+
+/** A tool's spoken name, and after it why the tool is off. */
+const withNote = (
+  name: string,
+  { enabled, note }: PadTool<MessageKey>,
+  words: (text: PadText<MessageKey>) => string,
+): string => (enabled || note === undefined ? name : `${name}, ${words(note)}`);
 
 const ToolButton = memo(function ToolButton({
   tool,
@@ -105,10 +141,11 @@ const ToolButton = memo(function ToolButton({
   const label = words(tool.label);
   // A label shortened to fit is not what a screen reader says: `said` is the full word.
   const spoken = tool.said === undefined ? label : words(tool.said);
+  const name = tool.detail === null ? spoken : `${spoken}, ${tool.detail}`;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={tool.detail === null ? spoken : `${spoken}, ${tool.detail}`}
+      accessibilityLabel={withNote(name, tool, words)}
       disabled={!tool.enabled}
       onPress={press}
       style={tool.enabled ? CELL[tool.kind] : OFF}
@@ -153,7 +190,7 @@ const HeldToolButton = memo(function HeldToolButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t(name, { label: spoken })}
+      accessibilityLabel={withNote(t(name, { label: spoken }), tool, words)}
       disabled={!tool.enabled}
       onPressIn={hold.pressIn}
       onPressOut={hold.pressOut}
@@ -174,6 +211,8 @@ const HeldToolButton = memo(function HeldToolButton({
 const styles = StyleSheet.create({
   held: { overflow: 'hidden' },
   row: { flexDirection: 'row', gap: space.sm },
+  noted: { gap: space.xs },
+  note: { height: NOTE_HEIGHT, textAlign: 'center', color: colour.ink2 },
   slot: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
   cell: {
     flex: 1,

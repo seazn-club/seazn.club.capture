@@ -83,7 +83,6 @@ describe.each([
     expect(screen.queryByRole('radiogroup')).toBeNull();
     expect(screen.queryByText(t('settings.matchSound.label'))).toBeNull();
     expect(screen.queryByText(t('settings.constantBitrate.label'))).toBeNull();
-    expect(screen.queryByText(t('settings.saveFailed'))).toBeNull();
     expect(screen.queryByRole('button', { name: t('record.send') })).toBeNull();
   });
 
@@ -103,6 +102,25 @@ describe.each([
 });
 
 describe('the app’s Settings on a phone that cannot stream', () => {
+  // The line needs a refused save, so every switch there is gets pressed on a store that refuses. A phone that cannot
+  // stream has none; the phone that can proves the presses do bring the line up.
+  it.each([
+    [false, 0, 0],
+    [true, 3, 1],
+  ])(
+    'says a stream setting was not saved only where there are some (can stream: %s)',
+    async (liveStream, switches, lines) => {
+      const view = await renderSettings({ capabilities: { liveStream } });
+      Object.assign(view.kv, { set: () => Promise.reject(new Error('locked')) });
+      const found = screen.queryAllByRole('switch');
+      await act(async () => found.forEach((control) => fireEvent.click(control)));
+      expect(
+        screen.queryAllByText("Couldn't save that. It applies until the app closes."),
+      ).toHaveLength(lines);
+      expect(found).toHaveLength(switches);
+    },
+  );
+
   it('lists the licences of what it ships only, with no libsrt source link', async () => {
     await renderSettings();
     fireEvent.click(licences());

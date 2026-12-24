@@ -55,6 +55,13 @@ const plateText = (width: number): number => room(width) - 2 * space.xl;
 /** The outline's text: the sheet's text less its side padding and its border. */
 const ghostText = (width: number): number => room(width) - 2 * space.md - 2 * layout.iconBorder;
 
+/** The way off the sheet (`SheetLeave`) from a Match Day match, named with the organiser's court. */
+const backTo = (lang: Lang, court: string): string =>
+  word(lang, 'matchday.backTo').replace('{court}', court);
+/** As long as a court's name may be (capture-descriptor.v1 `court.name`, 80 characters), in words that wrap. */
+const LONGEST_COURT =
+  'Sports Centre Hall B Court 3 Sports Centre Hall B Court 3 Sports Centre Hall B C';
+
 /** A count of 1, the plural's first, 2, and a big one: the words that change with it. */
 const COUNTS = [1, 2, 99] as const;
 
@@ -98,6 +105,30 @@ describe('the question’s buttons fit on one line at 320 and 360 in four langua
           expect(control(word(lang, key)), `${width} ${lang} ${key}`).toBeLessThanOrEqual(
             ghostText(width),
           );
+  });
+
+  it('the way back fits the outline: Home, Match Day, and a court’s name up to 24 characters', () => {
+    for (const width of WIDTHS)
+      for (const lang of LANGS)
+        for (const label of [
+          word(lang, 'stream.home'),
+          backTo(lang, word(lang, 'mode.matchday')),
+          backTo(lang, 'Court 12'),
+          backTo(lang, 'Main Hall Court 14'),
+          backTo(lang, 'Centre Court, Show Arena'),
+        ])
+          expect(control(label), `${width} ${lang} ${label}`).toBeLessThanOrEqual(ghostText(width));
+  });
+
+  // A finding, not a pass: the label is not cut, so past the outline's width it wraps. Dutch is the first to, at 263.9
+  // of 254 dp.
+  it('the way back to a court of 28 characters wraps in Dutch at 320, and nowhere else', () => {
+    const wrapped = WIDTHS.flatMap((width) =>
+      LANGS.filter(
+        (lang) => control(backTo(lang, 'Sports Centre Hall B Court 3')) > ghostText(width),
+      ).map((lang) => `${width} ${lang}`),
+    );
+    expect(wrapped).toEqual(['320 nl']);
   });
 
   // Anti-vacuity: the first copy of two labels was too wide for the plate at 320, which is what this measure is for.
@@ -255,9 +286,9 @@ describe('the sheet’s height, at the narrowest and the longest', () => {
   /**
    * Padding (2 × 16), the title's lines at 29, the score block (a caption of 19, two rows of the capped `tally`'s line, a
    * gap of 4 between each), the sentence's lines at 22, the plate (56), the outline and the way back (48 each), and five
-   * gaps of 8.
+   * gaps of 8. A way back that wraps past the outline's 48 makes it taller.
    */
-  const heightAt = (titleLines: number, bodyLines: number): number => {
+  const heightAt = (titleLines: number, bodyLines: number, leaveLines = 1): number => {
     const row = Math.max(
       typeScale.tally.lineHeight * (maxFontScale.tally ?? 1),
       typeScale.label.lineHeight,
@@ -269,7 +300,8 @@ describe('the sheet’s height, at the narrowest and the longest', () => {
       score +
       bodyLines * typeScale.body.lineHeight +
       56 +
-      2 * layout.touch +
+      layout.touch +
+      Math.max(layout.touch, leaveLines * typeScale.control.lineHeight + 2 * layout.iconBorder) +
       5 * space.sm
     );
   };
@@ -277,5 +309,15 @@ describe('the sheet’s height, at the narrowest and the longest', () => {
   it('is 514 dp at 320 in Spanish, the tallest (3 lines of title and 3 of sentence), in a screen of 568 or more', () => {
     expect(Math.round(heightAt(3, 3))).toBe(514);
     expect(heightAt(3, 3)).toBeLessThanOrEqual(568);
+  });
+
+  it('still fits 568 with the way back to the longest court name, 3 lines at 320 in every language', () => {
+    expect([...LONGEST_COURT]).toHaveLength(80);
+    const lines = LANGS.map((lang) =>
+      linesOf(backTo(lang, LONGEST_COURT), ghostText(320), control),
+    );
+    expect(lines).toEqual([3, 3, 3, 3]);
+    expect(Math.round(heightAt(3, 3, 3))).toBe(522);
+    expect(heightAt(3, 3, 3)).toBeLessThanOrEqual(568);
   });
 });

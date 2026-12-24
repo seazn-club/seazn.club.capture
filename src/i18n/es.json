@@ -1667,6 +1667,7 @@
   "scoring.generic.choice.draw": "Empate",
   "scoring.generic.choice.tally": "El marcador es {score}",
   "scoring.generic.tallySaid": "Marcador: {first} {firstGames}, {second} {secondGames}",
+  "scoring.generic.tallyNone": "Sin resultado aún",
   "scoring.generic.tool.end": "Fin de partido",
   "scoring.generic.tool.more": "Más",
   "scoring.generic.end.noPoints": "Anota primero un punto",

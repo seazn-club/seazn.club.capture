@@ -1667,6 +1667,7 @@
   "scoring.generic.choice.draw": "Match nul",
   "scoring.generic.choice.tally": "Le score est de {score}",
   "scoring.generic.tallySaid": "Score\u00a0: {first} {firstGames}, {second} {secondGames}",
+  "scoring.generic.tallyNone": "Pas encore de résultat",
   "scoring.generic.tool.end": "Terminer",
   "scoring.generic.tool.more": "Plus",
   "scoring.generic.end.noPoints": "Marquez d'abord un point",

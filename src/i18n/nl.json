@@ -1667,6 +1667,7 @@
   "scoring.generic.choice.draw": "Gelijkspel",
   "scoring.generic.choice.tally": "De stand is {score}",
   "scoring.generic.tallySaid": "Stand: {first} {firstGames}, {second} {secondGames}",
+  "scoring.generic.tallyNone": "Nog geen uitslag",
   "scoring.generic.tool.end": "Einde wedstrijd",
   "scoring.generic.tool.more": "Meer",
   "scoring.generic.end.noPoints": "Scoor eerst een punt",

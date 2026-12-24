@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   finalRefusal,
   genericBack,
@@ -118,6 +118,26 @@ describe('the final score', () => {
       expect(finalRefusal(display, { first: 3, second: 4 })).toBeNull();
     }
     expect(finalRefusal(at30NoDraws, { first: 501, second: 3 })).toBeNull();
+  });
+});
+
+describe('the engine’s word on a level score', () => {
+  // The fields are read on every render, and each question folds the whole ledger.
+  it('is asked once a display, whatever is typed, and only for a level score', () => {
+    const takes = vi.fn(at30NoDraws.takes);
+    const display = { ...at30NoDraws, takes };
+    finalRefusal(display, { first: 4, second: 3 });
+    expect(takes).not.toHaveBeenCalled();
+    for (const level of [3, 3, 30, 0])
+      finalRefusal({ ...display }, { first: level, second: level });
+    expect(takes).toHaveBeenCalledTimes(1);
+  });
+
+  it('is the same at every level score', () => {
+    for (const level of [0, 1, 30, 500]) {
+      const tap = { kind: 'final', score: { first: level, second: level } } as const;
+      expect([at30.takes(tap), at30NoDraws.takes(tap)]).toEqual([true, false]);
+    }
   });
 });
 

@@ -98,6 +98,7 @@ export type GenericPadKey =
   | 'scoring.generic.choice.draw'
   | 'scoring.generic.choice.tally'
   | 'scoring.generic.tallySaid'
+  | 'scoring.generic.tallyNone'
   | 'scoring.generic.tool.end'
   | 'scoring.generic.tool.more'
   | 'scoring.generic.end.noPoints'

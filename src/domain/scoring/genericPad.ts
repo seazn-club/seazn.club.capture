@@ -1,3 +1,4 @@
+import { oncePerDisplay } from '@/domain/scoring/genericAsked';
 import { endingSaid, genericSaid } from '@/domain/scoring/genericHistory';
 import { genericRuleRows } from '@/domain/scoring/genericRules';
 import type { GenericDisplay, GenericPadKey, GenericWinner } from '@/domain/scoring/genericTypes';
@@ -48,12 +49,8 @@ export function genericPad(
   const result = resultText(display);
   const view: PadView<GenericPadKey> = {
     halves: [halfOf(display, 'first'), halfOf(display, 'second')],
-    // Drawn nowhere: each column carries its score. It is said, over the Start screen too, so a tally another scorer wrote
-    // before the start waits for it (plan ruling P16).
-    tally: {
-      ...setBasedTally(TALLY, display.sides, notStarted(display) ? ZERO : display.score),
-      shown: '',
-    },
+    // Drawn nowhere: each column carries its score, and the card the result. A screen reader hears it.
+    tally: { shown: '', said: tallySaid(display, result) },
     details: genericDetails(display),
     start: startOf(display),
     strip: [],
@@ -69,7 +66,15 @@ export function genericPad(
   );
 }
 
-const TALLY = 'scoring.generic.tallySaid';
+/**
+ * What the header says: the score, or in a match only won or lost its result, since a 0–0 there is no score. The header
+ * stands over the Start screen too, so a tally another scorer wrote before the start waits for it (plan ruling P16).
+ */
+function tallySaid(display: GenericDisplay, result: Text | null): Text {
+  if (!isScored(display)) return result ?? { key: 'scoring.generic.tallyNone' };
+  const score = notStarted(display) ? ZERO : display.score;
+  return setBasedTally<GenericPadKey>('scoring.generic.tallySaid', display.sides, score).said;
+}
 
 /** The match's context and its rules, for the Start screen and the Match details sheet. */
 export function genericDetails(display: GenericDisplay): PadMatchDetails<GenericPadKey> {
@@ -79,19 +84,6 @@ export function genericDetails(display: GenericDisplay): PadMatchDetails<Generic
 const notStarted = ({ phase }: GenericDisplay): boolean => phase === 'notStarted';
 const isOver = ({ phase }: GenericDisplay): boolean => phase === 'decided' || phase === 'ended';
 const isScored = ({ cfg }: GenericDisplay): boolean => cfg.resultMode === 'score';
-
-/**
- * Each question to the engine folds the whole ledger, and a pad is drawn far more often than its match changes: an answer
- * is worked out once for a display and kept as long as the display is.
- */
-function oncePerDisplay<T>(work: (display: GenericDisplay) => T): (display: GenericDisplay) => T {
-  const known = new WeakMap<GenericDisplay, { readonly answer: T }>();
-  return (display) => {
-    const held = known.get(display) ?? { answer: work(display) };
-    known.set(display, held);
-    return held.answer;
-  };
-}
 
 // ---------------------------------------------------------------------------------------------------------------
 // The board
@@ -191,15 +183,20 @@ const takenChoices = oncePerDisplay(
 const offeredTo = ({ cfg }: GenericDisplay): readonly GenericWinner[] =>
   cfg.allowDraws ? [...SIDES, 'draw'] : SIDES;
 
+/**
+ * Why a choice the engine does not take is off: the tally it contradicts. Where it takes none of them the tally is level
+ * and no draw is allowed, so a choice waits for the deciding point (the controller's ruling on the Task 7 review).
+ */
+const refusedNote = (display: GenericDisplay): Text =>
+  takenChoices(display).size === 0
+    ? { key: 'scoring.generic.final.level' }
+    : { key: 'scoring.generic.choice.tally', vars: { score: scoreText(display.score) } };
+
 function choicesOf(display: GenericDisplay, open: boolean): readonly GenericChoice[] {
-  const tally: Text = {
-    key: 'scoring.generic.choice.tally',
-    vars: { score: scoreText(display.score) },
-  };
   return offeredTo(display).map((id) => {
     const enabled = open && takenChoices(display).has(id);
     const word = choiceWord(id, display);
-    return { id, word, enabled, note: open && !enabled ? tally : null };
+    return { id, word, enabled, note: open && !enabled ? refusedNote(display) : null };
   });
 }
 
@@ -212,14 +209,17 @@ const choiceWord = (winner: GenericWinner, { sides }: GenericDisplay): Text =>
 // The halves, the start, the last tap
 // ---------------------------------------------------------------------------------------------------------------
 
-/** The kit's half: what the reconnect question reads of a side (its name and score). The board draws in its place. */
+/**
+ * The kit's half: what the reconnect question reads of a side, its name and its score. A match only won or lost has none,
+ * so its value is empty, unless a web pad wrote a tally. The board draws in its place.
+ */
 function halfOf(display: GenericDisplay, side: PadSide): PadHalf<GenericPadKey> {
   const scored = isScored(display);
   const { label, bar, score, square } = columnOf(display, side, false);
   return {
     side,
     label,
-    value: score,
+    value: scored || display.scored ? score : '',
     periods: null,
     sub: null,
     marks: padMarks<GenericPadKey>(null, null),

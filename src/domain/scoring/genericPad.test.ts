@@ -7,6 +7,7 @@ import {
   genericDetails,
   genericPad,
 } from '@/domain/scoring/genericPad';
+import { genericSport } from '@/domain/scoring/genericSport';
 import type { GenericDisplay, GenericPadKey } from '@/domain/scoring/genericTypes';
 import { withCard, type PadStateCard, type PadText } from '@/domain/scoring/padView';
 import { translatePad } from '@/i18n/padText';
@@ -220,10 +221,16 @@ describe('the choices', () => {
     ]);
   });
 
-  it('are both off over a web pad’s level tally where no draw is allowed: the engine takes neither', () => {
+  it('say a winner is needed over a web pad’s level tally where no draw is allowed: the engine takes neither', () => {
     expect(choicesOf(displayOf(tally(2, 2), WIN_LOSS_NO_DRAWS))).toEqual([
+      ['first', 'Northgate Raiders won', false, 'Level · this match needs a winner'],
+      ['second', 'Riverside Bulls won', false, 'Level · this match needs a winner'],
+    ]);
+    // With draws allowed the draw is the way out, and the others say the score.
+    expect(choicesOf(displayOf(tally(2, 2), WIN_LOSS))).toEqual([
       ['first', 'Northgate Raiders won', false, 'The score is 2–2'],
       ['second', 'Riverside Bulls won', false, 'The score is 2–2'],
+      ['draw', 'Draw', true, null],
     ]);
   });
 
@@ -255,6 +262,16 @@ describe('the engine’s word', () => {
     };
     expect(asked(live)).toBe(1);
     expect(asked(displayOf([start()], WIN_LOSS))).toBe(3);
+  });
+
+  // The runtime writes the "undone" line onto a new display each time it draws.
+  it('is not asked again while an Undo’s line stands', () => {
+    const takes = vi.fn(live.takes);
+    const tap = { kind: 'points', side: 'first', points: 1, after: live.score } as const;
+    for (let drawn = 0; drawn < 3; drawn += 1) {
+      genericPad(genericSport.showUndone({ ...live, takes }, tap));
+    }
+    expect(takes).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -347,6 +364,28 @@ describe('the rest of the pad', () => {
     expect(strip).toEqual([]);
     expect(shown.shown).toBe('');
     expect(say(shown.said)).toBe('Score: Northgate Raiders 24, Riverside Bulls 21');
+  });
+
+  it.each<[string, GenericDisplay]>([
+    ['No result yet', displayOf([], WIN_LOSS)],
+    ['No result yet', displayOf([start()], WIN_LOSS)],
+    ['No result yet', displayOf(tally(2, 0), WIN_LOSS)],
+    ['Riverside Bulls won', displayOf([start(), won('A')], WIN_LOSS)],
+    ['Northgate Raiders won', displayOf([...tally(2, 0), won('H')], WIN_LOSS)],
+    ['Draw', displayOf([start(), draw()], WIN_LOSS)],
+    ['Walkover · Riverside Bulls', displayOf([forfeit('A', 'walkover')], WIN_LOSS)],
+  ])('is said "%s", never a score, in a match only won or lost', (said, display) => {
+    const { shown, said: words } = genericPad(display).tally;
+    expect([shown, say(words)]).toEqual(['', said]);
+  });
+
+  it('has no score on its halves in a match only won or lost, unless a web pad wrote one', () => {
+    const values = (display: GenericDisplay) => genericPad(display).halves.map((one) => one.value);
+    expect(values(displayOf([start()], WIN_LOSS))).toEqual(['', '']);
+    expect(values(displayOf([start(), won('A')], WIN_LOSS))).toEqual(['', '']);
+    expect(values(displayOf(tally(2, 0), WIN_LOSS))).toEqual(['2', '0']);
+    // The score pad stands at 0–0 before a point.
+    expect(values(displayOf([start()]))).toEqual(['0', '0']);
   });
 
   it('says the last tap in History’s words, with Undo as the match offers it', () => {

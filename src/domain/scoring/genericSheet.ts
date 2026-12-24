@@ -1,4 +1,5 @@
 import { genericPadRules } from '@seazn/engine/pad';
+import { oncePerDisplay } from '@/domain/scoring/genericAsked';
 import type { Tally } from '@/domain/scoring/genericEngine';
 import type {
   GenericDisplay,
@@ -7,6 +8,7 @@ import type {
   GenericWinner,
 } from '@/domain/scoring/genericTypes';
 import type { PadSide, PadText, PadVar } from '@/domain/scoring/padView';
+import { ZERO } from '@/domain/scoring/setBasedBoard';
 import { sideNames } from '@/domain/scoring/setBasedSides';
 
 /**
@@ -108,13 +110,16 @@ const confirmTitle = (winner: GenericWinner, sides: GenericDisplay['sides']): Te
     : { key: 'scoring.generic.confirm.won', vars: { team: sideNames(sides[winner]) } };
 
 /**
- * Why a typed score cannot be saved, or null (ruling 329): it is level and the engine takes no level result here. The
- * engine is asked only of a level score, the one it can refuse within the fields' bound, so typing folds nothing else.
+ * Whether the engine takes a level result here. It is asked of one level score and once a display: which one changes
+ * nothing, and the fields are read on every render.
  */
-export function finalRefusal(display: GenericDisplay, score: Tally): Text | null {
-  if (score.first !== score.second || display.takes({ kind: 'final', score })) return null;
-  return { key: 'scoring.generic.final.level' };
-}
+const takesLevel = oncePerDisplay((display) => display.takes({ kind: 'final', score: ZERO }));
+
+/** Why a typed score cannot be saved, or null (ruling 329): it is level, and the engine takes no level result here. */
+export const finalRefusal = (display: GenericDisplay, score: Tally): Text | null =>
+  score.first !== score.second || takesLevel(display)
+    ? null
+    : { key: 'scoring.generic.final.level' };
 
 const STAY: GenericMove = { kind: 'stay' };
 

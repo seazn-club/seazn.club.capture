@@ -1667,6 +1667,7 @@
   "scoring.generic.choice.draw": "Draw",
   "scoring.generic.choice.tally": "The score is {score}",
   "scoring.generic.tallySaid": "Score: {first} {firstGames}, {second} {secondGames}",
+  "scoring.generic.tallyNone": "No result yet",
   "scoring.generic.tool.end": "End match",
   "scoring.generic.tool.more": "More",
   "scoring.generic.end.noPoints": "Score a point first",

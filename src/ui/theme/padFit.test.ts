@@ -405,9 +405,10 @@ describe('the last-tap line', () => {
   // Fifteen since S2-1 Task 7 added the start with no named server ("Match started"); eighteen since Task 9 added three
   // refusals the hook says: the match moved on, this phone could not save the tap, and the save is being retried;
   // nineteen since S2-4 Batch 2 fix round 1 added the scorer's choice that could not be saved; twenty since S2-7 gave
-  // tennis its own Set score refusal (a set, not a game); twenty-one since the players-changed refusal (engine 12).
-  it('reads twenty-one sentences in each language (anti-vacuity)', () => {
-    for (const [, dictionary] of LANGUAGES) expect(sentences(dictionary)).toHaveLength(21);
+  // tennis its own Set score refusal (a set, not a game); twenty-one since the players-changed refusal (engine 12);
+  // twenty-two since S2-10 Task 1 added the level result a knockout refused ("This match needs a winner").
+  it('reads twenty-two sentences in each language (anti-vacuity)', () => {
+    for (const [, dictionary] of LANGUAGES) expect(sentences(dictionary)).toHaveLength(22);
   });
 
   it('holds every sentence and refusal whole at 360, in four languages', () => {

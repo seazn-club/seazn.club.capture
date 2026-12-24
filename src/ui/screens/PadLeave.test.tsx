@@ -4,9 +4,12 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PadAsk } from '@/domain/scoring/padView';
 import en from '@/i18n/en.json';
 import { BadmintonPadScreen } from '@/ui/screens/BadmintonPadScreen';
+import { CarromPadScreen } from '@/ui/screens/CarromPadScreen';
 import { ChessPadScreen } from '@/ui/screens/ChessPadScreen';
 import { CricketPadScreen } from '@/ui/screens/CricketPadScreen';
 import { FootballPadScreen } from '@/ui/screens/FootballPadScreen';
+import { GenericPadScreen } from '@/ui/screens/GenericPadScreen';
+import { GenericResultScreen } from '@/ui/screens/GenericResultScreen';
 import { PeriodPadScreen } from '@/ui/screens/PeriodPadScreen';
 import { TableTennisPadScreen } from '@/ui/screens/TableTennisPadScreen';
 import { TennisPadScreen } from '@/ui/screens/TennisPadScreen';
@@ -45,6 +48,10 @@ function model<Screen extends (props: never) => unknown>(sheet: object, home: ()
 
 const PERIOD = { copy: 'hockey' } as unknown as ComponentProps<typeof PeriodPadScreen>['sport'];
 
+// The generic screens are handed their board beside the model; the content that would draw it is not drawn here.
+const SCORED = {} as ComponentProps<typeof GenericPadScreen>['board'];
+const WIN_LOSS = {} as ComponentProps<typeof GenericResultScreen>['board'];
+
 const SCREENS: readonly (readonly [string, (sheet: object, home: () => void) => ReactElement])[] = [
   ['badminton', (s, h) => <BadmintonPadScreen model={model<typeof BadmintonPadScreen>(s, h)} />],
   [
@@ -60,6 +67,17 @@ const SCREENS: readonly (readonly [string, (sheet: object, home: () => void) => 
   ],
   ['volleyball', (s, h) => <VolleyballPadScreen model={model<typeof VolleyballPadScreen>(s, h)} />],
   ['tennis', (s, h) => <TennisPadScreen model={model<typeof TennisPadScreen>(s, h)} />],
+  ['carrom', (s, h) => <CarromPadScreen model={model<typeof CarromPadScreen>(s, h)} />],
+  [
+    'generic, scored',
+    (s, h) => <GenericPadScreen model={model<typeof GenericPadScreen>(s, h)} board={SCORED} />,
+  ],
+  [
+    'generic, won and lost',
+    (s, h) => (
+      <GenericResultScreen model={model<typeof GenericResultScreen>(s, h)} board={WIN_LOSS} />
+    ),
+  ],
 ];
 
 /** The sheet up, its bounce window over, and Home pressed. */

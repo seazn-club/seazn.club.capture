@@ -2884,3 +2884,25 @@ word is a port change left for later). No device capability is required of the p
 
 **Closes when:** a local iOS build compiles it, then a real iPhone or BrowserStack passes 2 to 9. The Simulator has no
 camera, so there `isSupported` should be false and the scan answers `noPlayServices`.
+
+### N82 — On an iPhone, Update opened Google Play
+
+**Status:** the button is gone there (2026-12-24); open until the app has an App Store record.
+**Where:** `src/hooks/storePageWiring.ts`, `src/hooks/useScoringMatch.ts` (`useStoreUpdate`), `UpdateBanner.tsx`,
+`ScoringStateCard.tsx`; `src/ui/screens/UpdateOffer.routed.test.tsx`.
+
+**Found by:** the whole-branch review of the iPhone work, read from the code. No iPhone has shown it.
+
+**What would happen:** when the web moves to a newer engine, a scorer mid-match reads "Seazn needs an update to keep
+scoring this match". The primary button, Update, opened the app's Google Play page on every platform. In Safari that page
+updates nothing.
+
+**Cause:** the gap began in the spec. The iPhone design listed where Live Stream is offered and how each phone differs,
+and never the store link, so the build kept Android's address as a constant in a hook.
+
+**Fix:** the store page is a fact in `Ports`, `storePage`: Google Play's on Android, null on iOS (the controller's ruling,
+2026-12-24). Where it is null no Update is drawn, on the pad's banner or on the outdated state's card, and "Score in the
+browser" takes the lime plate. Android's screens are as they were.
+
+**Closes when:** the App Store record exists and `storePageFor` answers its URL on iOS. Until then an iPhone's scorer is
+not told where the update is, only how to go on in the browser.

@@ -12,6 +12,7 @@ import { createPendingLink } from '@/hooks/pendingLink';
 import { photoPortFor } from '@/hooks/photoPortWiring';
 import { scoringLinkPortFor } from '@/hooks/scoringLinkPortWiring';
 import { scoringPortFor } from '@/hooks/scoringPortWiring';
+import { storePageFor } from '@/hooks/storePageWiring';
 import { portsForRoots } from '@/hooks/rootPorts';
 import type { ProcessPorts, RootPorts } from '@/hooks/usePorts';
 import { createNativeCodeScanner } from '@/scanner/nativeCodeScanner';
@@ -131,6 +132,7 @@ export function createNativePorts(options: { readonly recordSend: boolean }): Pr
     code,
     environment: seaznEnvironment(env),
     capabilities: { liveStream: wired.liveStream },
+    storePage: storePageFor(Platform.OS),
     kv,
     modeStore,
     probeFlight: createProbeFlight(),

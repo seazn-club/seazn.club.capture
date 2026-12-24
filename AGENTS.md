@@ -346,7 +346,9 @@ contracts/         # the web's capture contracts, vendored and pinned
   never from `Platform.OS`. What it gates: `useHome` and `HomeScreen` (the
   modes built, the Continue card), `useStreamGuard` (`app/stream/` goes Home),
   the reopen rule (`useReopenGate`, `reopen.ts`), `AppSettingsScreen`, and
-  `LicencesRow` with `licences.ts`.
+  `LicencesRow` with `licences.ts`. Beside it, `storePage` (`storePageWiring.ts`)
+  is the store page the app updates from, null on iOS until it has an App Store
+  record, and where it is null no Update is offered (N82).
 - **No barrel files.** `index.ts` re-exports launder paths past the boundary
   rule and cause circular imports.
 - **Files stay under ~1500 lines.** A file past that is split by concern into

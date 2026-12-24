@@ -153,6 +153,13 @@ wrong for any mode. The two tests that assert "Coming soon" is absent keep asser
 Share record on iPhone holds only what this run of the app logged; iOS killing the app empties it.
 Accepted for now **(controller)**; a record file written from JS for scoring is backlog, not here.
 
+### 5.2b Update, with no App Store record
+
+A match that needs a newer app offers Update and "Score in the browser". Update opened Google Play on every platform,
+which on an iPhone opens a page that updates nothing. `Ports` carries `storePage`: the Play page on Android, null on iOS
+until the app has an App Store record **(controller, 2026-12-24)**. Where it is null, the pad's update banner and the
+outdated state's card draw no Update, and "Score in the browser" is the primary (N82).
+
 ### 5.3 The iOS scanner
 
 - `CodeScannerModule.swift` presents VisionKit's `DataScannerViewController` (what the stub's own
@@ -250,15 +257,16 @@ the sheet.
 
 ### 5.6 Where iPhone differs from Android, in full
 
-| Thing             | Android               | iPhone                        |
-| ----------------- | --------------------- | ----------------------------- |
-| Scanner sheet     | Google's              | Apple's; same result          |
-| Camera permission | None asked            | Asked once, at the first scan |
-| Back              | System Back           | On-screen only (§5.5)         |
-| Live Stream tile  | Works                 | "Coming soon"                 |
-| Settings          | General + Live Stream | General only, Licences in it  |
-| Battery row       | Shown                 | Absent                        |
-| Share record      | File and ring         | Ring only                     |
+| Thing             | Android               | iPhone                                                                    |
+| ----------------- | --------------------- | ------------------------------------------------------------------------- |
+| Scanner sheet     | Google's              | Apple's; same result                                                      |
+| Camera permission | None asked            | Asked once, at the first scan                                             |
+| Back              | System Back           | On-screen only (§5.5)                                                     |
+| Live Stream tile  | Works                 | "Coming soon"                                                             |
+| Settings          | General + Live Stream | General only, Licences in it                                              |
+| Battery row       | Shown                 | Absent                                                                    |
+| Share record      | File and ring         | Ring only                                                                 |
+| Update button     | Opens Google Play     | Absent; Score in the browser is primary, until an App Store record exists |
 
 ### 5.7 Getting through App Review
 

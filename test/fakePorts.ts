@@ -51,6 +51,9 @@ import { createFakeScoringLinkPort, type FakeScoringLinkPort } from './fakeScori
 import { createFakeSurfaces, type FakeSurfaces } from './fakeSurfaces';
 import { createMemoryQueueFiles, type MemoryQueueFiles } from './memoryQueueFiles';
 
+/** The store page of an Android phone, the fakes' default; an iPhone's `storePage` is null. */
+export const TEST_STORE_PAGE = 'https://play.google.com/store/apps/details?id=com.seazn.capture';
+
 export const TEST_NOW = new Date('2026-10-03T13:00:00Z');
 
 /**
@@ -221,6 +224,7 @@ export function createFakePorts(overrides: FakePortsOverrides = {}): FakePorts {
     hosts: ['stg.seaznsports.com'],
     environment: 'staging',
     capabilities: ALL_CAPABILITIES,
+    storePage: TEST_STORE_PAGE,
     deviceLanguages: ['en'],
     phoneZone: 'Europe/London',
     appVersion: '0.0.0-test',

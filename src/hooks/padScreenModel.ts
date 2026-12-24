@@ -25,8 +25,11 @@ export type PadActions = {
   readonly cancel: () => void;
   /** Match details' Close and dim: quiet in the bounce window of the sheet opening (review M2, `usePadSheets`). */
   readonly dismiss: () => void;
-  /** The update banner's two buttons: the store's listing, and this match's scoring link in the browser. */
-  readonly update: () => void;
+  /**
+   * The update banner's two buttons: the store's listing (null when this phone has no store page: no button), and this
+   * match's scoring link in the browser.
+   */
+  readonly update: (() => void) | null;
   readonly browser: () => void;
   /** Match details (owner ruling 15, then 2026-11-01): where the match sits and its rules, in a sheet over the pad. */
   readonly details: () => void;

@@ -88,6 +88,8 @@ export function onTap<S extends SportTypes>(
     return refused(state, 'notNow');
   const { tap } = event;
   const { sport } = state;
+  const stale = sport.staleTap?.(tap, fold.display) ?? null;
+  if (stale !== null) return refused(state, stale);
   const made = sport.eventFor(tap, { bootstrap: state.bootstrap, display: fold.display });
   if (made === null) return refused(state, 'notNow');
   const plain = queuedOf(state, made, event.key, event);

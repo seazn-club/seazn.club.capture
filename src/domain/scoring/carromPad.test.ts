@@ -139,6 +139,12 @@ describe('the columns', () => {
   it.each([
     ['the first side’s break', displayOf([start()]), [true, false]],
     ['the second side’s break', live, [false, true]],
+    ['an extra board (ruling 313)', displayOf([start(), ...LEVEL_GAME], SHORT), [true, false]],
+    [
+      'a second extra board',
+      displayOf([start(), ...LEVEL_GAME, board('H', 0)], SHORT),
+      [false, true],
+    ],
     ['a match won', won, [false, false]],
     ['a match abandoned', abandoned, [false, false]],
     ['a match a Time ended', timed, [false, false]],

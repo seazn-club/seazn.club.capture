@@ -1,6 +1,10 @@
+import { foldMatch } from '@seazn/engine/core';
+import { carrom } from '@seazn/engine/sports/carrom';
 import { describe, expect, it } from 'vitest';
+import { carromCfgOf } from '@/domain/scoring/carromEngine';
 import { undoneTap } from '@/domain/scoring/carromFold';
 import type { CarromDone } from '@/domain/scoring/carromTypes';
+import { envelopeOf, lineupOf } from '@/domain/scoring/setBasedEngine';
 import { CLUB29_CFG } from '@/services/fakeCarromPad';
 import {
   DOUBLES,
@@ -206,6 +210,48 @@ describe('an extra board', () => {
       lastTap: { side: 'first', closed: 'game' },
     });
   });
+
+  // Ruling 313 (design §6.2): the break goes on alternating board by board, and each game opens with the other side. Both
+  // games here need two extra boards, the first of them scoring nothing.
+  const BOARDS: readonly Spec[] = [
+    ...LEVEL,
+    board('H', 0),
+    board('H', 1),
+    ...LEVEL,
+    board('H', 0),
+    board('H', 0),
+  ];
+  const EXTRA = [false, false, true, true, false, false, true, true];
+
+  it.each([
+    [
+      'first',
+      [toss('H'), start()],
+      ['first', 'second', 'first', 'second', 'second', 'first', 'second', 'first'],
+    ],
+    [
+      'second',
+      [toss('A'), start()],
+      ['second', 'first', 'second', 'first', 'first', 'second', 'first', 'second'],
+    ],
+  ])('keeps the engine’s break, the %s side breaking first', (_side, opening, breaks) => {
+    const before = BOARDS.map((_, i) => displayOf([...opening, ...BOARDS.slice(0, i)], two));
+    expect(before.map((one) => one.extraBoard)).toEqual(EXTRA);
+    expect(before.map((one) => one.breaker)).toEqual(breaks);
+    expect(recordedBreaks([...opening, ...BOARDS])).toEqual(breaks);
+  });
+
+  /** Who broke each board, as the engine itself recorded it. */
+  function recordedBreaks(specs: readonly Spec[]) {
+    const { home, away } = two.sides;
+    const cfg = carromCfgOf(two.cfg);
+    if (home === null || away === null || cfg === null) throw new Error('the seed is whole');
+    const lineups = { home: lineupOf(home), away: lineupOf(away) };
+    const envelopes = ledgerOf(specs).map((event) => envelopeOf(two.fixtureId, event));
+    return foldMatch(carrom, cfg, lineups, envelopes).games.flatMap((game) =>
+      game.boards.map((one) => (one.breaker === 'home' ? 'first' : 'second')),
+    );
+  }
 
   it('is over with a deduction, which wins the game for the other side', () => {
     expect(displayOf([...level, adjust('A', -1)], two)).toMatchObject({

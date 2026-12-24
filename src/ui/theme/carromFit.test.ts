@@ -380,9 +380,10 @@ describe('the last-tap line and History', () => {
 
   // The line keeps three lines (design §6.4) and cuts what is past them, from the end: the closing words, then the points,
   // which the square shows too. A screen reader hears it whole and History never cuts it. Dutch has the least room beside
-  // its Undo, so its board sentences leave out "Bord", and the commonest one fits. This list is what is cut today with the
-  // longest fills, at a phone's widest text, not a requirement: it is here so a change to the words or the line shows what
-  // it costs, and a shorter list is always welcome.
+  // its Undo, so its board sentences leave out "Bord", and for singles the commonest one, a plain board, fits; Dutch
+  // doubles cut even that at 320 and 360 dp. This list is what is cut today with the longest fills, at a phone's widest
+  // text, not a requirement: it is here so a change to the words or the line shows what it costs, and a shorter list is
+  // always welcome.
   const CUT: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
     en: {
       'Meena Arora @320': ['boardQueenNone+match'],

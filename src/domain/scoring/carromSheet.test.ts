@@ -124,11 +124,12 @@ describe('the coins step', () => {
 });
 
 describe('the queen step', () => {
+  /** Three different notes, as no real board has, so a row showing another row's is seen. */
   const NOTES: CarromQueenNotes = {
     rows: {
       winner: { scores: 9, queen: 5 },
       opponent: { scores: 4, queen: null },
-      nobody: { scores: 4, queen: null },
+      nobody: { scores: 3, queen: null },
     },
     fault: null,
   };
@@ -149,7 +150,7 @@ describe('the queen step', () => {
   });
 
   it('says at each row what the board would score', () => {
-    expect(sideNotes(NOTES)).toEqual(['+5 · board scores 9', 'board scores 4', 'board scores 4']);
+    expect(sideNotes(NOTES)).toEqual(['+5 · board scores 9', 'board scores 4', 'board scores 3']);
   });
 
   it('says the preview the match itself gives', () => {

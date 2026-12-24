@@ -201,6 +201,9 @@ const lastTapOf = ({ lastTap, sides, undoable }: CarromDisplay): PadLastTap<Carr
  * The result in words, or null while the match is on: how the organiser ended it (an abandoned match is "Abandoned", though
  * the points were shared or a winner settled on: ruling 310), what a Time decided, else the winner and the games, theirs
  * first. The winner is always the engine's, never a comparison of games.
+ *
+ * A drawn match the organiser then settles has no words of its own here, because there is none: the web refuses to settle a
+ * draw outside a knockout, and a knockout cannot end drawn.
  */
 function resultText(display: CarromDisplay): Text | null {
   const { ending, timed, winner, gamesWon, sides } = display;

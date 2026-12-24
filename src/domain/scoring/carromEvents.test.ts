@@ -8,6 +8,7 @@ import type { Bootstrap } from '@/domain/scoring/wire';
 import {
   DOUBLES,
   SINGLES,
+  board as boardSpec,
   judgedLedgerOf,
   ledgerOf,
   queuedOf,
@@ -140,6 +141,13 @@ describe('what the phone sends, over every tap it can make', () => {
       [1, 29].map((delta) => adjust({ side, delta, reason })),
     ),
   ]);
+  /** A point off, and all of them, from sides that have 4 each: the pad offers no deduction past a side's own score. */
+  const SCORED = [start(), boardSpec('H', 4), boardSpec('A', 4)];
+  const deductions: readonly CarromTap[] = SIDES.flatMap((side) =>
+    carromPadRules.adjustReasons.flatMap((reason) =>
+      [-1, -4].map((delta) => adjust({ side, delta, reason })),
+    ),
+  );
   const before: readonly CarromTap[] = [
     { kind: 'start' },
     ...SIDES.map((side) => ({ kind: 'toss', side }) as const),
@@ -154,6 +162,7 @@ describe('what the phone sends, over every tap it can make', () => {
   const cases = [
     ...before.map((tap) => ({ tap, on: [] as readonly Spec[] })),
     ...live.map((tap) => ({ tap, on: STARTED })),
+    ...deductions.map((tap) => ({ tap, on: SCORED })),
   ];
 
   it('is one of four events, holding only its own fields and never a null', () => {

@@ -183,6 +183,8 @@ describe('the bar', () => {
       'Game 1 · Extra board',
       'One game · First to 29',
     ]);
+    // The third board of the game is its opener's again, extra or not (ruling 313).
+    expect([breakRow('first').textContent, breakRow('second').textContent]).toEqual(['Break', '']);
   });
 
   it('is lime over lilac', async () => {
@@ -294,7 +296,7 @@ describe('the sheets', () => {
     expect([drawn('first')[0], drawn('second')[0]]).toEqual(['0', '2']);
   });
 
-  it('a deduction, then an addition: the row, the points on offer, then why', async () => {
+  it('a deduction: the row, the points on offer, then why', async () => {
     const app = await open(MOCKUP);
     await press(app, 'More');
     await press(app, 'Deduct points · Ravi Anand');
@@ -306,6 +308,10 @@ describe('the sheets', () => {
     await press(app, 'Foul');
     expect(screen.getByTestId('last-tap-sentence').textContent).toBe('−1 · Ravi Anand · foul');
     expect(drawn('second')[0]).toBe('1');
+  });
+
+  it('an addition: 1 to the game’s target on offer, then why', async () => {
+    const app = await open(MOCKUP);
     await press(app, 'More');
     await press(app, 'Add points · Ravi Anand');
     // Up to the game's target, 29.
@@ -317,7 +323,7 @@ describe('the sheets', () => {
     expect(screen.getByText('Add 3 points · Ravi Anand')).toBeTruthy();
     await press(app, 'Due coins');
     expect(screen.getByTestId('last-tap-sentence').textContent).toBe('+3 · Ravi Anand · due coins');
-    expect(drawn('second')[0]).toBe('4');
+    expect(drawn('second')[0]).toBe('5');
   });
 
   it('Match details shows the rules; History its rows, a long sentence never cut', async () => {

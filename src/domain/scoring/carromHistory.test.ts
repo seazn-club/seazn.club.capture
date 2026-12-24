@@ -206,6 +206,7 @@ type Named = Extract<CarromPadKey, `scoring.carrom.${string}`>;
 const unnamed: [Exclude<InDictionary, Named>] extends [never] ? true : false = true;
 const untranslated: [Exclude<Named, InDictionary>] extends [never] ? true : false = true;
 
-it('the pad names every carrom key the dictionary has, and no other', () => {
+// Vitest does not check types, so this passes there whatever the keys are: `tsc` is what fails, on the two lines above.
+it('type check (tsc): the pad names every carrom key the dictionary has, and no other', () => {
   expect([unnamed, untranslated]).toEqual([true, true]);
 });

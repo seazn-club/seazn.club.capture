@@ -106,6 +106,7 @@ function useSettingsLoaded(): boolean {
 function useSettle(): (coldStart: boolean) => void {
   const { modeStore, engine, navigation, clock, logger, probeFlight, matchDayStore, pendingLink } =
     usePorts();
+  const { liveStream } = usePorts().capabilities;
   const unpair = useUnpair();
   const pair = usePairing();
   return useCallback(
@@ -119,7 +120,9 @@ function useSettle(): (coldStart: boolean) => void {
       const unpaired = selectUnpairedName(snapshot);
       // Ruling 3 and R2, for a pairing: once, at cold start, and never at a foreground.
       const resumed =
-        coldStart && stream !== undefined && resumesAtColdStart({ ...facts, unpaired, now });
+        coldStart &&
+        stream !== undefined &&
+        resumesAtColdStart({ ...facts, unpaired, now, liveStream });
       if (resumed) pair(stream, 'resume');
       // Remote Scoring (plan S2-1 Task 10): at a cold start only, into the match saved, as the last mode.
       const scoring = reopensScoring({ saved: current.saved, coldStart });
@@ -159,6 +162,7 @@ function useSettle(): (coldStart: boolean) => void {
       probeFlight,
       matchDayStore,
       pendingLink,
+      liveStream,
     ],
   );
 }

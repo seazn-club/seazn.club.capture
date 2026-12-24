@@ -89,6 +89,7 @@
   "scanner.noPlayServices": "Deze telefoon kan de codescanner niet openen.",
   "scanner.installing": "De scanner wordt klaargezet… Probeer het zo opnieuw.",
   "scanner.failed": "De codescanner ging niet open. Probeer het opnieuw.",
+  "scanner.denied": "Sta de camera toe in Instellingen om een code te scannen.",
   "reopen.expired": "Je code voor {mode} is om {time} verlopen. Scan een nieuwe.",
   "store.unreadable": "Opgeslagen codes konden niet worden gelezen. Scan opnieuw om verder te gaan.",
   "store.saveFailed": "Opslaan op deze telefoon is niet gelukt. Probeer het opnieuw.",

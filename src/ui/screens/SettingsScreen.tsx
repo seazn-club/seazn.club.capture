@@ -141,9 +141,9 @@ function Licences() {
     <View style={styles.licences}>
       <TextLink label={t('settings.licences.label')} onPress={toggle} expanded={open} />
       {open
-        ? LICENCES.map((entry) => (
-            <Text key={entry.name} variant="metricUnit">
-              {t('settings.licences.entry', entry)}
+        ? LICENCES.map(({ name, licence }) => (
+            <Text key={name} variant="metricUnit">
+              {t('settings.licences.entry', { name, licence })}
             </Text>
           ))
         : null}

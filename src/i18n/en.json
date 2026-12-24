@@ -89,6 +89,7 @@
   "scanner.noPlayServices": "This phone can't open the code scanner.",
   "scanner.installing": "Getting the scanner ready… Try again in a moment.",
   "scanner.failed": "The code scanner didn't open. Try again.",
+  "scanner.denied": "Allow camera access in Settings to scan a code.",
   "reopen.expired": "Your {mode} code expired at {time}. Scan a new one.",
   "store.unreadable": "Couldn't read saved codes. Scan again to continue.",
   "store.saveFailed": "Couldn't save on this phone. Try again.",

@@ -89,6 +89,7 @@
   "scanner.noPlayServices": "Ce téléphone ne peut pas ouvrir le lecteur de codes.",
   "scanner.installing": "Préparation du lecteur… Réessayez dans un instant.",
   "scanner.failed": "Le lecteur de codes ne s'est pas ouvert. Réessayez.",
+  "scanner.denied": "Autorisez la caméra dans les Réglages pour scanner un code.",
   "reopen.expired": "Votre code pour {mode} a expiré à {time}. Scannez-en un nouveau.",
   "store.unreadable": "Impossible de lire les codes enregistrés. Scannez à nouveau pour continuer.",
   "store.saveFailed": "Impossible d'enregistrer sur ce téléphone. Réessayez.",

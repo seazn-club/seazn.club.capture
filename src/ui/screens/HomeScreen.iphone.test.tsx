@@ -128,6 +128,36 @@ describe('Home on a phone that cannot stream', () => {
   });
 });
 
+// iPhone design §5.3: a refused camera permission has its own line, since trying again never helps. The words are the
+// design's (§6), written out in English; the other three are pinned to their dictionaries.
+describe('a scan refused by the camera permission', () => {
+  const DENIED = { outcome: 'unavailable', reason: 'denied' } as const;
+
+  it('says to allow the camera in Settings, saves nothing, and scans again when asked', async () => {
+    const home = await renderHome(NO_STREAM);
+    home.scanner.queue(DENIED);
+    fireEvent.click(scoringTile());
+    expect(await screen.findByText('Allow camera access in Settings to scan a code.')).toBeTruthy();
+    expect(screen.queryByText(en['scanner.failed'])).toBeNull();
+    expectNothingStarted(home);
+    fireEvent.click(scoringTile());
+    await act(async () => undefined);
+    expect(home.scanner.scans).toBe(2);
+  });
+
+  it.each([
+    ['es', es],
+    ['fr', fr],
+    ['nl', nl],
+  ] as const)('says it in %s', async (lang, dictionary) => {
+    const home = await renderHome({ ...NO_STREAM, deviceLanguages: [lang] });
+    home.scanner.queue(DENIED);
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(dictionary['mode.scoring']) }));
+    expect(await screen.findByText(dictionary['scanner.denied'])).toBeTruthy();
+    expect(dictionary['scanner.denied']).not.toBe(en['scanner.denied']);
+  });
+});
+
 describe('Home on a phone that can stream', () => {
   it('has an enabled Live Stream tile and nothing coming soon', async () => {
     const home = await renderHome({ capabilities: ALL_CAPABILITIES });

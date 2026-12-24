@@ -98,6 +98,38 @@ describe('useReopenGate', () => {
   });
 });
 
+// iPhone design §5.2: a stream code and `active: stream` left on a phone with no capture engine (a restored backup, or a
+// development build that wired the fake) must never pair it or send the operator to a Live Stream that cannot open.
+describe('useReopenGate: a phone that cannot stream', () => {
+  const noStream = { capabilities: { liveStream: false } } as const;
+
+  it('pairs nothing at cold start and lands on Home, the saved code kept', async () => {
+    const fakes = createFakePorts({ ...noStream, kvSeed: inStream });
+    gate(fakes);
+    await waitFor(() => expect(fakes.splash.hides).toBe(1));
+    expect(fakes.engine.intents).toEqual([]);
+    expect(fakes.navigation.current()).toBe('home');
+    expect(fakes.navigation.history).not.toContain('stream');
+    expect(fakes.kv.entries.has(STORE_KEYS.code('stream'))).toBe(true);
+  });
+
+  it('does the same on a second launch of the same disk, and on every return', async () => {
+    const first = createFakePorts({ ...noStream, kvSeed: inStream });
+    const launched = gate(first);
+    await waitFor(() => expect(first.splash.hides).toBe(1));
+    launched.unmount();
+
+    const again = createFakePorts({ ...noStream, kvSeed: Object.fromEntries(first.kv.entries) });
+    gate(again);
+    await waitFor(() => expect(again.splash.hides).toBe(1));
+    act(() => again.foreground.leave());
+    act(() => again.foreground.fire());
+    expect(again.engine.intents).toEqual([]);
+    expect(again.navigation.current()).toBe('home');
+    expect(again.navigation.history).not.toContain('stream');
+  });
+});
+
 describe('useReopenGate: beyond the happy path', () => {
   const rejections: unknown[] = [];
   const onRejection = (reason: unknown) => rejections.push(reason);

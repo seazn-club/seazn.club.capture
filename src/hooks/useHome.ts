@@ -189,6 +189,7 @@ const SCANNER_MESSAGE: Readonly<Record<ScanUnavailableReason, MessageKey>> = {
   noPlayServices: 'scanner.noPlayServices',
   installing: 'scanner.installing',
   failed: 'scanner.failed',
+  denied: 'scanner.denied',
 };
 
 const DID_NOT_OPEN: ScanResult = { outcome: 'unavailable', reason: 'failed' };

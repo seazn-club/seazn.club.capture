@@ -115,7 +115,7 @@ describe('finishOf', () => {
   });
 
   it('is never judged on another sport’s bootstrap, finalized or not', () => {
-    const other = { ...SINGLES, sportKey: 'generic', status: 'finalized' };
+    const other = { ...SINGLES, sportKey: 'quidditch', status: 'finalized' };
     expect(finishOf(cold(DECIDED, { bootstrap: other }))).toBeNull();
   });
 });

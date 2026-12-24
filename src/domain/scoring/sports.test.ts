@@ -4,6 +4,7 @@ import { carromSport } from '@/domain/scoring/carromSport';
 import { chessSport } from '@/domain/scoring/chessSport';
 import { cricketSport } from '@/domain/scoring/cricketSport';
 import { footballSport } from '@/domain/scoring/footballSport';
+import { genericSport } from '@/domain/scoring/genericSport';
 import { hockeySport } from '@/domain/scoring/hockeySport';
 import { iceHockeySport } from '@/domain/scoring/iceHockeySport';
 import { sportFor } from '@/domain/scoring/sports';
@@ -55,7 +56,12 @@ describe('sportFor', () => {
     expect(sportFor('Carrom')).toBeNull();
   });
 
-  it.each(['generic', '', 'Badminton', 'constructor', 'toString'])(
+  it('names generic by its key', () => {
+    expect(sportFor('generic')).toBe(genericSport);
+    expect(sportFor('Generic')).toBeNull();
+  });
+
+  it.each(['quidditch', '', 'Badminton', 'constructor', 'toString'])(
     'is null for %j: a sport this build does not score, or no row of the table',
     (key) => {
       expect(sportFor(key)).toBeNull();

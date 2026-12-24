@@ -65,8 +65,8 @@ describe('tennisCfgOf', () => {
 });
 
 describe('the unscored sport', () => {
-  it('generic is a sport this build does not score', () => {
-    expect(sportFor('generic')).toBeNull();
+  it('quidditch is a sport this build does not score', () => {
+    expect(sportFor('quidditch')).toBeNull();
   });
 });
 

@@ -1,13 +1,14 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ModeCode } from '@/domain/mode/Mode';
-import type { PanelOutcome, PanelUnpairReason } from '@/hooks/useHome';
+import type { HomePanel, PanelOutcome, PanelUnpairReason } from '@/hooks/useHome';
 import en from '@/i18n/en.json';
 import es from '@/i18n/es.json';
 import fr from '@/i18n/fr.json';
 import nl from '@/i18n/nl.json';
 import { CodePanel } from '@/ui/components/CodePanel';
 import { colour } from '@/ui/theme/tokens';
+import { panelClose, panelDim } from '../../../test/codePanel';
 import { fillOf, heldOnGround } from '../../../test/pressState';
 import { renderWithPorts } from '../../../test/renderWithPorts';
 
@@ -95,7 +96,8 @@ describe('CodePanel', () => {
     // Native VoiceOver reads accessibilityViewIsModal, not aria-modal.
     expect(sheet?.getAttribute('data-view-is-modal')).toBe('true');
     expect(sheet?.textContent).toContain('Not a Seazn code');
-    expect(sheet?.contains(screen.getByRole('button', { name: 'Close' }))).toBe(false);
+    expect(sheet?.contains(panelDim())).toBe(false);
+    expect(sheet?.contains(panelClose())).toBe(true);
   });
 
   it('closes when the dimmed background is tapped', () => {
@@ -103,8 +105,54 @@ describe('CodePanel', () => {
     renderWithPorts(
       <CodePanel outcome={{ kind: 'foreign', tapped: 'stream' }} time={null} {...h} />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(panelDim());
     expect(h.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  // iPhone design §5.5a: a panel an iPhone could close only by its dim, which nothing on screen says, has a Close.
+  it.each<[string, HomePanel, 'plate' | 'outline']>([
+    ['expired', { kind: 'expired', tapped: 'stream', mode: 'stream', at: new Date() }, 'plate'],
+    ['newer version', { kind: 'newerVersion', tapped: 'stream' }, 'plate'],
+    ['a Seazn page', { kind: 'seaznPage', tapped: 'stream' }, 'plate'],
+    ['foreign', { kind: 'foreign', tapped: 'stream' }, 'plate'],
+    ['coming soon', { kind: 'comingSoon', tapped: 'stream', mode: 'stream' }, 'plate'],
+    [
+      'a code that is not valid',
+      { kind: 'codeError', tapped: 'stream', error: { kind: 'invalid' }, code: streamCode },
+      'plate',
+    ],
+    [
+      'the server busy',
+      {
+        kind: 'codeError',
+        tapped: 'stream',
+        error: { kind: 'rate-limited', retryAfterS: 12 },
+        code: streamCode,
+      },
+      'plate',
+    ],
+    ['unpaired', { kind: 'unpaired', tapped: 'stream', reason: 'replaced' }, 'plate'],
+    [
+      'a Match Day code withdrawn',
+      { kind: 'dayRefused', tapped: 'matchday', line: 'matchday.withdrawn' },
+      'plate',
+    ],
+    // Beside Open and Try again, the panel's own plate, it is the outline: one lime plate a panel.
+    ['another mode', { kind: 'otherMode', tapped: 'scoring', code: streamCode }, 'outline'],
+    [
+      'no connection',
+      { kind: 'codeError', tapped: 'stream', error: { kind: 'offline' }, code: streamCode },
+      'outline',
+    ],
+  ])('closes from its own Close and nothing else: %s', (_, outcome, look) => {
+    const h = handlers();
+    renderWithPorts(<CodePanel outcome={outcome} time="18:40" {...h} />);
+    const close = panelClose(en['panel.close']);
+    expect(close.textContent).toBe(en['panel.close']);
+    expect(getComputedStyle(close).backgroundColor === fillOf(colour.lime)).toBe(look === 'plate');
+    fireEvent.click(close);
+    const called = Object.entries(h).filter(([, spy]) => spy.mock.calls.length > 0);
+    expect(called.map(([name, spy]) => [name, spy.mock.calls.length])).toEqual([['onClose', 1]]);
   });
 
   it('says Checking code… with no way out: no buttons, and the dim does not close (D27)', () => {
@@ -157,7 +205,7 @@ describe('CodePanel', () => {
     expect(screen.getByText(body)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Scan again' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(panelDim());
     expect(h.onClose).toHaveBeenCalledTimes(1);
   });
 
@@ -184,7 +232,7 @@ describe('CodePanel', () => {
     expect(screen.getByText(body)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Scan again' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(panelDim());
     expect([h.onScanAgain.mock.calls.length, h.onClose.mock.calls.length]).toEqual([1, 1]);
   });
 

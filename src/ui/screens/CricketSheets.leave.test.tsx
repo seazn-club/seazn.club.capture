@@ -17,13 +17,16 @@ const STEP: CricketStep = {
 };
 
 describe('the over-end sheet', () => {
-  it('has a way back that records nothing, with or without an Undo', () => {
+  it.each([
+    ['with an Undo', true, 1],
+    ['without an Undo', false, 0],
+  ] as const)('has a way back that records nothing, %s', (_, undo, undoButtons) => {
     let now = TEST_NOW.getTime();
     const calls = { leave: vi.fn(), choose: vi.fn(), undo: vi.fn() };
     renderWithPorts(
       <CricketStandingSheet
         step={STEP}
-        undo={false}
+        undo={undo}
         more={false}
         onChoose={calls.choose}
         onUndo={calls.undo}
@@ -32,6 +35,9 @@ describe('the over-end sheet', () => {
         onLeave={calls.leave}
       />,
       { clock: () => new Date(now) },
+    );
+    expect(screen.queryAllByRole('button', { name: en['scoring.pad.undo'] })).toHaveLength(
+      undoButtons,
     );
     now += 1_000;
     act(() => fireEvent.click(screen.getByRole('button', { name: en['stream.home'] })));

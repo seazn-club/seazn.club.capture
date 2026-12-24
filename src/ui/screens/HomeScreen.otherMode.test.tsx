@@ -8,6 +8,7 @@ import type { Lang } from '@/i18n/language';
 import { STORE_KEYS } from '@/services/modeStore';
 import { CodePanel } from '@/ui/components/CodePanel';
 import { HomeScreen } from '@/ui/screens/HomeScreen';
+import { panelClose } from '../../../test/codePanel';
 import { createFakePorts, readRecord, type FakePorts } from '../../../test/fakePorts';
 import { savedStreamCode } from '../../../test/fixtures/savedStream';
 import { holdIntents } from '../../../test/holdIntents';
@@ -366,7 +367,7 @@ describe('the unpair sheet’s answers', () => {
     const h = panelHandlers();
     const panel: HomePanel = { kind: 'unpaired', tapped: 'stream', reason: 'replaced' };
     renderWithPorts(<CodePanel outcome={panel} time={null} {...h} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(panelClose());
     fireEvent.click(screen.getByRole('button', { name: 'Scan again' }));
     expect([h.onClose, h.onScanAgain, h.onCancelUnpair].map((f) => f.mock.calls.length)).toEqual([
       1, 1, 0,

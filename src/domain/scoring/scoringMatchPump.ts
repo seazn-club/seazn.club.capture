@@ -1,5 +1,6 @@
+import { refusalLine } from '@/domain/scoring/padLine';
 import type { QueuedEvent } from '@/domain/scoring/queue';
-import { isWithdrawal, type SportLine, type SportTypes } from '@/domain/scoring/scoringSport';
+import { isWithdrawal, type SendWithdrawal, type SportTypes } from '@/domain/scoring/scoringSport';
 import {
   type SyncState,
   markSending,
@@ -114,7 +115,7 @@ function sending<S extends SportTypes>(state: MatchState<S>, now: number): Part<
   const head = sync.queue.pending[0];
   if (body === null || head === undefined) return part(state);
   const payload = payloadNow(state, head);
-  if (isWithdrawal(payload)) return withdrawing(state, head, payload.line);
+  if (isWithdrawal(payload)) return withdrawing(state, head, payload);
   const marked = markSending(withHeadPayload(sync, head, payload), now).state;
   const sentTap = marked.queue.pending[0];
   const next: MatchState<S> = {
@@ -150,15 +151,16 @@ function withHeadPayload(sync: SyncState, head: QueuedEvent, payload: unknown): 
 
 /**
  * A head the sport withdrew (`SendWithdrawal`): it leaves the queue unsent, the step saves the queue without it (an Undo
- * that waits on it goes with it, `withoutOrphanVoids`), the record says the sport's line, and the next tap goes once
- * that save has landed.
+ * that waits on it goes with it, `withoutOrphanVoids`), the record says the sport's line, the pad says the sport's words
+ * if it gave any (else its line stays as it was), and the next tap goes once that save has landed.
  */
 function withdrawing<S extends SportTypes>(
   state: MatchState<S>,
   head: QueuedEvent,
-  line: SportLine,
+  { line: recorded, said }: SendWithdrawal,
 ): Part<S> {
   const pending = state.sync.queue.pending.filter((tap) => tap.key !== head.key);
   const sync: SyncState = { ...state.sync, queue: { ...state.sync.queue, pending } };
-  return part({ ...state, sync }, [{ kind: 'withdrawn', line }]);
+  const line = said === null ? state.line : refusalLine(said);
+  return part({ ...state, sync, line }, [{ kind: 'withdrawn', line: recorded }]);
 }

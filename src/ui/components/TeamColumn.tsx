@@ -94,9 +94,10 @@ type TeamColumnProps = {
 /**
  * A team's column on a pad whose score is not a tap (S2-5 design §6.2, rulings 105, 132 and 144): the name as typed heads it
  * (two lines, then an ellipsis, a fixed height so two columns line up), then one line of marks (a card icon per colour
- * with its count, then the sport's tags), then the buttons, every one a square: the lime Goal square as wide as the column
+ * with its count, then the sport's tags), then the buttons: the lime Goal square as wide as the column
  * (its height permitting, else the square shrinks to the height and is centred) with the score as its numeral and its word
- * under it, a row of three small squares (Yellow, Red and Sub, each a mark over its word) and the note line a disabled
+ * under it, a row of keys worth more than its one tap where the sport has them (`keys`, S2-10 ruling 339), a row of three
+ * small squares where it has those (Yellow, Red and Sub, each a mark over its word) and the note line a disabled
  * one may use. A column too narrow for three touch targets (under about 160 dp) keeps the squares' 48 dp height, so they
  * are near-square (ruling 145). Any other button (Missed) is a full-width row. A kit part with no sport named (the
  * controller's ruling 5). A screen reader hears the name and the marks as one, then each button; the square says its score.

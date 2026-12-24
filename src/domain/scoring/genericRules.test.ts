@@ -21,8 +21,8 @@ describe('the rules rows', () => {
   it.each([
     ['score', true, 'By score', 'Allowed'],
     ['score', false, 'By score', 'Not allowed'],
-    ['win_loss', true, 'Win or loss only', 'Allowed'],
-    ['win_loss', false, 'Win or loss only', 'Not allowed'],
+    ['win_loss', true, 'Result only', 'Allowed'],
+    ['win_loss', false, 'Result only', 'Not allowed'],
   ])('%s, draws %s', (resultMode, allowDraws, result, draw) => {
     expect(rowsOf({ resultMode, allowDraws })).toEqual([
       ['Result', result],

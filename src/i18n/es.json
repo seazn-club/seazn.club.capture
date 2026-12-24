@@ -1699,7 +1699,7 @@
   "scoring.generic.ending.by": "{ending} · {team}",
   "scoring.generic.rules.result": "Resultado",
   "scoring.generic.rules.byScore": "Por puntuación",
-  "scoring.generic.rules.winLoss": "Solo victoria o derrota",
+  "scoring.generic.rules.winLoss": "Solo resultado",
   "scoring.generic.rules.draw": "Empate",
   "scoring.generic.rules.allowed": "Permitido",
   "scoring.generic.rules.notAllowed": "No permitido",

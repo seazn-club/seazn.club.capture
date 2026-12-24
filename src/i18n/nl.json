@@ -1699,7 +1699,7 @@
   "scoring.generic.ending.by": "{ending} · {team}",
   "scoring.generic.rules.result": "Uitslag",
   "scoring.generic.rules.byScore": "Op score",
-  "scoring.generic.rules.winLoss": "Alleen winst of verlies",
+  "scoring.generic.rules.winLoss": "Alleen uitslag",
   "scoring.generic.rules.draw": "Gelijkspel",
   "scoring.generic.rules.allowed": "Toegestaan",
   "scoring.generic.rules.notAllowed": "Niet toegestaan",

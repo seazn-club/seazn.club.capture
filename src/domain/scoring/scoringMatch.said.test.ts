@@ -150,8 +150,15 @@ describe('a tap its sport withdrew at the send, on the line', () => {
   it('without words: the same, and the line stays exactly as it was', () => {
     const after = due();
     expect(after.state.line).toEqual({ kind: 'note', key: 'scoring.pad.countedOnce' });
-    expect(withdrawnOf(after.effects)).toHaveLength(1);
+    expect(withdrawnOf(after.effects)).toEqual([
+      {
+        kind: 'withdrawn',
+        line: { event: 'scoring.test.withdrawn', fields: { reason: 'moved' } },
+      },
+    ]);
+    expect(droppedOf(after.effects)).toEqual([]);
     expect(sentKeys(after.effects)).toEqual(['k2']);
+    expect(keysOf(after.state)).toEqual(['k2']);
   });
 
   it('with an Undo waiting on it: both go, and nothing is sent', () => {

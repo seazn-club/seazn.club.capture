@@ -25,6 +25,19 @@ describe('BoardBar', () => {
     expect([linesAllowed(title), linesAllowed(line)]).toEqual([1, 1]);
   });
 
+  it('pads its words by 8 dp on every side, over a 2 dp lime hairline', () => {
+    renderWithPorts(<BoardBar title="In play" line="Running score" testID="any-bar" />);
+    const style = getComputedStyle(screen.getByTestId('any-bar'));
+    expect([style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft]).toEqual([
+      '8px',
+      '8px',
+      '8px',
+      '8px',
+    ]);
+    expect(style.borderBottomWidth).toBe('2px');
+    expect(style.borderBottomColor).toBe(edgeOf(colour.lime));
+  });
+
   // 8 + 24 + 16 + 8 and the 2 dp hairline.
   it('is 58 dp tall', () => {
     expect(BOARD_BAR_HEIGHT).toBe(58);

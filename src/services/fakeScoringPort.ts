@@ -57,7 +57,8 @@ import type { ScoringPort } from '@/services/scoringPort';
  * `fakeHockeyPad`'s, ice hockey's `fakeIceHockeyPad`'s, carrom's `fakeCarromPad`'s, generic's `fakeGenericPad`'s). It judges an append as the web does, with the engine and nothing
  * else: never the phone's own checks (`legalQueued`), or it would refuse what staging accepts. It keeps the server's order of questions (design §6.3, §7.3): the network, the
  * link, the fixture, a replayed key (answered from the ledger, even after the seq or the epoch has moved), the engine
- * epoch (the key is not consumed), the rules version (before the seq), the seq, and last the engine's fold.
+ * epoch (the key is not consumed), the rules version (before the seq), the seq, the engine's fold, and last the bracket's
+ * rule on what that fold leaves (`bracket`).
  *
  * Not copied from the web: its undo target rules (`UNDO_*`), which the pad's own Undo never offends (design §6.2).
  */
@@ -252,8 +253,9 @@ export type FakeServerControls = {
   /**
    * The match is in a knockout stage; false puts it back. While on, an event that leaves a generic match drawn is refused
    * 409 `LEVEL_RESULT_IN_BRACKET` (web append-event.ts), and nothing is written. A void is taken whatever it uncovers, or a
-   * wrong point under a stored result could never be removed. Generic's alone: another sport's level result is taken and
-   * held for the organiser, whose status word (`needs_decision`) is not modelled.
+   * wrong point under a stored result could never be removed. Generic's alone here: another sport's level result is taken and
+   * held for the organiser, whose status word (`needs_decision`) is not modelled. The web also refuses a `core.finalize`
+   * with this code, for any sport whose level match still needs a decision; the fake refuses generic's only.
    */
   bracket(on: boolean): void;
   /**

@@ -67,7 +67,7 @@ at a court should be able to tap points as they happen and end the match, with n
 | 343 | controller | The score on a half comes from the engine's `running` tally before a result and its `score` after one.                                                                                                                                                                                                                                                                               |
 | 344 | controller | An open sheet closes when another scorer's event lands or a queued tap of this phone is dropped, never on this phone's own Undo (carrom's rule, with its fix).                                                                                                                                                                                                                       |
 | 345 | controller | Voiding the result returns the board to play with the tally as it was; Undo on the card does exactly that.                                                                                                                                                                                                                                                                           |
-| 346 | controller | A result waiting to be sent carries the tally it was held at. If the ledger\'s tally differs when it is sent, it is withdrawn and the pad says "The score changed · hold End match again" (the withdrawal football\'s clock taps use).                                                                                                                                               |
+| 346 | controller | A result waiting to be sent carries the tally it was held at. If the ledger\'s tally differs when it is sent, it is withdrawn and the pad says "Score changed · hold again" (the withdrawal football\'s clock taps use).                                                                                                                                                             |
 
 ## 4. Approaches
 
@@ -92,7 +92,7 @@ at a court should be able to tap points as they happen and end the match, with n
 
 ### 6.1 Start
 
-Match details and Rules, then Start match. Rules rows: Result ("By score" or "Win or loss only") and Draw ("Allowed" or
+Match details and Rules, then Start match. Rules rows: Result ("By score" or "Result only") and Draw ("Allowed" or
 "Not allowed"). No question to answer.
 
 ### 6.2 The score pad
@@ -127,7 +127,7 @@ Match details and Rules, then Start match. Rules rows: Result ("By score" or "Wi
 ### 6.6 Words (en; es, fr and nl follow the website's)
 
 Add a point (the square's spoken name: "Add 1, Northgate Raiders, 24"), "+2", "+3", "+5", End match, More, Take a point
-off, Enter final score, Final score, Save result, Who won? (win/loss), This match needs a winner, Level · score the deciding point, The score changed · hold End match again, Draw, Score a point first, No
+off, Enter final score, Final score, Save result, Who won? (win/loss), This match needs a winner, Level · score the deciding point, Score changed · hold again, Draw, Score a point first, No
 points to take off, Running score, Result only, Draws allowed, No draws, In play, Result recorded.
 
 ## 7. Structure

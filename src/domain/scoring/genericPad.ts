@@ -82,7 +82,9 @@ export function genericDetails(display: GenericDisplay): PadMatchDetails<Generic
 }
 
 const notStarted = ({ phase }: GenericDisplay): boolean => phase === 'notStarted';
-const isOver = ({ phase }: GenericDisplay): boolean => phase === 'decided' || phase === 'ended';
+/** Won, drawn or ended by the organiser: either way the match is over. */
+export const isOver = ({ phase }: GenericDisplay): boolean =>
+  phase === 'decided' || phase === 'ended';
 const isScored = ({ cfg }: GenericDisplay): boolean => cfg.resultMode === 'score';
 
 // ---------------------------------------------------------------------------------------------------------------

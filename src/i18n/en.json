@@ -1699,7 +1699,7 @@
   "scoring.generic.ending.by": "{ending} · {team}",
   "scoring.generic.rules.result": "Result",
   "scoring.generic.rules.byScore": "By score",
-  "scoring.generic.rules.winLoss": "Win or loss only",
+  "scoring.generic.rules.winLoss": "Result only",
   "scoring.generic.rules.draw": "Draw",
   "scoring.generic.rules.allowed": "Allowed",
   "scoring.generic.rules.notAllowed": "Not allowed",

@@ -586,6 +586,8 @@ describe(
     });
 
     it('stays silent in generic’s own files, and in a test', async () => {
+      // A path dropped from the list would leave its glob unproved, and this green.
+      expect(GENERIC_SPORT_OWN).toHaveLength(9);
       const own = await Promise.all(
         GENERIC_SPORT_OWN.flatMap((file) =>
           [GENERIC_SPORT_VALUE, GENERIC_SPORT_CAPITAL].map(

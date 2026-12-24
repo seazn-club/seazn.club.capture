@@ -644,7 +644,8 @@ Three rules travel with these tokens:
   each extra-time period, quarter, third or overtime; S2-8 ruling 284; owner
   ruling 160, 2026-11-11: "half time and full time, we need to hold for 3 seconds
   to confirm otherwise it just ending straightaway"): the same 3 s under the same fill (`useHold`, `HoldFill`),
-  its plate saying "Hold 3 s". Generic's End match is held in the same way, and the line under its tools says
+  drawn on the tool itself, whose label does not change: a screen reader hears "Hold for" and the tool's name.
+  Generic's End match is held in the same way, and it alone has a line under the tools, which says
   "Hold 3 s" or why it is off (S2-10 rulings 317, 327, 329). No other sport's tool is held. A fourth is
   Match Day's approval of a Swiss round or a knockout draw (S4 design §7;
   decision record ruling 14): the same 3 s under the same fill, its plate saying

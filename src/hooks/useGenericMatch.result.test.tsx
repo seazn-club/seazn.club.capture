@@ -23,7 +23,9 @@ import {
   sent,
   START,
   T0,
+  told,
   undo,
+  voided,
   wait,
   type Match,
 } from '@/hooks/useGenericMatch.testkit';
@@ -117,10 +119,14 @@ describe('an End match whose score moved before it was sent (ruling 346)', () =>
     fakes.scoring.dropNextAnswer();
     await end(view);
     expect(queued(fakes)).toEqual([ENDED]);
+    // The console takes back the 21, and this phone reads that before it asks again: the tally is 24–0, not the End's 24–21.
+    fakes.scoring.addConsoleEvent(voided(3).type, voided(3).payload);
+    await told(fakes);
     await wait(16_000);
-    expect(await sent(fakes)).toEqual([ENDED]);
+    expect(await sent(fakes)).toEqual([ENDED, voided(3)]);
     expect(queued(fakes)).toEqual([]);
     expect(pad(view).over).toBe(true);
+    expect(scoreOf(view)).toEqual([24, 0]);
     expect(pad(view).line).toBeNull();
     expect(withdrawn(fakes)).toEqual([]);
   });

@@ -16,6 +16,10 @@ final class ScannerSheet: UIViewController {
   private let cancelItem = UIBarButtonItem(systemItem: .cancel)
   /// Let go at the first outcome.
   private var answer: ScanAnswer?
+  /// `start()` has run: UIKit has the sheet up.
+  private var started = false
+  /// The app went to the background while the sheet was still coming up.
+  private var leftEarly = false
 
   init(answer: ScanAnswer) {
     self.answer = answer
@@ -48,6 +52,8 @@ final class ScannerSheet: UIViewController {
       scanner.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
     ])
     scanner.didMove(toParent: self)
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(appLeft), name: UIApplication.didEnterBackgroundNotification, object: nil)
   }
 
   /// The system's own Cancel item, so its word is Apple's and not a string of ours outside the dictionaries. Off until
@@ -70,26 +76,16 @@ final class ScannerSheet: UIViewController {
     return bar
   }
 
-  /// Once the sheet is up, when the camera view is on screen. Everything that can end the scan is joined up here and not
+  /// Once the sheet is up, when the camera view is on screen. Everything that can end the scan acts from here and not
   /// before, so nothing asks a sheet still coming up to leave. The presentation controller above all: one asked for
   /// before `present` may hold the sheet, and a dropped sheet has to be let go for its answer to be told.
   func start() {
     guard answer != nil else { return }
+    started = true
+    guard !leftEarly else { return finish(.cancelled) }
     scanner.delegate = self
     presentationController?.delegate = self
     cancelItem.isEnabled = true
-    NotificationCenter.default.addObserver(
-      self, selector: #selector(cameBack), name: UIApplication.didBecomeActiveNotification, object: nil)
-    scan()
-  }
-
-  /// Back in the foreground with the sheet still up: the camera stops in the background, and nothing else starts it.
-  @objc private func cameBack() {
-    guard answer != nil, !scanner.isScanning else { return }
-    scan()
-  }
-
-  private func scan() {
     do {
       try scanner.startScanning()
     } catch {
@@ -101,10 +97,21 @@ final class ScannerSheet: UIViewController {
     finish(.cancelled)
   }
 
+  /// Leaving the app ends the scan, as Cancel does. The sheet is inside our own app, so a link that brings the app back
+  /// would otherwise wait behind the camera and be dropped after 10 s (`pendingLink.ts`). Not animated: nobody is looking,
+  /// and iOS may stop the app before an animation ends.
+  @objc private func appLeft() {
+    guard started else {
+      leftEarly = true
+      return
+    }
+    finish(.cancelled, animated: false)
+  }
+
   /// The first outcome wins, and it is told only once the sheet is gone: a scan begun from the answer would otherwise
   /// be presented over a sheet still leaving, and dropped. Every exit of a started sheet passes here, so the watch for the
-  /// foreground ends here.
-  private func finish(_ outcome: ScanOutcome) {
+  /// background ends here; a sheet UIKit drops takes its own with it.
+  private func finish(_ outcome: ScanOutcome, animated: Bool = true) {
     guard let answer else { return }
     self.answer = nil
     NotificationCenter.default.removeObserver(self)
@@ -113,7 +120,7 @@ final class ScannerSheet: UIViewController {
       answer.give(outcome)
       return
     }
-    presenter.dismiss(animated: true) { answer.give(outcome) }
+    presenter.dismiss(animated: animated) { answer.give(outcome) }
   }
 
   /// The sheet taken down by anything but `finish`, such as a screen change under it: still an answer.

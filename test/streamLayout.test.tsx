@@ -45,7 +45,9 @@ function routerDouble() {
     listeners.add(onMove);
     return () => void listeners.delete(onMove);
   };
-  return { router, moves, subscribe, path: () => path };
+  /** The Stack somewhere the navigation port was never told of. */
+  const startAt = (next: Path) => void (path = next);
+  return { router, moves, subscribe, path: () => path, startAt };
 }
 type Router = ReturnType<typeof routerDouble>;
 
@@ -112,6 +114,29 @@ describe('the Live Stream routes on a phone that cannot stream', () => {
     act(() => fakes.ports.navigation.go('stream'));
     await act(async () => undefined);
     expect(nav.moves).toEqual(['replace /stream', 'replace /', 'replace /stream', 'replace /']);
+  });
+});
+
+describe('a Live Stream route reached outside the navigation port, which still says Home', () => {
+  /** The layout under no gate: what the guard does by itself. */
+  function Routes({ nav }: { nav: Router }) {
+    const path = useSyncExternalStore(nav.subscribe, nav.path);
+    return path.startsWith('/stream') ? <StreamLayout /> : <div data-testid="elsewhere" />;
+  }
+
+  it.each(['/stream', '/stream/settings'] as const)('%s goes Home all the same, once', (path) => {
+    const nav = routerDouble();
+    nav.startAt(path);
+    const fakes = createFakePorts({
+      navigation: createExpoRouterNavigation(nav.router),
+      capabilities: { liveStream: false },
+    });
+    expect(fakes.ports.navigation.current()).toBe('home');
+    render(<Routes nav={nav} />, { wrapper: wrapperFor(fakes) });
+    expect(nav.moves).toEqual(['replace /']);
+    expect(screen.getByTestId('elsewhere')).toBeTruthy();
+    expect(stack.drawn).toBe(0);
+    expect(fakes.ports.navigation.current()).toBe('home');
   });
 });
 

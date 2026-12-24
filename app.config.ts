@@ -153,6 +153,12 @@ export function associatedDomains(env: string | undefined): string[] {
 const CAMERA_USAGE = 'Scan a Seazn code to score a match.';
 
 /**
+ * The motion text iOS asks for. The app reads the accelerometer and never asks for motion permission, so nobody should
+ * see it; without it expo-sensors' plugin writes its own default words into the Info.plist.
+ */
+const MOTION_USAGE = 'Reads how the phone is held, to turn the screen.';
+
+/**
  * The languages the app has, told to iOS so that the words it draws itself inside the app, the scanner's Cancel and
  * VisionKit's guidance, come in one of them; with none listed they are English. They follow the phone's language, not the
  * app's own language pick, which iOS never hears of.
@@ -185,6 +191,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
         infoPlist: {
           ...variant.ios?.infoPlist,
           NSCameraUsageDescription: CAMERA_USAGE,
+          NSMotionUsageDescription: MOTION_USAGE,
           CFBundleLocalizations: IOS_LANGUAGES,
         },
       },

@@ -93,11 +93,12 @@ describe('resolved config', () => {
     expect(c.ios?.bundleIdentifier).toBe('com.seazn.capture.dev');
   });
 
-  it('says why iOS asks for the camera, never asks for the microphone, and keeps other plist keys', () => {
+  it('says why iOS asks for the camera and what motion is for, never asks for the microphone, and keeps other plist keys', () => {
     const c = resolve({});
     expect(c.ios?.infoPlist).toEqual({
       UIRequiresFullScreen: true,
       NSCameraUsageDescription: 'Scan a Seazn code to score a match.',
+      NSMotionUsageDescription: 'Reads how the phone is held, to turn the screen.',
       CFBundleLocalizations: ['en', 'es', 'fr', 'nl'],
     });
   });

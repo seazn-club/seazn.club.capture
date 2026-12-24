@@ -1,8 +1,9 @@
-import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ALL_CAPABILITIES } from '@/domain/mode/capabilities';
 import { encodeSavedCode } from '@/domain/mode/savedCode';
 import { useIncomingLink } from '@/hooks/useIncomingLink';
+import { useReopenGate } from '@/hooks/useReopenGate';
 import en from '@/i18n/en.json';
 import es from '@/i18n/es.json';
 import fr from '@/i18n/fr.json';
@@ -13,6 +14,7 @@ import { readRecord, TEST_NOW } from '../../../test/fakePorts';
 import { savedStreamCode } from '../../../test/fixtures/savedStream';
 import { captureRaw, epochSeconds, FIXTURE_TOKEN } from '../../../test/fixtures/wire';
 import { renderWithPorts } from '../../../test/renderWithPorts';
+import { TOKEN } from '../../../test/scoringHomeFixtures';
 
 /**
  * iPhone design §5.1, §5.2, §5.2a: a phone with no capture engine names Live Stream as coming and never starts it.
@@ -108,6 +110,16 @@ describe('Home on a phone that cannot stream', () => {
     expect(written).not.toContain(FIXTURE_TOKEN);
   });
 
+  it('closes the panel from its own Close, and opens no scanner', async () => {
+    const home = await renderHome(NO_STREAM);
+    await act(() => home.incomingLink.deliver(streamLink()));
+    const title = await screen.findByText(TITLE);
+    fireEvent.click(within(title.parentElement!).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByText(TITLE)).toBeNull();
+    expect(home.scanner.scans).toBe(0);
+    expectNothingStarted(home);
+  });
+
   it('leaves one panel when a second stream link arrives over the first', async () => {
     const home = await renderHome(NO_STREAM);
     await act(() => home.incomingLink.deliver(streamLink()));
@@ -137,7 +149,9 @@ describe('a scan refused by the camera permission', () => {
     const home = await renderHome(NO_STREAM);
     home.scanner.queue(DENIED);
     fireEvent.click(scoringTile());
-    expect(await screen.findByText('Allow camera access in Settings to scan a code.')).toBeTruthy();
+    expect(
+      await screen.findByText("Allow camera access in your iPhone's Settings to scan a code."),
+    ).toBeTruthy();
     expect(screen.queryByText(en['scanner.failed'])).toBeNull();
     expectNothingStarted(home);
     fireEvent.click(scoringTile());
@@ -155,6 +169,61 @@ describe('a scan refused by the camera permission', () => {
     fireEvent.click(screen.getByRole('button', { name: new RegExp(dictionary['mode.scoring']) }));
     expect(await screen.findByText(dictionary['scanner.denied'])).toBeTruthy();
     expect(dictionary['scanner.denied']).not.toBe(en['scanner.denied']);
+  });
+});
+
+// iPhone design §5.3: the iOS scanner is a sheet inside our own app, so the app can leave with a scan up and come back
+// by a link. The sheet ends the scan as `cancelled` when the app leaves; what is tested here is that Home then takes the
+// link. The sheet's own half is Swift and unproven (N81).
+describe('a link tapped while the scanner is up', () => {
+  /** Home under the reopen gate, whose foreground return ends a flight that left the app. */
+  function GatedHome() {
+    useReopenGate(true);
+    return <HomeWithLinks />;
+  }
+
+  async function scanningHome() {
+    const home = renderWithPorts(<GatedHome />, NO_STREAM);
+    await act(async () => undefined);
+    const answer = home.scanner.deferNext();
+    fireEvent.click(scoringTile());
+    expect(home.scanner.scans).toBe(1);
+    act(() => home.foreground.leave());
+    return { home, cancel: () => act(async () => answer({ outcome: 'cancelled' })) };
+  }
+
+  const scoreLink = `https://stg.seaznsports.com/app/score#${TOKEN}`;
+  const comeBack = (home: Home) => act(async () => home.foreground.fire());
+
+  it('opens the match once the scan has ended and the app is back', async () => {
+    const { home, cancel } = await scanningHome();
+    await cancel();
+    await act(() => home.incomingLink.deliver(scoreLink));
+    expect(home.navigation.current()).toBe('home');
+    await comeBack(home);
+    await waitFor(() => expect(home.navigation.current()).toBe('scoring'));
+    expect(home.kv.entries.get(STORE_KEYS.active)).toBe('scoring');
+    expect(home.scanner.scans).toBe(1);
+  });
+
+  it('opens it as well when the scan’s end is heard only after the link and the return', async () => {
+    const { home, cancel } = await scanningHome();
+    await act(() => home.incomingLink.deliver(scoreLink));
+    await comeBack(home);
+    expect(home.navigation.current()).toBe('home');
+    await cancel();
+    await waitFor(() => expect(home.navigation.current()).toBe('scoring'));
+  });
+
+  it('says coming soon for a stream link, and starts nothing', async () => {
+    const { home, cancel } = await scanningHome();
+    await cancel();
+    await act(() => home.incomingLink.deliver(streamLink()));
+    expect(screen.queryByText(TITLE)).toBeNull();
+    await comeBack(home);
+    expect(await screen.findByText(TITLE)).toBeTruthy();
+    expect(screen.getByText(BODY)).toBeTruthy();
+    expectNothingStarted(home);
   });
 });
 

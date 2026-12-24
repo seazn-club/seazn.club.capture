@@ -89,7 +89,7 @@
   "scanner.noPlayServices": "Este móvil no puede abrir el escáner de códigos.",
   "scanner.installing": "Preparando el escáner… Inténtalo de nuevo en un momento.",
   "scanner.failed": "El escáner de códigos no se abrió. Inténtalo de nuevo.",
-  "scanner.denied": "Permite la cámara en Ajustes para escanear un código.",
+  "scanner.denied": "Permite la cámara en los Ajustes del iPhone para escanear un código.",
   "reopen.expired": "Tu código de {mode} caducó a las {time}. Escanea uno nuevo.",
   "store.unreadable": "No se pudieron leer los códigos guardados. Escanea de nuevo para continuar.",
   "store.saveFailed": "No se pudo guardar en este móvil. Inténtalo de nuevo.",

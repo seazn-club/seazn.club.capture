@@ -414,8 +414,8 @@ function fakeNavigation(): NavigationPort & { readonly history: Route[] } {
   return {
     history,
     current: () => current,
-    go: (route) => {
-      if (route === current) return;
+    go: (route, how) => {
+      if (route === current && how !== 'force') return;
       current = route;
       history.push(route);
     },

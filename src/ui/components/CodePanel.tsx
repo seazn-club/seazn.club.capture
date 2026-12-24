@@ -32,7 +32,7 @@ type Copy = {
   readonly keep: string | null;
   /** The dismiss question's Dismiss: deletes the match it names. */
   readonly confirmDismiss: string | null;
-  /** The not-yet-open sheet's one button: forgets the code (owner, 2026-11-12). */
+  /** Close: the not-yet-open sheet's one button, which forgets the code (owner, 2026-11-12); coming soon's only closes. */
   readonly close: string | null;
 };
 
@@ -70,7 +70,10 @@ function panelCopy(
     }
     case 'comingSoon': {
       const mode = t(MODE_NAME[outcome.mode]);
-      return settled(t('panel.comingSoon.title', { mode }), t('panel.comingSoon.body', { mode }));
+      return {
+        ...settled(t('panel.comingSoon.title', { mode }), t('panel.comingSoon.body', { mode })),
+        close: t('panel.close'),
+      };
     }
     case 'expired':
       return settled(t('panel.expired.title'), t('panel.expired.body', { time: time ?? '' }));
@@ -265,6 +268,7 @@ export const CodePanel = memo(function CodePanel(props: CodePanelProps) {
     if (outcome.kind === 'otherMode') onOpen(outcome.code);
     if (outcome.kind === 'unpairConfirm') onConfirmUnpair();
   }, [outcome, onOpen, onConfirmUnpair]);
+  const close = outcome.kind === 'dayNotOpen' ? props.onCloseNotOpen : props.onClose;
   const dismiss = useCallback(() => {
     if (outcome.kind === 'codeError' && outcome.dismiss !== undefined) onDismiss(outcome.dismiss);
     if (outcome.kind === 'dismissConfirm') onConfirmDismiss(outcome.fixtureId);
@@ -288,7 +292,7 @@ export const CodePanel = memo(function CodePanel(props: CodePanelProps) {
         <Text variant="title">{copy.title}</Text>
         {copy.body === null ? null : <Text variant="body">{copy.body}</Text>}
         {copy.open === null ? null : <Button label={copy.open} onPress={open} disabled={held} />}
-        {copy.close === null ? null : <Button label={copy.close} onPress={props.onCloseNotOpen} />}
+        {copy.close === null ? null : <Button label={copy.close} onPress={close} />}
         {copy.keep === null ? null : <Button label={copy.keep} onPress={props.onClose} />}
         {copy.cancel === null ? null : (
           <GhostButton label={copy.cancel} onPress={props.onCancelUnpair} />

@@ -197,6 +197,17 @@ scanner result. It never pairs, goes live or scores by itself, its token is
 never in a record line, and `app/+native-intent.tsx` (R22) never lets a link
 pick a screen.
 
+**Where the process has no capture engine** (an iPhone today) the app offers
+Remote Scoring and Match Day, and Live Stream is coming: its tile is not
+pressable and reads "Coming soon" (owner, 2026-12-24: "Design iPhone App for
+Scoring and MatchDay alone, say LiveStreaming but coming soon, also relvant
+setting hide it for now"; spec
+`docs/specs/2026-12-24-iphone-scoring-matchday-design.md`). A stream or court
+code that has not expired, scanned or opened by link, is named and told "coming soon", never paired
+or saved, and the app's Settings is General only: Language, Share record and
+Licences (the controller's, 2026-12-24). The iPhone app is otherwise the
+Android app (owner, 2026-12-24: "Want to have similar exp from Andriod").
+
 Adding a fourth mode, or a screen outside a mode, is a product decision, not
 an implementation detail. Raise it; don't build it.
 
@@ -307,7 +318,7 @@ src/
                    # it opened, `matchday.opened`, and the one open, `matchday.open`, and the matches Exit left sending, `matchday.sending`, court names only, in the secure store)
 modules/
   capture-engine/  # the engine port, the fake, and the native Expo module (StreamPack, Android)
-  code-scanner/    # Expo Module. Google's code scanner (Android), iOS stub, fake.
+  code-scanner/    # Expo Module. Google's code scanner (Android), VisionKit's (iOS), fake.
 contracts/         # the web's capture contracts, vendored and pinned
 ```
 
@@ -327,6 +338,14 @@ contracts/         # the web's capture contracts, vendored and pinned
   `expo-keep-awake` import), `useAppLifecycle` (`AppState`), and
   `app/_layout.tsx` (`SplashScreen.preventAutoHideAsync()`,
   `SafeAreaProvider`). None of them can be faked through `Ports`.
+- **What a phone can do is a fact in `Ports`** (the controller's, 2026-12-24):
+  `capabilities` (`Capabilities`, `builtModes`,
+  `src/domain/mode/capabilities.ts`). `createNativePorts` sets `liveStream`
+  from the wired engine, false only for the absent one (`engineWiring.ts`), and
+  never from `Platform.OS`. What it gates: `useHome` and `HomeScreen` (the
+  modes built, the Continue card), `useStreamGuard` (`app/stream/` goes Home),
+  the reopen rule (`useReopenGate`, `reopen.ts`), `AppSettingsScreen`, and
+  `LicencesRow` with `licences.ts`.
 - **No barrel files.** `index.ts` re-exports launder paths past the boundary
   rule and cause circular imports.
 - **Files stay under ~1500 lines.** A file past that is split by concern into
@@ -699,6 +718,18 @@ Three rules travel with these tokens:
   D3 findings design; the controller's, 2026-10-12): Live Stream's Settings
   says "Change it after the broadcast" on its _App settings_ button, the app's
   Settings "After the broadcast" on the row.
+- **With no capture engine** the app's Settings has no Live Stream section and
+  no Send record, Licences moves to the end of General and leaves out what only
+  the engine ships, and the screen is one column in both orientations (the
+  controller's, 2026-12-24; spec 2026-12-24 §5.2).
+- A scan refused the camera reads "Allow camera access in Settings to scan a
+  code." (`scanner.denied`). Only iOS asks for that permission (the
+  controller's, 2026-12-24).
+- **Every Remote Scoring and Match Day screen, sheet and overlay has an
+  on-screen way out** (the controller's, 2026-12-24): iOS has no system Back,
+  and the edge swipe is off (`gestureEnabled: false`). A sheet that covers the
+  pad's Back and has no Cancel of its own carries `SheetLeave` (spec 2026-12-24
+  §5.5a).
 - The audio meter is permanent, not in Settings. Nothing downstream
   normalises — a quiet mic reaches YouTube quiet.
 - One persistent status line that always says something true. Never an
@@ -947,7 +978,8 @@ thermal member. Only transport trouble degrades a session.
   `expo-brightness`) sets the brightness. Keep-awake is unchanged: on for
   every state but idle and ended (`useKeepAwake`; Live Stream only: on Home
   it is not kept on; N36, open, owner 2026-10-13).
-- **iOS:** the camera stops in background — no background mode grants it. So
+- **iOS:** Live Stream is not built for iOS (§1); this is the rule for when it
+  is. The camera stops in background — no background mode grants it. So
   disable the idle timer, warn the operator at start, and treat the
   slate-and-resume choreography as a **normal operating mode**, not an edge
   case (P1). A local notification is the only way to reach a locked phone.
@@ -1003,7 +1035,10 @@ thermal member. Only transport trouble degrades a session.
   Info.plist entries. `expo-camera` is never installed — the engines own the
   capture session. Scanning uses Google's code scanner, which runs in Play
   services' own activity with no camera permission and no camera session of
-  ours, so it does not break this rule.
+  ours, so it does not break this rule. On iOS it is VisionKit's
+  `DataScannerViewController`, in its own controller, with a camera usage
+  string and no camera session of ours (the controller's, 2026-12-24). That
+  Swift has never been compiled or run (N81, `_FINDINGS.device.md`).
 - **Build locally; EAS only for a production release.** Every development
   and test build is local — owner ruling, 2026-09-11, after one dev build
   queued for 42 minutes. A build on a real handset is still a prerequisite for

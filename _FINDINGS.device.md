@@ -2837,3 +2837,32 @@ had just saved. Match Day's store had the same fault: two roots noting a match e
 only what is its own: its router, its links, its scan, its notices, its window's brightness, the phone's language and
 zone. The hub is one per tap queue store. Handing over from the old hub was rejected: the new root cannot tell when the
 old one has gone.
+
+### N81 — The iOS scanner is written and has never been compiled
+
+**Status:** open (2026-12-24). Written against the documented API; nothing here has run.
+**Where:** `modules/code-scanner/ios/CodeScannerModule.swift` and `ScannerSheet.swift`; the iOS keys in `app.config.ts`.
+
+**What was written:** the scan Android gets from Play services, on iPhone from VisionKit's `DataScannerViewController`: QR
+only, full screen, with a Cancel bar, one result, then gone. The config names the camera text and the associated domains.
+
+**Why it is uncompiled:** the build machine had no Xcode on 2026-12-24, only the command line tools, so no iOS SDK.
+What was done instead is a type check, not a build: both files pass `swiftc -emit-sil` (Swift 6.3.3, language modes 5 and
+6, iOS 16.4 Mac Catalyst target) against the UIKit in the macOS SDK, a copy of that SDK's VisionKit interface with its
+"unavailable on Catalyst" marks taken off, and hand-written stand-ins for the parts of `ExpoModulesCore` they call.
+
+**Unproven:**
+
+1. It compiles and links in the app, on Expo's Swift settings.
+2. The sheet comes up over Home and reads a Seazn QR, with the logo in its centre.
+3. Cancel answers `cancelled`, Home is usable after it, and a second scan opens.
+4. The first scan asks for the camera and goes on once it is allowed. Refused, or refused earlier, Home says
+   `scanner.denied`.
+5. A second `scan` while one is up, or while iOS is asking, answers `cancelled` and shows no second sheet.
+6. The scanner still reads after the app goes to the background and comes back with the sheet up.
+7. The Cancel item in es, fr and nl. It is the system's own, and iOS words it in a language the app's Info.plist lists;
+   none is listed yet, so it may read in English. iOS 26 may draw it as a cross.
+8. A tapped `/app/` link opens the app. That also needs the web's `apple-app-site-association` and the Apple team.
+
+**Closes when:** a local iOS build compiles it, then a real iPhone or BrowserStack passes 2 to 8. The Simulator has no
+camera, so there `isSupported` should be false and the scan answers `failed`.

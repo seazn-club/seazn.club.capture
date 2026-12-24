@@ -138,6 +138,20 @@ export function appLinkFilters(env: string | undefined): IntentFilter[] {
   ];
 }
 
+/**
+ * The Universal Links the iPhone build answers (iPhone design §5.4): the same hosts as [appLinkFilters]. Only the host is
+ * named here; the `/app/*` path is in the apple-app-site-association file each host serves.
+ */
+export function associatedDomains(env: string | undefined): string[] {
+  return seaznHosts(env).map((host) => `applinks:${host}`);
+}
+
+/**
+ * What iOS shows when the scanner first asks for the camera (iPhone design §5.3); without it iOS ends the app. There is
+ * no microphone text: nothing on iPhone records.
+ */
+const CAMERA_USAGE = 'Scan a Seazn code to score a match.';
+
 export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
   const number = buildNumber(projectRoot);
   const pinned = pinnedBuildNumber(projectRoot);
@@ -157,7 +171,12 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
           data: [...f.data],
         })),
       },
-      ios: { ...variant.ios, buildNumber: String(number) },
+      ios: {
+        ...variant.ios,
+        buildNumber: String(number),
+        associatedDomains: associatedDomains(process.env.EXPO_PUBLIC_SEAZN_ENV),
+        infoPlist: { ...variant.ios?.infoPlist, NSCameraUsageDescription: CAMERA_USAGE },
+      },
     },
     (gradle) => {
       gradle.modResults.contents = countedAtBuild(gradle.modResults.contents, pinned);

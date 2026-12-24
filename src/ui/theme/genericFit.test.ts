@@ -277,33 +277,32 @@ describe('the last-tap line, History and the card', () => {
 
   const SAID = ['start', 'points', 'ended', 'won', 'draw', 'undone.points', 'undone.result'];
 
-  /** Every sentence of this phone's own taps, by its key, its fills at their longest. */
-  const sentences = (dictionary: Dictionary, team: string) =>
-    SAID.map((word): [string, string] => [
+  /**
+   * Every sentence the line and History say, by its key, its fills at their longest. The organiser's endings are among
+   * them: under View only and Carried forward the line keeps its sentence and its greyed Undo (`hasUndoCell`).
+   */
+  const sentences = (dictionary: Dictionary, team: string): [string, string][] => [
+    ...SAID.map((word): [string, string] => [
       word,
       fill(said(dictionary, `last.${word}`), { team, delta: '+5', score: SCORE }),
-    ]);
-  /** The organiser's endings: said under a card with no Undo (`hasUndoCell`), in the card's title and in History. */
+    ]),
+    ...endings(dictionary, team),
+  ];
   const endings = (dictionary: Dictionary, team: string) =>
-    ENDINGS.map((word) =>
+    ENDINGS.map((word): [string, string] => [
+      word,
       fill(said(dictionary, 'ending.by'), { ending: said(dictionary, `ending.${word}`), team }),
-    );
+    ]);
 
   it.each(LANGUAGES)(
     '%s: no sentence breaks at a letter, beside Undo or in a History row',
     (_lang, dictionary: Dictionary) => {
+      expect(sentences(dictionary, TEAM)).toHaveLength(12);
       const history = column(320) - space.sm - layout.padHistorySide;
-      for (const team of [SHORT_TEAM, ...LONG_NAMES]) {
+      for (const team of [SHORT_TEAM, ...LONG_NAMES])
         for (const [, text] of sentences(dictionary, team))
           for (const room of [beside(dictionary, 320), history])
             expect(wordsFit(text, room, drawn(lineWidth)), text).toBe(true);
-        for (const text of endings(dictionary, team)) {
-          expect(wordsFit(text, history, drawn(lineWidth)), text).toBe(true);
-          expect(linesOf(text, column(320), drawn(lineWidth)), text).toBeLessThanOrEqual(
-            layout.padLineLines,
-          );
-        }
-      }
     },
   );
 
@@ -315,20 +314,26 @@ describe('the last-tap line, History and the card', () => {
     'Riverside Bulls @360': [],
     'Wanderers United Academy @320': [],
     'Wanderers United Academy @360': [],
+    'Sheffield Wednesday Town @320': [],
+    'Sheffield Wednesday Town @360': [],
   };
   const CUT: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
     en: NONE,
     es: NONE,
     fr: NONE,
-    // Beside the Dutch Undo a sentence has 101 dp.
-    nl: { ...NONE, 'Wanderers United Academy @320': ['points', 'won', 'undone.points'] },
+    // Beside the Dutch Undo a sentence has 101 dp: a long name takes three lines of its own, and an ending's word a fourth.
+    nl: {
+      ...NONE,
+      'Wanderers United Academy @320': ['points', 'won', 'undone.points', ...ENDINGS],
+      'Sheffield Wednesday Town @320': ['points', 'undone.points', ...ENDINGS],
+    },
   };
 
   it.each(LANGUAGES)(
     '%s: the sentences the line’s three lines cut are these and no others',
     (lang, dictionary: Dictionary) => {
       const cut = Object.fromEntries(
-        [SHORT_TEAM, TEAM].flatMap((team) =>
+        [SHORT_TEAM, ...LONG_NAMES].flatMap((team) =>
           WIDTHS.map((width) => [
             `${team} @${width}`,
             sentences(dictionary, team)
@@ -370,7 +375,7 @@ describe('the last-tap line, History and the card', () => {
         ...['result.won', 'result.draw', 'choice.won', 'choice.draw'].map((word) =>
           fill(said(dictionary, word), { team, score: SCORE }),
         ),
-        ...endings(dictionary, team),
+        ...endings(dictionary, team).map(([, text]) => text),
       ]);
       for (const title of titles) {
         expect(wordsFit(title, room, measure), title).toBe(true);

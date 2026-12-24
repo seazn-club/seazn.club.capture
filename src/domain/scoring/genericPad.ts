@@ -261,14 +261,17 @@ function lastTapOf(display: GenericDisplay): PadLastTap<GenericPadKey> | null {
 const toolsOf = (display: GenericDisplay): readonly PadTool<GenericPadKey>[] =>
   display.phase === 'live' && isScored(display) ? [endTool(display), MORE] : [];
 
-/** Always with its note: how it is used, or why it is off. A note that came and went would drop a hold in progress. */
+/**
+ * An outline, as every held tool: the hold's cream fill shows on night and is lost on a lime plate. Always with its note:
+ * how it is used, or why it is off. A note that came and went would drop a hold in progress.
+ */
 function endTool(display: GenericDisplay): PadTool<GenericPadKey> {
   const off = endOff(display);
   return {
     id: END_TOOL,
     label: { key: 'scoring.generic.tool.end' },
     detail: null,
-    kind: 'primary',
+    kind: 'standard',
     enabled: off === null,
     note: { key: off ?? 'scoring.generic.hold.note' },
   };

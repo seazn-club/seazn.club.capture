@@ -2,6 +2,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ENDED, LIVE, playedTo, scored, START } from '@/hooks/useGenericMatch.testkit';
 import { SCORE_NO_DRAWS_CFG, teamsSeed } from '@/services/fakeGenericPad';
+import { colour } from '@/ui/theme/tokens';
 import { declaredStyle } from '../../../test/declaredStyle';
 import { layOut } from '../../../test/layOut';
 import {
@@ -16,7 +17,8 @@ import {
   type Side,
 } from '../../../test/periodPadScreen';
 import { pressIn, pressOut } from '../../../test/press';
-import { flush } from '../../../test/routedApp';
+import { edgeOf, unpaintedFill } from '../../../test/pressState';
+import { backgroundAndBack, flush } from '../../../test/routedApp';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -74,7 +76,55 @@ describe.each(LANGS)('End match in %s', (lang) => {
   });
 });
 
+describe('End match as drawn', () => {
+  // The fill is cream at 35% (`HoldFill`): it shows on night and is lost on a lime plate (review I1).
+  const held = () => screen.getByTestId('hold-fill').dataset.holding;
+
+  it('is an outline with full ink, never a lime plate, the fill in it', async () => {
+    await open(LIVE);
+    const { backgroundColor, borderTopColor } = getComputedStyle(endTool());
+    expect(backgroundColor).toBe(unpaintedFill());
+    expect(borderTopColor).toBe(edgeOf(colour.ink3));
+    expect(getComputedStyle(within(endTool()).getByText('End match')).color).toBe(
+      edgeOf(colour.ink),
+    );
+    expect(held()).toBe('false');
+    pressIn(endTool());
+    expect(held()).toBe('true');
+    pressOut(endTool());
+    expect(held()).toBe('false');
+  });
+});
+
 describe('the hold', () => {
+  it.each([2000, 3000])(
+    'the app sent to the background %s ms into it: nothing is sent, and a new hold ends the match',
+    async (ms) => {
+      const app = await open(LIVE);
+      await hold(app, 3000 - ms, async () => {
+        await flush(ms);
+        await backgroundAndBack(app);
+      });
+      expect(await sent(app, LIVE)).toEqual([]);
+      await hold(app, 3000);
+      expect(await sent(app, LIVE)).toEqual([ENDED]);
+    },
+  );
+
+  it.each([2000, 3000])('the pad left %s ms into it: nothing is sent', async (ms) => {
+    const app = await open(LIVE);
+    later(app);
+    pressIn(endTool());
+    await flush(ms);
+    await press(app, 'Home');
+    expect(screen.queryByTestId('pad-content')).toBeNull();
+    await flush(3000);
+    // The key comes up once its button has gone.
+    act(() => fireEvent.keyUp(document.body, { key: 'Enter' }));
+    await flush(400);
+    expect(await sent(app, LIVE)).toEqual([]);
+  });
+
   it('3 s ends the match once; the letting go acts, and nothing of the board’s score is sent', async () => {
     const app = await open(LIVE);
     later(app);

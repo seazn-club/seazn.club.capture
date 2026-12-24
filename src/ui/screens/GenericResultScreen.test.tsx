@@ -90,6 +90,24 @@ describe('the choices', () => {
     expect(names()).toEqual([`${RAIDERS} won`, `${BULLS} won`]);
   });
 
+  it('a choice tapped twice at once opens one confirm, and Record tapped twice at once records once', async () => {
+    const app = await open(LIVE);
+    const twice = async (name: string) => {
+      later(app);
+      const button = screen.getByRole('button', { name });
+      act(() => fireEvent.click(button));
+      // The second touch lands where the first did, or on what now stands there.
+      const next = screen.queryByRole('button', { name: 'Record' }) ?? button;
+      act(() => fireEvent.click(next));
+      await flush(400);
+    };
+    await twice(`${BULLS} won`);
+    expect(screen.getAllByTestId('step-sheet')).toHaveLength(1);
+    expect(await sent(app, LIVE)).toEqual([]);
+    await twice('Record');
+    expect(await sent(app, LIVE)).toEqual([won(AWAY_ENTRANT)]);
+  });
+
   it('a side is a lime plate, Draw an outline on the board’s own dark', async () => {
     await open(LIVE);
     expect(choices().map((one) => getComputedStyle(one).backgroundColor)).toEqual([

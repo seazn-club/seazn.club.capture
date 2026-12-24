@@ -161,7 +161,7 @@ describe('the tools', () => {
   it('are End match, then More', () => {
     expect([END_TOOL, MORE_TOOL]).toEqual(['end', 'more']);
     expect(toolsOf(live)).toEqual([
-      ['end', 'End match', 'primary', true],
+      ['end', 'End match', 'standard', true],
       ['more', 'More', 'standard', true],
     ]);
     // The row draws one note, and it is End match's.

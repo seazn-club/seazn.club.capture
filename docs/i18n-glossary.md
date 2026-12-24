@@ -923,6 +923,9 @@ Shortened to fit at 320 dp (Task 9, `genericFit.test.ts`): `final.level` is one 
 falta un ganador_, fr _il faut un vainqueur_ and nl _er moet een winnaar zijn_, not "this match needs"; and nl's
 `refusal.scoreChanged` says _Nieuwe stand_, since _Stand veranderd_ took a fourth line beside the Dutch Undo.
 
+nl's `ending.disqualified` and `ending.withdrew` differ from the other sports' _Gediskwalificeerd_ and _Teruggetrokken_ on
+purpose: beside the Dutch Undo the last-tap line has 101 dp at 320, and either word breaks in it.
+
 | English                                  | Español                                      | Français                                 | Nederlands                                    | Notes                                                                                                                               |
 | ---------------------------------------- | -------------------------------------------- | ---------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | In play / Who won?                       | En juego / ¿Quién ganó?                      | En cours / Qui a gagné ?                 | Bezig / Wie won?                              | `bar.inPlay`, `bar.whoWon`: the bar's large line.                                                                                   |
@@ -938,6 +941,7 @@ falta un ganador_, fr _il faut un vainqueur_ and nl _er moet een winnaar zijn_, 
 | By score / Win or loss only              | Por puntuación / Solo victoria o derrota     | Au score / Victoire ou défaite seulement | Op score / Alleen winst of verlies            | `rules.byScore`, `rules.winLoss`                                                                                                    |
 | Allowed / Not allowed                    | Permitido / No permitido                     | Autorisé / Non autorisé                  | Toegestaan / Niet toegestaan                  | `rules.allowed`, `rules.notAllowed`: of a draw.                                                                                     |
 | Score changed · hold again               | Marcador cambiado · mantén otra vez          | Score changé · maintenez encore          | Nieuwe stand · houd opnieuw                   | `refusal.scoreChanged`: the score moved while End match was held or waiting to be sent.                                             |
+| Disqualified / Withdrew                  | Descalificación / Baja                       | Disqualification / Retrait               | Uitgesloten / Afgemeld                        | `ending.*`: nl's own words, to fit; the rest are carrom's.                                                                          |
 
 ## App settings (2026-11-02)
 

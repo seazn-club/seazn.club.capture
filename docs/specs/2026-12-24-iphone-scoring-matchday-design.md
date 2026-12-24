@@ -156,8 +156,9 @@ Accepted for now **(controller)**; a record file written from JS for scoring is 
 - `CodeScannerModule.swift` presents VisionKit's `DataScannerViewController` (what the stub's own
   comment names), QR only, full-screen modal with a Cancel button, one result then dismiss. Same
   port and result shapes as Android (`toScanResult.ts`); JS does not change.
-- A read → `scanned`; Cancel or swipe down → `cancelled`; `isSupported` false or a failed start →
-  `unavailable`, `failed`.
+- A read → `scanned`; Cancel or swipe down → `cancelled`; a failed start → `unavailable`, `failed`;
+  `isSupported` false (a phone older than the A12 chip) → `unavailable`, `noPlayServices`, whose line
+  is the true one there (the controller's ruling, 2026-12-24; N81).
 - Camera permission denied or restricted → `unavailable` with a new reason, `denied`
   **(controller)**: one word added to `ScanUnavailableReason`, the fake, `toScanResult` and
   `SCANNER_MESSAGE`, and one string, `scanner.denied`, in four languages: "Allow camera access in

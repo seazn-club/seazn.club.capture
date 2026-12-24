@@ -98,6 +98,11 @@ describe('resolved config', () => {
     expect(c.ios?.infoPlist).toEqual({
       UIRequiresFullScreen: true,
       NSCameraUsageDescription: 'Scan a Seazn code to score a match.',
+      CFBundleLocalizations: ['en', 'es', 'fr', 'nl'],
     });
+  });
+
+  it('lists the four languages for iOS, so the scanner’s own words follow the phone’s', () => {
+    expect(resolve({}).ios?.infoPlist?.CFBundleLocalizations).toEqual(['en', 'es', 'fr', 'nl']);
   });
 });

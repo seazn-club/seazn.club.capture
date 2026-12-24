@@ -152,6 +152,13 @@ export function associatedDomains(env: string | undefined): string[] {
  */
 const CAMERA_USAGE = 'Scan a Seazn code to score a match.';
 
+/**
+ * The languages the app has, told to iOS so that the words it draws itself inside the app, the scanner's Cancel and
+ * VisionKit's guidance, come in one of them; with none listed they are English. They follow the phone's language, not the
+ * app's own language pick, which iOS never hears of.
+ */
+const IOS_LANGUAGES = ['en', 'es', 'fr', 'nl'];
+
 export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
   const number = buildNumber(projectRoot);
   const pinned = pinnedBuildNumber(projectRoot);
@@ -175,7 +182,11 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
         ...variant.ios,
         buildNumber: String(number),
         associatedDomains: associatedDomains(process.env.EXPO_PUBLIC_SEAZN_ENV),
-        infoPlist: { ...variant.ios?.infoPlist, NSCameraUsageDescription: CAMERA_USAGE },
+        infoPlist: {
+          ...variant.ios?.infoPlist,
+          NSCameraUsageDescription: CAMERA_USAGE,
+          CFBundleLocalizations: IOS_LANGUAGES,
+        },
       },
     },
     (gradle) => {

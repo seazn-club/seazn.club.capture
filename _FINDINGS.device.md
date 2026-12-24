@@ -2856,13 +2856,24 @@ What was done instead is a type check, not a build: both files pass `swiftc -emi
 1. It compiles and links in the app, on Expo's Swift settings.
 2. The sheet comes up over Home and reads a Seazn QR, with the logo in its centre.
 3. Cancel answers `cancelled`, Home is usable after it, and a second scan opens.
-4. The first scan asks for the camera and goes on once it is allowed. Refused, or refused earlier, Home says
-   `scanner.denied`.
+4. The first scan asks for the camera and goes on once it is allowed. The code no longer asks `isAvailable`, which may
+   still be false just after the first yes: `startScanning()` decides once the sheet is up. Refused, or refused earlier,
+   Home says `scanner.denied`.
 5. A second `scan` while one is up, or while iOS is asking, answers `cancelled` and shows no second sheet.
-6. The scanner still reads after the app goes to the background and comes back with the sheet up.
-7. The Cancel item in es, fr and nl. It is the system's own, and iOS words it in a language the app's Info.plist lists;
-   none is listed yet, so it may read in English. iOS 26 may draw it as a cross.
+6. The scanner still reads after the app goes to the background and comes back with the sheet up. The sheet starts it
+   again when the app is active and `isScanning` is false; whether iOS then says false is not known.
+7. The Cancel item and VisionKit's guidance in es, fr and nl. They are the system's own, in a language the app's
+   Info.plist lists; `CFBundleLocalizations` now lists all four. They follow the phone's language, not the app's own
+   pick. iOS 26 may draw Cancel as a cross.
 8. A tapped `/app/` link opens the app. That also needs the web's `apple-app-site-association` and the Apple team.
+9. A `present` or `dismiss` that UIKit drops still answers, `cancelled`, and the next scan opens. The answer sits in a box
+   (`ScanAnswer`) that tells it once and, let go unanswered, says `cancelled`; Home waits with no time limit, so a scan
+   that never answered would lock scanning until a restart. It works only if UIKit lets the dropped sheet go.
 
-**Closes when:** a local iOS build compiles it, then a real iPhone or BrowserStack passes 2 to 8. The Simulator has no
-camera, so there `isSupported` should be false and the scan answers `failed`.
+**Phones that cannot scan:** `DataScannerViewController` needs an A12 chip. An iPhone 8, 8 Plus or X runs iOS 16.4 and
+says `isSupported` false. The scan answers `noPlayServices` there, Android's word, because its line, "This phone can't open
+the code scanner.", is the true one where `failed`'s "Try again" is not (the controller's ruling, 2026-12-24; renaming the
+word is a port change left for later). No device capability is required of the phone, so it can still open a match by link.
+
+**Closes when:** a local iOS build compiles it, then a real iPhone or BrowserStack passes 2 to 9. The Simulator has no
+camera, so there `isSupported` should be false and the scan answers `noPlayServices`.

@@ -13,14 +13,15 @@ final class ScannerSheet: UIViewController {
     recognizedDataTypes: [.barcode(symbologies: [.qr])],
     isHighlightingEnabled: true
   )
-  private var onFinish: ((ScanOutcome) -> Void)?
+  private let cancelItem = UIBarButtonItem(systemItem: .cancel)
+  /// Let go at the first outcome.
+  private var answer: ScanAnswer?
 
-  init(onFinish: @escaping (ScanOutcome) -> Void) {
-    self.onFinish = onFinish
+  init(answer: ScanAnswer) {
+    self.answer = answer
     super.init(nibName: nil, bundle: nil)
     modalPresentationStyle = .fullScreen
     overrideUserInterfaceStyle = .dark
-    presentationController?.delegate = self
   }
 
   @available(*, unavailable)
@@ -31,7 +32,6 @@ final class ScannerSheet: UIViewController {
   override func viewDidLoad() {
     super.viewDidLoad()
     view.backgroundColor = Self.ground
-    scanner.delegate = self
     addChild(scanner)
     let bar = cancelBar()
     for part in [scanner.view!, bar] {
@@ -50,15 +50,18 @@ final class ScannerSheet: UIViewController {
     scanner.didMove(toParent: self)
   }
 
-  /// The system's own Cancel item, so its word is Apple's and not a string of ours outside the dictionaries.
+  /// The system's own Cancel item, so its word is Apple's and not a string of ours outside the dictionaries. Off until
+  /// `start()`: UIKit can drop a `dismiss` asked for while the sheet is still coming up.
   private func cancelBar() -> UINavigationBar {
     let look = UINavigationBarAppearance()
     look.configureWithOpaqueBackground()
     look.backgroundColor = Self.ground
     look.shadowColor = .clear
     let item = UINavigationItem()
-    item.leftBarButtonItem = UIBarButtonItem(
-      barButtonSystemItem: .cancel, target: self, action: #selector(cancel))
+    cancelItem.target = self
+    cancelItem.action = #selector(cancel)
+    cancelItem.isEnabled = false
+    item.leftBarButtonItem = cancelItem
     let bar = UINavigationBar()
     bar.standardAppearance = look
     bar.scrollEdgeAppearance = look
@@ -67,13 +70,30 @@ final class ScannerSheet: UIViewController {
     return bar
   }
 
-  /// Once the sheet is up, when the camera view is on screen.
+  /// Once the sheet is up, when the camera view is on screen. Everything that can end the scan is joined up here and not
+  /// before, so nothing asks a sheet still coming up to leave. The presentation controller above all: one asked for
+  /// before `present` may hold the sheet, and a dropped sheet has to be let go for its answer to be told.
   func start() {
-    guard onFinish != nil else { return }
+    guard answer != nil else { return }
+    scanner.delegate = self
+    presentationController?.delegate = self
+    cancelItem.isEnabled = true
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(cameBack), name: UIApplication.didBecomeActiveNotification, object: nil)
+    scan()
+  }
+
+  /// Back in the foreground with the sheet still up: the camera stops in the background, and nothing else starts it.
+  @objc private func cameBack() {
+    guard answer != nil, !scanner.isScanning else { return }
+    scan()
+  }
+
+  private func scan() {
     do {
       try scanner.startScanning()
     } catch {
-      finish(.failed)
+      finish(ScanOutcome(refusedBy: error))
     }
   }
 
@@ -82,16 +102,18 @@ final class ScannerSheet: UIViewController {
   }
 
   /// The first outcome wins, and it is told only once the sheet is gone: a scan begun from the answer would otherwise
-  /// be presented over a sheet still leaving, and dropped.
+  /// be presented over a sheet still leaving, and dropped. Every exit of a started sheet passes here, so the watch for the
+  /// foreground ends here.
   private func finish(_ outcome: ScanOutcome) {
-    guard let tell = onFinish else { return }
-    onFinish = nil
+    guard let answer else { return }
+    self.answer = nil
+    NotificationCenter.default.removeObserver(self)
     scanner.stopScanning()
     guard let presenter = presentingViewController, !isBeingDismissed else {
-      tell(outcome)
+      answer.give(outcome)
       return
     }
-    presenter.dismiss(animated: true) { tell(outcome) }
+    presenter.dismiss(animated: true) { answer.give(outcome) }
   }
 
   /// The sheet taken down by anything but `finish`, such as a screen change under it: still an answer.
@@ -126,7 +148,7 @@ extension ScannerSheet: DataScannerViewControllerDelegate {
     _ dataScanner: DataScannerViewController,
     becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable
   ) {
-    finish(error == .cameraRestricted ? .denied : .failed)
+    finish(ScanOutcome(refusedBy: error))
   }
 
   /// A code with no text payload is passed over and the scan goes on.

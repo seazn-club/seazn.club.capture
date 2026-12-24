@@ -32,11 +32,14 @@ type Copy = {
   readonly keep: string | null;
   /** The dismiss question's Dismiss: deletes the match it names. */
   readonly confirmDismiss: string | null;
-  /** The not-yet-open sheet's one button: forgets the code (owner, 2026-11-12). */
-  readonly close: string | null;
+  /**
+   * Close: every settled panel's visible way out, since an iPhone has no system Back (iPhone design §5.5a). The
+   * not-yet-open sheet's also forgets the code (owner, 2026-11-12).
+   */
+  readonly close: boolean;
 };
 
-/** A panel that has said its piece: Scan again, and the dim closes it. */
+/** A panel that has said its piece: Close or Scan again, and the dim closes it too. */
 const settled = (title: string, body: string | null, open: string | null = null): Copy => ({
   title,
   body,
@@ -48,7 +51,7 @@ const settled = (title: string, body: string | null, open: string | null = null)
   dismiss: null,
   keep: null,
   confirmDismiss: null,
-  close: null,
+  close: true,
 });
 
 /** Every outcome, in the operator's words (decisions 3 and 10). Never "Invalid code". */
@@ -94,7 +97,7 @@ function panelCopy(
         dismiss: null,
         keep: null,
         confirmDismiss: null,
-        close: null,
+        close: false,
       };
     case 'codeError':
       return withDismiss(codeCopy(outcome.error, t, outcome.tapped), outcome.dismiss, t);
@@ -111,7 +114,6 @@ function panelCopy(
           null,
         ),
         scanAgain: false,
-        close: t('panel.close'),
       };
     // A7's sheet has the spec's two answers and no others (review C5 I-3): no
     // Scan again, and the dim (and Back) mean Cancel, which sends nothing.
@@ -128,7 +130,7 @@ function panelCopy(
         dismiss: null,
         keep: null,
         confirmDismiss: null,
-        close: null,
+        close: false,
       };
     }
     case 'dismissConfirm':
@@ -161,7 +163,7 @@ function dismissCopy(
     dismiss: null,
     keep: t('home.scoring.confirm.keep'),
     confirmDismiss: t('home.scoring.dismiss'),
-    close: null,
+    close: false,
   };
 }
 
@@ -265,6 +267,7 @@ export const CodePanel = memo(function CodePanel(props: CodePanelProps) {
     if (outcome.kind === 'otherMode') onOpen(outcome.code);
     if (outcome.kind === 'unpairConfirm') onConfirmUnpair();
   }, [outcome, onOpen, onConfirmUnpair]);
+  const close = outcome.kind === 'dayNotOpen' ? props.onCloseNotOpen : props.onClose;
   const dismiss = useCallback(() => {
     if (outcome.kind === 'codeError' && outcome.dismiss !== undefined) onDismiss(outcome.dismiss);
     if (outcome.kind === 'dismissConfirm') onConfirmDismiss(outcome.fixtureId);
@@ -288,12 +291,12 @@ export const CodePanel = memo(function CodePanel(props: CodePanelProps) {
         <Text variant="title">{copy.title}</Text>
         {copy.body === null ? null : <Text variant="body">{copy.body}</Text>}
         {copy.open === null ? null : <Button label={copy.open} onPress={open} disabled={held} />}
-        {copy.close === null ? null : <Button label={copy.close} onPress={props.onCloseNotOpen} />}
         {copy.keep === null ? null : <Button label={copy.keep} onPress={props.onClose} />}
         {copy.cancel === null ? null : (
           <GhostButton label={copy.cancel} onPress={props.onCancelUnpair} />
         )}
         {copy.retry ? <Button label={t('panel.tryAgain')} onPress={props.onTryAgain} /> : null}
+        <PanelClose copy={copy} onPress={close} />
         {copy.scanAgain ? (
           <GhostButton label={t('panel.scanAgain')} onPress={props.onScanAgain} />
         ) : null}
@@ -303,6 +306,24 @@ export const CodePanel = memo(function CodePanel(props: CodePanelProps) {
         )}
       </SlideUpSheet>
     </View>
+  );
+});
+
+/** Close: the lime plate, or the outline beside a panel's own plate (Open, Try again): never a second lime. */
+const PanelClose = memo(function PanelClose({
+  copy,
+  onPress,
+}: {
+  readonly copy: Copy;
+  readonly onPress: () => void;
+}) {
+  const { t } = useT();
+  if (!copy.close) return null;
+  const label = t('panel.close');
+  return copy.open === null && !copy.retry ? (
+    <Button label={label} onPress={onPress} />
+  ) : (
+    <GhostButton label={label} onPress={onPress} />
   );
 });
 

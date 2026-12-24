@@ -3,7 +3,8 @@
  * "intents, not RPC" protects the long-lived stream session, and a scan is a
  * one-shot screen the operator completes or backs out of while nothing is live.
  */
-export type ScanUnavailableReason = 'noPlayServices' | 'installing' | 'failed';
+/** `denied` is the camera permission refused or restricted, which only iOS asks for to scan (iPhone design §5.3). */
+export type ScanUnavailableReason = 'noPlayServices' | 'installing' | 'failed' | 'denied';
 
 export type ScanResult =
   | { readonly outcome: 'scanned'; readonly raw: string }

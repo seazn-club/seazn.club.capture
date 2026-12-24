@@ -138,6 +138,33 @@ export function appLinkFilters(env: string | undefined): IntentFilter[] {
   ];
 }
 
+/**
+ * The Universal Links the iPhone build answers (iPhone design §5.4): the same hosts as [appLinkFilters]. Only the host is
+ * named here; the `/app/*` path is in the apple-app-site-association file each host serves.
+ */
+export function associatedDomains(env: string | undefined): string[] {
+  return seaznHosts(env).map((host) => `applinks:${host}`);
+}
+
+/**
+ * What iOS shows when the scanner first asks for the camera (iPhone design §5.3); without it iOS ends the app. There is
+ * no microphone text: nothing on iPhone records.
+ */
+const CAMERA_USAGE = 'Scan a Seazn code to score a match.';
+
+/**
+ * The motion text iOS asks for. The app reads the accelerometer and never asks for motion permission, so nobody should
+ * see it; without it expo-sensors' plugin writes its own default words into the Info.plist.
+ */
+const MOTION_USAGE = 'Reads how the phone is held, to turn the screen.';
+
+/**
+ * The languages the app has, told to iOS so that the words it draws itself inside the app, the scanner's Cancel and
+ * VisionKit's guidance, come in one of them; with none listed they are English. They follow the phone's language, not the
+ * app's own language pick, which iOS never hears of.
+ */
+const IOS_LANGUAGES = ['en', 'es', 'fr', 'nl'];
+
 export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
   const number = buildNumber(projectRoot);
   const pinned = pinnedBuildNumber(projectRoot);
@@ -157,7 +184,17 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
           data: [...f.data],
         })),
       },
-      ios: { ...variant.ios, buildNumber: String(number) },
+      ios: {
+        ...variant.ios,
+        buildNumber: String(number),
+        associatedDomains: associatedDomains(process.env.EXPO_PUBLIC_SEAZN_ENV),
+        infoPlist: {
+          ...variant.ios?.infoPlist,
+          NSCameraUsageDescription: CAMERA_USAGE,
+          NSMotionUsageDescription: MOTION_USAGE,
+          CFBundleLocalizations: IOS_LANGUAGES,
+        },
+      },
     },
     (gradle) => {
       gradle.modResults.contents = countedAtBuild(gradle.modResults.contents, pinned);

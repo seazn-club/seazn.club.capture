@@ -1,6 +1,9 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import en from '@/i18n/en.json';
+import es from '@/i18n/es.json';
+import fr from '@/i18n/fr.json';
+import nl from '@/i18n/nl.json';
 import { Tile } from '@/ui/components/Tile';
 import { typeScale } from '@/ui/theme/type';
 import { declaredStyle } from '../../../test/declaredStyle';
@@ -30,7 +33,7 @@ describe('Tile', () => {
     expect(screen.getByText('Scan the Match Day code')).toBeTruthy();
   });
 
-  // Every mode is built (MD-2 Task 1), so Home passes no tile `available={false}`; the tile still refuses the tap.
+  // A phone with no capture engine passes the Live Stream tile `available={false}` (iPhone design §5.2).
   it('cannot be tapped when its mode is not available', () => {
     const onPress = vi.fn();
     renderWithPorts(<Tile mode="matchday" available={false} onPress={onPress} />);
@@ -38,6 +41,33 @@ describe('Tile', () => {
     fireEvent.click(tile);
     expect(onPress).not.toHaveBeenCalled();
     expect(tile.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  // iPhone design §5.2a: an unavailable tile says it is coming, never which code to scan, whatever hint it was given.
+  it.each([
+    ['en', en],
+    ['es', es],
+    ['fr', fr],
+    ['nl', nl],
+  ] as const)('an unavailable tile says it is coming soon in %s', (lang, dictionary) => {
+    renderWithPorts(<Tile mode="stream" available={false} onPress={vi.fn()} />, {
+      deviceLanguages: [lang],
+    });
+    expect(screen.getByText(dictionary['home.tile.comingSoon'])).toBeTruthy();
+    expect(screen.getByText(dictionary['home.tile.stream.purpose'])).toBeTruthy();
+    expect(screen.queryByText(dictionary['home.tile.stream.hint'])).toBeNull();
+  });
+
+  it('says coming soon over a hint of its own while unavailable, and the hint once it is available', () => {
+    const { unmount } = renderWithPorts(
+      <Tile mode="matchday" available={false} hint="A hint of its own" onPress={vi.fn()} />,
+    );
+    expect(screen.getByText(en['home.tile.comingSoon'])).toBeTruthy();
+    expect(screen.queryByText('A hint of its own')).toBeNull();
+    unmount();
+    renderWithPorts(<Tile mode="matchday" available hint="A hint of its own" onPress={vi.fn()} />);
+    expect(screen.getByText('A hint of its own')).toBeTruthy();
+    expect(screen.queryByText(en['home.tile.comingSoon'])).toBeNull();
   });
 
   // The owner moved Settings to the gear in Home's corner (2026-11-02): no tile carries one, so each is one button, which

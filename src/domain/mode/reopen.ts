@@ -122,16 +122,20 @@ export function reopensMatchDay(input: { saved: SavedState; coldStart: boolean }
   return input.coldStart && saved.active === 'matchday' && saved.codes.matchday !== undefined;
 }
 
-/** The cold-start re-pair's conditions, on an Idle engine (amendment, Process death and reopen). */
+/**
+ * The cold-start re-pair's conditions, on an Idle engine (amendment, Process death and reopen). `liveStream` is this
+ * phone's capability (iPhone design §5.2): without it a saved stream code pairs nothing, so the app lands on Home.
+ */
 export function resumesAtColdStart(input: {
   engine: EngineStatus;
   unpaired: CodeName | null;
   saved: SavedState;
   now: Date;
+  liveStream: boolean;
 }): boolean {
   const code = input.saved.codes.stream;
-  if (input.engine !== 'idle' || input.saved.active !== 'stream' || code === undefined)
-    return false;
+  if (!input.liveStream || code === undefined) return false;
+  if (input.engine !== 'idle' || input.saved.active !== 'stream') return false;
   if (isExpired(code, input.now) || code.stream === null || code.stream.tapToPair) return false;
   // A raw that no longer parses has no pair to send: Home and its Continue card say so.
   const name = savedCodeName(code);

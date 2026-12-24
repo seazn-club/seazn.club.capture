@@ -25,9 +25,6 @@ import type { Logger } from '@/services/logger';
  * handed the pad's facts only for a match of its own sport, so a sport's taps only ever reach that sport.
  */
 
-/** Where the update banner's first button goes: the app's own page in the store. */
-export const STORE_URL = 'https://play.google.com/store/apps/details?id=com.seazn.capture';
-
 const LOADING: RunnerSnapshot = { kind: 'loading' };
 const noSubscribe = (): (() => void) => () => undefined;
 const loadingSnapshot = (): RunnerSnapshot => LOADING;
@@ -222,6 +219,12 @@ export function useSender<S extends SportTypes>(
   return useMemo(() => ({ tap, undo, say, answer, setPicks }), [tap, undo, say, answer, setPicks]);
 }
 
+/** Update: opens the store's page, or null where this phone has none, and then the button is not drawn (N82). */
+export function useStoreUpdate(open: (url: string) => void): (() => void) | null {
+  const { storePage } = usePorts();
+  return useMemo(() => (storePage === null ? null : () => open(storePage)), [storePage, open]);
+}
+
 /** The banner's buttons, through the link port. A page that would not open says so on the banner; the URL never does. */
 export function useLinks(
   runner: ScoringRunner | null,
@@ -237,7 +240,7 @@ export function useLinks(
     },
     [link, setCardNote],
   );
-  const update = useCallback(() => open(STORE_URL), [open]);
+  const update = useStoreUpdate(open);
   const browser = useCallback(() => {
     const target = browserTarget(hosts[0] ?? '', runner?.link() ?? null);
     if (target === null) setCardNote('scoring.card.cantOpen');

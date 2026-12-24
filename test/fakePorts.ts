@@ -1,6 +1,7 @@
 import type { EngineIntent } from '@/engine/CaptureEnginePort';
 import { createFakeCaptureEngine, type FakeCaptureEngine } from '@/engine/FakeCaptureEngine';
 import type { UploadCredential } from '@/domain/credentials/uploadCredential';
+import { ALL_CAPABILITIES } from '@/domain/mode/capabilities';
 import type { Gravity, Target } from '@/domain/orientation/orientation';
 import { createPendingLink } from '@/hooks/pendingLink';
 import type { Ports, RootPorts } from '@/hooks/usePorts';
@@ -49,6 +50,9 @@ import { createFakePhotoPort, type FakePhotoPort } from './fakePhotoPort';
 import { createFakeScoringLinkPort, type FakeScoringLinkPort } from './fakeScoringLinkPort';
 import { createFakeSurfaces, type FakeSurfaces } from './fakeSurfaces';
 import { createMemoryQueueFiles, type MemoryQueueFiles } from './memoryQueueFiles';
+
+/** The store page of an Android phone, the fakes' default; an iPhone's `storePage` is null. */
+export const TEST_STORE_PAGE = 'https://play.google.com/store/apps/details?id=com.seazn.capture';
 
 export const TEST_NOW = new Date('2026-10-03T13:00:00Z');
 
@@ -219,6 +223,8 @@ export function createFakePorts(overrides: FakePortsOverrides = {}): FakePorts {
     clock: () => now,
     hosts: ['stg.seaznsports.com'],
     environment: 'staging',
+    capabilities: ALL_CAPABILITIES,
+    storePage: TEST_STORE_PAGE,
     deviceLanguages: ['en'],
     phoneZone: 'Europe/London',
     appVersion: '0.0.0-test',
@@ -412,8 +418,8 @@ function fakeNavigation(): NavigationPort & { readonly history: Route[] } {
   return {
     history,
     current: () => current,
-    go: (route) => {
-      if (route === current) return;
+    go: (route, how) => {
+      if (route === current && how !== 'force') return;
       current = route;
       history.push(route);
     },

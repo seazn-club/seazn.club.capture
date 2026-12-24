@@ -24,6 +24,7 @@ import { CODE_TIMEOUT_MS, codeUrl, createFetchCodePort } from '@/services/fetchC
 import { createModeStore, STORE_KEYS } from '@/services/modeStore';
 import { SCRUBBED } from '@/services/scrub';
 import { HomeScreen } from '@/ui/screens/HomeScreen';
+import { panelClose } from '../../../test/codePanel';
 import { createFakePorts, readRecord, TEST_NOW } from '../../../test/fakePorts';
 import { renderWithPorts, wrapperFor } from '../../../test/renderWithPorts';
 import { savedStreamCode } from '../../../test/fixtures/savedStream';
@@ -758,7 +759,7 @@ describe('Home: coming back from the scanner is not a reopen (I2, R36)', () => {
     expect(fakes.navigation.current()).toBe('home');
 
     // Once the scan is over, the next return to the foreground is a reopen again.
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(panelClose());
     act(() => fakes.foreground.fire());
     await waitFor(() => expect(fakes.navigation.current()).toBe('stream'));
   });
@@ -776,7 +777,7 @@ describe('Home: coming back from the scanner is not a reopen (I2, R36)', () => {
     expect(screen.getByText("This isn't a Seazn code.")).toBeTruthy();
 
     // The swallowed return lowered the flight: the next one is a reopen.
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(panelClose());
     act(() => fakes.foreground.fire());
     await waitFor(() => expect(fakes.navigation.current()).toBe('stream'));
   });
@@ -929,7 +930,7 @@ describe('Home: the code panel is modal to TalkBack too', () => {
     expect(screen.queryByRole('button', { name: /Live Stream/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(panelClose());
     await waitFor(() => expect(liveStreamTile()).toBeTruthy());
     expect(home.container.querySelector('[aria-hidden="true"]')).toBeNull();
   });
@@ -1519,7 +1520,7 @@ describe('the Settings gear in Home’s corner (owner, 2026-11-02)', () => {
     await act(async () => finish({ outcome: 'scanned', raw: 'https://example.com/menu' }));
     await screen.findByText("This isn't a Seazn code.");
     expect(view.navigation.history).toEqual([]);
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(panelClose());
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     expect(view.navigation.history).toEqual(['settings']);
   });

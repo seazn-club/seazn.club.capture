@@ -16,6 +16,10 @@ describe('toScanResult', () => {
       { outcome: 'unavailable', reason: 'noPlayServices' },
       { outcome: 'unavailable', reason: 'noPlayServices' },
     ],
+    [
+      { outcome: 'unavailable', reason: 'denied' },
+      { outcome: 'unavailable', reason: 'denied' },
+    ],
   ])('passes %j through', (value, expected) => {
     expect(toScanResult(value)).toEqual(expected);
   });

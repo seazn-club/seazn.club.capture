@@ -179,3 +179,25 @@ describe('the viewers’ picture latch is born with the engine (PR #78 review, 2
     expect(viewersLatchOf(wired.engine)().confirmed).toBe(true);
   });
 });
+
+// iPhone design §5.1: Live Stream is offered exactly where the wired engine is not the absent one.
+describe('whether the wired engine can stream', () => {
+  it.each([
+    ['no module, a release build', { dev: false, fakeFlag: undefined, module: false }, false],
+    ['no module, a development build', { dev: true, fakeFlag: undefined, module: false }, false],
+    [
+      'no module, a release build with the flag',
+      { dev: false, fakeFlag: '1', module: false },
+      false,
+    ],
+    ['the native module', { dev: false, fakeFlag: undefined, module: true }, true],
+    [
+      'the fake, in a development build with no module',
+      { dev: true, fakeFlag: '1', module: false },
+      true,
+    ],
+  ] as const)('%s', (_name, { dev, fakeFlag, module }, liveStream) => {
+    const native = module ? new FakeNativeModule() : null;
+    expect(wire({ dev, fakeFlag, native, ...quiet }).liveStream).toBe(liveStream);
+  });
+});

@@ -163,6 +163,8 @@ type Launch = {
   readonly scoringSeed?: FakeMatchSeed;
   /** The phone's languages, most preferred first (`Ports.deviceLanguages`); English by default. */
   readonly deviceLanguages?: readonly (string | null)[];
+  /** Null for a phone with no store page to update from, as an iPhone (N82); the fakes' default is Android's. */
+  readonly storePage?: string | null;
   /** Runs before the first render: an engine native already holds, say. */
   readonly prepare?: (fakes: FakePorts) => void;
   /** Awaited before the first render: a queue file already on the disk, say, which a sync `prepare` cannot write. */
@@ -191,6 +193,7 @@ export async function launchApp(launch: Launch = {}): Promise<LaunchedApp> {
     around,
     quiet = false,
     deviceLanguages,
+    storePage,
     gated = false,
   } = launch;
   const nav = routerDouble();
@@ -199,6 +202,7 @@ export async function launchApp(launch: Launch = {}): Promise<LaunchedApp> {
     kvSeed,
     ...(scoringSeed === undefined ? {} : { scoringSeed }),
     ...(deviceLanguages === undefined ? {} : { deviceLanguages }),
+    ...(storePage === undefined ? {} : { storePage }),
   });
   if (quiet) quietDevice(fakes.engine);
   prepare?.(fakes);

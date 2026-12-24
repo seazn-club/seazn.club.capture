@@ -62,6 +62,7 @@ const PadSheet = memo(function PadSheet({
           person={sheet.person}
           onRecord={actions.recordEnding}
           onVoid={actions.voidSanction}
+          onLeave={actions.home}
         />
       );
     case 'details':
@@ -69,7 +70,14 @@ const PadSheet = memo(function PadSheet({
     case 'history':
       return <MatchHistory groups={sheet.groups} onClose={actions.cancel} />;
     case 'ask':
-      return <AskSheet ask={sheet.ask} onSend={actions.sendTaps} onDiscard={actions.askDiscard} />;
+      return (
+        <AskSheet
+          ask={sheet.ask}
+          onSend={actions.sendTaps}
+          onDiscard={actions.askDiscard}
+          onLeave={actions.home}
+        />
+      );
     case 'discard':
       return (
         <DiscardAsk

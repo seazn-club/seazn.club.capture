@@ -1,12 +1,5 @@
 import type { Mode, ModeCode, Recognition } from '@/domain/mode/Mode';
 
-/**
- * Modes that exist in this build. A code for any other mode is recognised
- * and named, then told "coming soon" (spec decision 10) — never opened, never
- * handed to the browser. Every mode is built since Match Day (MD-2 Task 1).
- */
-export const BUILT_MODES: readonly Mode[] = ['stream', 'scoring', 'matchday'];
-
 export type ScanOutcome =
   | { readonly kind: 'open'; readonly code: ModeCode }
   | { readonly kind: 'otherMode'; readonly tapped: Mode; readonly code: ModeCode }
@@ -19,12 +12,18 @@ export type ScanOutcome =
 /**
  * What the operator sees after tapping a tile and scanning (spec decisions 3
  * and 10). A code for the wrong mode is not "invalid": it is named, and the
- * app offers to open it (decision record ruling 2).
+ * app offers to open it (decision record ruling 2). A code for a mode not in
+ * `built` is recognised and named, then told "coming soon" (spec decision 10),
+ * never opened, never handed to the browser.
  */
-export function scanOutcome(tapped: Mode, recognition: Recognition): ScanOutcome {
+export function scanOutcome(
+  tapped: Mode,
+  recognition: Recognition,
+  built: readonly Mode[],
+): ScanOutcome {
   switch (recognition.outcome) {
     case 'code':
-      return codeOutcome(tapped, recognition.code);
+      return codeOutcome(tapped, recognition.code, built);
     case 'expired':
       return { kind: 'expired', tapped, mode: recognition.mode, at: recognition.at };
     case 'newerVersion':
@@ -36,8 +35,8 @@ export function scanOutcome(tapped: Mode, recognition: Recognition): ScanOutcome
   }
 }
 
-function codeOutcome(tapped: Mode, code: ModeCode): ScanOutcome {
-  if (!BUILT_MODES.includes(code.mode)) return { kind: 'comingSoon', tapped, mode: code.mode };
+function codeOutcome(tapped: Mode, code: ModeCode, built: readonly Mode[]): ScanOutcome {
+  if (!built.includes(code.mode)) return { kind: 'comingSoon', tapped, mode: code.mode };
   if (code.mode !== tapped) return { kind: 'otherMode', tapped, code };
   return { kind: 'open', code };
 }

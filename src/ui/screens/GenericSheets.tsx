@@ -39,7 +39,14 @@ export const GenericSheets = memo(function GenericSheets({
       // A row says its score at its end (ruling 338): it wraps in full rather than lose it.
       return <MatchHistory groups={sheet.groups} onClose={actions.cancel} uncapped />;
     case 'ask':
-      return <AskSheet ask={sheet.ask} onSend={actions.sendTaps} onDiscard={actions.askDiscard} />;
+      return (
+        <AskSheet
+          ask={sheet.ask}
+          onSend={actions.sendTaps}
+          onDiscard={actions.askDiscard}
+          onLeave={actions.home}
+        />
+      );
     case 'discard':
       return (
         <DiscardAsk

@@ -1,4 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
+import type { Capabilities } from '@/domain/mode/capabilities';
 import type { CaptureEnginePort } from '@/engine/CaptureEnginePort';
 import type { FakeCaptureEngine } from '@/engine/FakeCaptureEngine';
 import type { NativeCaptureEngine } from '@/engine/nativeCaptureEngine';
@@ -83,6 +84,10 @@ export type ProcessPorts = {
   readonly code: CodePort;
   /** The build's environment, which a pair names (CD36). */
   readonly environment: Environment;
+  /** What this phone can do (iPhone design §5.1): no Live Stream where no capture engine is wired. */
+  readonly capabilities: Capabilities;
+  /** The store page the app updates from; null where this phone has none, and then no Update is offered (N82). */
+  readonly storePage: string | null;
   readonly kv: KeyValueStore;
   readonly modeStore: ModeStore;
   /** The dev engine probe running, whose pairing the reopen gate leaves alone (F-S4-2). */

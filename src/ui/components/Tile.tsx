@@ -24,14 +24,14 @@ type TileProps = {
   onPress: (mode: Mode) => void;
   /** Landscape pads the tile tighter (`tileLandscapePad`); portrait, the default, is unchanged. */
   layout?: ScreenLayout;
-  /** The second line, already in words, when the mode has something to say about its saved code (Match Day, owner 2026-11-12). */
+  /** The last line, already in words, when the mode has something to say about its saved code (Match Day, owner 2026-11-12). */
   hint?: string | null;
 };
 
 /**
  * One of Home's three tiles (layout A): equal widths in landscape; in portrait each grows from its own content (P7;
- * R11 of the D3 findings design). A lime left edge marks a mode you can open; an unbuilt one has none and cannot be
- * tapped (decision 10). The whole tile is the button. It carries no gear: Settings is the gear in Home's corner (owner,
+ * R11 of the D3 findings design). A lime left edge marks a mode you can open; an unbuilt one has none, cannot be
+ * tapped (decision 10) and reads "Coming soon" in place of its scan hint. The whole tile is the button. It carries no gear: Settings is the gear in Home's corner (owner,
  * 2026-11-02), which replaced R2's gear on this tile.
  */
 export const Tile = memo(function Tile({
@@ -70,7 +70,10 @@ export const Tile = memo(function Tile({
       <Text variant="body" style={available ? undefined : styles.inert}>
         {t(MODE_PURPOSE[mode])}
       </Text>
-      <Text variant="metricUnit">{hint ?? t(MODE_HINT[mode])}</Text>
+      {/* A tile that cannot be opened says so, never which code to scan (iPhone design §5.2a). */}
+      <Text variant="metricUnit">
+        {available ? (hint ?? t(MODE_HINT[mode])) : t('home.tile.comingSoon')}
+      </Text>
     </Pressable>
   );
 });

@@ -170,7 +170,14 @@ const PadSheet = memo(function PadSheet({ sheet, actions }: SheetProps<CarromShe
       // Carrom's sentences are long: a row wraps in full rather than lose the points at its end, as cricket's.
       return <MatchHistory groups={sheet.groups} onClose={actions.cancel} uncapped />;
     case 'ask':
-      return <AskSheet ask={sheet.ask} onSend={actions.sendTaps} onDiscard={actions.askDiscard} />;
+      return (
+        <AskSheet
+          ask={sheet.ask}
+          onSend={actions.sendTaps}
+          onDiscard={actions.askDiscard}
+          onLeave={actions.home}
+        />
+      );
     case 'discard':
       return (
         <DiscardAsk

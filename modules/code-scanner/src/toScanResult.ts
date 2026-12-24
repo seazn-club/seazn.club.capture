@@ -1,6 +1,11 @@
 import type { ScanResult, ScanUnavailableReason } from './CodeScannerPort';
 
-const REASONS: readonly ScanUnavailableReason[] = ['noPlayServices', 'installing', 'failed'];
+const REASONS: readonly ScanUnavailableReason[] = [
+  'noPlayServices',
+  'installing',
+  'failed',
+  'denied',
+];
 const FAILED: ScanResult = { outcome: 'unavailable', reason: 'failed' };
 
 /** Native is a boundary: its answer is parsed, never trusted (AGENTS §4). */

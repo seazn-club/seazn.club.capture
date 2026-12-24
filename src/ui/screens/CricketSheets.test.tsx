@@ -197,7 +197,9 @@ describe('CricketStepSheet', () => {
 describe('CricketStandingSheet', () => {
   function renderStanding(over: { readonly undo?: boolean; readonly more?: boolean } = {}) {
     const calls = { onChoose: vi.fn(), onUndo: vi.fn(), onPlayers: vi.fn(), onMore: vi.fn() };
-    renderWithPorts(<CricketStandingSheet step={STEP} undo more {...over} {...calls} />);
+    renderWithPorts(
+      <CricketStandingSheet step={STEP} undo more onLeave={vi.fn()} {...over} {...calls} />,
+    );
     return calls;
   }
 
@@ -246,6 +248,7 @@ describe('CricketStandingSheet', () => {
         onUndo={vi.fn()}
         onPlayers={vi.fn()}
         onMore={vi.fn()}
+        onLeave={vi.fn()}
       />,
     );
     expect(lastButtons(2)).toEqual([

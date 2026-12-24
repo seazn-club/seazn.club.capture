@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { CodeError } from '@/domain/credentials/waitingFields';
+import { builtModes } from '@/domain/mode/capabilities';
 import { sendingCards, type SendingCard } from '@/domain/matchday/exit';
 import { continueCard, type ContinueCopy } from '@/domain/mode/continueCard';
 import type { Mode, ModeCode } from '@/domain/mode/Mode';
@@ -188,6 +189,7 @@ const SCANNER_MESSAGE: Readonly<Record<ScanUnavailableReason, MessageKey>> = {
   noPlayServices: 'scanner.noPlayServices',
   installing: 'scanner.installing',
   failed: 'scanner.failed',
+  denied: 'scanner.denied',
 };
 
 const DID_NOT_OPEN: ScanResult = { outcome: 'unavailable', reason: 'failed' };
@@ -405,14 +407,15 @@ function useHandleRecognised(
   openOrCheck: OpenOrCheck,
   setPanel: SetPanel,
 ): (tapped: Mode, raw: string) => Promise<void> {
-  const { clock, hosts } = usePorts();
+  const { clock, hosts, capabilities } = usePorts();
+  const built = builtModes(capabilities);
   return useCallback(
     async (tapped: Mode, raw: string) => {
-      const outcome = scanOutcome(tapped, recognise(raw, clock(), hosts));
+      const outcome = scanOutcome(tapped, recognise(raw, clock(), hosts), built);
       if (outcome.kind === 'open') return openOrCheck(outcome.code);
       setPanel(outcome);
     },
-    [clock, hosts, openOrCheck, setPanel],
+    [clock, hosts, built, openOrCheck, setPanel],
   );
 }
 
@@ -510,12 +513,14 @@ function useHomeView(
   finish: MatchFinish | null,
 ): HomeView {
   const { t } = useT();
-  const { clock } = usePorts();
+  const { clock, capabilities } = usePorts();
   const format = useFormatTime();
   const formatDay = useFormatDay();
   const ready = snapshot.status === 'ready' ? snapshot : null;
   const stream = ready?.saved.codes.stream ?? null;
-  const continueCode = stream !== null && !isExpired(stream, clock()) ? stream : null;
+  // A stream code saved before (a restored backup) is never offered where Live Stream is not built.
+  const offered = builtModes(capabilities).includes('stream');
+  const continueCode = offered && stream !== null && !isExpired(stream, clock()) ? stream : null;
   // Never null for an expired panel, which would read "expired at ." (Task 10 carry).
   const panelTime = panel?.kind === 'expired' ? format(panel.at, null) : null;
   const continueCopy = useContinueCopy(continueCode);

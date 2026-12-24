@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { screenLayout } from '@/domain/mode/homeLayout';
 import { useT } from '@/hooks/useLanguage';
+import { usePorts } from '@/hooks/usePorts';
 import { usePowerState } from '@/hooks/usePowerState';
 import { useBackToHome } from '@/hooks/useStreamLinks';
 import { useStreamSettings } from '@/hooks/useStreamSettings';
@@ -33,11 +34,15 @@ type AppSettingsScreenProps = {
  *
  * Portrait is one scrolling column. Landscape is two halves, each scrolling on its own: General at the left, Live Stream
  * and the licences at the right. The root says which in `data-layout`, the marker the tests read.
+ *
+ * A phone that cannot stream (iPhone design §5.2) has General alone, with the licences as its last row and no Send
+ * record (no stream code, so no upload credential), in that one column whichever way it is held.
  */
 export function AppSettingsScreen({ recordSend = FEATURES.recordSend }: AppSettingsScreenProps) {
   const { t } = useT();
   const { width, height } = useWindowDimensions();
   const layout = screenLayout(width, height);
+  const { liveStream } = usePorts().capabilities;
   const toHome = useBackToHome();
   const header = (
     <SubScreenHeader
@@ -47,9 +52,9 @@ export function AppSettingsScreen({ recordSend = FEATURES.recordSend }: AppSetti
       backLabel={t('stream.home')}
     />
   );
-  const general = <GeneralSection recordSend={recordSend} />;
-  const stream = <StreamSection />;
-  if (layout === 'landscape') {
+  const general = <GeneralSection liveStream={liveStream} recordSend={recordSend} />;
+  const stream = liveStream ? <StreamSection /> : null;
+  if (layout === 'landscape' && liveStream) {
     return (
       <View {...layoutMarker('app-settings', layout)} style={styles.landscape}>
         {header}
@@ -78,10 +83,11 @@ export function AppSettingsScreen({ recordSend = FEATURES.recordSend }: AppSetti
 }
 
 /**
- * Language, Battery where Android knows the mode, Share record and Send record. The screen reads the battery mode
- * itself and draws the row only where it is known, so a phone without it has no empty row and no stray hairline.
+ * Language, Battery where Android knows the mode, Share record and Send record; on a phone that cannot stream, the
+ * licences in place of Send record. The screen reads the battery mode itself and draws the row only where it is known,
+ * so a phone without it has no empty row and no stray hairline.
  */
-function GeneralSection({ recordSend }: { recordSend: boolean }) {
+function GeneralSection({ liveStream, recordSend }: { liveStream: boolean; recordSend: boolean }) {
   const { t } = useT();
   const { mode, held, open } = usePowerState();
   return (
@@ -89,7 +95,8 @@ function GeneralSection({ recordSend }: { recordSend: boolean }) {
       <LanguageRow />
       {mode === null ? null : <BatteryRow mode={mode} held={held} open={open} />}
       <ShareRecordRow />
-      {recordSend ? <SendRecordRow /> : null}
+      {recordSend && liveStream ? <SendRecordRow /> : null}
+      {liveStream ? null : <LicencesRow />}
     </SettingsSection>
   );
 }

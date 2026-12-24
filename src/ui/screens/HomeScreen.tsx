@@ -1,8 +1,8 @@
 import { memo } from 'react';
 import { Image, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { screenLayout, type ScreenLayout } from '@/domain/mode/homeLayout';
+import { builtModes } from '@/domain/mode/capabilities';
 import type { Mode } from '@/domain/mode/Mode';
-import { BUILT_MODES } from '@/domain/mode/scanOutcome';
 import { useBackCloses } from '@/hooks/useBackCloses';
 import { useEndedCard } from '@/hooks/useEndedNotice';
 import { useHome, type HomeActions, type HomeView } from '@/hooks/useHome';
@@ -251,8 +251,8 @@ function SendingSlot({ sending, shape }: { sending: HomeView['sending']; shape: 
 }
 
 /**
- * The three tiles, every one a built mode: Remote Scoring since plan S2-1 Task 10, Match Day since MD-2 Task 1. None
- * carries a gear: Settings is Home's own (owner, 2026-11-02).
+ * The three tiles, in one order on every phone. A mode this phone does not have (Live Stream with no capture engine,
+ * iPhone design §5.2) is named and cannot be pressed. None carries a gear: Settings is Home's own (owner, 2026-11-02).
  */
 const ModeTiles = memo(function ModeTiles({
   onPress,
@@ -263,13 +263,14 @@ const ModeTiles = memo(function ModeTiles({
   layout: ScreenLayout;
   matchDayHint: string | null;
 }) {
+  const built = builtModes(usePorts().capabilities);
   return (
     <View testID="tiles" style={layout === 'landscape' ? styles.tilesRow : styles.tiles}>
       {MODES.map((mode) => (
         <Tile
           key={mode}
           mode={mode}
-          available={BUILT_MODES.includes(mode)}
+          available={built.includes(mode)}
           onPress={onPress}
           layout={layout}
           hint={mode === 'matchday' ? matchDayHint : null}

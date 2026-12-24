@@ -35,8 +35,8 @@ export function createExpoRouterNavigation(
   let current = initial;
   return {
     current: () => current,
-    go: (route) => {
-      if (route === current) return;
+    go: (route, how) => {
+      if (route === current && how !== 'force') return;
       move(router, current, route);
       // Review M8: only once the router has moved. A throw leaves `current()`
       // on the screen still showing, and is not swallowed.

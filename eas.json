@@ -40,6 +40,13 @@
         "EXPO_PUBLIC_PASTE_CODE": "1"
       }
     },
+    "ios-sim": {
+      "extends": "ios-test",
+      "distribution": "internal",
+      "ios": {
+        "simulator": true
+      }
+    },
     "production": {
       "extends": "base",
       "android": {

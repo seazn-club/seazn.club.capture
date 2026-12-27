@@ -57,6 +57,7 @@ describe('the production profile (eas.json)', () => {
       'soak',
       'preview',
       'ios-test',
+      'ios-sim',
     ]);
     for (const [, profile] of others) expect(profile.env?.APP_VARIANT).toBeUndefined();
   });

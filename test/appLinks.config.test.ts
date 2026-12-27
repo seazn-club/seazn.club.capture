@@ -100,6 +100,7 @@ describe('resolved config', () => {
       NSCameraUsageDescription: 'Scan a Seazn code to score a match.',
       NSMotionUsageDescription: 'Reads how the phone is held, to turn the screen.',
       CFBundleLocalizations: ['en', 'es', 'fr', 'nl'],
+      ITSAppUsesNonExemptEncryption: false,
     });
   });
 

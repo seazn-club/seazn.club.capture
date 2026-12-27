@@ -193,6 +193,8 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
           NSCameraUsageDescription: CAMERA_USAGE,
           NSMotionUsageDescription: MOTION_USAGE,
           CFBundleLocalizations: IOS_LANGUAGES,
+          // Apple's export question, as the owner answered it at the first build (2026-12-27): standard encryption only.
+          ITSAppUsesNonExemptEncryption: false,
         },
       },
     },

@@ -13,6 +13,14 @@ public until a person promotes it in Play Console.
 
 Development and test builds stay local: Gradle and `adb`, as AGENTS §11 says.
 
+**iPhone test builds** (2026-12-27; the owner agreed to the Simulator build that day: "yes, run the
+simulator build now"). This Mac has no Xcode, so they are made on EAS, by hand, and never submitted.
+Both talk to staging, build the dev twin and show the paste box on Home:
+
+- `pnpm exec eas build -p ios --profile ios-sim`: for a Simulator, and needs no Apple account.
+- `pnpm exec eas build -p ios --profile ios-test`: signed for a real iPhone, and needs the owner's
+  Apple Developer team.
+
 ## Once
 
 Steps marked _owner_ need the owner's accounts.

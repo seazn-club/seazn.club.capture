@@ -2,9 +2,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MatchDetailsSheet } from '@/ui/components/MatchDetailsSheet';
 import { SheetFloor } from '@/ui/components/SheetFloor';
 import { SheetFrame } from '@/ui/components/SheetFrame';
 import { ShellFrame } from '@/ui/components/ShellFrame';
+import { TurnCard } from '@/ui/components/TurnCard';
 import { colour } from '@/ui/theme/tokens';
 
 vi.mock('expo-status-bar', () => ({ StatusBar: () => null }));
@@ -47,6 +49,32 @@ describe('the room below a sheet', () => {
     expect(painted()).toBe(shown(colour.surface));
     view.rerender(<ShellFrame>{[under]}</ShellFrame>);
     expect(painted()).toBe(shown(colour.surface2));
+  });
+
+  it('has the match details sheet’s own colour, not the other sheets’', () => {
+    const sheet = (
+      <MatchDetailsSheet closeLabel="Close" onClose={() => undefined}>
+        {null}
+      </MatchDetailsSheet>
+    );
+    render(<ShellFrame>{sheet}</ShellFrame>);
+    expect(painted()).toBe(shown(colour.surface));
+  });
+
+  it('has the turn card’s colour while the card covers a sheet', () => {
+    const sheet = <SheetFloor key="sheet" />;
+    const view = render(<ShellFrame>{[sheet]}</ShellFrame>);
+    const card = <TurnCard key="card" card="turnSideways" />;
+    view.rerender(<ShellFrame>{[sheet, card]}</ShellFrame>);
+    expect(painted()).toBe(shown(colour.ground));
+    view.rerender(<ShellFrame>{[sheet]}</ShellFrame>);
+    expect(painted()).toBe(shown(colour.surface2));
+  });
+
+  it('never takes a touch', () => {
+    render(<ShellFrame>{<SheetFloor />}</ShellFrame>);
+    const frame = strip()?.parentElement;
+    expect(frame && getComputedStyle(frame).pointerEvents).toBe('none');
   });
 });
 

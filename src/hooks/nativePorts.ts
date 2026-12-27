@@ -9,6 +9,7 @@ import { chooseEngine, protectWatchUrls, routedRecordFor } from '@/hooks/engineW
 import { matchDayPortFor } from '@/hooks/matchDayPortWiring';
 import { matchDayStoreFor } from '@/hooks/matchDayStoreWiring';
 import { createPendingLink } from '@/hooks/pendingLink';
+import { pasteCodeFor } from '@/hooks/pasteCodeWiring';
 import { photoPortFor } from '@/hooks/photoPortWiring';
 import { scoringLinkPortFor } from '@/hooks/scoringLinkPortWiring';
 import { scoringPortFor } from '@/hooks/scoringPortWiring';
@@ -194,6 +195,7 @@ export function createNativePorts(options: { readonly recordSend: boolean }): Pr
     hosts,
     appVersion: appVersionOf(Constants.expoConfig, Platform.OS),
     devTools: __DEV__,
+    pasteCode: pasteCodeFor({ dev: __DEV__, flag: process.env.EXPO_PUBLIC_PASTE_CODE, env }),
   };
 }
 

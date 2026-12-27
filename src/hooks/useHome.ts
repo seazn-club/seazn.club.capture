@@ -740,19 +740,19 @@ function useForget(setStatusKey: SetStatusKey, saveFailed: SaveFailed): () => vo
 }
 
 /**
- * Development builds only: a pasted code goes where a Live Stream scan would,
+ * Development and staging test builds only (`pasteCodeFor`): a pasted code goes where a Live Stream scan would,
  * under a scan flight of its own as Try again is, so a second press or a tile
  * tap cannot start a second check.
  */
 function usePaste(handle: HandleScan): (raw: string) => void {
-  const { devTools, scanFlight } = usePorts();
+  const { pasteCode, scanFlight } = usePorts();
   return useCallback(
     (raw: string) => {
-      if (!devTools || !scanFlight.begin()) return;
+      if (!pasteCode || !scanFlight.begin()) return;
       void handle('stream', { outcome: 'scanned', raw })
         .catch(ignoreUnexpected)
         .finally(() => scanFlight.end());
     },
-    [devTools, scanFlight, handle],
+    [pasteCode, scanFlight, handle],
   );
 }

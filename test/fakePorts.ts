@@ -229,6 +229,8 @@ export function createFakePorts(overrides: FakePortsOverrides = {}): FakePorts {
     phoneZone: 'Europe/London',
     appVersion: '0.0.0-test',
     devTools: true,
+    // As in the app's own builds, unless a test names it: with the dev tools, the paste box.
+    pasteCode: portOverrides.devTools ?? true,
     logger,
     ...portOverrides,
   };

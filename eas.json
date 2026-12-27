@@ -31,6 +31,15 @@
         "buildType": "apk"
       }
     },
+    "ios-test": {
+      "extends": "base",
+      "distribution": "store",
+      "environment": "production",
+      "env": {
+        "EXPO_PUBLIC_SEAZN_ENV": "staging",
+        "EXPO_PUBLIC_PASTE_CODE": "1"
+      }
+    },
     "production": {
       "extends": "base",
       "android": {

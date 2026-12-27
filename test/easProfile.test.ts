@@ -51,8 +51,23 @@ describe('the production profile (eas.json)', () => {
     const others = Object.entries(
       eas.build as unknown as Record<string, { env?: Record<string, string> }>,
     ).filter(([name]) => name !== 'production');
-    expect(others.map(([name]) => name)).toEqual(['base', 'development', 'soak', 'preview']);
+    expect(others.map(([name]) => name)).toEqual([
+      'base',
+      'development',
+      'soak',
+      'preview',
+      'ios-test',
+    ]);
     for (const [, profile] of others) expect(profile.env?.APP_VARIANT).toBeUndefined();
+  });
+
+  it('never asks for the paste box, and the iPhone test profile does, on staging', () => {
+    expect(production.env?.EXPO_PUBLIC_PASTE_CODE).toBeUndefined();
+    const test = (eas.build as unknown as Record<string, { env: Record<string, string> }>)[
+      'ios-test'
+    ];
+    expect(test?.env.EXPO_PUBLIC_PASTE_CODE).toBe('1');
+    expect(seaznHosts(test?.env.EXPO_PUBLIC_SEAZN_ENV)).toEqual(['stg.seaznsports.com']);
   });
 
   it('takes the build number from the app config, never from EAS’s own counter', () => {

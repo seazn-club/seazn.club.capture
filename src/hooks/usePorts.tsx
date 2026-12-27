@@ -157,6 +157,8 @@ export type ProcessPorts = {
   readonly hosts: readonly string[];
   readonly appVersion: string;
   readonly devTools: boolean;
+  /** Home's paste box: development builds, and a staging test build that asks for it (`pasteCodeFor`). */
+  readonly pasteCode: boolean;
 };
 
 /**

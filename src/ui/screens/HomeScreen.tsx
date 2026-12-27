@@ -86,7 +86,7 @@ function HomeContent({
   actions: HomeActions;
   layout: ScreenLayout;
 }) {
-  const { appVersion, devTools } = usePorts();
+  const { appVersion, devTools, pasteCode } = usePorts();
   const { settings } = useHomeLinks();
   const landscape = layout === 'landscape';
   const shape = landscape ? 'row' : 'stacked';
@@ -120,7 +120,7 @@ function HomeContent({
       <ScoringSlot view={view} actions={actions} shape={shape} />
       <SendingSlot sending={view.sending} shape={shape} />
       <ModeTiles onPress={actions.tapTile} layout={layout} matchDayHint={view.matchDayHint} />
-      {devTools ? <DevPaste onUse={actions.useRaw} /> : null}
+      {pasteCode ? <DevPaste onUse={actions.useRaw} /> : null}
       {devTools ? <DevProbe /> : null}
       {landscape ? null : <HomeFooter version={appVersion} />}
     </>

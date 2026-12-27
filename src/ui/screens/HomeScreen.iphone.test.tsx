@@ -68,6 +68,17 @@ describe('Home on a phone that cannot stream', () => {
     expectNothingStarted(home);
   });
 
+  it('opens a pasted scoring link in a test build with no dev tools, and shows no other dev tool', async () => {
+    const home = await renderHome({ ...NO_STREAM, devTools: false, pasteCode: true });
+    fireEvent.change(screen.getByPlaceholderText(en['home.dev.paste']), {
+      target: { value: `https://stg.seaznsports.com/score/${TOKEN}` },
+    });
+    fireEvent.click(screen.getByRole('button', { name: en['home.dev.use'] }));
+    fireEvent.click(await screen.findByRole('button', { name: /open/i }));
+    await waitFor(() => expect(home.navigation.current()).toBe('scoring'));
+    expect(home.scanner.scans).toBe(0);
+  });
+
   it('keeps the other two tiles open', async () => {
     await renderHome(NO_STREAM);
     expect(scoringTile().getAttribute('aria-disabled')).not.toBe('true');

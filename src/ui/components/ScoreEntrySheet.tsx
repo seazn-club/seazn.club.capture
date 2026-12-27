@@ -1,5 +1,6 @@
 import { memo, useCallback, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { SheetFloor } from '@/ui/components/SheetFloor';
 import { parseWholeNumber } from '@/domain/scoring/wholeNumber';
 import { Button } from '@/ui/components/Button';
 import { GhostButton } from '@/ui/components/GhostButton';
@@ -68,6 +69,7 @@ export const ScoreEntrySheet = memo(function ScoreEntrySheet({
     <KeyboardAvoidingView testID="score-sheet-frame" behavior="padding" style={padSheet.overlay}>
       <Pressable aria-hidden onPress={onCancel} style={padSheet.dim} />
       <View testID="score-sheet" accessibilityViewIsModal aria-modal style={padSheet.sheet}>
+        <SheetFloor />
         <Text variant="title">{title}</Text>
         <PointsField label={labels[0]} value={first} digits={digits} onChange={setFirst} />
         <PointsField label={labels[1]} value={second} digits={digits} onChange={setSecond} />

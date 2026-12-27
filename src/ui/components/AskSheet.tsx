@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { SheetFloor } from '@/ui/components/SheetFloor';
 import type { PadAsk, PadAskSide } from '@/domain/scoring/padView';
 import { useT } from '@/hooks/useLanguage';
 import { Button } from '@/ui/components/Button';
@@ -33,6 +34,7 @@ export const AskSheet = memo(function AskSheet({ ask, onSend, onDiscard, onLeave
     <View style={padSheet.overlay}>
       <View testID="ask-dim" aria-hidden style={padSheet.dim} />
       <View testID="ask-sheet" accessibilityViewIsModal aria-modal style={padSheet.sheet}>
+        <SheetFloor />
         <Text variant="title">{tp('scoring.ask.title', ask.foreign)}</Text>
         <View testID="ask-score" accessible accessibilityLabel={said} style={styles.score}>
           <Text variant="status">{t('scoring.ask.score')}</Text>

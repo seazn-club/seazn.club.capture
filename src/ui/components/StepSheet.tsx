@@ -1,5 +1,6 @@
 import { memo, useCallback } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SheetFloor } from '@/ui/components/SheetFloor';
 import { GhostButton } from '@/ui/components/GhostButton';
 import { padSheet } from '@/ui/components/padSheet';
 import {
@@ -82,6 +83,7 @@ export const StepSheet = memo(function StepSheet({
     <View style={padSheet.overlay}>
       <Pressable aria-hidden onPress={onCancel} style={padSheet.dim} />
       <View testID="step-sheet" accessibilityViewIsModal aria-modal style={padSheet.sheet}>
+        <SheetFloor />
         <Text variant="title">{title}</Text>
         {body === null ? null : <Text variant="body">{body}</Text>}
         {/* A step is its title: a new one is a new list, which opens at its top; a row or a tick in it keeps its place. */}

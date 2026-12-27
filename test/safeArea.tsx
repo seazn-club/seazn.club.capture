@@ -13,7 +13,7 @@ export function SafeAreaProvider({ children }: { children: ReactNode }) {
 type SafeAreaViewProps = {
   readonly edges: readonly Edge[];
   readonly style?: StyleProp<ViewStyle>;
-  readonly children: ReactNode;
+  readonly children?: ReactNode;
 };
 
 export function SafeAreaView({ edges, style, children }: SafeAreaViewProps) {

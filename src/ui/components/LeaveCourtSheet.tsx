@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { SheetFloor } from '@/ui/components/SheetFloor';
 import { useT } from '@/hooks/useLanguage';
 import { Button } from '@/ui/components/Button';
 import { GhostButton } from '@/ui/components/GhostButton';
@@ -34,6 +35,7 @@ export const LeaveCourtSheet = memo(function LeaveCourtSheet({
         style={padSheet.dim}
       />
       <View testID="leave-court-sheet" accessibilityViewIsModal aria-modal style={padSheet.sheet}>
+        <SheetFloor />
         <Text variant="title">{t('stream.court.leaveTitle', { court })}</Text>
         <Text variant="body">{t('stream.court.leaveBody')}</Text>
         <View style={styles.plates}>

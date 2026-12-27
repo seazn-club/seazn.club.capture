@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import { View } from 'react-native';
+import { SheetFloor } from '@/ui/components/SheetFloor';
 import { useT } from '@/hooks/useLanguage';
 import { Button } from '@/ui/components/Button';
 import { GhostButton } from '@/ui/components/GhostButton';
@@ -34,6 +35,7 @@ export const EndingPrompt = memo(function EndingPrompt({
     <View style={padSheet.overlay}>
       <View testID="ending-dim" aria-hidden style={padSheet.dim} />
       <View testID="ending-prompt" accessibilityViewIsModal aria-modal style={padSheet.sheet}>
+        <SheetFloor />
         <Text variant="title">{t('scoring.ending.title', { person })}</Text>
         <Text variant="body">{t('scoring.ending.body')}</Text>
         <Button label={t('scoring.ending.record')} onPress={onRecord} />

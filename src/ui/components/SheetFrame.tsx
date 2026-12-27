@@ -1,5 +1,6 @@
 import { memo, type ReactNode } from 'react';
 import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
+import { SheetFloor } from '@/ui/components/SheetFloor';
 import { padSheet } from '@/ui/components/padSheet';
 
 /**
@@ -26,6 +27,7 @@ export const SheetFrame = memo(function SheetFrame({
     <View style={padSheet.overlay}>
       <Pressable testID={dimTestID} aria-hidden onPress={onDim ?? undefined} style={padSheet.dim} />
       <View testID={testID} accessibilityViewIsModal aria-modal style={[padSheet.sheet, style]}>
+        <SheetFloor />
         {children}
       </View>
     </View>

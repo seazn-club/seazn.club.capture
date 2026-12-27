@@ -1,5 +1,6 @@
 import { memo, useCallback } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { SheetFloor } from '@/ui/components/SheetFloor';
 import type { CodeError } from '@/domain/credentials/waitingFields';
 import type { Mode, ModeCode } from '@/domain/mode/Mode';
 import type { HomePanel, PanelUnpairReason } from '@/hooks/useHome';
@@ -285,6 +286,7 @@ export const CodePanel = memo(function CodePanel(props: CodePanelProps) {
         style={styles.dim}
       />
       <SlideUpSheet accessibilityViewIsModal aria-modal style={styles.sheet}>
+        <SheetFloor />
         <Text variant="metricUnit">
           {t('panel.opened', { mode: t(MODE_NAME[outcome.tapped]) })}
         </Text>

@@ -88,7 +88,8 @@ export function isHomeSubRoute(route: Route): boolean {
  * until the root navigator remounts, which only `restart` reports.
  */
 export interface NavigationPort {
-  go(route: Route): void;
+  /** Nothing when the port already believes it is there, unless forced: for a screen reached outside the port. */
+  go(route: Route, how?: 'force'): void;
   current(): Route;
   /**
    * The root navigator is mounting afresh (Try again after a crash): it starts

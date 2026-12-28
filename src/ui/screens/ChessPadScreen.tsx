@@ -53,7 +53,14 @@ const PadSheet = memo(function PadSheet({
     case 'history':
       return <MatchHistory groups={sheet.groups} onClose={actions.dismiss} />;
     case 'ask':
-      return <AskSheet ask={sheet.ask} onSend={actions.sendTaps} onDiscard={actions.askDiscard} />;
+      return (
+        <AskSheet
+          ask={sheet.ask}
+          onSend={actions.sendTaps}
+          onDiscard={actions.askDiscard}
+          onLeave={actions.home}
+        />
+      );
     case 'discard':
       return (
         <DiscardAsk

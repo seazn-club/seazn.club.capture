@@ -1,12 +1,12 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ScoringState } from '@/hooks/padScreenModel';
-import { STORE_URL } from '@/hooks/useScoringMatch';
 import en from '@/i18n/en.json';
 import es from '@/i18n/es.json';
 import fr from '@/i18n/fr.json';
 import nl from '@/i18n/nl.json';
 import { ScoringStateScreen } from '@/ui/screens/ScoringStateScreen';
+import { TEST_STORE_PAGE } from '../../../test/fakePorts';
 import {
   FAKE_MATCH,
   LINK,
@@ -237,7 +237,7 @@ describe('Update and the browser', () => {
   it('Update opens the app’s page in the store', async () => {
     const view = await show({ kind: 'outdated', unsent: 2 });
     await tap(en['scoring.card.updateNeeded.update']);
-    expect(view.link.opened).toEqual([STORE_URL]);
+    expect(view.link.opened).toEqual([TEST_STORE_PAGE]);
   });
 
   it('Score in the browser opens this match’s scoring page on the build’s host, with the link’s token', async () => {

@@ -5,6 +5,7 @@ import { encodeSavedCode, type SavedCode } from '@/domain/mode/savedCode';
 import type { PanelUnpairReason } from '@/hooks/useHome';
 import { STORE_KEYS } from '@/services/modeStore';
 import { HomeScreen } from '@/ui/screens/HomeScreen';
+import { panelClose } from '../../../test/codePanel';
 import { savedCourtCode, savedStreamCode } from '../../../test/fixtures/savedStream';
 import { captureRaw } from '../../../test/fixtures/wire';
 import { pairCode } from '../../../test/pairCode';
@@ -78,7 +79,7 @@ const titles = Object.values(PANEL).map(([title]) => title);
 const noPanel = () => {
   for (const title of titles) expect(screen.queryByText(title)).toBeNull();
 };
-const close = () => fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+const close = () => fireEvent.click(panelClose());
 const hasSaved = (app: LaunchedApp) => app.kv.entries.has(STORE_KEYS.code('stream'));
 
 /** A saved code, paired by native, on /stream: as a scan leaves it. */

@@ -1,5 +1,6 @@
 import { memo, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SheetFloor } from '@/ui/components/SheetFloor';
 import { GhostButton } from '@/ui/components/GhostButton';
 import { padSheet } from '@/ui/components/padSheet';
 import { colour, space } from '@/ui/theme/tokens';
@@ -27,6 +28,7 @@ export const MatchDetailsSheet = memo(function MatchDetailsSheet({
     <View style={padSheet.overlay}>
       <Pressable aria-hidden onPress={onClose} style={padSheet.dim} />
       <View testID="details-sheet" accessibilityViewIsModal aria-modal style={styles.sheet}>
+        <SheetFloor floor={colour.surface} />
         <ScrollView testID="details-scroll" contentContainerStyle={styles.content}>
           {children}
         </ScrollView>

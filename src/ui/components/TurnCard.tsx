@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { TurnCardKind } from '@/domain/orientation/orientation';
+import { SheetFloor } from '@/ui/components/SheetFloor';
 import { TurnGlyph } from '@/ui/components/TurnGlyph';
 import { colour } from '@/ui/theme/tokens';
 
@@ -10,10 +11,12 @@ import { colour } from '@/ui/theme/tokens';
  * instruction. Screen readers get the words from the root that `OrientationGate`
  * wraps it in. Rendered under a lock that follows the hands, so it reads
  * upright in them (R24); on air the lock stays put and it may read sideways.
+ * It covers a sheet too, so the room below takes the card's colour, not the sheet's.
  */
 export const TurnCard = memo(function TurnCard({ card }: { card: TurnCardKind }) {
   return (
     <View style={styles.card}>
+      <SheetFloor floor={colour.ground} />
       <TurnGlyph card={card} />
     </View>
   );

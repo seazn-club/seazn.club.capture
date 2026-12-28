@@ -143,7 +143,14 @@ const PadSheet = memo(function PadSheet({
     case 'history':
       return <MatchHistory groups={sheet.groups} onClose={actions.cancel} uncapped />;
     case 'ask':
-      return <AskSheet ask={sheet.ask} onSend={actions.sendTaps} onDiscard={actions.askDiscard} />;
+      return (
+        <AskSheet
+          ask={sheet.ask}
+          onSend={actions.sendTaps}
+          onDiscard={actions.askDiscard}
+          onLeave={actions.home}
+        />
+      );
     case 'step':
       return sheet.standing ? (
         <CricketStandingSheet
@@ -155,6 +162,7 @@ const PadSheet = memo(function PadSheet({
           onUndo={pressStanding}
           onPlayers={actions.openPlayers}
           onMore={actions.openMore}
+          onLeave={actions.home}
         />
       ) : (
         <CricketStepSheet

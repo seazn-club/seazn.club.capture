@@ -66,8 +66,9 @@ const LOADING: Entry = {
  * for everything that needs a person (a failure reads orange, never red, AGENTS §5). Only the states a person can act on
  * carry a button: Update and the browser for an app too old or a sport it cannot score, Dismiss for what can never be
  * opened again; the way Home is always the top bar's Back.
+ * Without a store page to update from (`canUpdate` false, an iPhone, N82) the browser is the outdated card's one button.
  */
-function entryOf(state: ScoringState): Entry {
+function entryOf(state: ScoringState, canUpdate: boolean): Entry {
   switch (state.kind) {
     case 'loading':
       return state.offline
@@ -99,7 +100,7 @@ function entryOf(state: ScoringState): Entry {
       return caution(
         'scoring.state.outdated.title',
         'scoring.card.updateNeeded.body',
-        UPDATE_OR_BROWSER,
+        canUpdate ? UPDATE_OR_BROWSER : ONLY_BROWSER,
       );
   }
 }
@@ -108,7 +109,8 @@ type ScoringStateCardProps = {
   readonly state: ScoringState;
   /** What a button said when it could not do its job (a store or a browser that would not open); null otherwise. */
   readonly note: string | null;
-  readonly onUpdate: () => void;
+  /** Null where this phone has no store page: no Update is drawn. */
+  readonly onUpdate: (() => void) | null;
   readonly onBrowser: () => void;
   readonly onDismiss: () => void;
 };
@@ -126,10 +128,10 @@ export const ScoringStateCard = memo(function ScoringStateCard({
   onDismiss,
 }: ScoringStateCardProps) {
   const { t } = useT();
-  const entry = entryOf(state);
+  const entry = entryOf(state, onUpdate !== null);
   const press = useCallback(
     (id: string) => {
-      if (id === 'update') onUpdate();
+      if (id === 'update') onUpdate?.();
       else if (id === 'browser') onBrowser();
       else onDismiss();
     },

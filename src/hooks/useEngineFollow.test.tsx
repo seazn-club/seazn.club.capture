@@ -6,6 +6,7 @@ import { useEngineFollow } from '@/hooks/useEngineFollow';
 import { useReopenGate } from '@/hooks/useReopenGate';
 import { STORE_KEYS } from '@/services/modeStore';
 import { createUploadCredentialStore } from '@/services/uploadCredentialStore';
+import { panelClose } from '../../test/codePanel';
 import { createFakePorts, readRecord, type FakePorts } from '../../test/fakePorts';
 import { savedCourtCode, savedStreamCode } from '../../test/fixtures/savedStream';
 import { captureRaw, FIXTURE_TOKEN } from '../../test/fixtures/wire';
@@ -333,7 +334,7 @@ describe('useEngineFollow: the same code scanned again', () => {
     expect(app.nav.current()).toBe('home');
     expect(app.kv.entries.has(STORE_KEYS.code('stream'))).toBe(false);
     // Task 29: Home says why first; the operator closes it to reach the tiles.
-    act(() => screen.getByRole('button', { name: 'Close' }).click());
+    act(() => panelClose().click());
     await scanFromHome(app, code.raw);
     await flushApp(3_000);
     expectPairedOnStream(app);

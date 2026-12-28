@@ -6,6 +6,7 @@ import { usePadText } from '@/hooks/usePadText';
 import type { MessageKey } from '@/i18n/messages';
 import { GhostButton } from '@/ui/components/GhostButton';
 import { SheetFrame } from '@/ui/components/SheetFrame';
+import { SheetLeave } from '@/ui/components/SheetLeave';
 import { sheetRow, sheetRowLabel, sheetRowStyles, sheetRowTone } from '@/ui/components/sheetRow';
 import { StepRow, type StepOption } from '@/ui/components/StepSheet';
 import { Text } from '@/ui/components/Text';
@@ -33,9 +34,12 @@ export const CricketStepSheet = memo(function CricketStepSheet({
   cancelKey = 'scoring.sheet.cancel',
   also = NO_BUTTONS,
   wait = 0,
+  onLeave = null,
 }: {
   readonly step: CricketStep;
   readonly onChoose: (id: string) => void;
+  /** A sheet that covers the pad's Back and cannot be cancelled carries its own (`SheetLeave`). */
+  readonly onLeave?: (() => void) | null;
   /** The way back is Undo and it waits this many seconds (`useUndoCooldown`): disabled, counting down. */
   readonly wait?: number;
   readonly onDim: (() => void) | null;
@@ -52,6 +56,7 @@ export const CricketStepSheet = memo(function CricketStepSheet({
           <StepPart key={part.key} part={part} onChoose={onChoose} />
         ))}
       </ScrollView>
+      {onLeave === null ? null : <SheetLeave onLeave={onLeave} />}
       <SheetEnd also={also} cancelKey={cancelKey} onCancel={onCancel} wait={wait} />
     </SheetFrame>
   );
@@ -64,7 +69,8 @@ export const CricketStepSheet = memo(function CricketStepSheet({
  * word: the action takes back this phone's last tap, which may not be a ball), when this phone has one. Players and More
  * are on it, because an over's end is where a scorer declares, stops for rain, closes for time or retires a batter, and
  * "Nobody can bowl this over" would otherwise leave nothing to press; More only when the engine takes something now.
- * While the pad's Undo waits (`wait`) it stands, counting down, even with nothing left to take back.
+ * While the pad's Undo waits (`wait`) it stands, counting down, even with nothing left to take back. The pad's way home stands
+ * above those buttons, since the sheet covers the top bar's Back (`onLeave`); Players, More and Undo stay at the foot.
  */
 export const CricketStandingSheet = memo(function CricketStandingSheet({
   step,
@@ -74,9 +80,11 @@ export const CricketStandingSheet = memo(function CricketStandingSheet({
   onUndo,
   onPlayers,
   onMore,
+  onLeave,
   wait = 0,
 }: {
   readonly step: CricketStep;
+  readonly onLeave: () => void;
   readonly wait?: number;
   readonly undo: boolean;
   readonly more: boolean;
@@ -95,6 +103,7 @@ export const CricketStandingSheet = memo(function CricketStandingSheet({
       wait={wait}
       cancelKey="scoring.pad.undo"
       also={also}
+      onLeave={onLeave}
     />
   );
 });

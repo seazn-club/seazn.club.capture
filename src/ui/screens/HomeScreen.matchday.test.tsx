@@ -19,6 +19,7 @@ import { createMatchDayStore } from '@/services/matchDayStore';
 import { createRingRecord } from '@/services/sessionRecord';
 import { createModeStore, STORE_KEYS } from '@/services/modeStore';
 import { HomeScreen } from '@/ui/screens/HomeScreen';
+import { panelClose } from '../../../test/codePanel';
 import { createFakePorts, readRecord, TEST_NOW, type FakePorts } from '../../../test/fakePorts';
 import { dayLink, FIXTURE_DAY_TOKEN } from '../../../test/fixtures/dayCode';
 import { savedStreamCode } from '../../../test/fixtures/savedStream';
@@ -364,7 +365,7 @@ describe('Home: the Match Day tile, with no code saved', () => {
     home.matchDay.answerDay({ ok: false, refusal: 'MD_WITHDRAWN' });
     scanDay(home, tileOf(lang));
     await screen.findByText(word(lang, 'matchday.withdrawn'));
-    fireEvent.click(screen.getByRole('button', { name: word(lang, 'panel.close') }));
+    fireEvent.click(panelClose(word(lang, 'panel.close')));
     home.matchDay.answerDay({ ok: false, refusal: 'MD_NOT_OPEN', opensAt: OPENS_AT });
     scanDay(home, tileOf(lang));
     await screen.findByText(opens);
@@ -536,7 +537,7 @@ describe('Home: Match Day when the phone or the port lets it down (questions 2 a
     scanDay(home);
     await screen.findByText('No connection');
     expect(screen.queryByText('Checking code…')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(panelClose());
     expect(screen.queryByText('No connection')).toBeNull();
     keptNothing(home);
     expect(readRecord(home.record)).toContainEqual(

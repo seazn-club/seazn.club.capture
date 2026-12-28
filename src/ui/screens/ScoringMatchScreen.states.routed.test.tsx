@@ -1,14 +1,13 @@
 import { act, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeSavedCode, type SavedCode } from '@/domain/mode/savedCode';
-import { STORE_URL } from '@/hooks/useScoringMatch';
 import en from '@/i18n/en.json';
 import es from '@/i18n/es.json';
 import fr from '@/i18n/fr.json';
 import nl from '@/i18n/nl.json';
 import { STORE_KEYS } from '@/services/modeStore';
 import { SINGLES, ledgerOf, rally } from '../../../test/badmintonLedger';
-import { TEST_NOW, type FakePorts } from '../../../test/fakePorts';
+import { TEST_NOW, TEST_STORE_PAGE, type FakePorts } from '../../../test/fakePorts';
 import {
   FAKE_LABEL,
   FAKE_MATCH,
@@ -226,7 +225,7 @@ describe('a match the phone cannot score', () => {
     ]);
     act(() => screen.getByRole('button', { name: en['scoring.card.updateNeeded.update'] }).click());
     await flush(100);
-    expect(app.link.opened).toEqual([STORE_URL]);
+    expect(app.link.opened).toEqual([TEST_STORE_PAGE]);
   });
 });
 

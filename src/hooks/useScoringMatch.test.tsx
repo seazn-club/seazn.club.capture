@@ -866,7 +866,7 @@ describe('the update banner', () => {
     const view = mount(fakes);
     await flush();
     await act(async () => {
-      pad(view.result.current).actions.update();
+      pad(view.result.current).actions.update?.();
       pad(view.result.current).actions.browser();
     });
     expect(fakes.link.opened).toEqual([
@@ -881,10 +881,10 @@ describe('the update banner', () => {
     const view = mount(fakes);
     await flush();
     fakes.link.refuse();
-    await act(async () => pad(view.result.current).actions.update());
+    await act(async () => pad(view.result.current).actions.update?.());
     expect(pad(view.result.current).cardNote).toBe('scoring.card.cantOpen');
     fakes.link.refuse(false);
-    await act(async () => pad(view.result.current).actions.update());
+    await act(async () => pad(view.result.current).actions.update?.());
     expect(pad(view.result.current).cardNote).toBeNull();
   });
 });

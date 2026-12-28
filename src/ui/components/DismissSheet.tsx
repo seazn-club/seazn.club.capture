@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import { Pressable, View } from 'react-native';
+import { SheetFloor } from '@/ui/components/SheetFloor';
 import { Button } from '@/ui/components/Button';
 import { GhostButton } from '@/ui/components/GhostButton';
 import { padSheet } from '@/ui/components/padSheet';
@@ -38,6 +39,7 @@ export const DismissSheet = memo(function DismissSheet({
         style={padSheet.dim}
       />
       <View testID="dismiss-confirm" accessibilityViewIsModal aria-modal style={padSheet.sheet}>
+        <SheetFloor />
         <Text variant="title">{title}</Text>
         <Text variant="body">{body}</Text>
         <Button label={keepLabel} onPress={onKeep} />

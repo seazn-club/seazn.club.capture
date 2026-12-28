@@ -1,5 +1,6 @@
 import { memo, useCallback, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, View } from 'react-native';
+import { SheetFloor } from '@/ui/components/SheetFloor';
 import type { CricketEntryField, CricketEntryStep } from '@/domain/scoring/cricketEntry';
 import { useT } from '@/hooks/useLanguage';
 import { usePadText } from '@/hooks/usePadText';
@@ -43,6 +44,7 @@ export const CricketEntrySheet = memo(function CricketEntrySheet({
     <KeyboardAvoidingView behavior="padding" style={padSheet.overlay}>
       <Pressable aria-hidden onPress={onCancel} style={padSheet.dim} />
       <View testID="entry-sheet" accessibilityViewIsModal aria-modal style={padSheet.sheet}>
+        <SheetFloor />
         <Text variant="title" accessibilityRole="header">
           {words(step.title)}
         </Text>

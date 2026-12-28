@@ -170,33 +170,50 @@ describe('Match Day is the third tile (MD-2 Task 1)', () => {
   });
 });
 
+/** A tile's inner width sideways: a third of the window, less the screen pads, the two gaps, the edge and its padding. */
+const tileInner = (width: number): number =>
+  (width - 2 * space.md - 2 * space.sm) / 3 - TILE_EDGE - 2 * TILE_PAD;
+/** The last line of a tile, in the longest of the texts it can say. */
+const lastLines = (texts: readonly string[], inner: number): number =>
+  Math.max(
+    ...texts.map((text) =>
+      linesOf(text, inner, (line) => geist500.width(line, typeScale.metricUnit.fontSize)),
+    ),
+  );
+/** One tile's height sideways: its padding, the icon and title row, the purpose and the last line. */
+function tileHeight(
+  width: number,
+  lang: Lang,
+  mode: TileMode,
+  lastTexts: readonly string[],
+  titleLines?: number,
+): number {
+  const inner = tileInner(width);
+  const title = word(lang, `mode.${mode}`).toUpperCase();
+  const lines = titleLines ?? linesOf(title, inner - ICON - space.sm, measureTitle);
+  const purposeLines = linesOf(word(lang, `home.tile.${mode}.purpose`), inner, (text) =>
+    geist400.width(text, typeScale.body.fontSize),
+  );
+  return (
+    2 * TILE_PAD +
+    Math.max(ICON, lines * typeScale.title.lineHeight) +
+    space.xs +
+    purposeLines * typeScale.body.lineHeight +
+    space.xs +
+    lastLines(lastTexts, inner) * typeScale.metricUnit.lineHeight
+  );
+}
+
 /**
  * The tallest tile at a window width, per language, over the three modes, from the fonts. `titleLines`, when given,
  * stands in for every title's measured lines: the clamp's bound (N31, below).
  */
 let tilesMeasured = 0;
 function tileNeedBy(width: number, titleLines?: number): Readonly<Record<Lang, number>> {
-  const inner = (width - 2 * space.md - 2 * space.sm) / 3 - TILE_EDGE - 2 * TILE_PAD;
   const need: Record<Lang, number> = { en: 0, es: 0, fr: 0, nl: 0 };
   for (const lang of LANGS) {
     for (const mode of TILE_MODES) {
-      const title = word(lang, `mode.${mode}`).toUpperCase();
-      const lines = titleLines ?? linesOf(title, inner - ICON - space.sm, measureTitle);
-      const purposeLines = linesOf(word(lang, `home.tile.${mode}.purpose`), inner, (text) =>
-        geist400.width(text, typeScale.body.fontSize),
-      );
-      const hintLines = Math.max(
-        ...hintTexts(lang, mode).map((text) =>
-          linesOf(text, inner, (line) => geist500.width(line, typeScale.metricUnit.fontSize)),
-        ),
-      );
-      const height =
-        2 * TILE_PAD +
-        Math.max(ICON, lines * typeScale.title.lineHeight) +
-        space.xs +
-        purposeLines * typeScale.body.lineHeight +
-        space.xs +
-        hintLines * typeScale.metricUnit.lineHeight;
+      const height = tileHeight(width, lang, mode, hintTexts(lang, mode), titleLines);
       need[lang] = Math.max(need[lang], height);
       tilesMeasured += 1;
     }
@@ -221,6 +238,45 @@ describe('the tiles need this much, side by side (the tallest, in four languages
   // Order-dependent on purpose: it follows the five widths above, and the table below has not run yet.
   it('measured every tile: 5 widths × 4 languages × 3 modes (anti-vacuity)', () => {
     expect(tilesMeasured).toBe(5 * LANGS.length * 3);
+  });
+});
+
+// iPhone design §5.2a and §7: on a phone that cannot stream, the Live Stream tile says "Coming soon" where its scan
+// hint was. It is never taller than the tile it replaces, so every table below holds on that phone too.
+describe('the disabled Live Stream tile, "Coming soon" in place of its scan hint', () => {
+  let checked = 0;
+  const comingSoon = (lang: Lang) => [word(lang, 'home.tile.comingSoon')];
+
+  it.each([
+    // 24 of padding, the title (29 a line), 4, the purpose (22 a line), 4, and one 16 line.
+    [640, { en: 121, es: 150, fr: 150, nl: 121 }],
+    [728, { en: 99, es: 150, fr: 150, nl: 121 }],
+    [800, { en: 99, es: 128, fr: 128, nl: 121 }],
+    [844, { en: 99, es: 128, fr: 128, nl: 99 }],
+    [915, { en: 99, es: 99, fr: 99, nl: 99 }],
+  ] as const)('at %i wide it is %j, its last line one line', (width, heights) => {
+    for (const lang of LANGS) {
+      expect({ lang, lines: lastLines(comingSoon(lang), tileInner(width)) }).toEqual({
+        lang,
+        lines: 1,
+      });
+      const height = tileHeight(width, lang, 'stream', comingSoon(lang));
+      expect({ lang, height }).toEqual({ lang, height: heights[lang] });
+      expect(height).toBeLessThanOrEqual(
+        tileHeight(width, lang, 'stream', hintTexts(lang, 'stream')),
+      );
+      checked += 1;
+    }
+  });
+
+  // Upright each tile is the column's width: the window less the screen's pads, the edge and the tile's padding.
+  it.each([320, 360, 412])('upright at %i wide its last line is one line', (width) => {
+    for (const lang of LANGS)
+      expect(lastLines(comingSoon(lang), width - TILE_EDGE - 4 * space.md)).toBe(1);
+  });
+
+  it('measured 5 widths × 4 languages (anti-vacuity)', () => {
+    expect(checked).toBe(GEOMETRIES.length * LANGS.length);
   });
 });
 
@@ -511,6 +567,7 @@ describe('the top row’s status holds its three lines, in four languages (spec 
     'scanner.noPlayServices',
     'scanner.installing',
     'scanner.failed',
+    'scanner.denied',
     'reopen.expired',
     // MD-2 Task 3 (S4 design §3, §4): why a Match Day code went, and when its day opens.
     'matchday.ended',
@@ -554,7 +611,7 @@ describe('the top row’s status holds its three lines, in four languages (spec 
   });
 
   it('checked every sentence in every language at every width (anti-vacuity)', () => {
-    expect(keys).toHaveLength(12);
+    expect(keys).toHaveLength(13);
     expect(checked).toBe(GEOMETRIES.length * LANGS.length * keys.length);
   });
 });

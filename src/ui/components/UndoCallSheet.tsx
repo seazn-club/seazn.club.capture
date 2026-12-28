@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import { Pressable, View } from 'react-native';
+import { SheetFloor } from '@/ui/components/SheetFloor';
 import { useT } from '@/hooks/useLanguage';
 import { Button } from '@/ui/components/Button';
 import { GhostButton } from '@/ui/components/GhostButton';
@@ -41,6 +42,7 @@ export const UndoCallSheet = memo(function UndoCallSheet({
         style={padSheet.dim}
       />
       <View testID="undo-call-confirm" accessibilityViewIsModal aria-modal style={padSheet.sheet}>
+        <SheetFloor />
         <Text variant="title">{t('matchday.call.undoTitle')}</Text>
         {called || busy ? (
           <Asking match={match} busy={busy} onKeep={onKeep} onUndo={onUndo} />

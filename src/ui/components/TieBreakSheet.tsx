@@ -1,5 +1,6 @@
 import { memo, useCallback, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { SheetFloor } from '@/ui/components/SheetFloor';
 import { Button } from '@/ui/components/Button';
 import { GhostButton } from '@/ui/components/GhostButton';
 import { HowOptions, type HowOption } from '@/ui/components/HowSheet';
@@ -59,6 +60,7 @@ export const TieBreakSheet = memo(function TieBreakSheet({
     <View style={padSheet.overlay}>
       <Pressable testID="tiebreak-dim" aria-hidden onPress={onCancel} style={padSheet.dim} />
       <View testID="tiebreak-sheet" accessibilityViewIsModal aria-modal style={padSheet.sheet}>
+        <SheetFloor />
         <Text variant="title">{title}</Text>
         {body === null ? null : <Text variant="body">{body}</Text>}
         <Choices layout={layout} options={options} picked={picked} onPick={onPick} />

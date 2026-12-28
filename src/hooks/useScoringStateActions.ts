@@ -4,20 +4,21 @@ import { dismissMatch } from '@/hooks/scoringOpen';
 import { useBackCloses } from '@/hooks/useBackCloses';
 import { usePorts } from '@/hooks/usePorts';
 import { atStake, type AtStake } from '@/hooks/useScoringHome';
-import { STORE_URL } from '@/hooks/useScoringMatch';
+import { useStoreUpdate } from '@/hooks/useScoringMatch';
 import { useBackToHome } from '@/hooks/useStreamLinks';
 import type { MessageKey } from '@/i18n/messages';
 import { readScoringLink } from '@/services/scoringLinkStore';
 
 /**
  * What a scoring state's buttons do (plan S2-1 Task 11), for any sport: the same three ways out the pad's update banner
- * and Home's cards have, for a match that is not a pad. Update opens the store; the browser opens this match's scoring
+ * and Home's cards have, for a match that is not a pad. Update opens the store, where the phone has one; the browser opens this match's scoring
  * page, read from the link as it is kept (the state has no runner to ask); Dismiss lets the match go, asking first when
  * taps would be thrown away (owner ruling B, 2026-11-02), and then goes Home. A page that would not open, or a delete
  * the disk refused, says so on the card; it never stays silent (R19).
  */
 export type StateActions = {
-  readonly update: () => void;
+  /** Null where this phone has no store page: the card then offers the browser alone (N82). */
+  readonly update: (() => void) | null;
   readonly browser: () => void;
   readonly dismiss: () => void;
   /** What a button said when it could not do its job; null otherwise. */
@@ -34,7 +35,7 @@ export function useScoringStateActions(fixtureId: string): StateActions {
   const [note, setNote] = useState<MessageKey | null>(null);
   const [asking, setAsking] = useState<AtStake | null>(null);
   const open = useOpen(setNote);
-  const update = useCallback(() => open(STORE_URL), [open]);
+  const update = useStoreUpdate(open);
   const browser = useBrowser(fixtureId, open, setNote);
   const home = useBackToHome();
   const { dismiss, confirm } = useDismiss(fixtureId, home, setNote, setAsking);

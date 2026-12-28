@@ -13,10 +13,16 @@ export function SafeAreaProvider({ children }: { children: ReactNode }) {
 type SafeAreaViewProps = {
   readonly edges: readonly Edge[];
   readonly style?: StyleProp<ViewStyle>;
-  readonly children: ReactNode;
+  readonly pointerEvents?: ViewProps['pointerEvents'];
+  readonly children?: ReactNode;
 };
 
-export function SafeAreaView({ edges, style, children }: SafeAreaViewProps) {
-  const frame = { testID: 'safe-area', style, dataSet: { edges: edges.join(' ') } } as ViewProps;
+export function SafeAreaView({ edges, style, pointerEvents, children }: SafeAreaViewProps) {
+  const frame = {
+    testID: 'safe-area',
+    style,
+    pointerEvents,
+    dataSet: { edges: edges.join(' ') },
+  } as ViewProps;
   return <View {...frame}>{children}</View>;
 }

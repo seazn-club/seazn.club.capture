@@ -10,8 +10,8 @@ import { colour, layout, radius, space } from '@/ui/theme/tokens';
 type UpdateBannerProps = {
   /** Taps this phone holds that the server has not had: said when there are any. */
   readonly unsent: number;
-  /** Open the store, and score this match in the browser instead. */
-  readonly onUpdate: () => void;
+  /** Open the store (null: this phone has no store page, and there is no Update), and score in the browser instead. */
+  readonly onUpdate: (() => void) | null;
   readonly onBrowser: () => void;
   /** A line under the buttons: what a button did, when it did not leave the app (the preview's). */
   readonly note: string | null;
@@ -34,6 +34,17 @@ const UPDATE_TOOLS: readonly PadTool<MessageKey>[] = [
   },
 ];
 
+/** With no store page to update from (an iPhone, N82), the browser is the way on and takes the lime plate. */
+const BROWSER_ONLY: readonly PadTool<MessageKey>[] = [
+  {
+    id: 'browser',
+    label: { key: 'scoring.card.updateNeeded.browser' },
+    detail: null,
+    kind: 'primary',
+    enabled: true,
+  },
+];
+
 /**
  * Owner ruling 8, an app too old to score this match: "Seazn needs an update to keep scoring this match", with Update
  * and Score in the browser, and the taps it still holds. It stands in the place of the last-tap line and the tools
@@ -48,7 +59,7 @@ export const UpdateBanner = memo(function UpdateBanner({
 }: UpdateBannerProps) {
   const { t, tp } = useT();
   const press = useCallback(
-    (id: string) => (id === 'update' ? onUpdate() : onBrowser()),
+    (id: string) => (id === 'update' ? onUpdate?.() : onBrowser()),
     [onUpdate, onBrowser],
   );
   return (
@@ -57,7 +68,11 @@ export const UpdateBanner = memo(function UpdateBanner({
       {unsent > 0 ? (
         <Text variant="control">{tp('scoring.card.updateNeeded.unsent', unsent)}</Text>
       ) : null}
-      <ToolRow testID="update-tools" tools={UPDATE_TOOLS} onTool={press} />
+      <ToolRow
+        testID="update-tools"
+        tools={onUpdate === null ? BROWSER_ONLY : UPDATE_TOOLS}
+        onTool={press}
+      />
       {note === null ? null : <Text variant="control">{note}</Text>}
     </View>
   );

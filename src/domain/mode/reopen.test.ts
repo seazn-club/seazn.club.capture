@@ -46,11 +46,19 @@ function fail(): never {
  */
 describe('the cold-start re-pair (Process death and reopen)', () => {
   type Facts = Parameters<typeof resumesAtColdStart>[0];
-  const base: Facts = { engine: 'idle', unpaired: null, saved: inStream, now: NOW };
+  const base: Facts = {
+    engine: 'idle',
+    unpaired: null,
+    saved: inStream,
+    now: NOW,
+    liveStream: true,
+  };
   it('runs on an Idle engine with the four conditions', () => {
     expect(resumesAtColdStart(base)).toBe(true);
   });
   it.each<[string, Partial<Facts>]>([
+    // iPhone design §5.2: a phone with no capture engine has nothing to re-pair a stream code with.
+    ['the phone cannot stream', { liveStream: false }],
     ['the engine is paired', { engine: 'paired' }],
     ['the engine holds a broadcast', { engine: 'live' }],
     ['the engine is stopped', { engine: 'stopped' }],

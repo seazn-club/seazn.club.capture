@@ -157,6 +157,8 @@ describe('the not-yet-open sheet (ruling A)', () => {
     home.matchDay.answerDay({ ok: false, refusal: 'MD_NOT_OPEN', opensAt: OPENS_AT });
     fireEvent.click(matchDayTile());
     await screen.findByText(SHEET);
+    // Home listens for Back in an effect, which a slow machine runs after the sheet is on screen.
+    await act(async () => undefined);
     let handled = false;
     act(() => {
       handled = home.back.press();

@@ -5,9 +5,9 @@ import { GhostButton } from '@/ui/components/GhostButton';
 import { colour, font, radius, space } from '@/ui/theme/tokens';
 
 /**
- * Development builds only: feed a code without a camera, for laptops and
- * emulators. HomeScreen renders it only when `devTools` is true, which is
- * `__DEV__` and therefore false in every release build.
+ * Feed a code without a camera, for laptops, emulators and rented iPhones.
+ * HomeScreen renders it only when `pasteCode` is true (`pasteCodeFor`):
+ * development builds and staging test builds, never a production release.
  */
 export const DevPaste = memo(function DevPaste({ onUse }: { onUse: (raw: string) => void }) {
   const { t } = useT();

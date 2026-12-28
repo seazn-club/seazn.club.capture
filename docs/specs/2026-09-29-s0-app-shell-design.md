@@ -194,7 +194,7 @@ type ScanResult =
   - The scanner module downloads on first use. While it installs, the status line reads "Getting the scanner ready…".
   - Phones without Google Play get "This phone can't open the code scanner." **S0 has no fallback there:** a fallback needs our own camera, which §11 forbids. This is a known gap.
 - **iOS:** a stub that returns `unavailable` / `failed` until the iOS wave, which uses VisionKit's `DataScannerViewController`. The rest of S0 runs on iOS.
-- **The fake:** a queue of results. Tests use it. A **dev-only** "Paste a code" field on Home hands its text to the same path as a scan from the Live Stream tile. The field shows only when `__DEV__` is true (the `devTools` flag in `Ports`), so a release build never shows it.
+- **The fake:** a queue of results. Tests use it. A **dev-only** "Paste a code" field on Home hands its text to the same path as a scan from the Live Stream tile. The field shows only when `__DEV__` is true (the `devTools` flag in `Ports`), so a release build never shows it. (2026-12-27: a staging test build that sets `EXPO_PUBLIC_PASTE_CODE=1` shows it too, `pasteCodeFor`; a production build never does.)
 
 **Flow:**
 

@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import { Pressable, View } from 'react-native';
+import { SheetFloor } from '@/ui/components/SheetFloor';
 import { exitCopy } from '@/domain/matchday/exit';
 import type { Stake } from '@/domain/matchday/matchDay';
 import { useT } from '@/hooks/useLanguage';
@@ -36,6 +37,7 @@ export const ExitMatchDaySheet = memo(function ExitMatchDaySheet({
         style={padSheet.dim}
       />
       <View testID="exit-confirm" accessibilityViewIsModal aria-modal style={padSheet.sheet}>
+        <SheetFloor />
         <Text variant="title">{t('matchday.exit.title')}</Text>
         <Text variant="body">{body}</Text>
         <Button label={t('matchday.exit.stay')} onPress={onStay} />

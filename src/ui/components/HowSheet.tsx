@@ -1,5 +1,6 @@
 import { memo, useCallback } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { SheetFloor } from '@/ui/components/SheetFloor';
 import { Button } from '@/ui/components/Button';
 import { GhostButton } from '@/ui/components/GhostButton';
 import { padSheet } from '@/ui/components/padSheet';
@@ -46,6 +47,7 @@ export const HowSheet = memo(function HowSheet({
     <View style={padSheet.overlay}>
       <Pressable testID="how-dim" aria-hidden onPress={onCancel} style={padSheet.dim} />
       <View testID="how-sheet" accessibilityViewIsModal aria-modal style={padSheet.sheet}>
+        <SheetFloor />
         <Text variant="title">{title}</Text>
         <HowOptions options={options} picked={picked} onPick={onPick} />
         <Button label={recordLabel} onPress={onRecord} />

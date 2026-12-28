@@ -2837,3 +2837,72 @@ had just saved. Match Day's store had the same fault: two roots noting a match e
 only what is its own: its router, its links, its scan, its notices, its window's brightness, the phone's language and
 zone. The hub is one per tap queue store. Handing over from the old hub was rejected: the new root cannot tell when the
 old one has gone.
+
+### N81 — The iOS scanner is written and has never been compiled
+
+**Status:** open (2026-12-24). Written against the documented API; nothing here has run.
+**Where:** `modules/code-scanner/ios/CodeScannerModule.swift` and `ScannerSheet.swift`; the iOS keys in `app.config.ts`.
+
+**What was written:** the scan Android gets from Play services, on iPhone from VisionKit's `DataScannerViewController`: QR
+only, full screen, with a Cancel bar, one result, then gone. The config names the camera text and the associated domains.
+
+**Why it is uncompiled:** the build machine had no Xcode on 2026-12-24, only the command line tools, so no iOS SDK.
+What was done instead is a type check, not a build: both files pass `swiftc -emit-sil` (Swift 6.3.3, language modes 5 and
+6, iOS 16.4 Mac Catalyst target) against the UIKit in the macOS SDK, a copy of that SDK's VisionKit interface with its
+"unavailable on Catalyst" marks taken off, and hand-written stand-ins for the parts of `ExpoModulesCore` they call.
+
+**Unproven:**
+
+1. It compiles and links in the app, on Expo's Swift settings.
+2. The sheet comes up over Home and reads a Seazn QR, with the logo in its centre.
+3. Cancel answers `cancelled`, Home is usable after it, and a second scan opens.
+4. The first scan asks for the camera and goes on once it is allowed. The code no longer asks `isAvailable`, which may
+   still be false just after the first yes: `startScanning()` decides once the sheet is up. Refused, or refused earlier,
+   Home says `scanner.denied`.
+5. A second `scan` while one is up, or while iOS is asking, answers `cancelled` and shows no second sheet.
+6. The app going to the background with the sheet up ends the scan as `cancelled` and takes the sheet down, so Home is
+   showing on the return and takes a link tapped meanwhile (it is dropped after 10 s). This replaces an earlier rule that
+   started the camera again on the return. Home's half is tested with the fake scanner; the sheet's is not. Not covered:
+   leaving while iOS's own camera question is up, before there is a sheet.
+7. The Cancel item and VisionKit's guidance in es, fr and nl. They are the system's own, in a language the app's
+   Info.plist lists; `CFBundleLocalizations` now lists all four. They follow the phone's language, not the app's own
+   pick. iOS 26 may draw Cancel as a cross. The camera question's own text (`NSCameraUsageDescription`) is English only
+   until Expo's `locales` are set.
+8. A tapped `/app/` link opens the app. That also needs the web's `apple-app-site-association` and the Apple team.
+9. A `present` or `dismiss` that UIKit drops still answers, `cancelled`, and the next scan opens. The answer sits in a box
+   (`ScanAnswer`) that tells it once and, let go unanswered, says `cancelled`; Home waits with no time limit, so a scan
+   that never answered would lock scanning until a restart. It works only if UIKit lets the dropped sheet go.
+
+**The motion text:** the generated Info.plist carries `NSMotionUsageDescription`, which expo-sensors' plugin adds, although
+the app's accelerometer path (`nativeMotion.ts`) never asks for motion permission. `app.config.ts` sets the words, "Reads
+how the phone is held, to turn the screen.", so the library's default never ships. English only, as above.
+
+**Phones that cannot scan:** `DataScannerViewController` needs an A12 chip. An iPhone 8, 8 Plus or X runs iOS 16.4 and
+says `isSupported` false. The scan answers `noPlayServices` there, Android's word, because its line, "This phone can't open
+the code scanner.", is the true one where `failed`'s "Try again" is not (the controller's ruling, 2026-12-24; renaming the
+word is a port change left for later). No device capability is required of the phone, so it can still open a match by link.
+
+**Closes when:** a local iOS build compiles it, then a real iPhone or BrowserStack passes 2 to 9. The Simulator has no
+camera, so there `isSupported` should be false and the scan answers `noPlayServices`.
+
+### N82 — On an iPhone, Update opened Google Play
+
+**Status:** the button is gone there (2026-12-24); open until the app has an App Store record.
+**Where:** `src/hooks/storePageWiring.ts`, `src/hooks/useScoringMatch.ts` (`useStoreUpdate`), `UpdateBanner.tsx`,
+`ScoringStateCard.tsx`; `src/ui/screens/UpdateOffer.routed.test.tsx`.
+
+**Found by:** the whole-branch review of the iPhone work, read from the code. No iPhone has shown it.
+
+**What would happen:** when the web moves to a newer engine, a scorer mid-match reads "Seazn needs an update to keep
+scoring this match". The primary button, Update, opened the app's Google Play page on every platform. In Safari that page
+updates nothing.
+
+**Cause:** the gap began in the spec. The iPhone design listed where Live Stream is offered and how each phone differs,
+and never the store link, so the build kept Android's address as a constant in a hook.
+
+**Fix:** the store page is a fact in `Ports`, `storePage`: Google Play's on Android, null on iOS (the controller's ruling,
+2026-12-24). Where it is null no Update is drawn, on the pad's banner or on the outdated state's card, and "Score in the
+browser" takes the lime plate. Android's screens are as they were.
+
+**Closes when:** the App Store record exists and `storePageFor` answers its URL on iOS. Until then an iPhone's scorer is
+not told where the update is, only how to go on in the browser.

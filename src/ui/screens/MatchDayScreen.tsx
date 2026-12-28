@@ -39,11 +39,10 @@ import { ApprovalScreen } from '@/ui/screens/ApprovalScreen';
 import { CallScreen } from '@/ui/screens/CallScreen';
 import { CourtDayScreen } from '@/ui/screens/CourtDayScreen';
 import { ApprovalBanner } from '@/ui/components/ApprovalBanner';
-import { CourtCard } from '@/ui/components/CourtCard';
+import { CourtCard, CourtRow } from '@/ui/components/CourtCard';
 import { ExitMatchDaySheet } from '@/ui/components/ExitMatchDaySheet';
 import { GhostButton } from '@/ui/components/GhostButton';
 import { IconButton } from '@/ui/components/IconButton';
-import { MatchRow } from '@/ui/components/MatchRow';
 import { StakeLine } from '@/ui/components/StakeLine';
 import { UndoCallSheet } from '@/ui/components/UndoCallSheet';
 import { SubScreenHeader } from '@/ui/components/SubScreenHeader';
@@ -54,7 +53,7 @@ import { colour, layout, radius, space } from '@/ui/theme/tokens';
  * Match Day's list (MD-2 Task 4; S4 design §5, layout B), portrait: the way back to Home, then the competition, the
  * code's scope and its day, the approval waiting, one card per court (filtered by venue on a competition code over two
  * venues), the matches on no court yet and the online boards. Offline, the last copy shows under the time it was read;
- * with none, "Offline" and Try again. A pull reads the day again. A tap on a court's match opens it in Remote Scoring
+ * with none, "Offline" and Try again. A pull reads the day again. A tap on a match, on a court or none, opens it in Remote Scoring
  * (Task 5; S4 design §6), and Back from there returns here, scrolled to that court. ⋯ holds Exit (Task 7; design §4): it
  * asks first, and never discards a tap.
  */
@@ -501,6 +500,7 @@ const DayList = memo(function DayList({
         zone={day.tz}
         withDivision={withDivision}
         stake={noCourtStake(day, list.unsent)}
+        onOpen={open}
       />
       <RowSection
         title={t('matchday.online')}
@@ -694,9 +694,13 @@ const VenueChip = memo(function VenueChip({
   );
 });
 
+/** What a match on no court is opened from: no court's name, so the pad's Back reads "Back to Match Day". */
+const NO_COURT = '';
+
 /**
- * The matches on no court yet, or the online boards: a heading and read-only rows (online rows never open). The matches
- * on no court say what they still hold unsent, as a court does (review M2); online boards are never scored here.
+ * The matches on no court yet, or the online boards, under a heading. A match on no court opens on a tap as a court's
+ * does (owner, 2026-12-28), and the section says what they still hold unsent (review M2). The online boards are given no
+ * `onOpen`: they are never scored here.
  */
 const RowSection = memo(function RowSection({
   title,
@@ -704,12 +708,14 @@ const RowSection = memo(function RowSection({
   zone,
   withDivision,
   stake,
+  onOpen,
 }: {
   readonly title: string;
   readonly rows: readonly Row[];
   readonly zone: string;
   readonly withDivision: boolean;
   readonly stake?: Stake;
+  readonly onOpen?: BodyProps['open'];
 }) {
   const words = useRowWords(zone, withDivision);
   if (rows.length === 0) return null;
@@ -719,7 +725,14 @@ const RowSection = memo(function RowSection({
       {stake === undefined ? null : <StakeLine stake={stake} />}
       <View style={styles.sectionRows}>
         {rows.map((row) => (
-          <MatchRow key={row.fixtureId} {...words(row)} />
+          <CourtRow
+            key={row.fixtureId}
+            row={row}
+            court={NO_COURT}
+            words={words}
+            onOpen={onOpen}
+            divided={false}
+          />
         ))}
       </View>
     </View>

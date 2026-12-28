@@ -297,12 +297,12 @@ describe('MatchDayScreen: the day by court (S4 design §5)', () => {
     expect(screen.queryByText(en['matchday.online'])).toBeNull();
   });
 
-  it('a court’s rows open their match (Task 5); the matches on no court and the online boards are read-only', async () => {
+  it('a court’s rows open their match (Task 5); so do the matches on no court; the online boards are read-only', async () => {
     const online = [row('o-1', 'Novak', 'Haddad', { sportKey: 'boardgame' })];
     await openList({ day: dayWith({ noCourt: [row('x-1', 'Singh', 'Murphy')], online }) });
     expect(rows()).toHaveLength(4);
     const pressable = rows().map((one) => one.getAttribute('role') === 'button');
-    expect(pressable).toEqual([true, true, false, false]);
+    expect(pressable).toEqual([true, true, true, false]);
     const names = screen
       .getAllByRole('button')
       .map((one) => one.getAttribute('aria-label') ?? one.textContent);
@@ -313,7 +313,16 @@ describe('MatchDayScreen: the day by court (S4 design §5)', () => {
       'R2, Now, Ng v Brown, 14-9',
       expect.stringMatching(/^R2, Next, Patel v Okafor/),
       headLabel('Court 2', en['matchday.court.free']),
+      expect.stringMatching(/Singh v Murphy/),
     ]);
+  });
+
+  it('a match on no court with an empty seat has no sides to score: its row is not a control', async () => {
+    await openList({
+      day: dayWith({ noCourt: [{ ...row('x-1', 'Singh', 'Murphy'), away: null }] }),
+    });
+    expect(rows()).toHaveLength(3);
+    expect(rows()[2]?.getAttribute('role')).not.toBe('button');
   });
 
   it('says so when the code has no match today', async () => {

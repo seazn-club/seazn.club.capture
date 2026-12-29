@@ -149,7 +149,8 @@ NOT ON A COURT YET · 4
   - the court's state (Playing, Free);
   - its **Now** match, if any, with a short score;
   - its **Next** match, and a **Then** match if there is one, with scheduled times.
-- **Not on a court yet:** the day's matches with no court.
+- **Not on a court yet:** the day's matches with no court. A tap opens one as a court's row does (owner, 2026-12-28);
+  the pad's top bar then shows "‹ Match Day", since there is no court to name.
 - **Finished matches** sit under their court below its Next, dimmed, with the result _(my call)_.
 - **The venue filter** shows only on a code scoped to the whole competition that covers more than one venue.
 - **Several sports in one competition** need no special handling: a row's sport only decides which pad opens.

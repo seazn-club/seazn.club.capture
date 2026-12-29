@@ -56,6 +56,27 @@ const mode = (app: LaunchedApp) => {
   return snapshot.status === 'ready' ? snapshot.saved.active : null;
 };
 
+describe('opening a match on no court yet (owner, 2026-12-28)', () => {
+  const LOOSE: Row = { ...NOW_ROW, fixtureId: '7d9f2c1e-5b3a-4c8d-9e6f-1a2b3c4d5e6f' };
+  const DAY = { ...FAKE_DAY, courts: [], noCourt: [LOOSE] };
+
+  it('a tap opens the pad, and Back, naming no court, returns to the list', async () => {
+    const app = await launchApp({
+      kvSeed: IN_MATCHDAY,
+      scoringSeed: serving(LOOSE),
+      prepare: (fakes) => fakes.matchDay.answerDay({ ok: true, value: DAY }),
+    });
+    await flush(100);
+    await tapRow(/Ng v Brown/);
+    expect(app.nav.current()).toBe('scoring');
+    expect(screen.queryByTestId('pad-content')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Match Day' }));
+    await flush();
+    expect(app.nav.current()).toBe('matchday');
+    expect(screen.getByRole('button', { name: /Ng v Brown/ })).toBeTruthy();
+  });
+});
+
 describe('opening a match from the list', () => {
   it('tapping Now opens the pad with Back labelled "Back to Court 1"', async () => {
     const app = await launchApp({ kvSeed: IN_MATCHDAY, scoringSeed: serving(NOW_ROW) });

@@ -11,13 +11,13 @@ const FIXTURE = 'fake-icehockey';
 
 type Port = ReturnType<typeof createFakeScoringPort>;
 
-/** A body for the tap after `expected_seq`, with ice hockey's epoch at engine 12.1.0 (3) and the seed's rules. */
+/** A body for the tap after `expected_seq`, with ice hockey's epoch at engine 13.0.0 (4) and the seed's rules. */
 const body = (expected_seq: number, type: string, payload: unknown = {}): AppendBody => ({
   expected_seq,
   type,
   payload,
   idempotency_key: `icehockey-key-${expected_seq}-${type}`,
-  engine_epoch: 3,
+  engine_epoch: 4,
   rules_version: 0,
 });
 
@@ -33,7 +33,7 @@ describe('fakeIceHockeyPad', () => {
     expect(bootstrap).toMatchObject({
       fixtureId: FIXTURE,
       sportKey: 'icehockey',
-      epochRequired: 3,
+      epochRequired: 4,
       screen: 'pad',
       lastSeq: 0,
       status: 'scheduled',

@@ -32,7 +32,7 @@ import {
 } from '../../../test/iceHockeyLedger';
 
 /**
- * What the phone relies on of the engine's ice hockey (12.1.0; S2-8 design §6), held here so an engine bump that moves one
+ * What the phone relies on of the engine's ice hockey (13.0.0; S2-8 design §6), held here so an engine bump that moves one
  * of these fails before a scorer meets it. Every expected value is a literal from the design or the IIHF's rules.
  */
 const FIXTURE = 'fx-ih-1';
@@ -103,8 +103,33 @@ describe('a goal against ends a minor (ruling 283)', () => {
     ]);
   });
 
-  it('never a double minor, a major or a match penalty: the scorer ends a double minor’s first half from More', () => {
-    for (const key of ['double_minor', 'major', 'match'])
+  // Ruling 335 (engine 13): a goal ends a penalty only when the team it is scored against is the one short.
+  it('none at 4 v 4', () => {
+    const theirs = penalty('A', 'major', { person: 'A-p2', at: at('P1', 60) });
+    expect(runningAfter([start(), theirs, SHORT, goal('A', { at: at('P1', 150) })])).toEqual([
+      ['major', 'A-p2'],
+      ['minor', 'H-p3'],
+    ]);
+  });
+
+  it('none on a penalty shot', () => {
+    expect(runningAfter([start(), SHORT, goal('A', { kind: 'ps', at: at('P1', 150) })])).toEqual([
+      ['minor', 'H-p3'],
+    ]);
+  });
+
+  it('a double minor’s first minor ends at the goal, and its second runs two minutes from there', () => {
+    const given = penalty('H', 'double_minor', { person: 'H-p2', at: at('P1', 60) });
+    // Home's own goals end nothing of home's: they are only the next stamped event. The second minor is 1:30 to 3:30.
+    const next = (seconds: number) => goal('H', { at: at('P1', seconds) });
+    const first = goal('A', { at: at('P1', 90) });
+    expect(runningAfter([start(), given, first, next(209)])).toEqual([['double_minor', 'H-p2']]);
+    expect(runningAfter([start(), given, first, next(211)])).toEqual([]);
+    expect(runningAfter([start(), given, first, goal('A', { at: at('P1', 150) })])).toEqual([]);
+  });
+
+  it('never a major or a match penalty', () => {
+    for (const key of ['major', 'match'])
       expect(
         runningAfter([
           start(),

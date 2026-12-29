@@ -100,7 +100,7 @@ const LADDER = [
 
 describe('iceHockeySport', () => {
   it('is the bootstrap’s ice hockey, at the engine’s epoch', () => {
-    expect([iceHockeySport.key, iceHockeySport.epoch]).toEqual(['icehockey', 3]);
+    expect([iceHockeySport.key, iceHockeySport.epoch]).toEqual(['icehockey', 4]);
   });
 
   it('writes Home’s line: a shoot-out win is one goal, whatever the shots', () => {

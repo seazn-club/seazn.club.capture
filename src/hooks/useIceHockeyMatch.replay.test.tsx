@@ -150,8 +150,8 @@ describe('a match won in the shoot-out', () => {
       await s.to(700);
       await goal('goal.second', 'kind.pp', P(away(12)), 'noAssist');
       await s.to(720);
-      // A double minor runs on past a goal against: the scorer ends it from More (ruling 283).
-      expect([s.left('first'), s.pad.now.strength()]).toEqual([[['#6', 120]], '4 v 5']);
+      // The goal at 11:40 ended the first minor, and the second started there: 1:40 left at 12:00 (ruling 335).
+      expect([s.left('first'), s.pad.now.strength()]).toEqual([[['#6', 100]], '4 v 5']);
       await s.to(840);
       expect([s.left('first'), s.pad.now.strength()]).toEqual([[], null]);
       await s.to(900);

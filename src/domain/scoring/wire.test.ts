@@ -271,6 +271,18 @@ describe('parseBootstrap', () => {
     expect(parseBootstrap(envelope(bootstrapData({ added_later: { x: 1 } })))).not.toBeNull();
   });
 
+  it.each([
+    [true, true],
+    [false, undefined],
+    [undefined, undefined],
+    [null, undefined],
+    ['true', undefined],
+  ])('a knockout is the server’s own true alone: needs_winner %j', (needs_winner, expected) => {
+    const read = parseBootstrap(envelope(bootstrapData({ needs_winner })));
+    expect(read).not.toBeNull();
+    expect(read?.needsWinner).toBe(expected);
+  });
+
   it('takes an engine epoch floor of 0: no phone is behind it', () => {
     expect(
       parseBootstrap(envelope(bootstrapData({ engine_epoch_required: 0 })))?.epochRequired,

@@ -46,6 +46,8 @@ const say = (text: PadText<GenericPadKey> | null | undefined) =>
 const NO_DRAWS = withCfg(TEAMS, SCORE_NO_DRAWS_CFG);
 const WIN_LOSS = withCfg(TEAMS, WIN_LOSS_CFG);
 const WIN_LOSS_NO_DRAWS = withCfg(TEAMS, WIN_LOSS_NO_DRAWS_CFG);
+const KNOCKOUT = { ...TEAMS, needsWinner: true } as const;
+const WIN_LOSS_KNOCKOUT = { ...WIN_LOSS, needsWinner: true } as const;
 const TIMED = withCfg(TEAMS, { ...SCORE_CFG, timed: true });
 const SHARED = withCfg(TEAMS, { ...SCORE_CFG, abandonPolicy: 'share' });
 
@@ -86,6 +88,16 @@ describe('the bar', () => {
       'Who won?',
       'Result only · No draws',
     ]);
+  });
+
+  it('says no draws in a knockout, whatever the config allows, and so do the rules', () => {
+    expect(barOf(displayOf([start()], KNOCKOUT))).toEqual(['In play', 'Running score · No draws']);
+    expect(barOf(displayOf([start()], WIN_LOSS_KNOCKOUT))).toEqual([
+      'Who won?',
+      'Result only · No draws',
+    ]);
+    const { rules } = genericDetails(displayOf([start()], KNOCKOUT));
+    expect(rules.map((row) => say(row.value))).toEqual(['By score', 'Not allowed']);
   });
 
   it.each(OVER)('is gone once the match is %s', (_name, display) => {
@@ -208,6 +220,13 @@ describe('the choices', () => {
       ['draw', 'Draw', true, null],
     ]);
     expect(choicesOf(displayOf([start()], WIN_LOSS_NO_DRAWS))).toEqual([
+      ['first', 'Northgate Raiders won', true, null],
+      ['second', 'Riverside Bulls won', true, null],
+    ]);
+  });
+
+  it('are the two sides alone in a knockout, whatever the config allows', () => {
+    expect(choicesOf(displayOf([start()], WIN_LOSS_KNOCKOUT))).toEqual([
       ['first', 'Northgate Raiders won', true, null],
       ['second', 'Riverside Bulls won', true, null],
     ]);

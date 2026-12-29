@@ -37,6 +37,7 @@ import { displayOf, folded, folding } from '../../../test/genericPadFixtures';
 
 const NO_DRAWS = withCfg(TEAMS, SCORE_NO_DRAWS_CFG);
 const WIN_LOSS = withCfg(TEAMS, WIN_LOSS_CFG);
+const KNOCKOUT = { ...TEAMS, needsWinner: true } as const;
 const WIN_LOSS_NO_DRAWS = withCfg(TEAMS, WIN_LOSS_NO_DRAWS_CFG);
 
 /** A match scored by hand, 9–6. */
@@ -193,6 +194,21 @@ describe('takes: the engine’s word on a tap', () => {
     expect(displayOf(at(30, 30)).takes(END)).toBe(true);
     expect(displayOf(at(30, 30), NO_DRAWS).takes(END)).toBe(false);
     expect(displayOf(at(31, 30), NO_DRAWS).takes(END)).toBe(true);
+  });
+
+  it('in a knockout: no level End match and no level final score, though the config allows draws', () => {
+    expect(displayOf(at(30, 30), KNOCKOUT).takes(END)).toBe(false);
+    expect(displayOf(at(30, 30), KNOCKOUT).takes(finalOf(30, 30))).toBe(false);
+    expect(displayOf(at(31, 30), KNOCKOUT).takes(END)).toBe(true);
+  });
+
+  it('a level result a void left standing in a knockout still folds, as the server holds it', () => {
+    const display = displayOf([...at(30, 30), settle()], KNOCKOUT);
+    expect(display).toMatchObject({
+      phase: 'decided',
+      winner: null,
+      score: { first: 30, second: 30 },
+    });
   });
 
   it('a point off only for a side that has one', () => {

@@ -1,6 +1,6 @@
 # iPhone: Live Stream — design
 
-Date: 2026-12-29. Status: **draft, for the owner's approval. Nothing is built.**
+Date: 2026-12-29. Status: **approved by the owner, 2026-12-29. Only the throwaway test is built.**
 
 The owner decided (2026-12-29): build it ("Just want to build"); approach A, the rules shared with Android in
 Kotlin and the camera side in Swift ("A", then "yes" to Kotlin for the rules). Everything marked **(controller)** is

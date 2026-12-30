@@ -20,6 +20,7 @@ describe('bootstrapToWire', () => {
       'a confirm screen',
       { ...SINGLES, screen: 'confirm', rulesVersion: 4, epochRequired: 3, lastSeq: 12 },
     ],
+    ['a knockout, which needs a winner', { ...SINGLES, needsWinner: true }],
     ['a cfg with content', { ...SINGLES, cfg: { bestOf: 5, points: 15 } }],
   ] as readonly (readonly [string, Bootstrap])[])(
     'reads back %s as written',

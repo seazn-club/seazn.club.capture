@@ -256,8 +256,9 @@ export type FakeServerControls = {
    * wrong point under a stored result could never be removed. Generic's alone here: another sport's level result is taken and
    * held for the organiser, whose status word (`needs_decision`) is not modelled. The web also refuses a `core.finalize`
    * with this code, for any sport whose level match still needs a decision; the fake refuses generic's only.
+   * `told`: the bootstrap says so too (`needs_winner`), as the web does; without it, a web from before that field.
    */
-  bracket(on: boolean): void;
+  bracket(on: boolean, told?: boolean): void;
   /**
    * The organiser saved a side's team sheet on the web after the pad opened: the next bootstrap answers `side`, and the
    * engine judges later taps with its lineup. The ledger is not touched, so an event naming a person the new side
@@ -316,6 +317,7 @@ type Server = {
   forbidden: string | null;
   carried: boolean;
   bracket: boolean;
+  bracketTold: boolean;
   limitMs: number | null;
   /** The match the link was moved to (`moveLink`), else null. */
   movedTo: string | null;
@@ -359,6 +361,7 @@ export function createFakeScoringPort(
     forbidden: null,
     carried: false,
     bracket: false,
+    bracketTold: false,
     limitMs: null,
     movedTo: null,
     stamp: options.stamp ?? null,
@@ -428,8 +431,9 @@ function controls(server: Server): FakeServerControls {
     carryForward: (on) => {
       server.carried = on;
     },
-    bracket: (on) => {
+    bracket: (on, told = false) => {
       server.bracket = on;
+      server.bracketTold = on && told;
     },
     setSide: (which, side) => {
       server.sides = { ...server.sides, [which]: side };
@@ -600,6 +604,7 @@ function bootstrapOf(server: Server): Bootstrap {
     cfg: server.rawCfg,
     rulesVersion: server.rulesVersion,
     epochRequired: server.epochRequired,
+    ...(server.bracketTold ? { needsWinner: true } : {}),
     ...screenOf(server),
     context: seed.context,
     sides: server.sides,

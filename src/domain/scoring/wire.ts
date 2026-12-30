@@ -57,6 +57,8 @@ export type Bootstrap = {
   readonly rulesVersion: number;
   /** The server's effective floor for this sport's fold epoch: a phone below it is Update needed. */
   readonly epochRequired: number;
+  /** The match is in a bracket that needs a winner, so no level result stands whatever the config says. Absent where it is not, and from a server that does not say. */
+  readonly needsWinner?: true;
   readonly screen: BootstrapScreen;
   readonly viewOnlyReason: string | null;
   readonly context: BootstrapContext;
@@ -376,6 +378,10 @@ function readView(data: Record<string, unknown>): View | undefined {
   return { screen, viewOnlyReason, context, sides, ...state };
 }
 
+/** Only the server's `true` is a knockout: an older server names none, and a word it cannot mean never refuses the match. */
+const needsWinnerOf = (data: Record<string, unknown>): Pick<Bootstrap, 'needsWinner'> =>
+  data.needs_winner === true ? { needsWinner: true } : {};
+
 /** `GET /api/v1/device-link`: what a scoring link is. Null for anything that is not the endpoint's answer. */
 export function parseBootstrap(body: unknown): Bootstrap | null {
   const data = dataOf(body);
@@ -384,7 +390,7 @@ export function parseBootstrap(body: unknown): Bootstrap | null {
   const view = readView(data);
   return identity === undefined || view === undefined
     ? null
-    : { ...identity, cfg: data.cfg, ...view };
+    : { ...identity, cfg: data.cfg, ...needsWinnerOf(data), ...view };
 }
 
 /**
@@ -405,6 +411,7 @@ export function bootstrapToWire(bootstrap: Bootstrap): unknown {
       cfg: bootstrap.cfg,
       rules_version: bootstrap.rulesVersion,
       engine_epoch_required: bootstrap.epochRequired,
+      needs_winner: bootstrap.needsWinner === true,
       screen,
       view_only_reason: bootstrap.viewOnlyReason,
       names: {

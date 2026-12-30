@@ -51,6 +51,8 @@ import { matchContextOf, type Bootstrap } from '@/domain/scoring/wire';
 
 type Match = {
   readonly engine: GenericEngineMatch;
+  /** What the scorer is told and offered: the match's config, with no draws in a knockout. */
+  readonly offered: GenericEngineMatch['cfg'];
   readonly names: SetBasedNames;
   readonly context: MatchContext;
 };
@@ -103,6 +105,9 @@ function matchOf(bootstrap: Bootstrap): Match | 'sides' | 'cfg' {
   const lineups = { home: lineupOf(seats.first), away: lineupOf(seats.second) };
   return {
     engine: { fixtureId: bootstrap.fixtureId, cfg, lineups },
+    // Not `engine.cfg`: the ledger folds under the match's own config, as the server's does, since a void can
+    // leave a level result standing in a knockout (web append-event.ts, D-F1).
+    offered: bootstrap.needsWinner ? { ...cfg, allowDraws: false } : cfg,
     names: teamNamesOf(seats),
     context,
   };
@@ -281,7 +286,7 @@ export function undoneTap(did: GenericDone): GenericUndoneTap | null {
 // ---------------------------------------------------------------------------------------------------------------
 
 function displayOf(
-  { engine, names, context }: Match,
+  { engine, offered, names, context }: Match,
   { envelopes, entries }: SetBasedStream,
   { result, timed }: Folded,
   recorded: ReadonlyMap<string, Recorded>,
@@ -293,7 +298,7 @@ function displayOf(
   return {
     sides: names.sides,
     context,
-    cfg: engine.cfg,
+    cfg: offered,
     phase: phaseOf(state, timed, ending),
     timed,
     winner: winnerOf(outcome, names),
@@ -302,7 +307,7 @@ function displayOf(
     scored: state.score !== null || state.running !== undefined,
     moves: envelopes.length,
     own: entries.filter((entry) => entry.own).length,
-    takes: (tap) => takes(engine, names, envelopes, tap),
+    takes: (tap) => takes({ ...engine, cfg: offered }, names, envelopes, tap),
     lastTap: lastTapOf(envelopes, recorded, undoneTap),
     undoable,
   };

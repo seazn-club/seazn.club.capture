@@ -57,6 +57,7 @@ export type GenericLastTap =
 export type GenericDisplay = {
   readonly sides: Readonly<Record<PadSide, SetBasedSide>>;
   readonly context: MatchContext;
+  /** The match's config, with no draws where it is in a knockout: what the scorer is told and offered. */
   readonly cfg: GenericCfg;
   /** `ended` is the organiser's ending; `decided` with no `winner` is a draw. */
   readonly phase: 'notStarted' | 'live' | 'decided' | 'ended';

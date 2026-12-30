@@ -166,6 +166,13 @@ describe('the hold', () => {
     expect(note()).toBe('Hold 3 s');
   });
 
+  it('a knockout the server names: No draws, and a level End match is off, with why', async () => {
+    await open(playedTo(30, 30), 'en', ({ scoring }) => scoring.bracket(true, true));
+    expect(screen.getByText('Running score · No draws')).toBeTruthy();
+    expect(off(endTool())).toBe(true);
+    expect(note()).toBe(say('scoring.generic.end.level'));
+  });
+
   it('a knockout the config does not know of: the level result is not recorded, and the pad says why', async () => {
     const app = await open(playedTo(30, 30), 'en', ({ scoring }) => scoring.bracket(true));
     await hold(app, 3000);

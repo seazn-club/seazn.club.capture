@@ -168,8 +168,8 @@ Each step from 2 gets its own plan and pull request. The tile says "Coming soon"
 - **HaishinKit moves fast:** four 2.3 releases in November 2026. Pinned, and upgraded on purpose. Open reports to
   check in the spike: start-up order of sound and picture over SRT (#2065), a frozen picture after a restart (#1949)
   and recovery after an encoder error (#2067).
-- **Joining a Swift package to the app.** HaishinKit has no CocoaPods file; React Native's `spm_dependency` should
-  cover it, and the spike proves it with Expo.
+- **Joining a Swift package to the app.** Works, but not by itself: see §13. The real build needs a config plugin
+  that links libsrt and OpenSSL into the app, or a prebuild silently loses them.
 - **App Review** needs a stream code that works for the reviewer.
 
 ## 11. Left to the builder
@@ -180,3 +180,21 @@ iOS events, and the exact wording and translations of the new lines.
 ## 12. Documents to change when built
 
 AGENTS §1, §3, §7, §9 and §11, and decision 20 in the Stage A design.
+
+## 13. Spike results so far (2026-12-30)
+
+From the throwaway branch, which is never merged. No real iPhone has been used yet, so §7 step 1's exit questions on
+streaming, score, heat and lock are all still open.
+
+- **Sharing the rules works.** 13,305 of the core's 15,463 lines compile for iPhone on Kotlin 2.1.20 and Xcode 26.5,
+  with 14 locks moved to a shared kind. 2,382 existing tests pass on the converted copy, on the JVM; the tests of
+  Android-only files were left out.
+- **The locks hold so far.** Four threads made 2.2 million calls in 45 s on the simulator with no failure and no
+  freeze. The 10-minute run on a real iPhone is owed.
+- **The whole app builds for a real iPhone**, unsigned, with the shared rules, HaishinKit, libsrt and OpenSSL inside.
+- **A pod's `spm_dependency` does not link what is under the package.** The app compiled in full and failed only at
+  the last step, on libsrt's symbols. The app target itself must link libsrt, OpenSSL and libc++, and embed OpenSSL.
+- **libsrt has no Intel simulator version.** On an Intel Mac the simulator needs stand-ins, so SRT never connects
+  there. Real iPhones are not affected.
+- **A simulator build needs ad-hoc signing** (`CODE_SIGN_IDENTITY=-`). With signing off, the secure store refused to
+  save codes.
